@@ -7,27 +7,18 @@ private let noon = Date(timeIntervalSince1970: 1_798_372_800)
 private let day: TimeInterval = 86_400
 
 /// The two folders that macOS keeps reports in, made up by a test. They are gone when it lets go of them.
-private final class ReportFolders {
-    private let root = FileManager.default.temporaryDirectory
-        .appending(path: "lantern-reports-\(UUID().uuidString)")
+private struct ReportFolders {
+    private let root: TemporaryFolder
     let user: URL
     let system: URL
-    private var closed: [URL] = []
 
     init() throws {
-        user = root.appending(path: "user")
-        system = root.appending(path: "system")
+        root = try TemporaryFolder()
+        user = root.url.appending(path: "user")
+        system = root.url.appending(path: "system")
         for folder in [user, system] {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         }
-    }
-
-    deinit {
-        for url in closed {
-            try? FileManager.default.setAttributes(
-                [.posixPermissions: 0o700], ofItemAtPath: url.path)
-        }
-        try? FileManager.default.removeItem(at: root)
     }
 
     /// Writes a report with this first line, changed a day before noon unless a test says when.
@@ -40,8 +31,7 @@ private final class ReportFolders {
 
     /// Lets nobody read this folder or this report.
     func close(_ url: URL) throws {
-        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
-        closed.append(url)
+        try root.close(url)
     }
 
     func read() -> Crashes? {
