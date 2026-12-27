@@ -3,7 +3,8 @@
 **The part with no screen: it reads the Mac on a schedule, keeps the history in one file, turns readings into *ok*,
 *watch* and *warn*, and answers what a screen will ask. Its cost is measured.**
 
-- **Where:** the MacBook. **Needs on `main`:** 0. **After it:** 2.
+- **Where:** a cloud session, with GitHub's Mac as the compiler. The points that name the operator's Mac wait
+  for the Mac pass (`docs/mac-pass.md`). **Needs on `main`:** 0. **After it:** 2.
 - **Design:** no screen. `docs/design/SPEC.md` sections 2 (the states and their rules), 5.1 (peaks, and what is
   recorded) and 8 (the schedule, and "no data").
 
@@ -54,6 +55,9 @@
 - On the operator's Mac, 2026-12-27: `ps` for all 686 processes takes 34 ms; `launchctl print` for a whole domain
   5 ms; 29 services are not Apple's. The swap was 8.2 of 9 GB, and the pressure
   level read 2, which is *warning*: by D2, Memory is *watch* on this Mac at that moment.
+- Measured in compiled code the same day (`docs/sources.md`, *Tried in code*): the schedule with everything once
+  a minute costs 0.29% of one core and 6 MB; with the load and the processes every 5 seconds, 1.71% and 9 MB. The
+  limit of D3 is met as the brief words it, as an average over a day; while a screen is open the engine is above it.
 - Many of Apple's services show exit status -9 when idle: killed, which is normal. It is no failed run.
 - `sysctl kern.memorystatus_vm_pressure_level` is the lead for the pressure: to be tried in code. Its values are
   those of `dispatch/source.h`: 1 normal, 2 warning, 4 critical.

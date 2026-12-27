@@ -3,7 +3,8 @@
 **The first thing to see: the lantern in the menu bar with the live load, the popover, the window's frame with its
 sidebar, the tokens and the shared parts. It answers the four untested questions of the look.**
 
-- **Where:** the MacBook. **Needs on `main`:** 0, 1. **After it:** 3.
+- **Where:** a cloud session, with GitHub's Mac as the compiler. The points that name the operator's Mac wait
+  for the Mac pass (`docs/mac-pass.md`). **Needs on `main`:** 0, 1. **After it:** 3.
 - **Design:** `docs/design/SPEC.md` sections 3 (menu bar icon), 4 (popover), 5 up to 5.1 (the window's frame), 9
   (tokens), 10 (components), 13 (the drawings), 15 (the look and its rules). Frames: `popover-*`, `icon-looks`,
   `component-*`, `drawing-menu-bar-icon`, `drawing-lantern-sign`, `system-colour`, `system-type`.
@@ -61,6 +62,11 @@ sidebar, the tokens and the shared parts. It answers the four untested questions
   three buttons on a window without a title bar.
 - On the operator's Mac, 2026-12-27: no valid signing identity (`security find-identity`). The battery at 80% and
   one failing service are both *watch*, so the line reads `Two things to look at.` and the icon carries no mark.
+- Tried the same day (`docs/sources.md`, *The look*): a view in a window that is never shown is drawn into a
+  picture, on the MacBook and on GitHub's runner; the runner gives one pixel a point, so `make pictures` asks for
+  two. The system's controls come out grey in such a picture, as in a window that is not in front: their tint is
+  for the list of item 9. The three buttons stand 9 pt from the top; an empty unified toolbar gives 19; set by
+  hand to 18 they jump back at a resize, so the place is set again at each layout.
 - The settings sheet is iteration 7; the sheet's part of test 5 is answered there, and `docs/look.md` says so.
 
 ## Done when

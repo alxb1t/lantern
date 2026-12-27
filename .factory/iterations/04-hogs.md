@@ -3,7 +3,8 @@
 **The Hogs view: the processes that took the most CPU time over 24 hours or 7 days, and every background service
 with its state, the failing ones first. A click on a service shows what it runs and how it ended.**
 
-- **Where:** the MacBook. **Needs on `main`:** 0, 1, 2, 3. **After it:** 5.
+- **Where:** a cloud session, with GitHub's Mac as the compiler. The points that name the operator's Mac wait
+  for the Mac pass (`docs/mac-pass.md`). **Needs on `main`:** 0, 1, 2, 3. **After it:** 5.
 - **Design:** `docs/design/SPEC.md` sections 5.2 (Hogs), 2 (the states of a service), 10 (Row, Panel, View switch,
   Charts), 11, 12. Frames: `hogs-processes`, `hogs-7-days`, `hogs-services`, `hogs-first-day`.
 
@@ -45,6 +46,10 @@ with its state, the failing ones first. A click on a service shows what it runs 
   show exit status -9 while idle, which is no failed run (plan 01).
 - Plan 01: the run counts of the services that are not Apple's are read each minute (D7), and a service's history
   is its changes of state (D6). This iteration adds the two counts of D3 to the record.
+- Tried in compiled code the same day (`docs/sources.md`): of the 482 rows of the user's domain, 15 are services
+  that are not Apple's and 17 are running apps, listed as `application.…`; a running app is no service and is left
+  out. The system's domain prints without a password. A print of one service takes 71 ms: Apple's 450 would take
+  about 38 seconds, so by *Open* below the rows show first.
 - The process figures come from the minute record of the 15 heaviest, so a small, steady process reads low (plan
   03, D4).
 - The job dictionaries of iteration 0 carry the program, its arguments and the label; the definition file gives

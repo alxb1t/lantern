@@ -4,7 +4,8 @@
 by project with the day each project was last touched. The scan that reads them runs by a click first, then once a
 day.**
 
-- **Where:** the MacBook. **Needs on `main`:** 0 to 4. **After it:** 6.
+- **Where:** a cloud session, with GitHub's Mac as the compiler. The points that name the operator's Mac wait
+  for the Mac pass (`docs/mac-pass.md`). **Needs on `main`:** 0 to 4. **After it:** 6.
 - **Design:** `docs/design/SPEC.md` sections 5.3 (Disk), 2 (the states of the disk), 8 (the schedule), 10 (Row,
   Panel, Disk bar, Motion), 11, 12. Frames: `disk-scanned`, `disk-scanning`, `disk-first-scan`,
   `disk-not-scanned`, `disk-not-allowed`, `disk-no-code-folders`.
@@ -61,6 +62,9 @@ day.**
 - Probed on the operator's Mac, 2026-12-27: all seven known places exist. Of the usual code folders only
   `~/Developer` exists. Under it, six levels deep: 223 `node_modules`, 34 `.venv`, 2 `.build` (1.0 GB), 7 `.next`
   (0.4 GB), 2 `target`, 125 `dist`, 8 `build`. The search itself took 0.3 seconds.
+- Tried in compiled code the same day (`docs/probes/Sources/scan`): a walk with `fts` gave the sizes of `~/.npm`,
+  `~/go/pkg/mod` and `~/.ollama/models` equal to `du -sk` to the kilobyte. At the lowest priority it read 146 000
+  entries in 13 seconds. A walk changes no access date.
 - macOS guards `~/Downloads` and the containers of other apps (`docs/sources.md`). It asks the user once for each.
 - The brief: the known places hold about 64 GB; the scan runs once a day, on power, at low priority (A5); sizes
   match `du` within 5%.

@@ -3,7 +3,8 @@
 **Every value the app will show, read by the app's own code and printed by `make readings`. It is the trial of the
 harness, and the proof that the app can be built.**
 
-- **Where:** the MacBook. **Needs on `main`:** nothing. **After it:** 1.
+- **Where:** a cloud session, with GitHub's Mac as the compiler. The points that name the operator's Mac wait
+  for the Mac pass (`docs/mac-pass.md`). **Needs on `main`:** nothing. **After it:** 1.
 - **Design:** no screen. `docs/design/SPEC.md` sections 2, 5 and 8 name the values; its section 14 lists the tests
   that this iteration answers, 1 to 3.
 
@@ -28,10 +29,10 @@ harness, and the proof that the app can be built.**
 | D3 | the battery's health is the system's own figure, as System Information shows it. The code looks for its source; when only `system_profiler` has it, the app asks that, at most once a day | operator |
 | D4 | a reader is an interface. The engine and the views will take the interface only, never the real form | agent |
 | D5 | `ps` is the one source for the processes, the operator's own too | agent |
-| D6 | the services come from `SMCopyAllJobDictionaries`, which Apple has deprecated and which works; `launchctl print` adds the run count and the defining file, for one service at a time | agent |
+| D6 | the services come from `SMCopyAllJobDictionaries`, which Apple has deprecated and which works; `launchctl print` adds the run count and the defining file, for one service at a time. The deprecation must not break the build: `docs/sources.md` names the two ways | agent |
 | D7 | the tool runner starts a tool by its full path, with fixed arguments, without a shell, and stops it after 2 seconds. A test proves that nothing else in the package can start a process | agent |
 | D8 | the SSD: the self-test and the wear through the drive's own interface in IOKit. When that asks for a password: the self-test from `system_profiler`, and the wear is *not available* | agent |
-| D9 | `make readings` prints every sensor's name once and names the hottest. Which sensor the app shows is settled in iteration 6 | agent |
+| D9 | degrees are read from the System Management Controller first, and from the other sensor interface when it gives nothing. `make readings` prints each family of keys once and names the hottest of the cores. Which the app shows is settled in iteration 6 | agent |
 | D10 | a value the Mac does not give prints `not available`, and `make readings` still ends with success. A reading that hangs or crashes is a failure | agent |
 | D11 | the disk's free space is the figure that `df` shows; a folder's size is its allocated size, as `du` counts it | agent |
 | D12 | the sample output of a tool that a test reads is in `Tests/`, with invented names in place of the operator's | agent |
@@ -61,6 +62,10 @@ Tried in a shell and in two Swift scripts on the operator's MacBook, 2026-12-27.
 - **The rest in code:** `getloadavg`; `ProcessInfo.thermalState`; `sysctlbyname("vm.swapusage")`; the two
   `DiagnosticReports` folders.
 - **GitHub's Mac** takes the check: the run on the base was green in two minutes. It has no battery.
+- **Tried again in compiled code the same day:** `docs/sources.md`, *Tried in code*, and the programs in
+  `docs/probes/`. Three facts above are corrected there: the sensors of the second interface sit on the power
+  unit, and the cores are read from the System Management Controller; crash reports lie in a folder below the two
+  folders; the whole domain prints in 72 ms, 5 ms of it CPU.
 
 ## Done when
 

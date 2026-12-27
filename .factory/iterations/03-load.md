@@ -4,7 +4,8 @@
 CPU. A click on a peak shows what ran then. A real peak, made on the operator's Mac, proves the chain from the
 reading to the screen.**
 
-- **Where:** the MacBook. **Needs on `main`:** 0, 1, 2. **After it:** 4.
+- **Where:** a cloud session, with GitHub's Mac as the compiler. The points that name the operator's Mac wait
+  for the Mac pass (`docs/mac-pass.md`). **Needs on `main`:** 0, 1, 2. **After it:** 4.
 - **Design:** `docs/design/SPEC.md` sections 5.1 (Load), 10 (Row, Charts), 11 (the texts for an empty or missing
   thing), 12 (accessibility). Frames: `load-now`, `load-peak-selected`, `load-moment-selected`, `load-asleep`,
   `load-no-record`, `load-first-day`, `load-no-data`, `load-on-battery`.

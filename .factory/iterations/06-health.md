@@ -3,7 +3,8 @@
 **The Health view: five rows, Battery, SSD, Heat, Memory and Crashes. Each has its value, one line of plain words
 and a trend over 12 months.**
 
-- **Where:** the MacBook. **Needs on `main`:** 0 to 5. **After it:** 7.
+- **Where:** a cloud session, with GitHub's Mac as the compiler. The points that name the operator's Mac wait
+  for the Mac pass (`docs/mac-pass.md`). **Needs on `main`:** 0 to 5. **After it:** 7.
 - **Design:** `docs/design/SPEC.md` sections 5.4 (Health), 2 (the states), 10 (Panel, Charts: the trend), 11, 12.
   Frames: `health-now`, `health-first-day`, `health-all-is-well`, `health-warn-and-not-available`,
   `component-charts`.
@@ -29,7 +30,7 @@ and a trend over 12 months.**
 | D2 | the Memory row leads with the pressure: the value is `Normal`, `Warning` or `Critical`, its unit `memory pressure`, its line `Swap: 7.7 of 9 GB in use.` Its trend is bars, the hours a week above normal, with the label `hours above normal`. The design's swap line and its mark at 6 GB are not built | operator |
 | D3 | `Now 52 °C` is the hottest of the sensors that sit on the chip | operator |
 | D4 | the record gains one figure a day: the hours the pressure was above normal. The file's version goes up, and a file of the older version is carried over, not refused | agent |
-| D5 | the chip's sensors are told by their names. If none of those names answers, the line reads `Degrees: not available.` The names stand in one place | agent |
+| D5 | the chip's sensors are the keys of the System Management Controller that begin with `Tp` and `Te`: the cores. If none answers, the line reads `Degrees: not available.` The names stand in one place | agent |
 | D6 | Crashes counts crash reports of the last 30 days, the user's and the system's. Hang reports and other diagnostic reports are left out. `Newest` names the process and the day | agent |
 | D7 | a mark of a trend is one week. The battery takes the week's last reading; the SSD a tick if every reading of the week was `Verified`; Heat, Memory and Crashes the week's sum | agent |
 | D8 | in the popover the Memory value reads `memory pressure warning` or `memory pressure critical`, in place of the design's `swap 6.8 GB` | agent |
@@ -50,6 +51,9 @@ and a trend over 12 months.**
 - macOS words the battery's condition in more than one way ("Normal", "Good", "Service Recommended"), by
   interface. Iteration 0 reads it; the rule of D1 needs the words that mean Normal in one place.
 - The sensors come from an interface Apple does not document (plan 00, D2). A macOS update may change it.
+- Corrected the same day in compiled code (`docs/sources.md`, *Tried in code*): the 51.9 above is `PMU tcal`, a
+  fixed value and no temperature. The cores read 53.5 and 56.4 at their hottest, from the System Management
+  Controller. Crash reports of 30 days: 44, of which 26 come from one test helper.
 
 ## Done when
 
@@ -70,7 +74,5 @@ and a trend over 12 months.**
 
 ## Open
 
-- Which sensor names are the chip's on the operator's Mac. The builder reads them with `make readings` and writes
-  them into `docs/sources.md`.
 - Whether the crash reports of the system can be read without a prompt. If not, the user's alone are counted, and
   `docs/sources.md` says so.

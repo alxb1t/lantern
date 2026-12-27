@@ -3,7 +3,8 @@
 **What makes Lantern stay quiet and stay on: the two notifications, the settings sheet, the start at login, and the
 checks across the whole app for on battery, the mark and no data. After it the app is complete.**
 
-- **Where:** the MacBook. **Needs on `main`:** 0 to 6. **After it:** 8, which is done with the operator.
+- **Where:** a cloud session, with GitHub's Mac as the compiler. The points that name the operator's Mac wait
+  for the Mac pass (`docs/mac-pass.md`). **Needs on `main`:** 0 to 6. **After it:** 8, which is done with the operator.
 - **Design:** `docs/design/SPEC.md` sections 6 (notifications), 7 (settings), 8 (the schedule and "no data"), 3
   (the mark), 10 (Controls), 15 (the drawing in Settings). Frames: `notifications`, `settings`,
   `settings-off-and-empty`, `popover-on-battery`, `load-on-battery`, `popover-no-data`, `load-no-data`.

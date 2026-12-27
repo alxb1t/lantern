@@ -12,9 +12,11 @@ the machine and shows its load, its resource hogs, its disk and its health. This
 | `.factory/iterations/` | the plan of each iteration: what is made, the decisions, "done when" |
 | `docs/design/` | the design; `README.md` there says how to read it and names every frame. `SPEC.md` is its source of truth; its section 14 lists what the design left open and what is untested |
 | `docs/sources.md` | where each value on screen is read from, and whether code has read it yet |
+| `docs/probes/` | four small programs that read the real Mac as the app will; `docs/sources.md` holds what they gave. Evidence to start from, outside the package: `make check` does not build them |
+| `docs/mac-pass.md` | every proof that needs the operator's Mac and was not run where the code was written, each with its command and, once run, its result |
 | `Sources/LanternKit/` | all that has no looks: what is read from the Mac, what is kept of it, the rules |
 | `Tests/` | a test target per part |
-| `.claude/skills/` | the harness: `/build <NN>` builds one iteration, `/build-all` builds them all in order |
+| `.claude/skills/` | the harness: `/build <NN>` builds one iteration, `/build-all` builds them all in order, `/cloud-trial` tells what a cloud session can do, `/mac-pass` runs on the MacBook what the cloud could not |
 
 ## Rules
 
@@ -42,3 +44,18 @@ the machine and shows its load, its resource hogs, its disk and its health. This
 - **The name on screen is `Lantern`.**
 - **One Swift package, with no code from others.** SQLite is the system's. The target is macOS 27.
 - This repo is public: write nothing about the operator beyond what it needs.
+
+## In a cloud session
+
+A cloud session runs Linux: it has no Swift, no macOS and none of the operator's Mac.
+
+- **GitHub's run on the pushed commit is the check.** `make check` cannot run here. Push the branch, wait for the
+  run, and read its log: `gh api "repos/{owner}/{repo}/commits/<sha>/check-runs"`, then
+  `gh api "repos/{owner}/{repo}/actions/jobs/<job>/logs"`.
+- **A run may wait for a runner.** GitHub cancels a job that found none in 15 minutes: that says nothing about the
+  code. Start it again.
+- **A proof that names the operator's Mac is not run here.** Build its command, and add its line to
+  `docs/mac-pass.md`: the plan and the point of *Done when*, the command, and what it must show.
+- `make frame` works here: Chrome is at `/usr/bin/google-chrome`.
+- `gh pr` and `gh issue` are refused; `gh api` works. A tag cannot be pushed.
+- What is not pushed is lost when the session ends.

@@ -2,6 +2,7 @@ import Darwin
 import Foundation
 import ProbeKit
 import SQLite3
+import ServiceManagement
 
 // What the schedule of plan 01 costs: it reads as the engine will, writes the record, and measures itself.
 // `cost <quiet minutes> <busy minutes>`. Quiet: everything once a minute. Busy: the load and the processes
@@ -19,16 +20,12 @@ let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 let me = getuid()
 
-// The old call of ServiceManagement, found at run time so that its deprecation is no warning.
+// The old call of ServiceManagement. Apple has deprecated it, so this file builds with a warning.
 func jobDictionaries() -> Int {
-    typealias Call = @convention(c) (CFString) -> Unmanaged<CFArray>?
-    guard let handle = dlopen("/System/Library/Frameworks/ServiceManagement.framework/ServiceManagement", RTLD_NOW),
-        let symbol = dlsym(handle, "SMCopyAllJobDictionaries")
-    else { return -1 }
-    let call = unsafeBitCast(symbol, to: Call.self)
-    let jobs = call("Aqua" as CFString)?.takeRetainedValue() as? [[String: Any]] ?? []
+    let jobs = SMCopyAllJobDictionaries(kSMDomainUserLaunchd)?.takeRetainedValue() as? [[String: Any]] ?? []
     return jobs.count
 }
+
 var before: [Int32: Double] = [:]
 var minuteCPU: [String: (cpu: Double, kb: Int, app: String)] = [:]
 
@@ -133,7 +130,7 @@ if CommandLine.arguments.dropFirst().first == "price" {
     price("launchctl print of the user's domain") { _ = runTool("/bin/launchctl", ["print", "gui/\(me)"]) }
     price("launchctl print of one service") { _ = runTool("/bin/launchctl", ["print", "gui/\(me)/com.apple.Finder"]) }
     price("/usr/bin/true, an empty tool") { _ = runTool("/usr/bin/true", []) }
-    price("the job dictionaries, in the process") { _ = jobDictionaries() }
+    price("the job dictionaries, in the process: \(jobDictionaries()) jobs") { _ = jobDictionaries() }
     exit(0)
 }
 
