@@ -1,0 +1,42 @@
+# AGENTS.md
+
+Lantern is one person's steward for their Mac: a macOS menu bar app, always on and light on the battery, that reads
+the machine and shows its load, its resource hogs, its disk and its health. This version only reads and shows.
+"The operator" is that person: the owner and only user.
+
+## Where things are
+
+| | |
+|---|---|
+| `.factory/brief.md` | the version being built: what is made and why, what it does not do, the order of the iterations, "done when". Read it before a plan |
+| `.factory/iterations/` | the plan of each iteration: what is made, the decisions, "done when" |
+| `docs/design/` | the design; `README.md` there says how to read it and names every frame. `SPEC.md` is its source of truth; its section 14 lists what the design left open and what is untested |
+| `docs/sources.md` | where each value on screen is read from, and whether code has read it yet |
+| `Sources/LanternKit/` | all that has no looks: what is read from the Mac, what is kept of it, the rules |
+| `Tests/` | a test target per part |
+| `.claude/skills/` | the harness: `/build <NN>` builds one iteration, `/build-all` builds them all in order |
+
+## Rules
+
+- **`make check` is the one answer to "is it done".** A new kind of check is added to it. GitHub runs it too, on a
+  Mac that is not the operator's.
+- **Test first.** A test fails for the right reason before the code that makes it pass.
+- **The app only reads.** It writes inside its own data folder and nowhere else, opens no network connection, and
+  has no control that quits, stops, deletes or cleans. A reading comes from the system's own interfaces, never from
+  a command that the app runs.
+- **A test reads a pretend Mac.** Every reading is behind an interface, and a test gives it the values. A test that
+  reads the real Mac has `Live` in its name, only reads, and holds for any Mac: it checks the shape of a reading,
+  never a figure. Where a reading needs what GitHub's Mac lacks, a battery or a screen, the test says so and is
+  skipped while `CI` is set.
+- **A session and a test keep to their own.** The data folder is the test's own, given as `LANTERN_FOLDER`. A trial
+  of the app has a bundle identifier of its own, opens its windows where nobody sees them, and stops only what it
+  started, by its number. Installing into Applications, registering at login and answering a permission prompt of
+  macOS are the operator's to do.
+- **One heavy thing at a time.** The operator's Mac has 16 GB: one build or one run of the tests, then the next.
+- **What wins:** an iteration's plan, then `docs/design/SPEC.md`, then `tokens.json`, then the HTML frames.
+- **`make frame NAME=load-now.dark`** draws a frame of the design as a picture, in `.build/frames/`. Where the design
+  names a file in `screenshots/`, this is how to see it: the repo holds the HTML only.
+- **The figures and names in the frames are sample data.** The app shows what it reads.
+- **The name on screen is `Lantern`.**
+- **One Swift package, with no code from others.** SQLite is the system's. The target is macOS 27.
+- This repo is public: write nothing about the operator beyond what it needs.

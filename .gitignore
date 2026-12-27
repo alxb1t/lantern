@@ -1,0 +1,15 @@
+# The harness's working notes, one folder per run
+.factory/.runs/
+
+# Swift
+.build/
+DerivedData/
+*.xcodeproj
+.swiftpm/
+
+# The app's data never enters git
+*.db
+*.db-wal
+*.db-shm
+
+.DS_Store

@@ -1,0 +1,18 @@
+name: check
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    # macOS 27 with Xcode 27: GitHub has no `macos-27` label yet.
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo xcode-select --switch /Applications/Xcode_27.3.app
+      - run: make check

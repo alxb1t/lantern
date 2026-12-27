@@ -1,0 +1,147 @@
+# The first version: read-only · settled 2026-12-27
+
+**A macOS menu bar app, always on and light on the battery, that reads the Mac and shows four things: the CPU
+load, the resource hogs, the disk, and the health. It changes nothing on the machine.**
+
+You light the lantern to see what goes on under the hood. Every iteration builds a part of this version: read this
+page before the plan of an iteration, for what the part is for.
+
+## The flow
+
+```
+the Mac ──read only──▶ Lantern.app (menu bar, starts at login)
+ processes, services      ├ sampler     every minute ─┐
+ folders, battery, SSD    ├ disk scan   once a day  ──┼▶ history, one file
+ sensors, crash reports   └ health      once a day  ──┘        │
+                                                               ▼
+ icon ─▶ popover: 4 lines ─▶ window: Load │ Hogs │ Disk │ Health
+ notifications: a sustained overload · a health warning
+```
+
+## What is made
+
+| | what | why |
+|---|---|---|
+| **the icon** | the load now, as a lantern in the menu bar with three looks; a mark when something needs a look | a glance costs nothing |
+| **the popover** | four lines, one per view, each a value and a state; a click on a line opens the window on that view | a glance costs one click |
+| **Load** | the load now, the last 24 hours as a chart, and for each peak the processes that caused it | after a halted build the question is "what was eating the CPU then", not now |
+| **Hogs** | processes ranked by CPU used over the day, not this instant; and every background service with its state: running, idle, failing, crash-looping | a service that crash-looped for years never topped a live list; only a service list with states shows it |
+| **Disk** | the known places that fill up, biggest first, each with its size and its age; dependency folders grouped by project with the day each was last touched | about 64 GB sits in such places on the operator's Mac; age tells a dead project from a live one |
+| **Health** | five values (battery, SSD, heat, memory, crashes), each with its state and its trend over time | an early signal is a trend, so each value is kept daily from the first run |
+| **two notifications** | a sustained overload; a health warning. Nothing else interrupts | the overload that halted builds is worth an interruption; a full cache is not |
+
+## Does not
+
+A model, of Claude or any other · any action: no delete, no quit, no stop, no cleanup · findings to approve or
+dismiss · an admin password · a network connection · malware checks · scheduled jobs · Linux · a map of the whole
+disk · uninstalling apps.
+
+A later version adds a judgement in plain words and an action to approve on some rows. The design keeps room for one
+more line and one control in a row; this version fills neither.
+
+## The iterations
+
+```
+00 Readings ▶ 01 Engine ▶ 02 Shell ▶ 03 Load ▶ 04 Hogs ▶ 05 Disk ▶ 06 Health ▶ 07 Quiet
+ (the trial)                                                                      │
+                                               08 Test together, with the operator ◀┘
+```
+
+An arrow means "must be on `main` first". They are built one at a time. **The engine comes before any screen:**
+first the critical part is proven to work, then the rest is built around it.
+
+| | iteration | what is made | proves |
+|---|---|---|---|
+| 00 | **Readings** | every value the app will show, read in code through the system's own interfaces, and printed by `make readings`; `docs/sources.md` says which values this Mac gives | that the app can be built at all |
+| 01 | **Engine** | the sampler, the reading schedule on mains and on battery, the history in one SQLite file, the rules behind *ok*, *watch* and *warn*; its cost measured. No screen | the critical part works, and stays under the cost targets |
+| 02 | **Shell** | the lantern in the menu bar with the live load, the popover, the window's frame with its sidebar, the tokens and the shared parts, pictures beside the frames | the untested questions of the look, tests 5 to 8 of the design's section 14 |
+| 03 | **Load** | the 24-hour chart, the peaks, a moment chosen, the processes then and now | what was eating the CPU then |
+| 04 | **Hogs** | processes by CPU time over a day and over 7 days; every service with its state, in groups, one opened | a failing service is listed as failing |
+| 05 | **Disk** | the known places, the dependency folders by project, the scan and *Rescan*, *not allowed*, the bar | sizes within 5% of `du` |
+| 06 | **Health** | the five values, their daily history and their trends, the first day | the battery reads as System Information shows it |
+| 07 | **Quiet** | the two notifications, the settings, start at login, on battery, the mark on the icon, no data | one notification for an overload, not a stream |
+| 08 | **Test together** | the operator installs the app and uses it for a day; its cost over that day; that nothing is changed and no connection is opened | *Done when*, below. No session builds this one |
+
+The plan of each is in `.factory/iterations/`. All are planned before the first is built. Where a plan rests on a
+reading that 00 has still to prove in code, it says what is built when the Mac gives the value and what is built when
+it does not.
+
+## Decisions
+
+**By the operator.**
+
+| | decision | the reason that settled it |
+|---|---|---|
+| Q1 | a personal tool and a public repo; the Mac first | the operator |
+| Q2 | the surface is a menu bar app that is always on and uses little CPU and battery; no web dashboard | open from the top bar, always there |
+| Q3 | **this version is read-only**: it reads the system and shows the data; no model, no actions, nothing to approve, no admin password | first see the data; judgement and actions come after |
+| Q4 | the four views: load, hogs, disk, health | the operator's priorities |
+| Q5 | the icon shows the load; a popover gives four lines; a window holds the detail | the disk and service lists are too long for a popover |
+| Q6 | Load: now, the last 24 hours, and who caused each peak | — |
+| Q7 | Hogs: processes by CPU over the day, and every background service with its state | — |
+| Q8 | Disk: the known places, biggest first, each with its age; no full disk map | a full map is a large build and a slow scan |
+| Q9 | Health: battery, SSD, heat, memory, crashes; each a value, a state and a trend. Degrees if the sensors give them without a password, else the heat state alone | — |
+| Q10 | it stays quiet: a mark on the icon, and a notification for a sustained overload and for a health warning only | — |
+| Q11 | the engine is built before any screen | first the most critical parts, proven to work |
+| Q12 | every iteration is planned first; then one run builds them all, one at a time, with 00 first | the operator starts one run and looks at the app at the end. The first iterations prove that the app can be built |
+| Q13 | a session never installs the app; the operator does, and then tests it | the operator sits at the Mac the builds run on |
+| Q14 | the app is named Lantern | "I light the lantern to see what goes on under the hood" |
+| Q15 | the app icon is the design's second version, the lantern alone: `docs/design/icons/app-icon-alone.svg` | it is the name, and the small drawing shows the same |
+
+**By the agent.**
+
+| | decision | why |
+|---|---|---|
+| A1 | one Swift app that samples the machine itself; no separate engine process, no daemon | read-only and Mac-only needs nothing more |
+| A2 | not sandboxed and outside the App Store, built from source | the sandbox blocks reading other processes and other folders |
+| A3 | the history is one SQLite file: minute samples kept 30 days, daily health values kept for good | trends need years of daily values, peaks need a day of minutes |
+| A4 | the processes are read every minute, faster only while a view is open; the rates are set by measuring | the app must not become a hog itself |
+| A5 | the disk scan runs once a day, on mains power, at low priority; *Rescan* starts one by hand | a walk over hundreds of dependency folders is the heaviest thing the app does |
+| A6 | it starts at login and has no Dock icon | always on, never in the way |
+| A7 | a state (*ok*, *watch*, *warn*) comes from fixed rules and thresholds, with no judgement | there is no judge in this version |
+| A8 | one Swift package, no third-party code, no Xcode project: a part with no looks, a part that is seen, and the app. SQLite is the system's | a test can open a window of the part that is seen |
+| A9 | what wins: an iteration's plan, then `docs/design/SPEC.md`, then `tokens.json`, then the HTML frames | the plans settle what the design left open |
+
+## Done when
+
+- After login the icon shows the load, and there is no Dock icon.
+- The Load view names the top processes for a peak from earlier in the day.
+- Hogs lists a service that fails on each run as failing.
+- Disk sizes match `du` within 5%, and each project with dependency folders shows the day it was last touched.
+- Battery reads the maximum capacity and the cycle count that System Information shows.
+- A sustained overload raises one notification, not a stream of them.
+- The app changes nothing on the Mac outside its own data folder, and opens no network connection.
+- Over a day the app averages under 1% of one CPU core and under 60 MB of memory. **Both figures are targets, a
+  guess until measured.**
+
+## Facts
+
+Read on the operator's MacBook on 2026-12-26. How each is read: `docs/sources.md`.
+
+| fact | source |
+|---|---|
+| Apple M1 Pro, 10 cores, 16 GB; macOS 27.0.1; Xcode 27.3, Swift 6.4.4 | `sw_vers`, `sysctl`, `xcodebuild -version` |
+| the disk is 460 GB, 86 GB free | `df -h /System/Volumes/Data` |
+| the known places hold about 64 GB: `~/.cache` 21 GB, `~/Library/Caches` 18 GB, Docker 12 GB, Ollama models 10 GB, `~/.npm` 2.2 GB, Go modules 0.8 GB; `~/Downloads` 5.8 GB | `du -sh` |
+| 250 `node_modules` and `.venv` folders in 19 projects, five levels deep; the ten largest projects hold 28 GB of them | `find`, `du -sk` |
+| 568 services in the user's domain, 29 of them not Apple's | `launchctl list` |
+| a user's services and the system's are both readable without a password | `launchctl print gui/<uid>/…`, `launchctl print system/…` |
+| a service of the operator's, `com.alxb1t.notebook-autocommit`, ends with exit code 1 on every run: the worked example of a failing service | `launchctl print` |
+| the battery: 244 cycles of a design 1000; maximum capacity 80%; condition Normal | `system_profiler SPPowerDataType`, `ioreg` |
+| the SSD reports S.M.A.R.T. status Verified; no wear figure without more work | `system_profiler SPNVMeDataType` |
+| swap: 6.8 of 8 GB used; 8 crash reports on disk; no thermal warning | `sysctl vm.swapusage`, the DiagnosticReports folders, `pmset -g therm` |
+| the load average over 1, 5 and 15 minutes was 4.3, 13.6 and 18.7 during a Swift build | `uptime` |
+| a process without Full Disk Access sees a guarded folder as empty, and is told nothing | seen with a scheduled job |
+
+## Open
+
+Each goes to the plan of the iteration it touches.
+
+- **Degrees, SSD wear, the run counts of all services, the CPU of other users' processes:** whether code can read
+  them without a password. Iteration 00.
+- **Folder access:** which folders make macOS ask for permission, and whether the app asks for Full Disk Access once
+  or works with what it is given. Iteration 05.
+- **What a dependency folder is, and how a project is found.** The design does not say. Iteration 05.
+- **The list of known places:** the seven above, Xcode's derived data, Homebrew, `uv`, `pip`, the Trash. Iteration 05.
+- **The thresholds behind each state, and the 25 decisions the design left open:** `docs/design/SPEC.md`, section 14.
+- **The cost targets**, until they are measured. Iteration 01.
