@@ -91,6 +91,19 @@ struct LiveReadings {
         #expect(size.bytes > 0)
     }
 
+    /// A Mac on a desk, and GitHub's, has no battery: then neither reader finds one.
+    @Test func battery() throws {
+        let power = try #require(PowerReader(sources: IOKitPowerSources()).read().value)
+        let battery = ProfilerBatteryReader(tools: patientTools).read().value
+
+        #expect((battery != nil) == (power.charge != nil))
+        if let charge = power.charge { #expect((0...100).contains(charge)) }
+        if let battery {
+            #expect(battery.cycles >= 0 && battery.capacityPercent > 0)
+            #expect(!battery.condition.isEmpty)
+        }
+    }
+
     /// The room for swap may be none yet.
     @Test func memory() throws {
         let memory = try #require(SysctlMemoryReader().read().value)
@@ -125,7 +138,7 @@ struct LiveReadings {
 
         for name in [
             "load", "processes", "user services", "system services", "one service", "disk",
-            "one folder", "memory", "crashes",
+            "one folder", "power", "battery", "memory", "crashes",
         ] {
             #expect(
                 lines.contains { $0.hasPrefix("\(name) ") && $0.hasSuffix(" ms") },

@@ -49,6 +49,8 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
         ],
         disk: Disk(bytes: 494_400_000_000, freeBytes: 91_400_000_000),
         folderSizes: ["/opt/acme/cloth": FolderSize(bytes: 11_023_945_728, refused: 0)],
+        power: Power(isOnMains: true, charge: 80),
+        battery: Battery(cycles: 312, capacityPercent: 91, condition: "Good"),
         memory: Memory(
             bytes: 17_179_869_184, swapBytes: 8_589_934_592, swapUsedBytes: 7_301_444_403),
         crashes: Crashes(
@@ -97,6 +99,8 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
                              defined in: /Library/LaunchAgents/com.acme.loom.plist
             disk             494 GB, 91 GB free                                                              pretended  34 ms
             one folder       /opt/acme/cloth: 11.0 GB, 10765572 KB as du -sk counts                          pretended  34 ms
+            power            on mains, the battery charged to 80%                                            pretended  34 ms
+            battery          312 cycles, holds 91% of its design capacity, condition: Good                   pretended  34 ms
             memory           16 GB, 6.8 GB of 8 GB swap in use                                               pretended  34 ms
             crashes          1 in 30 days, 0 of them the system's; the newest: weaver, 2026-12-26T12:30:00Z  pretended  34 ms
             """)
@@ -105,7 +109,7 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
 @Test func aValueTheMacDoesNotGiveIsNotAvailable() {
     let mac = Mac.pretend(
         load: nil, processes: nil, userServices: nil, systemServices: nil, serviceDetails: [:],
-        disk: nil, folderSizes: [:], memory: nil, crashes: nil)
+        disk: nil, folderSizes: [:], power: nil, battery: nil, memory: nil, crashes: nil)
 
     #expect(
         report(on: mac) == """
@@ -119,6 +123,8 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
             disk             not available  pretended              34 ms
             one folder       not available  pretended              34 ms
                              /opt/acme/cloth
+            power            not available  pretended              34 ms
+            battery          not available  pretended              34 ms
             memory           not available  pretended              34 ms
             crashes          not available  pretended              34 ms
             """)
@@ -217,6 +223,16 @@ func oneServiceIsShownInDetail(user: [String]?, system: [String], shown: String)
     // `du` counts the kilobytes that are begun.
     #expect(line.words == "/opt/acme/cloth: 1 KB, 1 KB as du -sk counts")
     #expect(line.details == ["refused, and not in the size: 2"])
+}
+
+@Test(arguments: [
+    (Power(isOnMains: true, charge: 80), "on mains, the battery charged to 80%"),
+    (Power(isOnMains: false, charge: 57), "on battery, charged to 57%"),
+    (Power(isOnMains: false, charge: nil), "on battery"),
+    (Power(isOnMains: true, charge: nil), "on mains"),
+])
+func whatTheMacRunsOnIsShown(power: Power, words: String) throws {
+    #expect(try value("power", on: .pretend(power: power)).words == words)
 }
 
 @Test func theCrashesAreCountedAndTheNewestIsNamed() throws {

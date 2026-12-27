@@ -20,6 +20,8 @@ extension Mac {
         }
         let disk = Timed(self.disk, by: clock)
         let folderSize = Timed(by: clock) { self.folderSize.read(folder) }
+        let power = Timed(self.power, by: clock)
+        let battery = Timed(self.battery, by: clock)
         let memory = Timed(self.memory, by: clock)
         let crashes = Timed(self.crashes, by: clock)
         let ranked = processes.value?.sorted { ($1.cpuTime, $0.id) < ($0.cpuTime, $1.id) }
@@ -41,6 +43,8 @@ extension Mac {
                 "one folder", folderSize,
                 value: folderSize.value.map { "\(folder): \(words($0))" },
                 details: folderSize.value.map(more) ?? [folder]),
+            Line("power", power, value: power.value.map(words)),
+            Line("battery", battery, value: battery.value.map(words)),
             Line("memory", memory, value: memory.value.map(words)),
             Line(
                 "crashes", crashes, value: crashes.value.map(words),
@@ -145,6 +149,20 @@ extension Mac {
 
     private func more(on size: FolderSize) -> [String] {
         size.refused == 0 ? [] : ["refused, and not in the size: \(size.refused)"]
+    }
+
+    private func words(_ power: Power) -> String {
+        switch (power.isOnMains, power.charge) {
+        case (true, let charge?): "on mains, the battery charged to \(charge)%"
+        case (true, nil): "on mains"
+        case (false, let charge?): "on battery, charged to \(charge)%"
+        case (false, nil): "on battery"
+        }
+    }
+
+    private func words(_ battery: Battery) -> String {
+        "\(battery.cycles) cycles, holds \(battery.capacityPercent)% of its design capacity, "
+            + "condition: \(battery.condition)"
     }
 
     private func words(_ memory: Memory) -> String {

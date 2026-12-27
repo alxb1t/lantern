@@ -1,0 +1,62 @@
+import Foundation
+
+/// The health of the battery, as System Information shows it.
+public struct Battery: Equatable, Sendable {
+    /// How often it was used up and charged again.
+    public let cycles: Int
+    /// What it holds when it is full, in percent of what it was made to hold.
+    public let capacityPercent: Int
+    /// In macOS's own word, such as `Good`.
+    public let condition: String
+
+    public init(cycles: Int, capacityPercent: Int, condition: String) {
+        self.cycles = cycles
+        self.capacityPercent = capacityPercent
+        self.condition = condition
+    }
+}
+
+/// The battery's health, through `system_profiler`: no interface for code gives the system's own figure.
+public struct ProfilerBatteryReader: Reader {
+    private let tools: any ToolRunner
+
+    public init(tools: any ToolRunner) {
+        self.tools = tools
+    }
+
+    public func read() -> Reading<Battery> {
+        let entries: [PowerEntry]? = tools.entries(of: .battery)
+        return Reading(
+            entries?.lazy.compactMap(\.health).first.flatMap(Battery.init),
+            how: SystemTool.ProfilerData.battery.how)
+    }
+}
+
+/// One entry of `SPPowerDataType`. Only that of a battery has a health.
+private struct PowerEntry: Decodable {
+    let health: Health?
+
+    enum CodingKeys: String, CodingKey {
+        case health = "sppower_battery_health_info"
+    }
+
+    struct Health: Decodable {
+        let cycles: Int
+        /// As it is shown: `80%`.
+        let maximumCapacity: String
+        let condition: String
+
+        enum CodingKeys: String, CodingKey {
+            case cycles = "sppower_battery_cycle_count"
+            case maximumCapacity = "sppower_battery_health_maximum_capacity"
+            case condition = "sppower_battery_health"
+        }
+    }
+}
+
+extension Battery {
+    fileprivate init?(_ health: PowerEntry.Health) {
+        guard let percent = Int(health.maximumCapacity.prefix { $0.isNumber }) else { return nil }
+        self.init(cycles: health.cycles, capacityPercent: percent, condition: health.condition)
+    }
+}

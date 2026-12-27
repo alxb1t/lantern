@@ -14,6 +14,10 @@ public struct Mac: Sendable {
     public let disk: any Reader<Disk>
     /// The size of one folder at a time.
     public let folderSize: any FolderSizeReader
+    /// Whether the Mac is on mains, and the charge: at once, and as often as one likes.
+    public let power: any Reader<Power>
+    /// The health of the battery: this starts a tool.
+    public let battery: any Reader<Battery>
     public let memory: any Reader<Memory>
     public let crashes: any Reader<Crashes>
 
@@ -21,7 +25,8 @@ public struct Mac: Sendable {
         user: UInt32, load: any Reader<Load>, processes: any Reader<[RunningProcess]>,
         userServices: any Reader<[Service]>, systemServices: any Reader<[Service]>,
         serviceDetail: any ServiceDetailReader, disk: any Reader<Disk>,
-        folderSize: any FolderSizeReader, memory: any Reader<Memory>, crashes: any Reader<Crashes>
+        folderSize: any FolderSizeReader, power: any Reader<Power>,
+        battery: any Reader<Battery>, memory: any Reader<Memory>, crashes: any Reader<Crashes>
     ) {
         self.user = user
         self.load = load
@@ -31,6 +36,8 @@ public struct Mac: Sendable {
         self.serviceDetail = serviceDetail
         self.disk = disk
         self.folderSize = folderSize
+        self.power = power
+        self.battery = battery
         self.memory = memory
         self.crashes = crashes
     }
@@ -44,7 +51,8 @@ public struct Mac: Sendable {
             userServices: JobServiceReader(domain: .user(getuid()), source: jobs),
             systemServices: JobServiceReader(domain: .system, source: jobs),
             serviceDetail: LaunchctlServiceReader(tools: tools), disk: StatfsDiskReader(),
-            folderSize: FtsFolderSizeReader(), memory: SysctlMemoryReader(),
+            folderSize: FtsFolderSizeReader(), power: PowerReader(sources: IOKitPowerSources()),
+            battery: ProfilerBatteryReader(tools: tools), memory: SysctlMemoryReader(),
             crashes: CrashReportReader())
     }
 }

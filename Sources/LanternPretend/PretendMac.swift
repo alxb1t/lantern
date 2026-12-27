@@ -11,6 +11,7 @@ extension Mac {
         userServices: [Service]? = .pretendOfUser, systemServices: [Service]? = .pretendOfSystem,
         serviceDetails: [String: ServiceDetail] = ["com.acme.loom": .pretend],
         disk: Disk? = .pretend, folderSizes: [String: FolderSize] = [:],
+        power: Power? = .pretend, battery: Battery? = .pretend,
         memory: Memory? = .pretend, crashes: Crashes? = .pretend
     ) -> Mac {
         Mac(
@@ -19,6 +20,7 @@ extension Mac {
             systemServices: PretendReader(systemServices),
             serviceDetail: PretendServiceDetailReader(serviceDetails),
             disk: PretendReader(disk), folderSize: PretendFolderSizeReader(folderSizes),
+            power: PretendReader(power), battery: PretendReader(battery),
             memory: PretendReader(memory),
             crashes: PretendReader(crashes))
     }
@@ -66,6 +68,14 @@ extension ServiceDetail {
 
 extension Disk {
     public static let pretend = Disk(bytes: 500_000_000_000, freeBytes: 200_000_000_000)
+}
+
+extension Power {
+    public static let pretend = Power(isOnMains: true, charge: 100)
+}
+
+extension Battery {
+    public static let pretend = Battery(cycles: 120, capacityPercent: 96, condition: "Good")
 }
 
 extension Memory {
