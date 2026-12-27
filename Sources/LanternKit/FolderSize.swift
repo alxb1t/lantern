@@ -29,8 +29,7 @@ public struct FtsFolderSizeReader: FolderSizeReader {
     public init() {}
 
     public func read(_ path: String) -> Reading<FolderSize> {
-        usleep(500_000)
-        return Reading(size(of: path), how: "fts")
+        Reading(size(of: path), how: "fts")
     }
 
     private func size(of path: String) -> FolderSize? {

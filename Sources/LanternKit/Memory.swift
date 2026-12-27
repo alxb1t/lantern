@@ -19,7 +19,6 @@ public struct SysctlMemoryReader: Reader {
     public init() {}
 
     public func read() -> Reading<Memory> {
-        usleep(500_000)
         var memory: Memory?
         if let size = systemValue("hw.memsize", in: UInt64()),
             let swap = systemValue("vm.swapusage", in: xsw_usage())
