@@ -39,6 +39,7 @@
 | D13 | the disk scan is not made here. Iteration 5 adds it to the schedule | agent |
 | D14 | `engine` and `cost` are programs of the package; the engine will run inside the app's own process | agent |
 | D15 | every limit of section 2 and section 8 has one name in one file | agent |
+| D16 | the app a process belongs to is found at the reading, by decision D2 of plan 03: the app whose bundle holds its program, the outermost for a helper; outside any bundle, the app of the nearest parent that has one; `macOS` for one of Apple's system programs with no such parent; else nothing. Settled with plan 03 | operator |
 
 ## Facts
 
