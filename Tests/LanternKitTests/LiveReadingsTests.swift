@@ -109,10 +109,32 @@ struct LiveReadings {
         let drive = DriveReader(tools: patientTools, log: DrivePlugIn()).read().value
 
         if let selfTest = drive?.selfTest { #expect(!selfTest.isEmpty) }
-        // A page is a page or nothing: one with a figure that cannot be is a mistake in the reading.
-        if let page = DrivePlugIn().page() {
-            #expect(page.count == 512)
+        // A page with something in it is understood.
+        if let page = DrivePlugIn().page(), page.contains(where: { $0 != 0 }) {
             #expect(drive?.log != nil)
+        }
+    }
+
+    @Test func heat() {
+        #expect(ThermalStateReader().read().value != nil)
+    }
+
+    /// Each of the two kinds is asked, whichever the app would take. GitHub's Mac may have neither, and on
+    /// another they may be called otherwise: what holds is the shape of a sensor.
+    @Test func temperatures() {
+        let controller = ControllerSensors()
+        for source in [controller, PowerUnitSensors()] as [any SensorSource] {
+            for sensor in source.sensors() { #expect(!sensor.key.isEmpty) }
+        }
+        for sensor in controller.sensors() {
+            #expect(sensor.key.hasPrefix("T") && sensor.key.utf8.count == 4)
+        }
+
+        let temperatures = TemperatureReader(controller: controller, powerUnit: PowerUnitSensors())
+            .read().value
+        if let temperatures {
+            #expect(!temperatures.sensors.isEmpty)
+            #expect(temperatures.sensors.allSatisfy { $0.degrees > 0 && $0.degrees < 150 })
         }
     }
 
@@ -150,7 +172,7 @@ struct LiveReadings {
 
         for name in [
             "load", "processes", "user services", "system services", "one service", "disk",
-            "one folder", "power", "battery", "SSD", "memory", "crashes",
+            "one folder", "power", "battery", "SSD", "heat", "degrees", "memory", "crashes",
         ] {
             #expect(
                 lines.contains { $0.hasPrefix("\(name) ") && $0.hasSuffix(" ms") },

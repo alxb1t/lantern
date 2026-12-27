@@ -23,6 +23,8 @@ extension Mac {
         let power = Timed(self.power, by: clock)
         let battery = Timed(self.battery, by: clock)
         let drive = Timed(self.drive, by: clock)
+        let heat = Timed(self.heat, by: clock)
+        let temperatures = Timed(self.temperatures, by: clock)
         let memory = Timed(self.memory, by: clock)
         let crashes = Timed(self.crashes, by: clock)
         let ranked = processes.value?.sorted { ($1.cpuTime, $0.id) < ($0.cpuTime, $1.id) }
@@ -49,6 +51,10 @@ extension Mac {
             Line(
                 "SSD", drive, value: drive.value.map(words),
                 details: drive.value?.log.map(more) ?? []),
+            Line("heat", heat, value: heat.value.map { "thermal state \($0)" }),
+            Line(
+                "degrees", temperatures, value: temperatures.value.map(words),
+                details: temperatures.value?.families.map(words) ?? []),
             Line("memory", memory, value: memory.value.map(words)),
             Line(
                 "crashes", crashes, value: crashes.value.map(words),
@@ -179,6 +185,28 @@ extension Mac {
     private func more(on log: DriveLog) -> [String] {
         log.criticalWarning == 0
             ? [] : ["the drive warns, by the bits \(String(log.criticalWarning, radix: 2))"]
+    }
+
+    private func words(_ temperatures: Temperatures) -> String {
+        if let core = temperatures.hottestCore {
+            return "hottest of the cores \(celsius(core.degrees))"
+        }
+        let place =
+            switch temperatures.source {
+            case .controller: ""
+            case .powerUnit: " on the power unit"
+            }
+        let hottest = temperatures.sensors.map(\.degrees).max() ?? 0
+        return "hottest\(place) \(celsius(hottest)), no core among them"
+    }
+
+    private func words(_ family: Temperatures.Family) -> String {
+        "\(family.name): \(family.count) \(family.count == 1 ? "key" : "keys"), "
+            + "hottest \(celsius(family.hottest))"
+    }
+
+    private func celsius(_ degrees: Double) -> String {
+        String(format: "%.1f °C", degrees)
     }
 
     private func words(_ memory: Memory) -> String {

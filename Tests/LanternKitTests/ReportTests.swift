@@ -55,6 +55,13 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
             selfTest: "Verified",
             log: DriveLog(
                 criticalWarning: 0, percentageUsed: 4, bytesWritten: 12_345_600_000_000)),
+        heat: .fair,
+        temperatures: Temperatures(
+            source: .controller,
+            sensors: [
+                Sensor(key: "Tp01", degrees: 41), Sensor(key: "Tp05", degrees: 47.52),
+                Sensor(key: "Te04", degrees: 44), Sensor(key: "Tg0f", degrees: 60),
+            ]),
         memory: Memory(
             bytes: 17_179_869_184, swapBytes: 8_589_934_592, swapUsedBytes: 7_301_444_403),
         crashes: Crashes(
@@ -106,6 +113,11 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
             power            on mains, the battery charged to 80%                                            pretended  34 ms
             battery          312 cycles, holds 91% of its design capacity, condition: Good                   pretended  34 ms
             SSD              self-test: Verified, wear: 4%, 12346 GB written                                 pretended  34 ms
+            heat             thermal state fair                                                              pretended  34 ms
+            degrees          hottest of the cores 47.5 °C                                                    pretended  34 ms
+                             Te: 1 key, hottest 44.0 °C
+                             Tg: 1 key, hottest 60.0 °C
+                             Tp: 2 keys, hottest 47.5 °C
             memory           16 GB, 6.8 GB of 8 GB swap in use                                               pretended  34 ms
             crashes          1 in 30 days, 0 of them the system's; the newest: weaver, 2026-12-26T12:30:00Z  pretended  34 ms
             """)
@@ -114,8 +126,8 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
 @Test func aValueTheMacDoesNotGiveIsNotAvailable() {
     let mac = Mac.pretend(
         load: nil, processes: nil, userServices: nil, systemServices: nil, serviceDetails: [:],
-        disk: nil, folderSizes: [:], power: nil, battery: nil, drive: nil, memory: nil, crashes: nil
-    )
+        disk: nil, folderSizes: [:], power: nil, battery: nil, drive: nil, heat: nil,
+        temperatures: nil, memory: nil, crashes: nil)
 
     #expect(
         report(on: mac) == """
@@ -132,6 +144,8 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
             power            not available  pretended              34 ms
             battery          not available  pretended              34 ms
             SSD              not available  pretended              34 ms
+            heat             not available  pretended              34 ms
+            degrees          not available  pretended              34 ms
             memory           not available  pretended              34 ms
             crashes          not available  pretended              34 ms
             """)
@@ -252,6 +266,21 @@ func whatTheMacRunsOnIsShown(power: Power, words: String) throws {
     #expect(try line("Verified", nil).details == [])
     #expect(try line(nil, log).words == "self-test: not available, wear: 130%, 0 GB written")
     #expect(try line(nil, log).details == ["the drive warns, by the bits 101"])
+}
+
+@Test func degreesThatAreOfNoCoreSaySo() throws {
+    let powerUnit = Temperatures(
+        source: .powerUnit,
+        sensors: [Sensor(key: "PMU tdie1", degrees: 38), Sensor(key: "PMU tdie2", degrees: 39.5)])
+    let controller = Temperatures(
+        source: .controller, sensors: [Sensor(key: "Tg0f", degrees: 60)])
+
+    let onPowerUnit = try value("degrees", on: .pretend(temperatures: powerUnit))
+    #expect(onPowerUnit.words == "hottest on the power unit 39.5 °C, no core among them")
+    #expect(onPowerUnit.details == ["PMU tdie: 2 keys, hottest 39.5 °C"])
+    #expect(
+        try value("degrees", on: .pretend(temperatures: controller)).words
+            == "hottest 60.0 °C, no core among them")
 }
 
 @Test func theCrashesAreCountedAndTheNewestIsNamed() throws {

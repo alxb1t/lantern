@@ -12,7 +12,8 @@ extension Mac {
         serviceDetails: [String: ServiceDetail] = ["com.acme.loom": .pretend],
         disk: Disk? = .pretend, folderSizes: [String: FolderSize] = [:],
         power: Power? = .pretend, battery: Battery? = .pretend,
-        drive: Drive? = .pretend,
+        drive: Drive? = .pretend, heat: HeatState? = .nominal,
+        temperatures: Temperatures? = .pretend,
         memory: Memory? = .pretend, crashes: Crashes? = .pretend
     ) -> Mac {
         Mac(
@@ -22,7 +23,8 @@ extension Mac {
             serviceDetail: PretendServiceDetailReader(serviceDetails),
             disk: PretendReader(disk), folderSize: PretendFolderSizeReader(folderSizes),
             power: PretendReader(power), battery: PretendReader(battery),
-            drive: PretendReader(drive),
+            drive: PretendReader(drive), heat: PretendReader(heat),
+            temperatures: PretendReader(temperatures),
             memory: PretendReader(memory),
             crashes: PretendReader(crashes))
     }
@@ -84,6 +86,12 @@ extension Drive {
     public static let pretend = Drive(
         selfTest: "Verified",
         log: DriveLog(criticalWarning: 0, percentageUsed: 2, bytesWritten: 8_000_000_000_000))
+}
+
+extension Temperatures {
+    public static let pretend = Temperatures(
+        source: .controller,
+        sensors: [Sensor(key: "Tp01", degrees: 42), Sensor(key: "Te04", degrees: 40)])
 }
 
 extension Memory {

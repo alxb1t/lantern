@@ -7,10 +7,10 @@ public struct IOKitPowerSources: PowerSources {
 
     public func descriptions() -> [[String: Any]]? {
         guard let state = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
-            let sources = IOPSCopyPowerSourcesList(state)?.takeRetainedValue() as [AnyObject]?
+            let sources = IOPSCopyPowerSourcesList(state)?.takeRetainedValue()
         else { return nil }
         // A source that has gone since has no description.
-        return sources.compactMap {
+        return (sources as [AnyObject]).compactMap {
             IOPSGetPowerSourceDescription(state, $0)?.takeUnretainedValue() as? [String: Any]
         }
     }
