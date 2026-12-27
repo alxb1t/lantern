@@ -20,6 +20,7 @@ public struct Service: Equatable, Sendable {
     public let domain: ServiceDomain
     /// Nothing when it does not run.
     public let processID: Int32?
+    /// Exit code 0 also when no run has ended yet: only the service's detail tells the two apart.
     public let lastExit: LastExit
     public let program: String?
     /// The program's arguments, the first of which is its own name.
@@ -83,9 +84,10 @@ extension Service {
 }
 
 extension LastExit {
-    /// Reads a status as `wait` gives it: the signal in the lowest seven bits, the exit code in the second byte.
+    /// Reads a status as `wait` gives it: the signal in the lowest seven bits, the exit code in the second
+    /// byte. Below zero it is the signal itself, as `launchctl list` writes it.
     fileprivate init(waitStatus status: Int) {
-        let signal = Int32(status & 0x7f)
+        let signal = Int32(abs(status) & 0x7f)
         self = signal == 0 ? .code(Int32((status >> 8) & 0xff)) : .signal(signal)
     }
 }

@@ -165,20 +165,28 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
 }
 
 @Test(arguments: [
-    // One that is not Apple's, the user's first.
-    (["com.apple.a", "com.acme.b", "com.acme.c"], ["com.acme.a"], "com.acme.b"),
+    // One that is not Apple's.
+    (["com.apple.a", "com.acme.c"], ["com.acme.b"], "com.acme.b"),
     (["com.apple.a"], ["com.apple.b", "com.acme.c"], "com.acme.c"),
+    // One that has run before one that may not have.
+    (["com.acme.b"], ["com.acme.a", "com.acme.running"], "com.acme.running"),
+    (["com.acme.failed"], ["com.acme.a", "com.acme.running"], "com.acme.failed"),
     // A Mac with Apple's alone, and one that has no session of a user.
-    (["com.apple.b"], ["com.apple.a"], "com.apple.b"),
+    (["com.apple.b"], ["com.apple.a"], "com.apple.a"),
     (nil, ["com.apple.b", "com.apple.a"], "com.apple.a"),
 ])
 func oneServiceIsShownInDetail(user: [String]?, system: [String], shown: String) throws {
+    func made(_ label: String, _ domain: ServiceDomain) -> Service {
+        service(
+            label, domain, id: label.hasSuffix("running") ? 412 : nil,
+            lastExit: .code(label.hasSuffix("failed") ? 1 : 0))
+    }
     let detail = ServiceDetail(
         definition: nil, state: "not running", program: "/opt/acme/bin/loom", runs: 5,
         lastExit: .code(1))
     let mac = Mac.pretend(
-        userServices: user?.map { service($0) },
-        systemServices: system.map { service($0, .system) }, serviceDetails: [shown: detail])
+        userServices: user?.map { made($0, .user(501)) },
+        systemServices: system.map { made($0, .system) }, serviceDetails: [shown: detail])
 
     let line = try value("one service", on: mac)
 

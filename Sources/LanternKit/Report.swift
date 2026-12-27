@@ -82,27 +82,26 @@ extension Mac {
         func row(_ state: String, _ id: String, _ domain: String, _ label: String) -> String {
             "\(state.padded(to: 13))  \(id.padded(to: 5, .left))  \(domain.padded(to: 6))  \(label)"
         }
-        let rows = services.map { (state: ServiceState($0), service: $0) }
-            .sorted { ($0.state, $0.service.label) < ($1.state, $1.service.label) }
-            .map { state, service in
-                row(
-                    state.words, service.processID.map { "\($0)" } ?? "",
-                    service.domain == .system ? "system" : "user", service.label)
-            }
+        let rows = inOrder(services).map { state, service in
+            row(
+                state.words, service.processID.map { "\($0)" } ?? "",
+                service.domain == .system ? "system" : "user", service.label)
+        }
         return "Every service, those first that ended with an error or by a signal\n\n"
             + ([row("state", "id", "of", "label")] + rows).joined(separator: "\n")
     }
 
-    /// The service to show in detail: one that is not Apple's where there is one, and one of the user's
-    /// before one of the system's.
+    /// The service to show in detail: one that is not Apple's where there is one, then the first of the
+    /// list, for a run count that says something.
     private func sample(of services: [Service]) -> Service? {
-        func rank(_ service: Service) -> (Int, Int, String) {
-            (
-                service.label.hasPrefix("com.apple.") ? 1 : 0, service.domain == .system ? 1 : 0,
-                service.label
-            )
-        }
-        return services.min { rank($0) < rank($1) }
+        let others = services.filter { !$0.label.hasPrefix("com.apple.") }
+        return inOrder(others.isEmpty ? services : others).first?.service
+    }
+
+    /// Those first that ended with an error or by a signal, then those that run, then the idle ones.
+    private func inOrder(_ services: [Service]) -> [(state: ServiceState, service: Service)] {
+        services.map { (ServiceState($0), $0) }
+            .sorted { ($0.0, $0.1.label) < ($1.0, $1.1.label) }
     }
 
     private func words(_ detail: ServiceDetail, of service: Service) -> String {

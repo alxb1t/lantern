@@ -39,6 +39,7 @@ private func services(from jobs: [[String: any Sendable]]) -> [Service]? {
     (256, .code(1)),
     (19_968, .code(78)),
     (9, .signal(9)),
+    (-9, .signal(9)),
     // The bit above the signal says that a core was written.
     (139, .signal(11)),
 ])
