@@ -18,6 +18,7 @@ public struct SystemToolRunner: ToolRunner {
 
     public func run(_ tool: SystemTool) -> ToolOutcome {
         let clock = SuspendingClock()
+        usleep(500_000)
         let end = clock.now + limit
         guard let started = start(tool) else { return .notStarted }
         defer { close(started.output) }
