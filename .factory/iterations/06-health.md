@@ -13,7 +13,7 @@ and a trend over 12 months.**
 
 | | what | why |
 |---|---|---|
-| 1 | five rows, each on its own panel with three columns: name and state, value and line, trend | the slow things, seen in one place |
+| 1 | five rows, each on its own panel with three columns: name and state, value and line, trend. Crashes has a name and no state (D12) | the slow things, seen in one place |
 | 2 | the battery's state from macOS's own condition (D1); the engine's limit changes with it | no *watch* that never lets go |
 | 3 | the Memory row led by the pressure (D2); the engine keeps, for each day, the hours the pressure was above normal | the large value is the one that carries the state |
 | 4 | the degrees in the Heat row (D3) | heat harms at the hottest point |
@@ -37,12 +37,16 @@ and a trend over 12 months.**
 | D9 | the first-day line counts its 7 days from the first row of the record | agent |
 | D10 | each of the four frames has a pretend state with its figures; the Memory row carries those of D2 | agent |
 | D11 | `health` is a program of the package | agent |
+| D12 | Crashes has no state: the row shows the count, the newest report and the trend, with no mark, no word and no coloured edge. It never makes Health *watch* or *warn*, and the popover never names it. This replaces the design's limits of 10 and 25 (plan 01, D17) | operator |
+| D13 | where a frame shows a state on the Crashes row, the picture shows none there, and the reviewer takes that as equal | agent |
+| D14 | the swap is shown in 1024s, as macOS shows memory (plan 00, D15) | agent |
 
 ## Facts
 
 - Section 5.4 gives the rows, the units, the labels under a trend, the first day and `not available`. Section 2
-  gives the limits of SSD, Heat and Crashes, which stand; those of the battery and of Memory are replaced by D1 and
-  by plan 01, D2.
+  gives the limits of SSD and Heat, which stand; those of the battery and of Memory are replaced by D1 and by plan
+  01, D2, and those of Crashes are not built (D12): by them this Mac would be *warn* from its first day, with 44
+  reports in 30 days, 26 of them from Swift's test helper.
 - Plan 01, D8: a health value is read each hour, and the record keeps one row a day; Heat also keeps the hours
   above nominal of that day, and Crashes the reports of that day.
 - Probed on the operator's Mac, 2026-12-27: the battery reads 80% and "Good" from `system_profiler`, with 244
@@ -67,7 +71,9 @@ and a trend over 12 months.**
 - A pretend year gives 52 marks in each trend. A pretend first day gives one, with the first-day line; on the
   eighth day the line is gone.
 - A record of the older version is opened and carried over, with its rows kept.
-- The popover names the worst value, and on a tie the first in the order Battery, SSD, Heat, Memory, Crashes.
+- The popover names the worst value, and on a tie the first in the order Battery, SSD, Heat, Memory.
+- A pretend Mac with 44 crash reports shows `44` and the newest report, with no state; Health is *ok*, and no
+  notification is sent for it.
 - Each of the four frames, dark and light, has a picture the reviewer finds equal on size, tokens, text and
   positions.
 - `make check` is green here and on GitHub.

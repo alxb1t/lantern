@@ -41,12 +41,14 @@
 | D14 | `engine` and `cost` are programs of the package; the engine will run inside the app's own process | agent |
 | D15 | every limit of section 2 and section 8 has one name in one file | agent |
 | D16 | the app a process belongs to is found at the reading, by decision D2 of plan 03: the app whose bundle holds its program, the outermost for a helper; outside any bundle, the app of the nearest parent that has one; `macOS` for one of Apple's system programs with no such parent; else nothing. Settled with plan 03 | operator |
+| D17 | Crashes carries no state. The engine keeps the count of the last 30 days and the newest report, and gives no *watch* and no *warn* for them. This replaces the design's limits of 10 and 25. Settled after the probe, with plan 06 (D12) | operator |
 
 ## Facts
 
 - Section 2 gives the limits: the load is busy from 0.6 × the cores and overloaded above 1.0 × the cores; a service
   is failing when its last run ended with an error, and crash-looping at 5 or more failed starts in 10 minutes; the
-  disk is *watch* below 10% free and *warn* below 5%; the battery, the SSD, the heat and the crashes as its table says.
+  disk is *watch* below 10% free and *warn* below 5%; the battery, the SSD and the heat as its table says. Its limits for the crashes are
+  not built (D17): the operator's Mac has 44 crash reports in 30 days, 26 of them from Swift's test helper.
 - Section 5.1: a peak begins when the load goes above the cores and ends when it stays below for 5 minutes; a peak
   shorter than 2 minutes is not marked. Each minute, the load and the 15 processes with the most CPU.
 - Section 8: on battery the minute record becomes a 5-minute record; "no data" is three missed readings of the load
@@ -69,6 +71,7 @@
 - A pretend service that fails on each run is *failing*; five failed starts in ten minutes make it *crash-looping*;
   one of Apple's with exit status -9 is *idle*.
 - A swap of 8 GB with normal pressure is *ok*.
+- A pretend Mac with 44 crash reports in 30 days has no state for Crashes, and Health is *ok*.
 - Three missed readings give "no data", and the next reading ends it; on battery the engine is never without data
   between two readings.
 - A pretend night asleep leaves a gap in the record, not zeros.

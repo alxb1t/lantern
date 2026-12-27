@@ -14,7 +14,7 @@ checks across the whole app for on battery, the mark and no data. After it the a
 | | what | why |
 |---|---|---|
 | 1 | the overload notification, with D2; a click opens the window on Load with that peak selected | one word for an overload, not a stream |
-| 2 | the health notification: once for a value that moves to *warn*, until it has been *ok* or *watch* again; a click opens Health. The six texts of section 6 | a slow fault is not missed |
+| 2 | the health notification: once for a value that moves to *warn*, until it has been *ok* or *watch* again; a click opens Health. Five of the six texts of section 6: Crashes has no state, so none is sent for it (plan 01, D17) | a slow fault is not missed |
 | 3 | the settings sheet: `Start at login`, the two switches of the notifications, the code folders with `Add folder` and the minus, `Done` | the few things the operator may change |
 | 4 | start at login, with D1 | always on, and never from a build folder |
 | 5 | checks across the whole app: on a pretend battery; with a *warn* in each view in turn; with no data | each was built view by view; here they are proven together |

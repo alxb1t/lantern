@@ -80,7 +80,7 @@ it does not.
 | Q6 | Load: now, the last 24 hours, and who caused each peak | — |
 | Q7 | Hogs: processes by CPU over the day, and every background service with its state | — |
 | Q8 | Disk: the known places, biggest first, each with its age; no full disk map | a full map is a large build and a slow scan |
-| Q9 | Health: battery, SSD, heat, memory, crashes; each a value, a state and a trend. Degrees if the sensors give them without a password, else the heat state alone | — |
+| Q9 | Health: battery, SSD, heat, memory, crashes; each a value, a state and a trend (Crashes without a state: Q20). Degrees if the sensors give them without a password, else the heat state alone | — |
 | Q10 | it stays quiet: a mark on the icon, and a notification for a sustained overload and for a health warning only | — |
 | Q11 | the engine is built before any screen | first the most critical parts, proven to work |
 | Q12 | every iteration is planned first; then one run builds them all, one at a time, with 00 first | the operator starts one run and looks at the app at the end. The first iterations prove that the app can be built |
@@ -91,6 +91,8 @@ it does not.
 | Q15 | the app icon is the design's second version, the lantern alone: `docs/design/icons/app-icon-alone.svg` | it is the name, and the small drawing shows the same |
 | Q18 | iterations 00 to 07 are built by cloud sessions, with GitHub's Mac runner as the compiler; a probe on the MacBook comes first, and one Mac pass follows the last iteration | the MacBook is busy with another build. The probe proved what only the real Mac can: `docs/sources.md` |
 | Q19 | start at login is the one thing the app sets on the Mac; two buttons, `Show in Finder` and `Copy path`, and `Open System Settings` act outside the app and change no file | plans 04, 05 and 07 |
+| Q20 | Crashes has no state: the count, the newest report and the trend are shown, and nothing more | this Mac has 44 crash reports in 30 days, 26 from Swift's test helper: by the design's limits the mark would never go |
+| Q21 | a size on disk is counted in thousands, as Finder counts it; memory in 1024s, as macOS shows memory | the app agrees with what macOS shows: 494 GB, not the 460 of `df -h` |
 
 **By the agent.**
 
@@ -126,7 +128,7 @@ Read on the operator's MacBook on 2026-12-26. How each is read: `docs/sources.md
 | fact | source |
 |---|---|
 | Apple M1 Pro, 10 cores, 16 GB; macOS 27.0.1; Xcode 27.3, Swift 6.4.4 | `sw_vers`, `sysctl`, `xcodebuild -version` |
-| the disk is 460 GB, 86 GB free | `df -h /System/Volumes/Data` |
+| the disk is 460 GB, 86 GB free, counted in 1024s; in thousands, as the app shows it, 494 and 91 | `df -h /System/Volumes/Data`, `statfs` |
 | the known places hold about 64 GB: `~/.cache` 21 GB, `~/Library/Caches` 18 GB, Docker 12 GB, Ollama models 10 GB, `~/.npm` 2.2 GB, Go modules 0.8 GB; `~/Downloads` 5.8 GB | `du -sh` |
 | 250 `node_modules` and `.venv` folders in 19 projects, five levels deep; the ten largest projects hold 28 GB of them | `find`, `du -sk` |
 | 568 services in the user's domain, 29 of them not Apple's | `launchctl list` |
@@ -134,7 +136,7 @@ Read on the operator's MacBook on 2026-12-26. How each is read: `docs/sources.md
 | a service of the operator's, `com.alxb1t.notebook-autocommit`, ends with exit code 1 on every run: the worked example of a failing service | `launchctl print` |
 | the battery: 244 cycles of a design 1000; maximum capacity 80%; condition Normal | `system_profiler SPPowerDataType`, `ioreg` |
 | the SSD reports S.M.A.R.T. status Verified; no wear figure without more work | `system_profiler SPNVMeDataType` |
-| swap: 6.8 of 8 GB used; 8 crash reports on disk; no thermal warning | `sysctl vm.swapusage`, the DiagnosticReports folders, `pmset -g therm` |
+| swap: 6.8 of 8 GB used; 8 crash reports on disk (44 crashes in 30 days when the folders below are counted, 2026-12-27); no thermal warning | `sysctl vm.swapusage`, the DiagnosticReports folders, `pmset -g therm` |
 | the load average over 1, 5 and 15 minutes was 4.3, 13.6 and 18.7 during a Swift build | `uptime` |
 | a process without Full Disk Access sees a guarded folder as empty, and is told nothing | seen with a scheduled job |
 

@@ -48,12 +48,13 @@ day.**
 | D8 | the scan runs at the lowest priority the system offers for such work, and reads one place at a time | agent |
 | D9 | a daily scan is due 24 hours after the start of the last full one, and starts only on power. On battery it waits; a scan that runs when the power goes is finished | agent |
 | D10 | a scan that is cut off leaves the sizes of the last full scan. The next one starts from the first place | agent |
-| D11 | the free space is the figure `df` gives. Space that macOS could clear is not counted as free, so the figure can be lower than Finder's | agent |
+| D11 | the free space is the figure `df` gives, in bytes. Space that macOS could clear is not counted as free, so the figure can be lower than Finder's | agent |
 | D12 | the state of Disk comes from the engine's limits: *watch* below 10% free, *warn* below 5% | agent |
 | D13 | the known places, with their names, stand in one file | agent |
 | D14 | when the app becomes active again after `Open System Settings`, it reads the refused folder once more | agent |
 | D15 | until iteration 7, the `Settings` button of the empty list opens the window, as plan 02 says (D12) | agent |
 | D16 | a test builds its tree of folders in a temporary folder. `disk` is a program of the package | agent |
+| D17 | every size in the view is shown in thousands, as Finder shows it (plan 00, D14). `du -h` shows a smaller figure for the same folder: 11.0 GB here is `10G` there | operator |
 
 ## Facts
 
@@ -66,6 +67,8 @@ day.**
   `~/go/pkg/mod` and `~/.ollama/models` equal to `du -sk` to the kilobyte. At the lowest priority it read 146 000
   entries in 13 seconds. A walk changes no access date.
 - macOS guards `~/Downloads` and the containers of other apps (`docs/sources.md`). It asks the user once for each.
+- The brief's sizes were read with `du -sh` and `df -h`, in 1024s: the view's figures for the same bytes are
+  about 7% larger (D17). A pretend state keeps the figures of its frame.
 - The brief: the known places hold about 64 GB; the scan runs once a day, on power, at low priority (A5); sizes
   match `du` within 5%.
 - The app is signed ad hoc (plan 02, D5): macOS may ask for a folder again after a new build.
@@ -73,9 +76,10 @@ day.**
 ## Done when
 
 - `make disk`, run once on the operator's Mac with nothing else heavy beside it, gives each of the four places of
-  D3 within 5% of `du -sk`, and prints the time and the CPU time the scan took. The output is in the report.
+  D3 within 5% of `du -sk`, both taken in bytes, and prints the time and the CPU time the scan took. The output is in the report.
 - On a pretend tree: `.build` beside `Package.swift` is counted and one without is not; `dist` is not counted; a
   `node_modules` inside another is counted once, in the outer one; a `venv` without `pyvenv.cfg` is not counted.
+- A folder of 10 765 572 kilobytes by `du -sk` reads `11.0 GB`; a pretend disk of 494 400 000 000 bytes reads `494 GB`.
 - A change inside `.git` or inside a dependency folder does not change `Project last touched`.
 - A dependency folder 9 levels down is not found; one 8 levels down is.
 - A folder that cannot be read gives `not allowed`, at the end of the list, with the line of section 5.3.

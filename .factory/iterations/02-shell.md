@@ -67,6 +67,9 @@ sidebar, the tokens and the shared parts. It answers the four untested questions
   two. The system's controls come out grey in such a picture, as in a window that is not in front: their tint is
   for the list of item 9. The three buttons stand 9 pt from the top; an empty unified toolbar gives 19; set by
   hand to 18 they jump back at a resize, so the place is set again at each layout.
+- Settled after the probe: Crashes carries no state (plan 01, D17), so the popover's Health row never names the
+  crashes; a size on disk is shown in thousands and memory in 1024s (plan 00, D14 and D15). A pretend state
+  keeps the figures of its frame, so the pictures still read `86 GB free of 460`; the operator's Mac reads 494.
 - The settings sheet is iteration 7; the sheet's part of test 5 is answered there, and `docs/look.md` says so.
 
 ## Done when

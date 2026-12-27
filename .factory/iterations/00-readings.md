@@ -34,9 +34,11 @@ harness, and the proof that the app can be built.**
 | D8 | the SSD: the self-test and the wear through the drive's own interface in IOKit. When that asks for a password: the self-test from `system_profiler`, and the wear is *not available* | agent |
 | D9 | degrees are read from the System Management Controller first, and from the other sensor interface when it gives nothing. `make readings` prints each family of keys once and names the hottest of the cores. Which the app shows is settled in iteration 6 | agent |
 | D10 | a value the Mac does not give prints `not available`, and `make readings` still ends with success. A reading that hangs or crashes is a failure | agent |
-| D11 | the disk's free space is the figure that `df` shows; a folder's size is its allocated size, as `du` counts it | agent |
+| D11 | the disk's free space is the figure that `df` shows; a folder's size is its allocated size, as `du` counts it. Both are read and kept in bytes | agent |
 | D12 | the sample output of a tool that a test reads is in `Tests/`, with invented names in place of the operator's | agent |
 | D13 | `readings` is a program of the package. It is no part of the app | agent |
+| D14 | a size on disk is shown in thousands, as Finder shows it: 1 GB is 1 000 000 000 bytes, and the operator's disk reads 494 GB with 91 free. `df -h` and `du -h` count in 1024s and say 460 and 85 of the same bytes. Settled after the probe | operator |
+| D15 | memory and swap are shown in 1024s, as macOS shows memory: this Mac has 16 GB. One place in the code turns bytes into words, for each of the two | agent |
 
 ## Facts
 
