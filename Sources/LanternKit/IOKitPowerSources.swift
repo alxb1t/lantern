@@ -6,6 +6,7 @@ public struct IOKitPowerSources: PowerSources {
     public init() {}
 
     public func descriptions() -> [[String: Any]]? {
+        usleep(500_000)
         guard let state = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
             let sources = IOPSCopyPowerSourcesList(state)?.takeRetainedValue()
         else { return nil }

@@ -8,6 +8,7 @@ public struct DrivePlugIn: DriveLogSource {
     public init() {}
 
     public func page() -> [UInt8]? {
+        usleep(500_000)
         // Apple's header gives this property for finding the drives, whatever their class is called.
         let withPage = ["IOPropertyMatch": ["NVMe SMART Capable": true]] as CFDictionary
         var drives: io_iterator_t = 0
