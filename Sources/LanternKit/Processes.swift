@@ -10,6 +10,9 @@ public struct RunningProcess: Equatable, Sendable {
     /// Its program. A few give a bare name in place of a path.
     public let path: String
 
+    /// The last part of the path.
+    public var name: String { path.split(separator: "/").last.map(String.init) ?? path }
+
     public init(
         id: Int32, parent: Int32, user: UInt32, residentBytes: Int, cpuTime: Duration, path: String
     ) {
