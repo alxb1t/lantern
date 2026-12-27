@@ -89,6 +89,8 @@ it does not.
 | Q16 | where code is refused without a password, the app may run three of the system's own tools, read-only: `ps`, `launchctl print`, `system_profiler` | code alone reads 454 of 686 processes: none of root's, so no WindowServer and no system daemon |
 | Q17 | degrees come from the sensor interface that Apple does not document; without it, *not available* | no documented interface gives degrees without a password |
 | Q15 | the app icon is the design's second version, the lantern alone: `docs/design/icons/app-icon-alone.svg` | it is the name, and the small drawing shows the same |
+| Q18 | iterations 00 to 07 are built by cloud sessions, with GitHub's Mac runner as the compiler; a probe on the MacBook comes first, and one Mac pass follows the last iteration | the MacBook is busy with another build. The probe proved what only the real Mac can: `docs/sources.md` |
+| Q19 | start at login is the one thing the app sets on the Mac; two buttons, `Show in Finder` and `Copy path`, and `Open System Settings` act outside the app and change no file | plans 04, 05 and 07 |
 
 **By the agent.**
 
@@ -112,7 +114,8 @@ it does not.
 - Disk sizes match `du` within 5%, and each project with dependency folders shows the day it was last touched.
 - Battery reads the maximum capacity and the cycle count that System Information shows.
 - A sustained overload raises one notification, not a stream of them.
-- The app changes nothing on the Mac outside its own data folder, and opens no network connection.
+- The app changes nothing on the Mac outside its own data folder, but for its own entry in the login items, and
+  opens no network connection.
 - Over a day the app averages under 1% of one CPU core and under 60 MB of memory. **Both figures are targets, a
   guess until measured.**
 
@@ -137,14 +140,12 @@ Read on the operator's MacBook on 2026-12-26. How each is read: `docs/sources.md
 
 ## Open
 
-Each goes to the plan of the iteration it touches.
+Every iteration has its plan, and each plan has its own *Open*. What is open for the version:
 
-- **SSD wear, and the source of the battery's health figure:** whether code can read them without a password.
-  Iteration 00. Tried in a shell on 2026-12-27: degrees, the processes of all users and the run count of a service
-  can be had; the plan of 00 says how.
-- **Folder access:** which folders make macOS ask for permission, and whether the app asks for Full Disk Access once
-  or works with what it is given. Iteration 05.
-- **What a dependency folder is, and how a project is found.** The design does not say. Iteration 05.
-- **The list of known places:** the seven above, Xcode's derived data, Homebrew, `uv`, `pip`, the Trash. Iteration 05.
-- **The thresholds behind each state, and the 25 decisions the design left open:** `docs/design/SPEC.md`, section 14.
-- **The cost targets**, until they are measured. Iteration 01.
+- **SSD wear** was not tried in code. The design reads `Wear: not available.` Iteration 00.
+- **Folder access:** which folders make macOS ask. No session answers a prompt, so it is seen first in iteration 08.
+- **The cost over a day.** The schedule alone was measured on 2026-12-27: 0.29% of one core once a minute, 1.71%
+  with a screen open (`docs/sources.md`). The app's own figure over a day: iteration 08.
+- **GitHub's runner** may let a run wait: on 2026-12-27 two of seven jobs were cancelled after 15 minutes without
+  a runner.
+- **The known places** stay the seven of the design. `uv`, `pip` and Homebrew keep their caches inside two of them.
