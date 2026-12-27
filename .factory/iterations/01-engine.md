@@ -52,9 +52,11 @@
   on the schedule in force.
 - Section 14 leaves the limits of sections 2 and 8 open to change: build with them, each in one place (D15).
 - On the operator's Mac, 2026-12-27: `ps` for all 686 processes takes 34 ms; `launchctl print` for a whole domain
-  5 ms; 29 services are not Apple's. The swap was 8.2 of 9 GB with normal pressure.
+  5 ms; 29 services are not Apple's. The swap was 8.2 of 9 GB, and the pressure
+  level read 2, which is *warning*: by D2, Memory is *watch* on this Mac at that moment.
 - Many of Apple's services show exit status -9 when idle: killed, which is normal. It is no failed run.
-- `sysctl kern.memorystatus_vm_pressure_level` is the lead for the pressure: to be tried in code.
+- `sysctl kern.memorystatus_vm_pressure_level` is the lead for the pressure: to be tried in code. Its values are
+  those of `dispatch/source.h`: 1 normal, 2 warning, 4 critical.
 
 ## Done when
 
