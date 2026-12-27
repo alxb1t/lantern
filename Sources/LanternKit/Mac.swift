@@ -6,17 +6,35 @@ public struct Mac: Sendable {
     public let user: UInt32
     public let load: any Reader<Load>
     public let processes: any Reader<[RunningProcess]>
+    /// The services of the user's session.
+    public let userServices: any Reader<[Service]>
+    public let systemServices: any Reader<[Service]>
+    /// One service at a time, in detail.
+    public let serviceDetail: any ServiceDetailReader
+    public let crashes: any Reader<Crashes>
 
-    public init(user: UInt32, load: any Reader<Load>, processes: any Reader<[RunningProcess]>) {
+    public init(
+        user: UInt32, load: any Reader<Load>, processes: any Reader<[RunningProcess]>,
+        userServices: any Reader<[Service]>, systemServices: any Reader<[Service]>,
+        serviceDetail: any ServiceDetailReader, crashes: any Reader<Crashes>
+    ) {
         self.user = user
         self.load = load
         self.processes = processes
+        self.userServices = userServices
+        self.systemServices = systemServices
+        self.serviceDetail = serviceDetail
+        self.crashes = crashes
     }
 
     /// The Mac this runs on.
     public static var real: Mac {
         let tools = SystemToolRunner()
+        let jobs = LaunchdJobs()
         return Mac(
-            user: getuid(), load: SystemLoadReader(), processes: PsProcessReader(tools: tools))
+            user: getuid(), load: SystemLoadReader(), processes: PsProcessReader(tools: tools),
+            userServices: JobServiceReader(domain: .user(getuid()), source: jobs),
+            systemServices: JobServiceReader(domain: .system, source: jobs),
+            serviceDetail: LaunchctlServiceReader(tools: tools), crashes: CrashReportReader())
     }
 }

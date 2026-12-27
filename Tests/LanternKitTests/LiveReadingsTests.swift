@@ -26,6 +26,49 @@ struct LiveReadings {
         #expect(processes.contains { $0.cpuTime > .zero })
     }
 
+    /// Every Mac runs services of the system. A user may have no session, and then none of their own.
+    @Test func services() throws {
+        let jobs = LaunchdJobs()
+        let system = try #require(JobServiceReader(domain: .system, source: jobs).read().value)
+        let user = JobServiceReader(domain: .user(getuid()), source: jobs).read().value ?? []
+
+        #expect(system.contains { $0.processID != nil })
+        for service in system + user {
+            #expect(!service.label.isEmpty && !service.label.hasPrefix("application."))
+            if let id = service.processID { #expect(id > 0) }
+            if case .signal(let number) = service.lastExit { #expect((1..<32).contains(number)) }
+        }
+    }
+
+    @Test func theServicesOfAnotherUserAreNotGiven() {
+        #expect(LaunchdJobs().jobs(of: .user(getuid() + 1)) == nil)
+    }
+
+    @Test func oneService() throws {
+        let system = JobServiceReader(domain: .system, source: LaunchdJobs()).read().value ?? []
+        let reader = LaunchctlServiceReader(tools: patientTools)
+
+        // A service may end between the list and its print: one that runs and says all is enough.
+        #expect(
+            system.lazy.filter { $0.processID != nil }
+                .compactMap { reader.read($0.label, in: .system).value }
+                .contains {
+                    $0.state == "running" && $0.runs ?? 0 >= 1 && $0.lastExit != nil
+                        && $0.program?.hasPrefix("/") == true
+                        && $0.definition?.hasPrefix("/") == true
+                })
+    }
+
+    /// There may be none, and a folder may be closed to who runs the tests.
+    @Test func crashes() {
+        let crashes = CrashReportReader().read().value
+
+        for report in crashes?.reports ?? [] {
+            #expect(!report.process.isEmpty)
+            #expect(report.date > Date() - 31 * 86_400)
+        }
+    }
+
     @Test(arguments: [
         SystemTool.ps, .launchctlPrint(.system), .systemProfiler(.battery), .systemProfiler(.drive),
     ])
@@ -38,7 +81,9 @@ struct LiveReadings {
         let report = Mac.real.report()
         let lines = report.split(separator: "\n")
 
-        for name in ["load", "processes"] {
+        for name in [
+            "load", "processes", "user services", "system services", "one service", "crashes",
+        ] {
             #expect(
                 lines.contains { $0.hasPrefix("\(name) ") && $0.hasSuffix(" ms") },
                 "No line for \(name)")

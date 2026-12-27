@@ -1,3 +1,4 @@
+import Foundation
 import LanternKit
 
 extension Mac {
@@ -6,10 +7,17 @@ extension Mac {
 
     /// A Mac on which a test says what it needs to, and all else is quiet and in order.
     public static func pretend(
-        load: Load? = .pretend, processes: [RunningProcess]? = .pretend
+        load: Load? = .pretend, processes: [RunningProcess]? = .pretend,
+        userServices: [Service]? = .pretendOfUser, systemServices: [Service]? = .pretendOfSystem,
+        serviceDetails: [String: ServiceDetail] = ["com.acme.loom": .pretend],
+        crashes: Crashes? = .pretend
     ) -> Mac {
         Mac(
-            user: pretendUser, load: PretendReader(load), processes: PretendReader(processes))
+            user: pretendUser, load: PretendReader(load), processes: PretendReader(processes),
+            userServices: PretendReader(userServices),
+            systemServices: PretendReader(systemServices),
+            serviceDetail: PretendServiceDetailReader(serviceDetails),
+            crashes: PretendReader(crashes))
     }
 }
 
@@ -31,4 +39,28 @@ extension [RunningProcess] {
             cpuTime: .milliseconds(62_500),
             path: "/Applications/Loom Studio.app/Contents/MacOS/Loom Studio"),
     ]
+}
+
+extension [Service] {
+    public static let pretendOfUser = [
+        Service(
+            label: "com.acme.loom", domain: .user(Mac.pretendUser), processID: 412,
+            lastExit: .never, program: "/opt/acme/bin/loom",
+            arguments: ["/opt/acme/bin/loom", "--warp"], startsOnDemand: false)
+    ]
+    public static let pretendOfSystem = [
+        Service(
+            label: "com.apple.shuttled", domain: .system, processID: nil, lastExit: .signal(9),
+            program: "/usr/libexec/shuttled", arguments: [], startsOnDemand: true)
+    ]
+}
+
+extension ServiceDetail {
+    public static let pretend = ServiceDetail(
+        definition: "/Library/LaunchAgents/com.acme.loom.plist", state: "running",
+        program: "/opt/acme/bin/loom", runs: 1, lastExit: .never)
+}
+
+extension Crashes {
+    public static let pretend = Crashes(reports: [], unreadable: [])
 }

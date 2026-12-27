@@ -1,3 +1,4 @@
+import Foundation
 import LanternKit
 import LanternPretend
 import Testing
@@ -13,6 +14,27 @@ private func process(_ id: Int32, _ path: String, user: UInt32 = 501, cpu: Durat
     RunningProcess(id: id, parent: 1, user: user, residentBytes: 0, cpuTime: cpu, path: path)
 }
 
+private func service(
+    _ label: String, _ domain: ServiceDomain = .user(501), id: Int32? = nil,
+    lastExit: LastExit = .code(0)
+) -> Service {
+    Service(
+        label: label, domain: domain, processID: id, lastExit: lastExit, program: nil,
+        arguments: [], startsOnDemand: nil)
+}
+
+/// The value of one line of the report, and the lines that belong to it.
+private func value(_ name: String, on mac: Mac) throws -> (words: String, details: [String]) {
+    let lines = report(on: mac).split(separator: "\n", omittingEmptySubsequences: false)
+    let first = try #require(lines.lastIndex { $0.hasPrefix("\(name)  ") })
+    let columns = lines[first].dropFirst(name.count).split(separator: "  ")
+    let details = lines[(first + 1)...].prefix { $0.hasPrefix("   ") }
+    return (
+        try #require(columns.first).trimmingCharacters(in: .whitespaces),
+        details.map { $0.trimmingCharacters(in: .whitespaces) }
+    )
+}
+
 @Test func theReportShowsEachValueHowItWasReadAndHowLongThatTook() {
     let mac = Mac.pretend(
         load: Load(oneMinute: 4.3, fiveMinutes: 13.6, fifteenMinutes: 18.704, cores: 10),
@@ -24,7 +46,13 @@ private func process(_ id: Int32, _ path: String, user: UInt32 = 501, cpu: Durat
             process(413, "/opt/acme/bin/weaver", cpu: .milliseconds(62_500)),
             process(5_120, "/opt/acme/bin/carder", cpu: .milliseconds(62_500)),
             process(20_480, "-zsh", cpu: .zero),
-        ])
+        ],
+        crashes: Crashes(
+            reports: [
+                CrashReport(
+                    process: "weaver", date: Date(timeIntervalSince1970: 1_798_288_200),
+                    origin: .user)
+            ], unreadable: []))
 
     #expect(
         report(on: mac) == """
@@ -39,28 +67,49 @@ private func process(_ id: Int32, _ path: String, user: UInt32 = 501, cpu: Durat
                  0:00.04     88     88  /usr/libexec/shuttled
                  0:00.00  20480    501  -zsh
 
+            Every service, those first that ended with an error or by a signal
+
+            state             id  of      label
+            running          412  user    com.acme.loom
+            idle                  system  com.apple.shuttled
+
             What Lantern reads on this Mac
 
-            load       4.30, 13.60 and 18.70 over 1, 5 and 15 minutes, on 10 cores  pretended  34 ms
-            processes  7, 3 of them of other users                                  pretended  34 ms
-                       the heaviest
-                          2:03:04.05  Loom Studio
-                            16:40.25  spindled
-                            12:00.00  launchd
-                             1:02.50  weaver
-                             1:02.50  carder
-                       the heaviest of root's
-                            16:40.25  spindled
+            load             4.30, 13.60 and 18.70 over 1, 5 and 15 minutes, on 10 cores                     pretended  34 ms
+            processes        7, 3 of them of other users                                                     pretended  34 ms
+                             the heaviest
+                                2:03:04.05  Loom Studio
+                                  16:40.25  spindled
+                                  12:00.00  launchd
+                                   1:02.50  weaver
+                                   1:02.50  carder
+                             the heaviest of root's
+                                  16:40.25  spindled
+            user services    1: 1 running, 0 idle, 0 ended with an error or by a signal                      pretended  34 ms
+            system services  1: 0 running, 1 idle, 0 ended with an error or by a signal                      pretended  34 ms
+            one service      com.acme.loom, runs: 1, none has ended                                          pretended  34 ms
+                             state: running
+                             program: /opt/acme/bin/loom
+                             defined in: /Library/LaunchAgents/com.acme.loom.plist
+            crashes          1 in 30 days, 0 of them the system's; the newest: weaver, 2026-12-26T12:30:00Z  pretended  34 ms
             """)
 }
 
 @Test func aValueTheMacDoesNotGiveIsNotAvailable() {
+    let mac = Mac.pretend(
+        load: nil, processes: nil, userServices: nil, systemServices: nil, serviceDetails: [:],
+        crashes: nil)
+
     #expect(
-        report(on: .pretend(load: nil, processes: nil)) == """
+        report(on: mac) == """
             What Lantern reads on this Mac
 
-            load       not available  pretended  34 ms
-            processes  not available  pretended  34 ms
+            load             not available  pretended              34 ms
+            processes        not available  pretended              34 ms
+            user services    not available  pretended              34 ms
+            system services  not available  pretended              34 ms
+            one service      not available  no service to ask for  34 ms
+            crashes          not available  pretended              34 ms
             """)
 }
 
@@ -68,4 +117,97 @@ private func process(_ id: Int32, _ path: String, user: UInt32 = 501, cpu: Durat
     let report = Mac.pretend().report(timedBy: PretendClock(step: .microseconds(300)))
 
     #expect(report.contains("pretended  under 1 ms"))
+}
+
+@Test func aServiceIsShownRunningIdleOrAsItEnded() {
+    let mac = Mac.pretend(
+        userServices: [
+            service("com.acme.loom", id: 412, lastExit: .code(1)),
+            service("com.acme.carder", lastExit: .code(0)),
+            service("com.acme.spindle", lastExit: .code(78)),
+            service("com.acme.weaver", lastExit: .never),
+        ],
+        systemServices: [
+            service("com.acme.carderd", .system, lastExit: .signal(11)),
+            // macOS ends an idle service so: no failure.
+            service("com.acme.loomd", .system, lastExit: .signal(9)),
+            service("com.acme.bobbind", .system, lastExit: .code(1)),
+        ])
+
+    #expect(
+        report(on: mac).contains(
+            """
+            state             id  of      label
+            exit code 1           system  com.acme.bobbind
+            exit code 78          user    com.acme.spindle
+            signal 11             system  com.acme.carderd
+            running          412  user    com.acme.loom
+            idle                  user    com.acme.carder
+            idle                  system  com.acme.loomd
+            idle                  user    com.acme.weaver
+
+            """))
+}
+
+@Test func theServicesOfADomainAreCountedByWhatTheyDo() throws {
+    let mac = Mac.pretend(
+        userServices: [
+            service("com.acme.loom", id: 412), service("com.acme.weaver", id: 413),
+            service("com.acme.carder", lastExit: .signal(9)),
+            service("com.acme.spindle", lastExit: .code(78)),
+        ],
+        systemServices: nil)
+
+    #expect(
+        try value("user services", on: mac).words
+            == "4: 2 running, 1 idle, 1 ended with an error or by a signal")
+    #expect(try value("system services", on: mac).words == "not available")
+}
+
+@Test(arguments: [
+    // One that is not Apple's, the user's first.
+    (["com.apple.a", "com.acme.b", "com.acme.c"], ["com.acme.a"], "com.acme.b"),
+    (["com.apple.a"], ["com.apple.b", "com.acme.c"], "com.acme.c"),
+    // A Mac with Apple's alone, and one that has no session of a user.
+    (["com.apple.b"], ["com.apple.a"], "com.apple.b"),
+    (nil, ["com.apple.b", "com.apple.a"], "com.apple.a"),
+])
+func oneServiceIsShownInDetail(user: [String]?, system: [String], shown: String) throws {
+    let detail = ServiceDetail(
+        definition: nil, state: "not running", program: "/opt/acme/bin/loom", runs: 5,
+        lastExit: .code(1))
+    let mac = Mac.pretend(
+        userServices: user?.map { service($0) },
+        systemServices: system.map { service($0, .system) }, serviceDetails: [shown: detail])
+
+    let line = try value("one service", on: mac)
+
+    #expect(line.words == "\(shown), runs: 5, the last ended with exit code 1")
+    #expect(
+        line.details == [
+            "state: not running", "program: /opt/acme/bin/loom", "defined in: not available",
+        ])
+}
+
+@Test func theCrashesAreCountedAndTheNewestIsNamed() throws {
+    let crashes = Crashes(
+        reports: [
+            CrashReport(
+                process: "shuttled", date: Date(timeIntervalSince1970: 1_798_351_200),
+                origin: .system),
+            CrashReport(
+                process: "weaver", date: Date(timeIntervalSince1970: 1_798_288_200), origin: .user),
+        ], unreadable: ["/Library/Logs/DiagnosticReports/Retired"])
+
+    let line = try value("crashes", on: .pretend(crashes: crashes))
+
+    #expect(
+        line.words
+            == "2 in 30 days, 1 of them the system's; the newest: shuttled, 2026-12-27T06:00:00Z")
+    #expect(line.details == ["not readable: /Library/Logs/DiagnosticReports/Retired"])
+}
+
+@Test func aMacWithoutACrashSaysSo() throws {
+    #expect(
+        try value("crashes", on: .pretend()).words == "0 in 30 days, 0 of them the system's")
 }

@@ -6,6 +6,15 @@ extension Mac {
     public func report(timedBy clock: some Clock<Duration> = ContinuousClock()) -> String {
         let load = Timed(self.load, by: clock)
         let processes = Timed(self.processes, by: clock)
+        let userServices = Timed(self.userServices, by: clock)
+        let systemServices = Timed(self.systemServices, by: clock)
+        let services = (userServices.value ?? []) + (systemServices.value ?? [])
+        let sample = sample(of: services)
+        let detail = Timed(by: clock) {
+            sample.map { serviceDetail.read($0.label, in: $0.domain) }
+                ?? Reading(nil, how: "no service to ask for")
+        }
+        let crashes = Timed(self.crashes, by: clock)
         let ranked = processes.value?.sorted { ($1.cpuTime, $0.id) < ($0.cpuTime, $1.id) }
 
         let lines = [
@@ -14,9 +23,19 @@ extension Mac {
                 "processes", processes, value: ranked.map(words),
                 details: ranked.map(heaviest) ?? []
             ),
+            Line("user services", userServices, value: userServices.value.map(words)),
+            Line("system services", systemServices, value: systemServices.value.map(words)),
+            Line(
+                "one service", detail,
+                value: sample.flatMap { sample in detail.value.map { words($0, of: sample) } },
+                details: detail.value.map(more) ?? []),
+            Line(
+                "crashes", crashes, value: crashes.value.map(words),
+                details: crashes.value?.unreadable.map { "not readable: \($0)" } ?? []),
         ]
         return [
             ranked.map(everyProcess),
+            services.isEmpty ? nil : everyService(services),
             "What Lantern reads on this Mac\n\n" + text(of: lines),
         ].compactMap(\.self).joined(separator: "\n\n")
     }
@@ -50,70 +69,93 @@ extension Mac {
         return "Every process, by the CPU time it has used\n\n"
             + ([row("CPU time", "id", "user", "program")] + rows).joined(separator: "\n")
     }
-}
 
-/// What a reader gave, and how long it took to give it.
-private struct Timed<Value: Sendable> {
-    let value: Value?
-    let how: String
-    let took: Duration
+    private func words(_ services: [Service]) -> String {
+        let states = services.map(ServiceState.init)
+        let running = states.count { $0 == .running }
+        let idle = states.count { $0 == .idle }
+        return "\(services.count): \(running) running, \(idle) idle, "
+            + "\(services.count - running - idle) ended with an error or by a signal"
+    }
 
-    init(_ reader: any Reader<Value>, by clock: some Clock<Duration>) {
-        let start = clock.now
-        let reading = reader.read()
-        took = start.duration(to: clock.now)
-        value = reading.value
-        how = reading.how
+    private func everyService(_ services: [Service]) -> String {
+        func row(_ state: String, _ id: String, _ domain: String, _ label: String) -> String {
+            "\(state.padded(to: 13))  \(id.padded(to: 5, .left))  \(domain.padded(to: 6))  \(label)"
+        }
+        let rows = services.map { (state: ServiceState($0), service: $0) }
+            .sorted { ($0.state, $0.service.label) < ($1.state, $1.service.label) }
+            .map { state, service in
+                row(
+                    state.words, service.processID.map { "\($0)" } ?? "",
+                    service.domain == .system ? "system" : "user", service.label)
+            }
+        return "Every service, those first that ended with an error or by a signal\n\n"
+            + ([row("state", "id", "of", "label")] + rows).joined(separator: "\n")
+    }
+
+    /// The service to show in detail: one that is not Apple's where there is one, and one of the user's
+    /// before one of the system's.
+    private func sample(of services: [Service]) -> Service? {
+        func rank(_ service: Service) -> (Int, Int, String) {
+            (
+                service.label.hasPrefix("com.apple.") ? 1 : 0, service.domain == .system ? 1 : 0,
+                service.label
+            )
+        }
+        return services.min { rank($0) < rank($1) }
+    }
+
+    private func words(_ detail: ServiceDetail, of service: Service) -> String {
+        let runs = detail.runs.map { "\($0)" } ?? "not available"
+        let last =
+            switch detail.lastExit {
+            case .code(let code): ", the last ended with exit code \(code)"
+            case .signal(let signal): ", the last was ended by signal \(signal)"
+            case .never: ", none has ended"
+            case nil: ""
+            }
+        return "\(service.label), runs: \(runs)\(last)"
+    }
+
+    private func more(on detail: ServiceDetail) -> [String] {
+        [("state", detail.state), ("program", detail.program), ("defined in", detail.definition)]
+            .map { "\($0): \($1 ?? "not available")" }
+    }
+
+    private func words(_ crashes: Crashes) -> String {
+        let system = crashes.reports.count { $0.origin == .system }
+        let newest = crashes.reports.first.map {
+            "; the newest: \($0.process), \($0.date.formatted(.iso8601))"
+        }
+        return "\(crashes.reports.count) in \(Crashes.days) days, \(system) of them the system's"
+            + (newest ?? "")
     }
 }
 
-/// One value of the report, in words.
-private struct Line {
-    let name: String
-    let value: String
-    let how: String
-    let took: String
-    let details: [String]
+/// What a service does now, in the order of the list.
+private enum ServiceState: Comparable {
+    case exitCode(Int32)
+    case signal(Int32)
+    case running
+    case idle
 
-    init(_ name: String, _ timed: Timed<some Sendable>, value: String?, details: [String] = []) {
-        self.name = name
-        self.value = value ?? "not available"
-        how = timed.how
-        took =
-            timed.took < .milliseconds(1)
-            ? "under 1 ms" : "\(Int(timed.took / .milliseconds(1))) ms"
-        self.details = details
+    init(_ service: Service) {
+        self =
+            switch (service.processID, service.lastExit) {
+            case (.some, _): .running
+            // macOS ends an idle service with signal 9.
+            case (nil, .never), (nil, .code(0)), (nil, .signal(9)): .idle
+            case (nil, .code(let code)): .exitCode(code)
+            case (nil, .signal(let signal)): .signal(signal)
+            }
     }
-}
 
-private func text(of lines: [Line]) -> String {
-    func width(_ column: (Line) -> String) -> Int { lines.map { column($0).count }.max() ?? 0 }
-    let (name, value, how) = (width(\.name), width(\.value), width(\.how))
-    return lines.flatMap { line in
-        [
-            "\(line.name.padded(to: name))  \(line.value.padded(to: value))  "
-                + "\(line.how.padded(to: how))  \(line.took)"
-        ] + line.details.map { String(repeating: " ", count: name + 2) + $0 }
-    }.joined(separator: "\n")
-}
-
-extension Duration {
-    /// Hours, minutes, seconds and hundredths, as `ps` writes a CPU time: `1:02:03.45`, `0:07.25`.
-    fileprivate var clock: String {
-        let hundredths = Int(self / .milliseconds(10))
-        let (hours, minutes) = (hundredths / 360_000, hundredths / 6_000 % 60)
-        let rest = String(format: "%02d.%02d", hundredths / 100 % 60, hundredths % 100)
-        return hours > 0
-            ? "\(hours):" + String(format: "%02d:", minutes) + rest : "\(minutes):" + rest
-    }
-}
-
-extension String {
-    fileprivate enum Side { case left, right }
-
-    /// With spaces on that side, up to this width.
-    fileprivate func padded(to width: Int, _ side: Side = .right) -> String {
-        let spaces = String(repeating: " ", count: max(0, width - count))
-        return side == .left ? spaces + self : self + spaces
+    var words: String {
+        switch self {
+        case .exitCode(let code): "exit code \(code)"
+        case .signal(let signal): "signal \(signal)"
+        case .running: "running"
+        case .idle: "idle"
+        }
     }
 }
