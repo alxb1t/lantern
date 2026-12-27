@@ -27,6 +27,7 @@ public struct StatfsDiskReader: Reader {
     }
 
     public func read() -> Reading<Disk> {
+        usleep(500_000)
         var kept = statfs()
         let isGiven = statfs(volume, &kept) == 0
         let blockBytes = Int(kept.f_bsize)
