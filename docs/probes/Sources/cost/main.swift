@@ -7,6 +7,7 @@ import SQLite3
 // `cost <quiet minutes> <busy minutes>`. Quiet: everything once a minute. Busy: the load and the processes
 // every 5 seconds, as with a screen open, and the services once a minute.
 
+setvbuf(stdout, nil, _IOLBF, 0)
 let quiet = Double(CommandLine.arguments.dropFirst().first ?? "14") ?? 14
 let busy = Double(CommandLine.arguments.dropFirst(2).first ?? "6") ?? 6
 let folder = NSTemporaryDirectory() + "lantern-cost-\(getpid())"
@@ -17,6 +18,17 @@ sqlite3_exec(db, "pragma journal_mode = wal; create table minute(t integer, load
 let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 let me = getuid()
+
+// The old call of ServiceManagement, found at run time so that its deprecation is no warning.
+func jobDictionaries() -> Int {
+    typealias Call = @convention(c) (CFString) -> Unmanaged<CFArray>?
+    guard let handle = dlopen("/System/Library/Frameworks/ServiceManagement.framework/ServiceManagement", RTLD_NOW),
+        let symbol = dlsym(handle, "SMCopyAllJobDictionaries")
+    else { return -1 }
+    let call = unsafeBitCast(symbol, to: Call.self)
+    let jobs = call("Aqua" as CFString)?.takeRetainedValue() as? [[String: Any]] ?? []
+    return jobs.count
+}
 var before: [Int32: Double] = [:]
 var minuteCPU: [String: (cpu: Double, kb: Int, app: String)] = [:]
 
@@ -40,16 +52,21 @@ func readProcessesOnce() {
     before = Dictionary(uniqueKeysWithValues: list.map { ($0.pid, $0.cpu) })
 }
 
+var printed = 0
+
 func readServices() {
+    printed = 0
     let domain = runTool("/bin/launchctl", ["print", "gui/\(me)"])
     var inside = false
     for line in domain.out.split(separator: "\n") {
         let text = line.trimmingCharacters(in: .whitespaces)
         if text == "services = {" { inside = true; continue }
         if inside && text == "}" { break }
-        guard inside, let label = text.split(separator: " ").last,
+        // A row is `pid status label`, split by spaces and a tab.
+        guard inside, let label = text.split(whereSeparator: { $0 == " " || $0 == "\t" }).last,
             !label.hasPrefix("com.apple."), !label.hasPrefix("application.")
         else { continue }
+        printed += 1
         _ = runTool("/bin/launchctl", ["print", "gui/\(me)/\(label)"])
     }
 }
@@ -96,7 +113,28 @@ func phase(_ name: String, minutes: Double, every seconds: Double) {
     let cpu = cpuSeconds()
     let own = cpu.own - cpuStart.own
     let tools = cpu.tools - cpuStart.tools
+    print("services printed in a round: \(printed)")
     print(String(format: "%@: %.0f s; own CPU %.2f s, tools %.2f s; together %.2f%% of one core; memory %.1f MB at most", name, wall, own, tools, (own + tools) / wall * 100, peak))
+}
+
+// `cost price`: what one reading of each kind costs, own CPU and the tool's together, as a mean of 20.
+if CommandLine.arguments.dropFirst().first == "price" {
+    func price(_ name: String, _ reading: () -> Void) {
+        let before = cpuSeconds()
+        let start = Date()
+        for _ in 0..<20 { reading() }
+        let after = cpuSeconds()
+        let cpu = (after.own - before.own + after.tools - before.tools) / 20
+        print(String(format: "%@: CPU %.0f ms (own %.0f, tool %.0f), %.0f ms long", name, cpu * 1000, (after.own - before.own) / 20 * 1000, (after.tools - before.tools) / 20 * 1000, Date().timeIntervalSince(start) / 20 * 1000))
+    }
+    price("the load") { _ = readLoad() }
+    price("ps, all processes") { _ = readProcesses() }
+    price("launchctl list") { _ = runTool("/bin/launchctl", ["list"]) }
+    price("launchctl print of the user's domain") { _ = runTool("/bin/launchctl", ["print", "gui/\(me)"]) }
+    price("launchctl print of one service") { _ = runTool("/bin/launchctl", ["print", "gui/\(me)/com.apple.Finder"]) }
+    price("/usr/bin/true, an empty tool") { _ = runTool("/usr/bin/true", []) }
+    price("the job dictionaries, in the process") { _ = jobDictionaries() }
+    exit(0)
 }
 
 phase("quiet, a reading a minute", minutes: quiet, every: 60)
