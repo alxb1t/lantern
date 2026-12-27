@@ -24,8 +24,9 @@ tests:
 	@grep -q "Test run with" $(TESTS_SAID) || { echo "The tests have ended before their end"; exit 1; }
 
 # Every value the app will show, read from this Mac and printed: what it is, how it was read, how long it took.
+# Of the folders it shows the size of one, .build here: `make readings FOLDER=~/.npm` asks for another.
 readings:
-	swift run -c release readings
+	swift run -c release readings $(if $(FOLDER),"$(FOLDER)")
 
 # A frame of the design as a picture, at twice its size: `make frame NAME=load-now.dark` writes
 # .build/frames/load-now.dark.png. The frame's size is read from the first line of its own style.

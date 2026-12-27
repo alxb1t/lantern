@@ -12,6 +12,8 @@ public struct Mac: Sendable {
     /// One service at a time, in detail.
     public let serviceDetail: any ServiceDetailReader
     public let disk: any Reader<Disk>
+    /// The size of one folder at a time.
+    public let folderSize: any FolderSizeReader
     public let memory: any Reader<Memory>
     public let crashes: any Reader<Crashes>
 
@@ -19,7 +21,7 @@ public struct Mac: Sendable {
         user: UInt32, load: any Reader<Load>, processes: any Reader<[RunningProcess]>,
         userServices: any Reader<[Service]>, systemServices: any Reader<[Service]>,
         serviceDetail: any ServiceDetailReader, disk: any Reader<Disk>,
-        memory: any Reader<Memory>, crashes: any Reader<Crashes>
+        folderSize: any FolderSizeReader, memory: any Reader<Memory>, crashes: any Reader<Crashes>
     ) {
         self.user = user
         self.load = load
@@ -28,6 +30,7 @@ public struct Mac: Sendable {
         self.systemServices = systemServices
         self.serviceDetail = serviceDetail
         self.disk = disk
+        self.folderSize = folderSize
         self.memory = memory
         self.crashes = crashes
     }
@@ -41,6 +44,7 @@ public struct Mac: Sendable {
             userServices: JobServiceReader(domain: .user(getuid()), source: jobs),
             systemServices: JobServiceReader(domain: .system, source: jobs),
             serviceDetail: LaunchctlServiceReader(tools: tools), disk: StatfsDiskReader(),
-            memory: SysctlMemoryReader(), crashes: CrashReportReader())
+            folderSize: FtsFolderSizeReader(), memory: SysctlMemoryReader(),
+            crashes: CrashReportReader())
     }
 }

@@ -5,7 +5,7 @@ import Testing
 
 /// The report on a pretend Mac, on which each reading takes 34 ms.
 private func report(on mac: Mac) -> String {
-    mac.report(timedBy: PretendClock(step: .milliseconds(34)))
+    mac.report(folder: "/opt/acme/cloth", timedBy: PretendClock(step: .milliseconds(34)))
 }
 
 private func process(_ id: Int32, _ path: String, user: UInt32 = 501, cpu: Duration)
@@ -48,6 +48,7 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
             process(20_480, "-zsh", cpu: .zero),
         ],
         disk: Disk(bytes: 494_400_000_000, freeBytes: 91_400_000_000),
+        folderSizes: ["/opt/acme/cloth": FolderSize(bytes: 11_023_945_728, refused: 0)],
         memory: Memory(
             bytes: 17_179_869_184, swapBytes: 8_589_934_592, swapUsedBytes: 7_301_444_403),
         crashes: Crashes(
@@ -95,6 +96,7 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
                              program: /opt/acme/bin/loom
                              defined in: /Library/LaunchAgents/com.acme.loom.plist
             disk             494 GB, 91 GB free                                                              pretended  34 ms
+            one folder       /opt/acme/cloth: 11.0 GB, 10765572 KB as du -sk counts                          pretended  34 ms
             memory           16 GB, 6.8 GB of 8 GB swap in use                                               pretended  34 ms
             crashes          1 in 30 days, 0 of them the system's; the newest: weaver, 2026-12-26T12:30:00Z  pretended  34 ms
             """)
@@ -103,7 +105,7 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
 @Test func aValueTheMacDoesNotGiveIsNotAvailable() {
     let mac = Mac.pretend(
         load: nil, processes: nil, userServices: nil, systemServices: nil, serviceDetails: [:],
-        disk: nil, memory: nil, crashes: nil)
+        disk: nil, folderSizes: [:], memory: nil, crashes: nil)
 
     #expect(
         report(on: mac) == """
@@ -115,13 +117,16 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
             system services  not available  pretended              34 ms
             one service      not available  no service to ask for  34 ms
             disk             not available  pretended              34 ms
+            one folder       not available  pretended              34 ms
+                             /opt/acme/cloth
             memory           not available  pretended              34 ms
             crashes          not available  pretended              34 ms
             """)
 }
 
 @Test func aReadingOfNoTimeSaysSo() {
-    let report = Mac.pretend().report(timedBy: PretendClock(step: .microseconds(300)))
+    let report = Mac.pretend().report(
+        folder: "/opt/acme/cloth", timedBy: PretendClock(step: .microseconds(300)))
 
     #expect(report.contains("pretended  under 1 ms"))
 }
@@ -202,6 +207,16 @@ func oneServiceIsShownInDetail(user: [String]?, system: [String], shown: String)
         line.details == [
             "state: not running", "program: /opt/acme/bin/loom", "defined in: not available",
         ])
+}
+
+@Test func whatIsRefusedInAFolderIsShown() throws {
+    let sizes = ["/opt/acme/cloth": FolderSize(bytes: 512, refused: 2)]
+
+    let line = try value("one folder", on: .pretend(folderSizes: sizes))
+
+    // `du` counts the kilobytes that are begun.
+    #expect(line.words == "/opt/acme/cloth: 1 KB, 1 KB as du -sk counts")
+    #expect(line.details == ["refused, and not in the size: 2"])
 }
 
 @Test func theCrashesAreCountedAndTheNewestIsNamed() throws {

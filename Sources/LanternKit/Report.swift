@@ -3,7 +3,11 @@ import Foundation
 extension Mac {
     /// Every value of this Mac, read now, as text: the long lists first, then one line for each value with
     /// how it was read and how long that took. So a terminal ends on the lines, not in a list.
-    public func report(timedBy clock: some Clock<Duration> = ContinuousClock()) -> String {
+    ///
+    /// Of all the folders it reads the size of one, by its path.
+    public func report(
+        folder: String, timedBy clock: some Clock<Duration> = ContinuousClock()
+    ) -> String {
         let load = Timed(self.load, by: clock)
         let processes = Timed(self.processes, by: clock)
         let userServices = Timed(self.userServices, by: clock)
@@ -15,6 +19,7 @@ extension Mac {
                 ?? Reading(nil, how: "no service to ask for")
         }
         let disk = Timed(self.disk, by: clock)
+        let folderSize = Timed(by: clock) { self.folderSize.read(folder) }
         let memory = Timed(self.memory, by: clock)
         let crashes = Timed(self.crashes, by: clock)
         let ranked = processes.value?.sorted { ($1.cpuTime, $0.id) < ($0.cpuTime, $1.id) }
@@ -32,6 +37,10 @@ extension Mac {
                 value: sample.flatMap { sample in detail.value.map { words($0, of: sample) } },
                 details: detail.value.map(more) ?? []),
             Line("disk", disk, value: disk.value.map(words)),
+            Line(
+                "one folder", folderSize,
+                value: folderSize.value.map { "\(folder): \(words($0))" },
+                details: folderSize.value.map(more) ?? [folder]),
             Line("memory", memory, value: memory.value.map(words)),
             Line(
                 "crashes", crashes, value: crashes.value.map(words),
@@ -127,6 +136,15 @@ extension Mac {
 
     private func words(_ disk: Disk) -> String {
         "\(BytesInWords.onDisk(disk.bytes)), \(BytesInWords.onDisk(disk.freeBytes)) free"
+    }
+
+    /// The kilobytes are those that `du -sk` prints: it counts one that is begun as a whole one.
+    private func words(_ size: FolderSize) -> String {
+        "\(BytesInWords.onDisk(size.bytes)), \((size.bytes + 1023) / 1024) KB as du -sk counts"
+    }
+
+    private func more(on size: FolderSize) -> [String] {
+        size.refused == 0 ? [] : ["refused, and not in the size: \(size.refused)"]
     }
 
     private func words(_ memory: Memory) -> String {

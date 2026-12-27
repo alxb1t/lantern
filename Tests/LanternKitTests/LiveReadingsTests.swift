@@ -75,6 +75,22 @@ struct LiveReadings {
         #expect((0..<disk.bytes).contains(disk.freeBytes))
     }
 
+    /// A folder of macOS itself: sealed, so that it does not change between two looks, and with programs that
+    /// have many names.
+    @Test func folderSize() throws {
+        let folder = "/usr/bin"
+        let below = try #require(FileManager.default.subpaths(atPath: folder))
+        var blocks: [ino_t: Int] = [:]
+        for path in [folder] + below.map({ "\(folder)/\($0)" }) {
+            let status = try status(ofPath: path)
+            blocks[status.st_ino] = Int(status.st_blocks)
+        }
+
+        let size = try #require(FtsFolderSizeReader().read(folder).value)
+        #expect(size == FolderSize(bytes: blocks.values.reduce(0, +) * 512, refused: 0))
+        #expect(size.bytes > 0)
+    }
+
     /// The room for swap may be none yet.
     @Test func memory() throws {
         let memory = try #require(SysctlMemoryReader().read().value)
@@ -102,12 +118,14 @@ struct LiveReadings {
 
     /// The whole of `make readings`. On GitHub it is printed too: the log of a run shows what that Mac gives.
     @Test func report() {
-        let report = Mac.real.report()
+        let package = URL(filePath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let report = Mac.real.report(folder: package.appending(path: ".build").path)
         let lines = report.split(separator: "\n")
 
         for name in [
             "load", "processes", "user services", "system services", "one service", "disk",
-            "memory", "crashes",
+            "one folder", "memory", "crashes",
         ] {
             #expect(
                 lines.contains { $0.hasPrefix("\(name) ") && $0.hasSuffix(" ms") },

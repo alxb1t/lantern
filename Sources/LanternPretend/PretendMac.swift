@@ -10,14 +10,16 @@ extension Mac {
         load: Load? = .pretend, processes: [RunningProcess]? = .pretend,
         userServices: [Service]? = .pretendOfUser, systemServices: [Service]? = .pretendOfSystem,
         serviceDetails: [String: ServiceDetail] = ["com.acme.loom": .pretend],
-        disk: Disk? = .pretend, memory: Memory? = .pretend, crashes: Crashes? = .pretend
+        disk: Disk? = .pretend, folderSizes: [String: FolderSize] = [:],
+        memory: Memory? = .pretend, crashes: Crashes? = .pretend
     ) -> Mac {
         Mac(
             user: pretendUser, load: PretendReader(load), processes: PretendReader(processes),
             userServices: PretendReader(userServices),
             systemServices: PretendReader(systemServices),
             serviceDetail: PretendServiceDetailReader(serviceDetails),
-            disk: PretendReader(disk), memory: PretendReader(memory),
+            disk: PretendReader(disk), folderSize: PretendFolderSizeReader(folderSizes),
+            memory: PretendReader(memory),
             crashes: PretendReader(crashes))
     }
 }
