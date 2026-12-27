@@ -1,4 +1,3 @@
-import LanternKit
 import Synchronization
 
 /// A clock that moves on by one step each time it is looked at, so that all that is timed takes one step.
