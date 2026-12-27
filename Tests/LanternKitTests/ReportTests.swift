@@ -51,6 +51,10 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
         folderSizes: ["/opt/acme/cloth": FolderSize(bytes: 11_023_945_728, refused: 0)],
         power: Power(isOnMains: true, charge: 80),
         battery: Battery(cycles: 312, capacityPercent: 91, condition: "Good"),
+        drive: Drive(
+            selfTest: "Verified",
+            log: DriveLog(
+                criticalWarning: 0, percentageUsed: 4, bytesWritten: 12_345_600_000_000)),
         memory: Memory(
             bytes: 17_179_869_184, swapBytes: 8_589_934_592, swapUsedBytes: 7_301_444_403),
         crashes: Crashes(
@@ -101,6 +105,7 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
             one folder       /opt/acme/cloth: 11.0 GB, 10765572 KB as du -sk counts                          pretended  34 ms
             power            on mains, the battery charged to 80%                                            pretended  34 ms
             battery          312 cycles, holds 91% of its design capacity, condition: Good                   pretended  34 ms
+            SSD              self-test: Verified, wear: 4%, 12346 GB written                                 pretended  34 ms
             memory           16 GB, 6.8 GB of 8 GB swap in use                                               pretended  34 ms
             crashes          1 in 30 days, 0 of them the system's; the newest: weaver, 2026-12-26T12:30:00Z  pretended  34 ms
             """)
@@ -109,7 +114,8 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
 @Test func aValueTheMacDoesNotGiveIsNotAvailable() {
     let mac = Mac.pretend(
         load: nil, processes: nil, userServices: nil, systemServices: nil, serviceDetails: [:],
-        disk: nil, folderSizes: [:], power: nil, battery: nil, memory: nil, crashes: nil)
+        disk: nil, folderSizes: [:], power: nil, battery: nil, drive: nil, memory: nil, crashes: nil
+    )
 
     #expect(
         report(on: mac) == """
@@ -125,6 +131,7 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
                              /opt/acme/cloth
             power            not available  pretended              34 ms
             battery          not available  pretended              34 ms
+            SSD              not available  pretended              34 ms
             memory           not available  pretended              34 ms
             crashes          not available  pretended              34 ms
             """)
@@ -233,6 +240,18 @@ func oneServiceIsShownInDetail(user: [String]?, system: [String], shown: String)
 ])
 func whatTheMacRunsOnIsShown(power: Power, words: String) throws {
     #expect(try value("power", on: .pretend(power: power)).words == words)
+}
+
+@Test func theSelfTestAndTheWearOfTheDriveAreShownEachForItself() throws {
+    func line(_ selfTest: String?, _ log: DriveLog?) throws -> (words: String, details: [String]) {
+        try value("SSD", on: .pretend(drive: Drive(selfTest: selfTest, log: log)))
+    }
+    let log = DriveLog(criticalWarning: 0b101, percentageUsed: 130, bytesWritten: 0)
+
+    #expect(try line("Verified", nil).words == "self-test: Verified, wear: not available")
+    #expect(try line("Verified", nil).details == [])
+    #expect(try line(nil, log).words == "self-test: not available, wear: 130%, 0 GB written")
+    #expect(try line(nil, log).details == ["the drive warns, by the bits 101"])
 }
 
 @Test func theCrashesAreCountedAndTheNewestIsNamed() throws {

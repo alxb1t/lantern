@@ -22,6 +22,7 @@ extension Mac {
         let folderSize = Timed(by: clock) { self.folderSize.read(folder) }
         let power = Timed(self.power, by: clock)
         let battery = Timed(self.battery, by: clock)
+        let drive = Timed(self.drive, by: clock)
         let memory = Timed(self.memory, by: clock)
         let crashes = Timed(self.crashes, by: clock)
         let ranked = processes.value?.sorted { ($1.cpuTime, $0.id) < ($0.cpuTime, $1.id) }
@@ -45,6 +46,9 @@ extension Mac {
                 details: folderSize.value.map(more) ?? [folder]),
             Line("power", power, value: power.value.map(words)),
             Line("battery", battery, value: battery.value.map(words)),
+            Line(
+                "SSD", drive, value: drive.value.map(words),
+                details: drive.value?.log.map(more) ?? []),
             Line("memory", memory, value: memory.value.map(words)),
             Line(
                 "crashes", crashes, value: crashes.value.map(words),
@@ -163,6 +167,18 @@ extension Mac {
     private func words(_ battery: Battery) -> String {
         "\(battery.cycles) cycles, holds \(battery.capacityPercent)% of its design capacity, "
             + "condition: \(battery.condition)"
+    }
+
+    private func words(_ drive: Drive) -> String {
+        let wear = drive.log.map {
+            "\($0.percentageUsed)%, \(BytesInWords.onDisk($0.bytesWritten)) written"
+        }
+        return "self-test: \(drive.selfTest ?? "not available"), wear: \(wear ?? "not available")"
+    }
+
+    private func more(on log: DriveLog) -> [String] {
+        log.criticalWarning == 0
+            ? [] : ["the drive warns, by the bits \(String(log.criticalWarning, radix: 2))"]
     }
 
     private func words(_ memory: Memory) -> String {

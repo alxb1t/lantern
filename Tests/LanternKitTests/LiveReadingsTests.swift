@@ -104,6 +104,18 @@ struct LiveReadings {
         }
     }
 
+    /// GitHub's Mac has no drive of this kind, and a Mac may refuse the page of its own.
+    @Test func drive() {
+        let drive = DriveReader(tools: patientTools, log: DrivePlugIn()).read().value
+
+        if let selfTest = drive?.selfTest { #expect(!selfTest.isEmpty) }
+        // A page is a page or nothing: one with a figure that cannot be is a mistake in the reading.
+        if let page = DrivePlugIn().page() {
+            #expect(page.count == 512)
+            #expect(drive?.log != nil)
+        }
+    }
+
     /// The room for swap may be none yet.
     @Test func memory() throws {
         let memory = try #require(SysctlMemoryReader().read().value)
@@ -138,7 +150,7 @@ struct LiveReadings {
 
         for name in [
             "load", "processes", "user services", "system services", "one service", "disk",
-            "one folder", "power", "battery", "memory", "crashes",
+            "one folder", "power", "battery", "SSD", "memory", "crashes",
         ] {
             #expect(
                 lines.contains { $0.hasPrefix("\(name) ") && $0.hasSuffix(" ms") },

@@ -18,6 +18,8 @@ public struct Mac: Sendable {
     public let power: any Reader<Power>
     /// The health of the battery: this starts a tool.
     public let battery: any Reader<Battery>
+    /// The self-test and the wear of the SSD: this starts a tool.
+    public let drive: any Reader<Drive>
     public let memory: any Reader<Memory>
     public let crashes: any Reader<Crashes>
 
@@ -26,7 +28,8 @@ public struct Mac: Sendable {
         userServices: any Reader<[Service]>, systemServices: any Reader<[Service]>,
         serviceDetail: any ServiceDetailReader, disk: any Reader<Disk>,
         folderSize: any FolderSizeReader, power: any Reader<Power>,
-        battery: any Reader<Battery>, memory: any Reader<Memory>, crashes: any Reader<Crashes>
+        battery: any Reader<Battery>, drive: any Reader<Drive>, memory: any Reader<Memory>,
+        crashes: any Reader<Crashes>
     ) {
         self.user = user
         self.load = load
@@ -38,6 +41,7 @@ public struct Mac: Sendable {
         self.folderSize = folderSize
         self.power = power
         self.battery = battery
+        self.drive = drive
         self.memory = memory
         self.crashes = crashes
     }
@@ -52,7 +56,8 @@ public struct Mac: Sendable {
             systemServices: JobServiceReader(domain: .system, source: jobs),
             serviceDetail: LaunchctlServiceReader(tools: tools), disk: StatfsDiskReader(),
             folderSize: FtsFolderSizeReader(), power: PowerReader(sources: IOKitPowerSources()),
-            battery: ProfilerBatteryReader(tools: tools), memory: SysctlMemoryReader(),
+            battery: ProfilerBatteryReader(tools: tools),
+            drive: DriveReader(tools: tools, log: DrivePlugIn()), memory: SysctlMemoryReader(),
             crashes: CrashReportReader())
     }
 }
