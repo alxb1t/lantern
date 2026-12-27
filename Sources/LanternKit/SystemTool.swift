@@ -8,13 +8,6 @@ public enum SystemTool: Hashable, Sendable {
     /// One part of what System Information shows.
     case systemProfiler(ProfilerData)
 
-    /// Where launchd keeps a service.
-    public enum ServiceDomain: Hashable, Sendable {
-        case system
-        /// The session of the user with this id.
-        case user(UInt32)
-    }
-
     /// A part of System Information, by the name that `system_profiler` gives it.
     public enum ProfilerData: String, Sendable {
         case battery = "SPPowerDataType"

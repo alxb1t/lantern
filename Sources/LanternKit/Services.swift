@@ -1,0 +1,91 @@
+/// Where launchd keeps a service.
+public enum ServiceDomain: Hashable, Sendable {
+    case system
+    /// The session of the user with this id.
+    case user(UInt32)
+}
+
+/// How the last run of a service ended, by what launchd keeps of it.
+public enum LastExit: Equatable, Sendable {
+    /// No run of it has ended yet.
+    case never
+    case code(Int32)
+    /// A signal ended it. For 9 that is no failure: macOS so ends a service that has nothing to do.
+    case signal(Int32)
+}
+
+/// One background service, whether it runs or not.
+public struct Service: Equatable, Sendable {
+    public let label: String
+    public let domain: ServiceDomain
+    /// Nothing when it does not run.
+    public let processID: Int32?
+    public let lastExit: LastExit
+    public let program: String?
+    /// The program's arguments, the first of which is its own name.
+    public let arguments: [String]
+    /// Nothing when launchd does not say.
+    public let startsOnDemand: Bool?
+
+    public init(
+        label: String, domain: ServiceDomain, processID: Int32?, lastExit: LastExit,
+        program: String?, arguments: [String], startsOnDemand: Bool?
+    ) {
+        self.label = label
+        self.domain = domain
+        self.processID = processID
+        self.lastExit = lastExit
+        self.program = program
+        self.arguments = arguments
+        self.startsOnDemand = startsOnDemand
+    }
+}
+
+/// The jobs that launchd keeps, as the dictionaries that the system describes them with.
+public protocol JobSource: Sendable {
+    /// Nothing when the system does not give them.
+    func jobs(of domain: ServiceDomain) -> [[String: Any]]?
+}
+
+/// Every service of one domain.
+public struct JobServiceReader: Reader {
+    private let domain: ServiceDomain
+    private let source: any JobSource
+
+    public init(domain: ServiceDomain, source: any JobSource) {
+        self.domain = domain
+        self.source = source
+    }
+
+    public func read() -> Reading<[Service]> {
+        let jobs = source.jobs(of: domain) ?? []
+        // A domain without a job does not exist: an empty list is no answer.
+        return Reading(
+            jobs.isEmpty ? nil : jobs.compactMap { Service(job: $0, domain: domain) },
+            how: "SMCopyAllJobDictionaries")
+    }
+}
+
+extension Service {
+    /// Nothing for a job that is no service: launchd lists each running app as `application.…`.
+    fileprivate init?(job: [String: Any], domain: ServiceDomain) {
+        guard let label = job["Label"] as? String, !label.hasPrefix("application.") else {
+            return nil
+        }
+        let arguments = job["ProgramArguments"] as? [String] ?? []
+        self.init(
+            label: label, domain: domain,
+            processID: (job["PID"] as? Int).flatMap(Int32.init(exactly:)),
+            lastExit: (job["LastExitStatus"] as? Int).map(LastExit.init(waitStatus:)) ?? .never,
+            program: job["Program"] as? String ?? arguments.first, arguments: arguments,
+            startsOnDemand: job["OnDemand"] as? Bool)
+    }
+}
+
+extension LastExit {
+    /// Reads a status as `wait` gives it: the signal in the lowest seven bits, the exit code in the second byte.
+    fileprivate init(waitStatus status: Int) {
+        let signal = Int32(status & 0x7f)
+        self = signal == 0 ? .code(Int32((status >> 8) & 0xff)) : .signal(signal)
+    }
+}
