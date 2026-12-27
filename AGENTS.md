@@ -22,8 +22,10 @@ the machine and shows its load, its resource hogs, its disk and its health. This
   Mac that is not the operator's.
 - **Test first.** A test fails for the right reason before the code that makes it pass.
 - **The app only reads.** It writes inside its own data folder and nowhere else, opens no network connection, and
-  has no control that quits, stops, deletes or cleans. A reading comes from the system's own interfaces, never from
-  a command that the app runs.
+  has no control that quits, stops, deletes or cleans.
+- **A reading comes from the system's own interfaces.** Where they refuse without a password, the app runs one of
+  three system tools, read-only: `ps`, `launchctl print`, `system_profiler`. One runner starts them, by full path,
+  with fixed arguments and without a shell. Nothing else in the package starts a process.
 - **A test reads a pretend Mac.** Every reading is behind an interface, and a test gives it the values. A test that
   reads the real Mac has `Live` in its name, only reads, and holds for any Mac: it checks the shape of a reading,
   never a figure. Where a reading needs what GitHub's Mac lacks, a battery or a screen, the test says so and is

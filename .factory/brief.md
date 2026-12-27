@@ -86,6 +86,8 @@ it does not.
 | Q12 | every iteration is planned first; then one run builds them all, one at a time, with 00 first | the operator starts one run and looks at the app at the end. The first iterations prove that the app can be built |
 | Q13 | a session never installs the app; the operator does, and then tests it | the operator sits at the Mac the builds run on |
 | Q14 | the app is named Lantern | "I light the lantern to see what goes on under the hood" |
+| Q16 | where code is refused without a password, the app may run three of the system's own tools, read-only: `ps`, `launchctl print`, `system_profiler` | code alone reads 454 of 686 processes: none of root's, so no WindowServer and no system daemon |
+| Q17 | degrees come from the sensor interface that Apple does not document; without it, *not available* | no documented interface gives degrees without a password |
 | Q15 | the app icon is the design's second version, the lantern alone: `docs/design/icons/app-icon-alone.svg` | it is the name, and the small drawing shows the same |
 
 **By the agent.**
@@ -137,8 +139,9 @@ Read on the operator's MacBook on 2026-12-26. How each is read: `docs/sources.md
 
 Each goes to the plan of the iteration it touches.
 
-- **Degrees, SSD wear, the run counts of all services, the CPU of other users' processes:** whether code can read
-  them without a password. Iteration 00.
+- **SSD wear, and the source of the battery's health figure:** whether code can read them without a password.
+  Iteration 00. Tried in a shell on 2026-12-27: degrees, the processes of all users and the run count of a service
+  can be had; the plan of 00 says how.
 - **Folder access:** which folders make macOS ask for permission, and whether the app asks for Full Disk Access once
   or works with what it is given. Iteration 05.
 - **What a dependency folder is, and how a project is found.** The design does not say. Iteration 05.
