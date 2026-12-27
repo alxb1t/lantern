@@ -10,13 +10,14 @@ extension Mac {
         load: Load? = .pretend, processes: [RunningProcess]? = .pretend,
         userServices: [Service]? = .pretendOfUser, systemServices: [Service]? = .pretendOfSystem,
         serviceDetails: [String: ServiceDetail] = ["com.acme.loom": .pretend],
-        crashes: Crashes? = .pretend
+        disk: Disk? = .pretend, memory: Memory? = .pretend, crashes: Crashes? = .pretend
     ) -> Mac {
         Mac(
             user: pretendUser, load: PretendReader(load), processes: PretendReader(processes),
             userServices: PretendReader(userServices),
             systemServices: PretendReader(systemServices),
             serviceDetail: PretendServiceDetailReader(serviceDetails),
+            disk: PretendReader(disk), memory: PretendReader(memory),
             crashes: PretendReader(crashes))
     }
 }
@@ -59,6 +60,14 @@ extension ServiceDetail {
     public static let pretend = ServiceDetail(
         definition: "/Library/LaunchAgents/com.acme.loom.plist", state: "running",
         program: "/opt/acme/bin/loom", runs: 1, lastExit: .never)
+}
+
+extension Disk {
+    public static let pretend = Disk(bytes: 500_000_000_000, freeBytes: 200_000_000_000)
+}
+
+extension Memory {
+    public static let pretend = Memory(bytes: 17_179_869_184, swapBytes: 0, swapUsedBytes: 0)
 }
 
 extension Crashes {

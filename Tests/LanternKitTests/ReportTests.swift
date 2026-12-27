@@ -47,6 +47,9 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
             process(5_120, "/opt/acme/bin/carder", cpu: .milliseconds(62_500)),
             process(20_480, "-zsh", cpu: .zero),
         ],
+        disk: Disk(bytes: 494_400_000_000, freeBytes: 91_400_000_000),
+        memory: Memory(
+            bytes: 17_179_869_184, swapBytes: 8_589_934_592, swapUsedBytes: 7_301_444_403),
         crashes: Crashes(
             reports: [
                 CrashReport(
@@ -91,6 +94,8 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
                              state: running
                              program: /opt/acme/bin/loom
                              defined in: /Library/LaunchAgents/com.acme.loom.plist
+            disk             494 GB, 91 GB free                                                              pretended  34 ms
+            memory           16 GB, 6.8 GB of 8 GB swap in use                                               pretended  34 ms
             crashes          1 in 30 days, 0 of them the system's; the newest: weaver, 2026-12-26T12:30:00Z  pretended  34 ms
             """)
 }
@@ -98,7 +103,7 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
 @Test func aValueTheMacDoesNotGiveIsNotAvailable() {
     let mac = Mac.pretend(
         load: nil, processes: nil, userServices: nil, systemServices: nil, serviceDetails: [:],
-        crashes: nil)
+        disk: nil, memory: nil, crashes: nil)
 
     #expect(
         report(on: mac) == """
@@ -109,6 +114,8 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
             user services    not available  pretended              34 ms
             system services  not available  pretended              34 ms
             one service      not available  no service to ask for  34 ms
+            disk             not available  pretended              34 ms
+            memory           not available  pretended              34 ms
             crashes          not available  pretended              34 ms
             """)
 }

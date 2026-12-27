@@ -14,6 +14,8 @@ extension Mac {
             sample.map { serviceDetail.read($0.label, in: $0.domain) }
                 ?? Reading(nil, how: "no service to ask for")
         }
+        let disk = Timed(self.disk, by: clock)
+        let memory = Timed(self.memory, by: clock)
         let crashes = Timed(self.crashes, by: clock)
         let ranked = processes.value?.sorted { ($1.cpuTime, $0.id) < ($0.cpuTime, $1.id) }
 
@@ -29,6 +31,8 @@ extension Mac {
                 "one service", detail,
                 value: sample.flatMap { sample in detail.value.map { words($0, of: sample) } },
                 details: detail.value.map(more) ?? []),
+            Line("disk", disk, value: disk.value.map(words)),
+            Line("memory", memory, value: memory.value.map(words)),
             Line(
                 "crashes", crashes, value: crashes.value.map(words),
                 details: crashes.value?.unreadable.map { "not readable: \($0)" } ?? []),
@@ -119,6 +123,15 @@ extension Mac {
     private func more(on detail: ServiceDetail) -> [String] {
         [("state", detail.state), ("program", detail.program), ("defined in", detail.definition)]
             .map { "\($0): \($1 ?? "not available")" }
+    }
+
+    private func words(_ disk: Disk) -> String {
+        "\(BytesInWords.onDisk(disk.bytes)), \(BytesInWords.onDisk(disk.freeBytes)) free"
+    }
+
+    private func words(_ memory: Memory) -> String {
+        "\(BytesInWords.inMemory(memory.bytes)), \(BytesInWords.inMemory(memory.swapUsedBytes)) of "
+            + "\(BytesInWords.inMemory(memory.swapBytes)) swap in use"
     }
 
     private func words(_ crashes: Crashes) -> String {

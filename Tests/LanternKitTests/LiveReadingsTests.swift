@@ -67,6 +67,22 @@ struct LiveReadings {
         }
     }
 
+    @Test func disk() throws {
+        let disk = try #require(StatfsDiskReader().read().value)
+
+        let volume = try FileManager.default.attributesOfFileSystem(forPath: "/System/Volumes/Data")
+        #expect(disk.bytes == volume[.systemSize] as? Int)
+        #expect((0..<disk.bytes).contains(disk.freeBytes))
+    }
+
+    /// The room for swap may be none yet.
+    @Test func memory() throws {
+        let memory = try #require(SysctlMemoryReader().read().value)
+
+        #expect(memory.bytes == Int(ProcessInfo.processInfo.physicalMemory))
+        #expect((0...memory.swapBytes).contains(memory.swapUsedBytes))
+    }
+
     /// There may be none, and a folder may be closed to who runs the tests.
     @Test func crashes() {
         let crashes = CrashReportReader().read().value
@@ -90,7 +106,8 @@ struct LiveReadings {
         let lines = report.split(separator: "\n")
 
         for name in [
-            "load", "processes", "user services", "system services", "one service", "crashes",
+            "load", "processes", "user services", "system services", "one service", "disk",
+            "memory", "crashes",
         ] {
             #expect(
                 lines.contains { $0.hasPrefix("\(name) ") && $0.hasSuffix(" ms") },

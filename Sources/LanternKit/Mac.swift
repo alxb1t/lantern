@@ -11,12 +11,15 @@ public struct Mac: Sendable {
     public let systemServices: any Reader<[Service]>
     /// One service at a time, in detail.
     public let serviceDetail: any ServiceDetailReader
+    public let disk: any Reader<Disk>
+    public let memory: any Reader<Memory>
     public let crashes: any Reader<Crashes>
 
     public init(
         user: UInt32, load: any Reader<Load>, processes: any Reader<[RunningProcess]>,
         userServices: any Reader<[Service]>, systemServices: any Reader<[Service]>,
-        serviceDetail: any ServiceDetailReader, crashes: any Reader<Crashes>
+        serviceDetail: any ServiceDetailReader, disk: any Reader<Disk>,
+        memory: any Reader<Memory>, crashes: any Reader<Crashes>
     ) {
         self.user = user
         self.load = load
@@ -24,6 +27,8 @@ public struct Mac: Sendable {
         self.userServices = userServices
         self.systemServices = systemServices
         self.serviceDetail = serviceDetail
+        self.disk = disk
+        self.memory = memory
         self.crashes = crashes
     }
 
@@ -35,6 +40,7 @@ public struct Mac: Sendable {
             user: getuid(), load: SystemLoadReader(), processes: PsProcessReader(tools: tools),
             userServices: JobServiceReader(domain: .user(getuid()), source: jobs),
             systemServices: JobServiceReader(domain: .system, source: jobs),
-            serviceDetail: LaunchctlServiceReader(tools: tools), crashes: CrashReportReader())
+            serviceDetail: LaunchctlServiceReader(tools: tools), disk: StatfsDiskReader(),
+            memory: SysctlMemoryReader(), crashes: CrashReportReader())
     }
 }
