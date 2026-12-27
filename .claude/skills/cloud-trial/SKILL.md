@@ -24,8 +24,9 @@ Try each row. A row that fails is a result, not a reason to stop: write down the
 | 8 | a sub-agent that starts a sub-agent | start a general-purpose agent with the brief: "Start one general-purpose agent, ask it to answer PONG, and send back what it answered." |
 | 9 | a second session beside you | if you are the coordinator of a Claude Project: start one thread, ask it to run `git log --oneline -1` in this repo and send back the line |
 | 10 | a push to `main` | do not push. Say only whether `git push --dry-run origin HEAD:main` is refused |
+| 11 | Swift on this machine | install the toolchain for Linux into your home folder, as `https://www.swift.org/install/linux/` says; then `swift build` and `swift test` at the repo's root. Note how long the install took and what each command printed. A download the network refuses: say which address. With it, a builder would compile the part with no looks in seconds, without a run on GitHub |
 
-**Report**, one screen: a table of the ten rows, each with *yes*, *no* or *not tried*, and the line of output that
+**Report**, one screen: a table of the eleven rows, each with *yes*, *no* or *not tried*, and the line of output that
 shows it. Then the three longest waits you saw, and anything that surprised you.
 
 Leave `main` as it is. The branch `trial/cloud` stays on `origin`: a cloud session cannot delete a branch, and the
