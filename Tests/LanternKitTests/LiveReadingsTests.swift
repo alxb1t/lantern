@@ -45,18 +45,26 @@ struct LiveReadings {
     }
 
     @Test func oneService() throws {
-        let system = JobServiceReader(domain: .system, source: LaunchdJobs()).read().value ?? []
+        let jobs = LaunchdJobs()
+        let services = [ServiceDomain.system, .user(getuid())].flatMap {
+            JobServiceReader(domain: $0, source: jobs).read().value ?? []
+        }
         let reader = LaunchctlServiceReader(tools: patientTools)
 
         // A service may end between the list and its print: one that runs and says all is enough.
         #expect(
-            system.lazy.filter { $0.processID != nil }
-                .compactMap { reader.read($0.label, in: .system).value }
+            services.lazy.filter { $0.domain == .system && $0.processID != nil }
+                .compactMap { reader.read($0.label, in: $0.domain).value }
                 .contains {
                     $0.state == "running" && $0.runs ?? 0 >= 1 && $0.lastExit != nil
                         && $0.program?.hasPrefix("/") == true
                         && $0.definition?.hasPrefix("/") == true
                 })
+        for (domain, services) in Dictionary(grouping: services, by: \.domain) {
+            #expect(
+                services.contains { reader.read($0.label, in: domain).value?.runs != nil },
+                "No service of \(domain) is printed")
+        }
     }
 
     /// There may be none, and a folder may be closed to who runs the tests.

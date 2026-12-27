@@ -1,8 +1,11 @@
 /// Where launchd keeps a service.
 public enum ServiceDomain: Hashable, Sendable {
     case system
-    /// The session of the user with this id.
+    /// The session of the user with this id, from the login on.
     case user(UInt32)
+    /// The services of the user with this id that need no session. They are listed with those of `user`,
+    /// and `launchctl` finds them in this domain alone.
+    case background(UInt32)
 }
 
 /// How the last run of a service ended, by what launchd keeps of it.
@@ -48,7 +51,7 @@ public protocol JobSource: Sendable {
     func jobs(of domain: ServiceDomain) -> [[String: Any]]?
 }
 
-/// Every service of one domain.
+/// Every service of the system, or of one user: those of the session and those in the background.
 public struct JobServiceReader: Reader {
     private let domain: ServiceDomain
     private let source: any JobSource
@@ -74,6 +77,12 @@ extension Service {
             return nil
         }
         let arguments = job["ProgramArguments"] as? [String] ?? []
+        var domain = domain
+        if case .user(let id) = domain,
+            job["LimitLoadToSessionType"] as? [String] == ["Background"]
+        {
+            domain = .background(id)
+        }
         self.init(
             label: label, domain: domain,
             processID: (job["PID"] as? Int).flatMap(Int32.init(exactly:)),

@@ -27,6 +27,10 @@ private let runnersFile = "LanternKit/SystemToolRunner.swift"
         .launchctlPrint(.system, label: "com.acme.loomd"),
         "/bin/launchctl print system/com.acme.loomd"
     ),
+    (
+        .launchctlPrint(.background(501), label: "com.acme.spindle"),
+        "/bin/launchctl print user/501/com.acme.spindle"
+    ),
     (.systemProfiler(.battery), "/usr/sbin/system_profiler SPPowerDataType -json"),
     (.systemProfiler(.drive), "/usr/sbin/system_profiler SPNVMeDataType -json"),
 ])

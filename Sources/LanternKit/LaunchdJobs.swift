@@ -26,7 +26,7 @@ public struct LaunchdJobs: JobSource {
             switch domain {
             case .system: dlsym(framework, "kSMDomainSystemLaunchd")
             case .user(getuid()): dlsym(framework, "kSMDomainUserLaunchd")
-            case .user: nil
+            case .user, .background: nil
             }
         return constant?.load(as: CFString?.self)
     }

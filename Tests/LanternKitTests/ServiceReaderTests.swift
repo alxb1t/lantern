@@ -67,6 +67,25 @@ func theWaitStatusOfAJobSaysHowItsLastRunEnded(status: Int, exit: LastExit) {
     #expect(services?.map(\.label) == ["com.acme.application.loom"])
 }
 
+@Test func aServiceThatNeedsNoSessionIsOfTheUsersBackground() {
+    let services = services(from: [
+        ["Label": "com.acme.loom", "LimitLoadToSessionType": ["Aqua"]],
+        ["Label": "com.acme.spindle", "LimitLoadToSessionType": ["Background"]],
+    ])
+
+    #expect(services?.map(\.domain) == [.user(501), .background(501)])
+}
+
+@Test func aServiceOfTheSystemIsOfTheSystemWhateverItsSession() {
+    let jobs = PretendJobs([
+        .system: [["Label": "com.acme.loomd", "LimitLoadToSessionType": ["Background"]]]
+    ])
+
+    let services = JobServiceReader(domain: .system, source: jobs).read().value
+
+    #expect(services?.map(\.domain) == [.system])
+}
+
 @Test func eachDomainIsReadForItself() {
     let source = PretendJobs([.system: [["Label": "com.acme.loomd"]]])
 

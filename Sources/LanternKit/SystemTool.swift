@@ -39,6 +39,7 @@ public enum SystemTool: Hashable, Sendable {
                 switch domain {
                 case .system: "system"
                 case .user(let id): "gui/\(id)"
+                case .background(let id): "user/\(id)"
                 }
             return ["print", label.map { "\(target)/\($0)" } ?? target]
         case .systemProfiler(let data):
