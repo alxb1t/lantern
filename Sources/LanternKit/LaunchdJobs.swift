@@ -10,7 +10,6 @@ public struct LaunchdJobs: JobSource {
     public init() {}
 
     public func jobs(of domain: ServiceDomain) -> [[String: Any]]? {
-        usleep(500_000)
         let path = "/System/Library/Frameworks/ServiceManagement.framework/ServiceManagement"
         guard let framework = dlopen(path, RTLD_LAZY),
             let function = dlsym(framework, "SMCopyAllJobDictionaries"),

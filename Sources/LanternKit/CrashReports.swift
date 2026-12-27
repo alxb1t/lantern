@@ -56,7 +56,6 @@ public struct CrashReportReader: Reader {
     }
 
     public func read() -> Reading<Crashes> {
-        usleep(500_000)
         let start = now() - TimeInterval(Crashes.days * 86_400)
         var reports: [CrashReport] = []
         var unreadable: [String] = []
