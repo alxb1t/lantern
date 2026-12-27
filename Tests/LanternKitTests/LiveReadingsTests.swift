@@ -178,27 +178,6 @@ struct LiveReadings {
                 lines.contains { $0.hasPrefix("\(name) ") && $0.hasSuffix(" ms") },
                 "No line for \(name)")
         }
-        if ProcessInfo.processInfo.environment["CI"] != nil {
-            print(report)
-            print("WHAT IS BEHIND: a controller \(AppleSMC() != nil)")
-            let controller = ControllerSensors()
-            for source in [controller, controller, PowerUnitSensors()] as [any SensorSource] {
-                let clock = ContinuousClock()
-                let start = clock.now
-                let sensors = source.sensors()
-                print(
-                    "\(sensors.count) sensors, with half a second in \(start.duration(to: clock.now))"
-                )
-                for sensor in sensors { print("  \(sensor.key) \(sensor.degrees)") }
-            }
-            print("a page of a drive: \(DrivePlugIn().page()?.count ?? 0) bytes")
-            print("sources of power: \(IOKitPowerSources().descriptions()?.count ?? -1)")
-            for part in [SystemTool.ProfilerData.battery, .drive] {
-                let output = patientTools.run(.systemProfiler(part)).output ?? "nothing"
-                for line in output.split(separator: "\n") where !line.contains("serial") {
-                    print("  \(line)")
-                }
-            }
-        }
+        if ProcessInfo.processInfo.environment["CI"] != nil { print(report) }
     }
 }

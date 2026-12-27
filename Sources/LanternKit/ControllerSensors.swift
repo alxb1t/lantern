@@ -27,7 +27,6 @@ public final class ControllerSensors: SensorSource {
     }
 
     public func sensors() -> [Sensor] {
-        usleep(500_000)
         guard let controller = connect() else { return [] }
         let known = keys.withLock { keys in
             if keys.isEmpty { keys = temperatureKeys(of: controller) }

@@ -8,7 +8,6 @@ public struct PowerUnitSensors: SensorSource {
     public init() {}
 
     public func sensors() -> [Sensor] {
-        usleep(500_000)
         guard let functions = EventSystemFunctions(),
             let system = functions.create(kCFAllocatorDefault)?.takeRetainedValue()
         else { return [] }

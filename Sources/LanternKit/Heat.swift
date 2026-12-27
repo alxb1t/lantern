@@ -25,7 +25,6 @@ public struct ThermalStateReader: Reader {
     }
 
     public func read() -> Reading<HeatState> {
-        usleep(500_000)
         let heat: HeatState? =
             switch state() {
             case .nominal: .nominal
