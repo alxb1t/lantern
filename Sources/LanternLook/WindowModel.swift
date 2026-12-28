@@ -6,6 +6,10 @@ import Observation
 @Observable
 final class WindowModel {
     var content: WindowContent
+    /// What the Load view says. Nothing until it has been seen.
+    var load: LoadContent?
+    /// How often the window has come up again after it was closed. The sidebar takes the keyboard each time.
+    var openingsAgain = 0
     /// The view that is chosen.
     var view: Topic {
         didSet { if view != oldValue { viewChanged(view) } }
@@ -13,15 +17,18 @@ final class WindowModel {
 
     @ObservationIgnored private let viewChanged: (Topic) -> Void
     @ObservationIgnored private let openSettings: () -> Void
+    /// What the user does about the choice on the chart of the Load view.
+    @ObservationIgnored let takeStep: (LoadStep) -> Void
 
     init(
         _ content: WindowContent, view: Topic, viewChanged: @escaping (Topic) -> Void = { _ in },
-        openSettings: @escaping () -> Void = {}
+        openSettings: @escaping () -> Void = {}, takeStep: @escaping (LoadStep) -> Void = { _ in }
     ) {
         self.content = content
         self.view = view
         self.viewChanged = viewChanged
         self.openSettings = openSettings
+        self.takeStep = takeStep
     }
 
     /// Goes to the view above or below in the sidebar, and stays at the last one.

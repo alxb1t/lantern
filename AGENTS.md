@@ -22,6 +22,7 @@ the machine and shows its load, its resource hogs, its disk and its health. This
 | `Sources/LanternPretend/` | the pretend Mac: the same readers, as a test fills them. The app never links it |
 | `Sources/readings/` | `make readings`: every value read from this Mac and printed, with its source and the time it took. No part of the app |
 | `Sources/engine/` | `make engine`: the engine by itself, with a line for each minute that it records. The engine and its record are in `LanternKit`: `Engine` answers what a screen asks |
+| `Sources/peak/` | `make peak`: busy loops, copies of itself, make a real peak, and it is printed with its processes; about 10 minutes. No part of the app, and never of `make check` |
 | `Sources/cost/` | `make cost`: what the engine costs in 20 minutes, red above the limit; `MINUTES=2` for a trial |
 | `Tests/` | a test target per part |
 | `.claude/skills/` | the harness: `/build <NN>` builds one iteration, `/build-all` builds them all in order, `/cloud-trial` tells what a cloud session can do, `/mac-pass` runs on the MacBook what the cloud could not |
@@ -35,7 +36,8 @@ the machine and shows its load, its resource hogs, its disk and its health. This
   has no control that quits, stops, deletes or cleans.
 - **A reading comes from the system's own interfaces.** Where they refuse without a password, the app runs one of
   three system tools, read-only: `ps`, `launchctl print`, `system_profiler`. One runner starts them, by full path,
-  with fixed arguments and without a shell. Nothing else in the package starts a process.
+  with fixed arguments and without a shell. Nothing else in the package starts a process, but for `make peak`, no part of
+  the app, which starts copies of its own program as busy loops.
 - **A test reads a pretend Mac.** Every reading is behind an interface, and a test gives it the values. A test that
   reads the real Mac has `Live` in its name, only reads, and holds for any Mac: it checks the shape of a reading,
   never a figure. Where a reading needs what GitHub's Mac lacks, a battery or a screen, the test says so and is

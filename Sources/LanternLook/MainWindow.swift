@@ -38,6 +38,19 @@ open class MainWindow: NSWindow {
         keepButtonsInPlace()
     }
 
+    /// Tab goes to the next stop of the keyboard and Shift-Tab to the one before. macOS did not do it by itself where this was tried,
+    /// in a window without the focus of the app; here it always works. Where text is written the key is left to it.
+    open override func sendEvent(_ event: NSEvent) {
+        guard event.type == .keyDown, !(firstResponder is NSText),
+            event.modifierFlags.isDisjoint(with: [.command, .control, .option])
+        else { return super.sendEvent(event) }
+        switch event.specialKey {
+        case .tab: selectNextKeyView(nil)
+        case .backTab: selectPreviousKeyView(nil)
+        default: super.sendEvent(event)
+        }
+    }
+
     open override func layoutIfNeeded() {
         super.layoutIfNeeded()
         placeButtons()

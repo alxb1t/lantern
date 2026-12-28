@@ -22,7 +22,7 @@ private func chart(_ scene: PopoverScene) throws -> [ColouredPart] {
 }
 
 /// One box or disc: its colour, its left, top, width and bottom. The frames round where a bar ends, not how high it is.
-private struct Mark {
+struct Mark {
     let colour: String
     let places: [Double]
 
@@ -38,12 +38,12 @@ private struct Mark {
     }
 }
 
-private func box(round centre: CGPoint, _ radius: Double) -> CGRect {
+func box(round centre: CGPoint, _ radius: Double) -> CGRect {
     CGRect(x: centre.x - radius, y: centre.y - radius, width: 2 * radius, height: 2 * radius)
 }
 
 /// The frames draw all bars of one colour as one path, with a small box for each.
-private func marks(_ design: DesignDrawing) -> [Mark] {
+func marks(_ design: DesignDrawing) -> [Mark] {
     zip(design.colours, design.parts).flatMap { colour, part -> [Mark] in
         switch part.shape {
         case .disc(let centre, let radius): return [Mark(colour, box(round: centre, radius))]

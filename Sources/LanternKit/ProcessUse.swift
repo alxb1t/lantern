@@ -70,3 +70,8 @@ struct Usage {
         .sorted { ($1.cpuTime, $0.name) < ($0.cpuTime, $1.name) }
     }
 }
+
+extension ProcessUse {
+    /// The CPU as every list writes it, such as `24%`: of one core.
+    var cpuInWords: String { "\(Int((cores * 100).rounded()))%" }
+}

@@ -6,13 +6,28 @@ import LanternPretend
 // Draws each screen that is built into a folder, `pictures <folder>`: each under the name of its frame in
 // `docs/design/html/`, for a reviewer who lays the two side by side. No window appears on the screen.
 
-/// The window with an empty view: the content of a view comes with its own iteration.
-let windows: [Picture] = [
-    ("load-now", PopoverScene.normal), ("load-on-battery", .onBattery), ("load-no-data", .noData),
-].flatMap { name, scene in
+/// The window with the Load view: the other views come with their own iterations.
+let windows: [Picture] = LoadScene.allCases.flatMap { scene in
     let content = WindowContent(scene.overview, clock: PopoverScene.clock)
-    return Picture.ofWindow(name, WindowView(content, view: .load))
+    let height: Double =
+        switch scene {
+        case .now, .firstDay, .noData, .onBattery: 520
+        case .peakSelected: 700
+        case .momentSelected: 672
+        case .asleep, .noRecord: 566
+        }
+    return Picture.ofWindow(
+        scene.frame, height: height, WindowView(content, view: .load, load: scene.content))
 }
+
+/// The smallest window, with a peak chosen and the clock of 12 hours: the longest line that a choice has. No frame.
+let twelveHours = ClockStyle(has24Hours: false, timeZone: PopoverScene.clock.timeZone)
+let smallest: [Picture] = Picture.ofWindow(
+    "load-peak-selected-smallest", width: Dimension.windowMinimumWidth.points,
+    height: Dimension.windowMinimumHeight.points,
+    WindowView(
+        WindowContent(LoadScene.peakSelected.overview, clock: twelveHours), view: .load,
+        load: LoadScene.peakSelected.content(clock: twelveHours)))
 
 /// All that is built so far: a new screen is added here.
 let screens: [Picture] =
@@ -30,6 +45,7 @@ let screens: [Picture] =
             stop: .row(.hogs))
     }
     + windows
+    + smallest
     // The parts that the later views are made of.
     + Picture.inBoth("component-row", width: 740, height: 644) { _ in ComponentRows() }
     + Picture.inBoth("component-controls", width: 740, height: 880) { _ in ComponentControls() }

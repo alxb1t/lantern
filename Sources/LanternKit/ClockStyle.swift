@@ -18,9 +18,20 @@ public struct ClockStyle: Equatable, Sendable {
             timeZone: .autoupdatingCurrent)
     }
 
-    func words(for date: Date, withSeconds: Bool = false) -> String {
+    /// A full hour on the axis of a chart: `15:00`, or `3 PM`.
+    func hourWords(for date: Date) -> String {
+        let words = words(for: date)
+        return has24Hours ? words : words.replacing(":00", with: "")
+    }
+
+    /// The calendar of this clock's time zone.
+    var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
+        return calendar
+    }
+
+    func words(for date: Date, withSeconds: Bool = false) -> String {
         let parts = calendar.dateComponents([.hour, .minute, .second], from: date)
         let hour = parts.hour ?? 0
         let rest = [parts.minute, withSeconds ? parts.second : nil].compactMap(\.self)

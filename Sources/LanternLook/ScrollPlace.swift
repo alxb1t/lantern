@@ -1,0 +1,27 @@
+/// The keys that scroll a view from the keyboard.
+enum ScrollStep: Sendable {
+    case up, down, pageUp, pageDown
+}
+
+/// Where a view that scrolls up and down stands: how far it is scrolled, how high the part is that is seen, and how
+/// high all of it is.
+struct ScrollPlace: Equatable, Sendable {
+    /// What Up and Down go by: three rows.
+    static let line = 3 * Dimension.rowHeight.points
+
+    var offset: Double = 0
+    var seen: Double = 0
+    var content: Double = 0
+
+    /// How far it is scrolled after this key, kept inside the content.
+    func offset(after step: ScrollStep) -> Double {
+        let by =
+            switch step {
+            case .up: -Self.line
+            case .down: Self.line
+            case .pageUp: -seen
+            case .pageDown: seen
+            }
+        return min(max(offset + by, 0), max(content - seen, 0))
+    }
+}

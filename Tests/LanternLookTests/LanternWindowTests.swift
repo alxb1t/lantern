@@ -28,6 +28,8 @@ private final class Trial {
     }
 
     var wordsSaid: [String] { words.all }
+    /// The time of what is chosen on the chart of the Load view.
+    var chosen: String? { window.loadContent?.selection?.title }
 
     /// Opens it, and waits until it is there.
     func open(_ view: Topic? = nil) async throws -> MainWindow {
@@ -53,6 +55,26 @@ private final class Trial {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(window.isFollowing == isFollowing)
+    }
+
+    /// Does this again and again until it has had its effect, and says which one had none.
+    func send(
+        _ name: String, until isDone: @MainActor () -> Bool, by act: @MainActor () throws -> Void
+    ) async throws {
+        let end = ContinuousClock.now + .seconds(8)
+        while !isDone() {
+            guard ContinuousClock.now < end else {
+                let window = window.window
+                Issue.record(
+                    """
+                    \(name) does nothing. Chosen: \(chosen ?? "nothing"), key: \(window?.isKeyWindow ?? false), app \
+                    active: \(NSApplication.shared.isActive), keyboard: \(String(describing: window?.firstResponder))
+                    """)
+                return
+            }
+            try act()
+            try await Task.sleep(for: .milliseconds(50))
+        }
     }
 
     func end() {
@@ -140,6 +162,183 @@ extension OnScreen {
             let window = try await second.open()
             #expect(window.frame == frame)
             #expect(second.wordsSaid == ["The window shows Health"])
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func theLoadViewIsFollowedOnlyWhileItIsSeen() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            let window = try await trial.open(.load)
+            try await trial.wait { trial.window.loadContent != nil }
+            #expect(trial.window.isFollowingLoad)
+
+            _ = try await trial.open(.disk)
+            #expect(!trial.window.isFollowingLoad)
+            _ = try await trial.open(.load)
+            #expect(trial.window.isFollowingLoad)
+
+            window.performClose(nil)
+            #expect(!trial.window.isFollowingLoad)
+        }
+
+        /// A choice is made by a click and moved and cleared by the keys. Each is sent until it does something: the view
+        /// takes them soon after it is there. One that does nothing is named, and the next one is tried all the same.
+        @Test(.timeLimit(.minutes(1)))
+        func aClickOnTheChartChoosesAndTheKeysMoveAndClear() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            let window = try await trial.open(.load)
+            window.makeKey()
+            try await trial.wait { trial.window.loadContent != nil }
+            let session = trial.window.loadSession
+
+            // In the middle of the chart's height, well inside its plot.
+            try await trial.send(
+                "a click on the chart", until: { trial.chosen != nil },
+                by: { try click(window, x: 400, y: 180) })
+            if trial.chosen == nil { session.take(.bar(100)) }
+            for (name, characters, code) in [
+                ("Left", "\u{F702}", UInt16(123)), ("Right", "\u{F703}", 124),
+            ] {
+                let before = trial.chosen
+                try await trial.send(
+                    name, until: { trial.chosen != before },
+                    by: { try press(window, characters, code: code) })
+            }
+            try await trial.send(
+                "Escape on the chart", until: { trial.chosen == nil },
+                by: { try press(window, "\u{1B}", code: 53) })
+
+            // Escape clears also when the keyboard is at the sidebar: it is that of the button `Clear`.
+            session.take(.bar(100))
+            try await trial.wait { trial.chosen != nil }
+            try click(window, x: 110, y: 96)
+            try await trial.wait { trial.memory.place.view == .hogs }
+            try click(window, x: 110, y: 66)
+            try await trial.wait { trial.memory.place.view == .load }
+            session.take(.bar(100))
+            try await trial.send(
+                "Escape in the sidebar", until: { trial.chosen == nil },
+                by: { try press(window, "\u{1B}", code: 53) })
+        }
+
+        /// Tab goes on from the views to the settings and to the chart, and Shift-Tab back.
+        @Test(.timeLimit(.minutes(1)))
+        func tabReachesTheChartAndGoesBack() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            let window = try await trial.open(.load)
+            window.makeKey()
+            // The sidebar has the keyboard soon after the window is there.
+            try await trial.wait {
+                trial.window.loadContent != nil && window.firstResponder !== window
+            }
+
+            for name in ["Tab from the views", "Tab from the settings"] {
+                let before = window.firstResponder
+                try await trial.send(
+                    name, until: { window.firstResponder !== before },
+                    by: { try press(window, "\t", code: 48) })
+            }
+            try await trial.send(
+                "Left after Tab", until: { trial.chosen != nil },
+                by: { try press(window, "\u{F702}", code: 123) })
+
+            for name in ["Shift-Tab from the chart", "Shift-Tab from the settings"] {
+                let before = window.firstResponder
+                try await trial.send(
+                    name, until: { window.firstResponder !== before },
+                    by: { try press(window, "\u{19}", code: 48, .shift) })
+            }
+            try await trial.send(
+                "Down after Shift-Tab", until: { trial.memory.place.view != .load },
+                by: { try press(window, "\u{F701}", code: 125) })
+        }
+
+        /// The chart has the keyboard when the window is closed. Opened again, the arrows go from view to view.
+        @Test(.timeLimit(.minutes(1)))
+        func openedAgainTheSidebarHasTheKeyboard() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            let window = try await trial.open(.load)
+            window.makeKey()
+            try await trial.wait { trial.window.loadContent != nil }
+            try await trial.send(
+                "a click on the chart", until: { trial.chosen != nil },
+                by: { try click(window, x: 400, y: 180) })
+            // Left moves what is chosen only while the chart has the keyboard.
+            let before = trial.chosen
+            try await trial.send(
+                "Left", until: { trial.chosen != before },
+                by: { try press(window, "\u{F702}", code: 123) })
+
+            window.performClose(nil)
+            _ = try await trial.open()
+            window.makeKey()
+            try await trial.wait { trial.window.loadContent != nil }
+
+            try await trial.send(
+                "Down after the second opening", until: { trial.memory.place.view != .load },
+                by: { try press(window, "\u{F701}", code: 125) })
+        }
+
+        /// Not when the window is only out of sight. What the view said is dropped with it.
+        @Test(.timeLimit(.minutes(1)))
+        func theChoiceIsGoneWhenTheViewIsLeftOrTheWindowClosed() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            let window = try await trial.open(.load)
+            try await trial.wait { trial.window.loadContent != nil }
+            trial.window.loadSession.take(.bar(100))
+            #expect(trial.chosen != nil)
+            window.miniaturize(nil)
+            try await trial.wait(isFollowing: false, "minimised")
+            #expect(trial.chosen != nil)
+            trial.window.open()
+            try await trial.wait(isFollowing: true, "out of the Dock")
+            #expect(trial.chosen != nil)
+
+            _ = try await trial.open(.disk)
+            #expect(trial.window.loadContent == nil)
+            _ = try await trial.open(.load)
+            // What it said before is gone: it is there again with the first answer of the engine.
+            try await trial.wait { trial.window.loadContent != nil }
+            #expect(trial.chosen == nil)
+            trial.window.loadSession.take(.bar(100))
+            #expect(trial.chosen != nil)
+            window.performClose(nil)
+            #expect(trial.window.loadContent == nil)
+        }
+
+        /// A click of the pointer here, counted from the top left of the window.
+        private func click(_ window: NSWindow, x: Double, y: Double) throws {
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                window.sendEvent(
+                    try #require(
+                        NSEvent.mouseEvent(
+                            with: type, location: CGPoint(x: x, y: window.frame.height - y),
+                            modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                            windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                            clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1)))
+            }
+        }
+
+        private func key(
+            _ window: NSWindow, _ characters: String, code: UInt16,
+            _ held: NSEvent.ModifierFlags = []
+        ) throws -> NSEvent {
+            try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: held, timestamp: 0,
+                    windowNumber: window.windowNumber, context: nil, characters: characters,
+                    charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
+        }
+
+        private func press(
+            _ window: NSWindow, _ characters: String, code: UInt16,
+            _ held: NSEvent.ModifierFlags = []
+        ) throws {
+            window.sendEvent(try key(window, characters, code: code, held))
         }
 
         /// In the Dock nobody looks at it, and the keys do not go to it.

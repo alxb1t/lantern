@@ -68,6 +68,11 @@ struct Sidebar: View {
             Color(ColourToken.lineHair).frame(width: 1)
         }
         .onAppear { focus = .views }
+        // The window keeps this view when it is closed, so it does not appear again with the next opening.
+        .onChange(of: model.openingsAgain) {
+            isKeyboardUsed = false
+            focus = .views
+        }
         .onChange(of: focus) {
             isKeyboardUsed = NSApplication.shared.currentEvent?.type == .keyDown
         }
@@ -79,11 +84,12 @@ struct Sidebar: View {
 }
 
 extension View {
-    /// Makes this one stop for the keyboard. It says of a key whether it was for it.
-    fileprivate func part<Part: Hashable>(
-        _ part: Part, _ focus: FocusState<Part?>.Binding, take: @escaping (KeyEquivalent) -> Bool
+    /// Makes this one stop for the keyboard, unless it cannot be used. It says of a key whether it was for it.
+    func part<Part: Hashable>(
+        _ part: Part, _ focus: FocusState<Part?>.Binding, isEnabled: Bool = true,
+        take: @escaping (KeyEquivalent) -> Bool
     ) -> some View {
-        focusable()
+        focusable(isEnabled)
             .focused(focus, equals: part)
             .focusEffectDisabled()
             .onKeyPress(phases: [.down, .repeat]) { press in

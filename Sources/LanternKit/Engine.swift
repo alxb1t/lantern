@@ -350,6 +350,9 @@ public actor Engine {
 
     // MARK: The questions of a screen
 
+    /// The cores of the Mac, as the last reading of the load had them, also when that is too old to show.
+    var cores: Int? { lastLoad?.load.cores }
+
     /// What was read last. Nothing when there is no data: before the first reading of the load, and after three
     /// readings in a row were missed on the schedule in force, until the next one.
     public var now: Now? {

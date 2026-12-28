@@ -3,7 +3,7 @@
 # come first, the slowest last.
 CHECKS := format build tests
 
-.PHONY: check app trial readings engine cost frame pictures pictures-in-log pictures-from-log $(CHECKS)
+.PHONY: check app trial readings engine cost peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
 .NOTPARALLEL:
 
 check: $(CHECKS)
@@ -103,6 +103,14 @@ engine:
 # trial, and dearer by the minute: the start costs the most.
 cost:
 	swift run -c release cost $(MINUTES)
+
+# A real peak on this Mac, printed with its processes: busy loops, four more than the cores, run for 4 minutes, with an
+# engine of its own that keeps its record in a folder that is gone afterwards. It needs mains power, and does not start
+# on battery. It takes about 10 minutes, and Ctrl-C ends it with all its loops. It is red when no peak came, when more
+# than one did, or when `peak` is not the first of the list.
+# `make peak LOOPS=20` starts another number of them.
+peak:
+	swift run -c release peak $(LOOPS)
 
 # A frame of the design as a picture, at twice its size: `make frame NAME=load-now.dark` writes
 # .build/frames/load-now.dark.png. The frame's size is read from the first line of its own style.
