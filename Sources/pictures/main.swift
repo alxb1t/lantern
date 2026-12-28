@@ -14,10 +14,6 @@ let windows: [Picture] = [
     return Picture.ofWindow(name, WindowView(content, view: .load))
 }
 
-let parts: [Picture] =
-    Picture.inBoth("sidebar-item", width: 740, height: 200) { _ in SidebarItems() }
-    + Picture.inBoth("trial-system-list", width: 156, height: 520) { _ in SystemList() }
-
 /// All that is built so far: a new screen is added here.
 let screens: [Picture] =
     Picture.inBoth("icon-looks", width: 760, height: 250) { IconLooks(isDark: $0) }
@@ -33,7 +29,9 @@ let screens: [Picture] =
             PopoverContent(PopoverScene.normal.overview, clock: PopoverScene.clock),
             stop: .row(.hogs))
     }
-    + windows + parts
+    + windows
+    // The first two parts of the frame `component-controls`.
+    + Picture.inBoth("sidebar-item", width: 740, height: 200) { _ in SidebarItems() }
 
 guard let folder = CommandLine.arguments.dropFirst().first else {
     print("Into which folder?")

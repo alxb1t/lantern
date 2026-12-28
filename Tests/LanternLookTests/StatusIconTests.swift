@@ -25,7 +25,7 @@ import Testing
 
     #expect(menu.menu.items.map(\.title) == ["Open Lantern", "Quit Lantern"])
     menu.menu.update()
-    #expect(menu.menu.items.allSatisfy(\.isEnabled))
+    #expect(menu.menu.items.allSatisfy { $0.isEnabled })
     menu.menu.performActionForItem(at: 0)
     menu.menu.performActionForItem(at: 1)
 

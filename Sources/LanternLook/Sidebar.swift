@@ -5,7 +5,8 @@ import SwiftUI
 /// The sidebar of the window: the four views, with room for a fifth, and the settings at its foot. The three buttons of
 /// the window stand on its top.
 ///
-/// It is no list of the system: that one draws the chosen item in its own colour, and shows neither the pointer nor a press.
+/// It is no list of the system. That one takes the ground of the design, but it draws the chosen item in a colour of its own,
+/// stands its items further apart, and shows neither the pointer nor a press.
 struct Sidebar: View {
     private let model: WindowModel
     @FocusState private var focus: Part?
