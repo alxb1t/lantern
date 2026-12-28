@@ -117,8 +117,8 @@ extension PeakReport {
 
     static func opening(loops: Int, cores: Int) -> String {
         "Starts \(loops) busy loops for \(loopTime.inWords), on a Mac with \(cores) cores, and watches with an "
-            + "engine of its own until the peak has ended. It needs mains power. It takes about 10 min, or somewhat more when the "
-            + "load falls slowly. Ctrl-C ends it at once, with all its loops. Do nothing else heavy meanwhile."
+            + "engine of its own until the peak has ended. It needs mains power. It "
+            + "takes about 10 min, or somewhat more when the load falls slowly. Ctrl-C ends it at once, with all its loops. Do nothing else heavy meanwhile."
     }
 
     /// Why the run is red. Nothing when it shows what it is to show.

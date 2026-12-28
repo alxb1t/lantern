@@ -55,6 +55,8 @@ struct DayChartView: View {
                 case .ended: pointed = nil
                 }
             }
+            // As a button of the system does, it takes also the click that brings the window to the front.
+            .allowsWindowActivationEvents(true)
         }
         .frame(height: DayChartDrawing.height)
         .focusRing(isFocused, radius: .radiusControl)

@@ -222,6 +222,23 @@ extension OnScreen {
                 by: { try press(window, "\u{1B}", code: 53) })
         }
 
+        /// Tab goes on from the sidebar. On the chart Left chooses its last bar.
+        @Test(.timeLimit(.minutes(1)))
+        func tabReachesTheChart() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            let window = try await trial.open(.load)
+            window.makeKey()
+            try await trial.wait { trial.window.loadContent != nil }
+
+            try await trial.send(
+                "Tab, then Left", until: { trial.chosen != nil },
+                by: {
+                    try press(window, "\t", code: 48)
+                    try press(window, "\u{F702}", code: 123)
+                })
+        }
+
         /// Not when the window is only out of sight. What the view said is dropped with it.
         @Test(.timeLimit(.minutes(1)))
         func theChoiceIsGoneWhenTheViewIsLeftOrTheWindowClosed() async throws {

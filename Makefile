@@ -104,9 +104,10 @@ engine:
 cost:
 	swift run -c release cost $(MINUTES)
 
-# A real peak on this Mac, on mains power (on battery it does not start), printed with its processes: busy loops, four more than the cores, run for 4 minutes, with an
-# engine of its own that keeps its record in a folder that is gone afterwards. It takes about 10 minutes, and Ctrl-C
-# ends it with all its loops. It is red when no peak came, or when `peak` is not the first of the list.
+# A real peak on this Mac, printed with its processes: busy loops, four more than the cores, run for 4 minutes, with an
+# engine of its own that keeps its record in a folder that is gone afterwards. It needs mains power, and does not start
+# on battery. It takes about 10 minutes, and Ctrl-C ends it with all its loops. It is red when no peak came, when more
+# than one did, or when `peak` is not the first of the list.
 # `make peak LOOPS=20` starts another number of them.
 peak:
 	swift run -c release peak $(LOOPS)
