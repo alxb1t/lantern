@@ -13,8 +13,8 @@ final class ProjectSearch {
         let path: String
         /// Such a folder is a project.
         let hasGit: Bool
-        /// The newest change of a file below it, in seconds, but for what is in `.git` and in dependency folders.
-        var touched: Int?
+        /// The newest change of a file below it, but for what is in `.git` and in dependency folders.
+        var touched = NewestDate()
         /// The dependency folders that it has as a project.
         var dependencyFolders = 0
         var tally = FolderTally()
@@ -25,14 +25,29 @@ final class ProjectSearch {
     private var found: [DependencyProject] = []
     /// A dependency folder could not be measured to its end.
     private var isCutShort = false
+    /// What says on which volume a folder is, and the volume of the code folder.
+    private let volume: (FTSENT) -> dev_t?
+    private var start: dev_t?
 
-    /// Nothing when the code folder cannot be opened, and when the search is cut off.
-    static func projects(in codeFolder: String, goesOn: () -> Bool) -> [DependencyProject]? {
-        let search = ProjectSearch()
+    private init(volume: @escaping (FTSENT) -> dev_t?) {
+        self.volume = volume
+    }
+
+    /// None for a code folder that is not there or cannot be opened. Nothing when the search is cut off, by `goesOn` or
+    /// by an error: then they are not all of them.
+    static func projects(
+        in codeFolder: String, goesOn: () -> Bool,
+        volume: @escaping (FTSENT) -> dev_t? = { $0.fts_statp?.pointee.st_dev }
+    ) -> [DependencyProject]? {
+        let search = ProjectSearch(volume: volume)
         let end = FolderWalk.through(
             codeFolder, goesOn: { !search.isCutShort && goesOn() },
             visit: { search.take($0, goesOn: goesOn) })
-        return end == .done ? search.found : nil
+        return switch end {
+        case .done: search.found
+        case .notFound, .notAllowed: []
+        case .stopped, .cutOff: nil
+        }
     }
 
     /// Whether the walk is to go into it, when it is a folder.
@@ -43,8 +58,8 @@ final class ProjectSearch {
         if open.count == level + 1, entry.kind == FTS_DP || entry.isRefusal {
             leave()
         } else if level > 0, entry.kind != FTS_DP, !entry.isRefusal, entry.name != ".git" {
-            if let status = entry.fts_statp?.pointee {
-                touch(Int(status.st_mtimespec.tv_sec))
+            if let status = entry.fts_statp?.pointee, let last = open.indices.last {
+                open[last].touched.add(Int(status.st_mtimespec.tv_sec), now: time(nil))
             }
         }
         return true
@@ -52,11 +67,14 @@ final class ProjectSearch {
 
     private func enter(_ entry: FTSENT, level: Int, goesOn: () -> Bool) -> Bool {
         let path = String(cString: entry.fts_path)
-        if level > 0 {
+        if level == 0 {
+            start = volume(entry)
+        } else {
             let name = entry.name
             if name == ".git" { return false }
             if isDependencyFolder(path, named: name) {
-                measure(path, goesOn: goesOn)
+                // A walk of its own would take another volume for its start.
+                if volume(entry) == start { measure(path, goesOn: goesOn) }
                 return false
             }
             if level >= Self.deepest { return false }
@@ -95,24 +113,17 @@ final class ProjectSearch {
         }
     }
 
-    private func touch(_ seconds: Int?) {
-        guard let seconds, let last = open.indices.last else { return }
-        open[last].touched = max(open[last].touched ?? seconds, seconds)
-    }
-
     private func leave() {
         let folder = open.removeLast()
         if folder.dependencyFolders > 0 {
             let now = Date()
-            let touched = folder.touched.map {
-                min(Date(timeIntervalSince1970: TimeInterval($0)), now)
-            }
             found.append(
                 DependencyProject(
                     path: folder.path, folders: folder.dependencyFolders,
-                    bytes: folder.tally.use(asOf: now).bytes, lastTouched: touched))
+                    bytes: folder.tally.use(asOf: now).bytes,
+                    lastTouched: folder.touched.date(asOf: now)))
         }
         // What is in a project is a touch of the folder around it, too: of a submodule, say.
-        touch(folder.touched)
+        if let last = open.indices.last { open[last].touched.add(folder.touched) }
     }
 }

@@ -100,6 +100,45 @@ private func day(_ number: Int) -> Date {
     #expect(tree.use()?.refused == 1)
 }
 
+/// A size of nothing would say that the place is empty.
+@Test func aFolderOfWhichNothingCouldBeReadWhileSomethingWasRefusedIsNotAllowed() throws {
+    let tree = try FolderTree()
+    try tree.makeFolder("warp/open")
+    try tree.write(70_000, bytesTo: "warp/closed/thread")
+    try tree.close("warp/closed")
+
+    #expect(tree.measure("warp") == .notAllowed)
+}
+
+@Test func aFileThatVanishesInTheWalkIsNoRefusal() throws {
+    let tree = try FolderTree()
+    try tree.write(1, bytesTo: "warp/weft/thread")
+    var asked = 0
+
+    let answer = FtsFolderScanner().measure(tree.path) {
+        asked += 1
+        // The walk has come to `weft`, and has not yet listed what is in it.
+        if asked == 4 { try? FileManager.default.removeItem(atPath: "\(tree.path)/warp/weft") }
+        return true
+    }
+
+    guard case .read(let use) = answer else {
+        Issue.record("not read: \(String(describing: answer))")
+        return
+    }
+    #expect(use.refused == 0)
+}
+
+@Test func aDateInTheFutureIsLeftOut() throws {
+    let tree = try FolderTree()
+    try tree.write(1, bytesTo: "warp/ahead")
+    try tree.write(1, bytesTo: "warp/old")
+    try tree.date("warp/ahead", used: day(2), changed: Date() + 86_400)
+    try tree.date("warp/old", day(1))
+
+    #expect(tree.use()?.lastUsed == day(2))
+}
+
 /// Says no from the given question on.
 private final class Patience {
     private(set) var asked = 0

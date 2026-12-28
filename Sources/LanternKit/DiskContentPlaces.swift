@@ -126,7 +126,8 @@ extension DiskContent {
     }
 
     /// By size and then by name; then an empty one, one that is not found, one that is not allowed. While a scan runs
-    /// nothing changes its place, but for one that is refused.
+    /// nothing changes its place, but for one that is refused. A scan reads the places in this order, too; the first
+    /// one in the order of `KnownPlace`.
     static func order(last: DiskScan?, progress: ScanProgress?) -> [KnownPlace] {
         var order = KnownPlace.allCases
         if let last {

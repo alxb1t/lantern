@@ -11,7 +11,8 @@ public struct FtsFolderScanner: FolderScanner {
     public func measure(_ path: String, goesOn: () -> Bool) -> FolderAnswer? {
         var tally = FolderTally()
         switch tally.add(path, goesOn: goesOn) {
-        case .done: return .read(tally.use(asOf: Date()))
+        // Nothing of it could be read while something was refused: a size of nothing would say that it is empty.
+        case .done: return tally.isShutOut ? .notAllowed : .read(tally.use(asOf: Date()))
         case .notFound: return .notFound
         case .notAllowed: return .notAllowed
         // What is cut off is no size.
@@ -33,10 +34,14 @@ public struct FtsFolderScanner: FolderScanner {
 struct FolderTally {
     private var blocks = 0
     private var refused = 0
-    /// The newest access or change of a file, in seconds.
-    private var used: Int?
+    /// The newest access or change of a file.
+    private var used = NewestDate()
+    private var hasFiles = false
     /// The files with several links that are counted: nothing is kept of the others.
     private var linked: Set<FileID> = []
+
+    /// Something was refused, and no file was read.
+    var isShutOut: Bool { refused > 0 && !hasFiles }
 
     /// Adds a folder with all that is below it. After another end than `done` the sums are no size of it, but for a
     /// folder that could not be opened, which has added nothing.
@@ -59,16 +64,16 @@ struct FolderTally {
         if entry.kind != FTS_DP {
             if status.st_nlink > 1, !linked.insert(FileID(status)).inserted { return }
             // The dates of a folder say nothing: a look into it changes them.
-            let newest = max(status.st_atimespec.tv_sec, status.st_mtimespec.tv_sec)
-            used = max(used ?? Int(newest), Int(newest))
+            hasFiles = true
+            let now = time(nil)
+            used.add(Int(status.st_atimespec.tv_sec), now: now)
+            used.add(Int(status.st_mtimespec.tv_sec), now: now)
         }
         blocks += Int(status.st_blocks)
     }
 
-    /// Nothing was used later than now, whatever its date says.
     func use(asOf now: Date) -> FolderUse {
-        let lastUsed = used.map { min(Date(timeIntervalSince1970: TimeInterval($0)), now) }
-        return FolderUse(bytes: blocks * 512, lastUsed: lastUsed, refused: refused)
+        FolderUse(bytes: blocks * 512, lastUsed: used.date(asOf: now), refused: refused)
     }
 }
 

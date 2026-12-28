@@ -27,11 +27,15 @@ extension Engine {
     }
 
     /// Scans the disk: the known places, one after the other, and then the code folders. It returns at once, and
-    /// `diskState` says how far it is. While a scan runs it does nothing.
+    /// `diskState` says how far it is. While a scan runs it does nothing. A reading of the refused places that is at
+    /// work ends.
     public func scan() {
         guard scanState.task == nil else { return }
+        // One place at a time: the reading of the refused places ends at its next question. This scan reads them anyway.
+        scanState.again?.cancel()
         lookForCodeFolders()
-        let order = Self.order(after: scanState.last)
+        // In the order in which the view shows them, so that they change from the top on.
+        let order = DiskContent.order(last: scanState.last, progress: nil)
         let steps = scanRun.steps(
             places: order.map { ($0, $0.path(in: home)) },
             codeFolders: Self.apart(scanState.codeFolders ?? []))
@@ -125,22 +129,6 @@ extension Engine {
         scanState.last = scan
         tryToWrite { try record.keep(scan) }
         tell(.scan)
-    }
-
-    /// The order in which the view shows the places of the last scan: by size, then name, an empty one after those with a
-    /// size, then what was not found, and what was refused last. Without a scan, the order of `KnownPlace`.
-    private static func order(after last: DiskScan?) -> [KnownPlace] {
-        guard let last else { return KnownPlace.allCases }
-        func rank(_ place: KnownPlace) -> (Int, Int, String) {
-            switch last.places[place]?.answer {
-            case .read(let use) where use.bytes > 0 && use.lastUsed != nil:
-                (0, -use.bytes, place.name)
-            case .read: (1, 0, place.name)
-            case .notFound, nil: (2, 0, place.name)
-            case .notAllowed: (3, 0, place.name)
-            }
-        }
-        return KnownPlace.allCases.sorted { rank($0) < rank($1) }
     }
 
     /// Each of these folders once, without those that lie in another one of them.

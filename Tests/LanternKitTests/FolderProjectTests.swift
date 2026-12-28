@@ -1,6 +1,8 @@
+import Darwin
 import Foundation
-import LanternKit
 import Testing
+
+@testable import LanternKit
 
 extension FolderTree {
     /// The projects with this tree as the code folder, each by its path from there on. The code folder itself is `.`.
@@ -163,6 +165,16 @@ func aFolderWithoutItsMarkerIsNoDependencyFolder(name: String) throws {
     #expect(touched <= Date())
 }
 
+/// One file from a bad archive would else keep a dead project alive for good.
+@Test func aDateInTheFutureDoesNotHideWhenAProjectWasTouched() throws {
+    let tree = try FolderTree()
+    try tree.write("loom/main.js", "loom/weft/ahead.js", "loom/node_modules/thread")
+    try tree.date("loom/main.js", day(1))
+    try tree.date("loom/weft/ahead.js", Date() + 86_400)
+
+    #expect(try tree.projects()["loom"]?.lastTouched == day(1))
+}
+
 @Test func aProjectWithoutFilesOfItsOwnHasNoDate() throws {
     let tree = try FolderTree()
     try tree.write("loom/node_modules/thread", "loom/.git/HEAD")
@@ -233,14 +245,32 @@ func aFolderWithoutItsMarkerIsNoDependencyFolder(name: String) throws {
     #expect(projects["loom"]?.folders == 1)
 }
 
-@Test func aCodeFolderThatCannotBeOpenedGivesNothing() throws {
+/// The walk stops at another volume, and a walk of its own on such a folder would take that volume for its start. No
+/// test can mount one: this one says what the volume of a folder is.
+@Test func aDependencyFolderOnAnotherVolumeIsNotMeasured() throws {
+    let tree = try FolderTree()
+    try tree.write("loom/node_modules/thread", "loom/package.json", "loom/.next/thread")
+
+    let found = ProjectSearch.projects(
+        in: tree.path, goesOn: { true }, volume: { $0.name == "node_modules" ? 2 : 1 })
+
+    #expect(found?.map(\.folders) == [1])
+    #expect(try found?.first?.bytes == tree.bytesOnDisk(of: "loom/.next", "loom/.next/thread"))
+}
+
+/// What keeps the walk itself on the volume that it started on can be seen with a second volume only.
+@Test func theWalkIsAskedToStayOnItsVolume() {
+    #expect(FolderWalk.options & FTS_XDEV != 0)
+}
+
+@Test func aCodeFolderThatCannotBeOpenedHasNoProjects() throws {
     let tree = try FolderTree()
     try tree.makeFolder("closed")
     try tree.close("closed")
     let scanner = FtsFolderScanner()
 
-    #expect(scanner.projects(in: "\(tree.path)/closed") { true } == nil)
-    #expect(scanner.projects(in: "\(tree.path)/missing") { true } == nil)
+    #expect(scanner.projects(in: "\(tree.path)/closed") { true } == [])
+    #expect(scanner.projects(in: "\(tree.path)/missing") { true } == [])
 }
 
 /// Before the walk, in it, and inside a dependency folder.
