@@ -34,10 +34,11 @@ var appleUnfolded = HogsScene.listing
 appleUnfolded.opened = nil
 appleUnfolded.unfolded = [.otherSoftware: false, .apple: true]
 var looping = HogsScene.listing
+let twelveMinutesAgo = looping.now - 12 * 60
 looping.services?.insert(
     KnownService(
         id: ServiceID(label: "com.acme.loom-watcher", domain: .system), state: .crashLooping,
-        since: looping.now - 12 * 60, lastExit: .signal(6), runs: 40,
+        since: twelveMinutesAgo, lastExit: .signal(6), runs: 40,
         owner: .otherSoftware), at: 0)
 let serviceStates: [Picture] = [
     ("hogs-services-apple", appleUnfolded), ("hogs-services-looping", looping),

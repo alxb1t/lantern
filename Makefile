@@ -19,12 +19,15 @@ STRICT := -Xswiftc -warnings-as-errors
 build:
 	swift build --build-tests $(STRICT)
 
-# Swift takes it for a success when something quits the tests half way, so their last line has to be there.
+# Swift takes it for a success when something quits the tests half way. Each of the two test targets runs by itself, so
+# there have to be as many last lines as first ones.
 TESTS_SAID := $(CURDIR)/.build/tests.txt
 
 tests:
 	set -o pipefail; swift test --skip-build | tee $(TESTS_SAID)
-	@grep -q "Test run with" $(TESTS_SAID) || { echo "The tests have ended before their end"; exit 1; }
+	@began=$$(grep -c "Test run started" $(TESTS_SAID)); ended=$$(grep -c "Test run with" $(TESTS_SAID)); \
+	[ "$$ended" -gt 0 ] && [ "$$began" = "$$ended" ] || \
+		{ echo "error: the tests have ended before their end: $$began began, $$ended ended"; exit 1; }
 
 # Lantern.app, put together in .build/ and signed for this Mac alone. Nothing here installs it. A trial has an
 # identifier and a place of its own, so that macOS never takes it for the app of the operator.

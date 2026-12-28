@@ -5,6 +5,17 @@ import Testing
 @testable import LanternKit
 @testable import LanternLook
 
+/// A trial: says who ends the program.
+private nonisolated(unsafe) var isAsked = false
+private func whoEndsTheTests() {
+    guard !isAsked else { return }
+    isAsked = true
+    atexit {
+        print("WHO ENDS IT\n" + Thread.callStackSymbols.joined(separator: "\n"))
+        fflush(stdout)
+    }
+}
+
 /// A window of the app with a folder of its own, on a pretend Mac.
 @MainActor
 private final class Trial {
@@ -20,6 +31,7 @@ private final class Trial {
 
     /// As after a new start it can go on with the place that another has kept.
     init(after other: Trial? = nil, mac: Mac = .pretend()) throws {
+        whoEndsTheTests()
         NSApplication.shared.setActivationPolicy(.accessory)
         folder = FileManager.default.temporaryDirectory.appending(
             path: "lantern-test-\(UUID().uuidString)")
@@ -643,14 +655,17 @@ extension OnScreen {
                         clickCount: 1,
                         pressure: type == .leftMouseUp ? 0 : 1))
             }
-            NSApplication.shared.postEvent(try event(.leftMouseUp), atStart: false)
-            window.sendEvent(try event(.leftMouseDown))
-            // Where nothing waited for it, it is sent as any other.
-            if let left = NSApplication.shared.nextEvent(
-                matching: .leftMouseUp, until: nil, inMode: .default, dequeue: true)
-            {
-                window.sendEvent(left)
+            nonisolated(unsafe) let down = try event(.leftMouseDown)
+            nonisolated(unsafe) let up = try event(.leftMouseUp)
+            // While it waits for the release, AppKit stops the loop of the main thread. The one that runs these tests would
+            // end the program then, without a word: so the click has a loop of its own.
+            RunLoop.main.perform(inModes: [.default]) {
+                MainActor.assumeIsolated {
+                    NSApplication.shared.postEvent(up, atStart: false)
+                    window.sendEvent(down)
+                }
             }
+            RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.1))
         }
 
         /// A click of the pointer here, counted from the top left of the window.
