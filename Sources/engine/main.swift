@@ -32,17 +32,8 @@ do {
         }
     }
     let run = Task { await engine.run() }
-    let signals = [SIGINT, SIGTERM].map { number in
-        // Without this the signal ends the program before its source hears of it.
-        signal(number, SIG_IGN)
-        let source = DispatchSource.makeSignalSource(signal: number)
-        source.setEventHandler { run.cancel() }
-        source.resume()
-        return source
-    }
-    await run.value
+    try await run.value(cancelledBy: [SIGINT, SIGTERM])
     lines.cancel()
-    for source in signals { source.cancel() }
     say("The engine has ended.")
 } catch {
     say("\(error)", to: .standardError)

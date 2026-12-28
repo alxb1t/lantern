@@ -68,8 +68,8 @@ private final class Seen: Sendable {
 
     var readings: CostReport.Readings { seen.withLock(\.self) }
 
-    /// The same Mac, seen from here. A reading of the services takes both domains, and one of the health all values: one
-    /// of each stands for it.
+    /// The same Mac, seen from here. A reading of the services takes both domains, and one of the health all values:
+    /// one of each stands for it.
     func watching(_ mac: Mac) -> Mac {
         var mac = mac
         mac.load = watched(mac.load) { seen, load in

@@ -105,7 +105,8 @@ public struct Health: Equatable, Sendable {
 public struct HealthDay: Equatable, Sendable {
     public let day: Day
     public let health: Health
-    /// The crash reports of that day alone. The reports go back 30 days, so days before the first reading have them too.
+    /// The crash reports of that day alone. The reports go back 30 days, so days before the first reading have them
+    /// too.
     public let crashReports: Int?
 
     public init(day: Day, health: Health, crashReports: Int?) {

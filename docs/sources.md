@@ -62,7 +62,7 @@ build. The files are in `Sources/LanternKit/`.
   `-Wwarning DeprecatedDeclaration`.
 - They hold **no run count and no defining file**: only a print of the one service gives those.
 - `LastExitStatus` is a wait status: 256 is exit code 1. It is 0 also when no run has ended; only the print tells
-  `(never exited)`.
+  `(never exited)`, so of Apple's services, which are not printed, nobody can tell the two apart.
 - **Signal 9 is no failure:** macOS so ends a service that has nothing to do. `launchctl list` showed it for 215 of
   Apple's services on the operator's Mac. In the dictionaries it was not seen yet, GitHub's Mac had none: Mac pass.
 - launchd lists a running app as `application.…`. It is no service, and the reader leaves it out.
@@ -76,8 +76,6 @@ build. The files are in `Sources/LanternKit/`.
   15 services whose label is not Apple's. `launchctl list` showed 29 of these: the rest are most likely in `user/<uid>`.
 - `runs` counts from the login; for the system's, from the start of the Mac.
 - About a third have no `program` line: the program is then the first of `arguments`.
-- Apple's own are told by the place of the defining file, `/System/Library`, not by the label:
-  `com.openssh.ssh-agent` is Apple's.
 
 **How a state is told**
 
@@ -91,8 +89,7 @@ build. The files are in `Sources/LanternKit/`.
   into ten minutes. The ten minutes go on only while the Mac is awake.
 - **Signal 15 is no failure either:** with it launchd asks a service to stop.
 - Apple's services are those whose label begins with `com.apple.`, and those whose print names a file in
-  `/System/Library`. Each of the others is printed at each reading, one after the other.
-- Of Apple's services, exit code 0 also stands for one that never ended.
+  `/System/Library`, such as `com.openssh.ssh-agent`. Each of the others is printed at each reading, one after the other.
 
 The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose every run ends with exit code 1.
 

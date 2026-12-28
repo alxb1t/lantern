@@ -50,10 +50,3 @@ struct Stretch {
             })
     }
 }
-
-extension Date {
-    /// As the record keeps it.
-    var wholeSecond: Date {
-        Date(timeIntervalSince1970: timeIntervalSince1970.rounded())
-    }
-}

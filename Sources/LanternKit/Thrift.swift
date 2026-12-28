@@ -73,7 +73,8 @@ struct Thrift {
         return (rest * rate + looks.cpuTime) / Limits.costDay
     }
 
-    /// The CPU used without a screen, as a part of one core. When there was next to no time without one, of all the time.
+    /// The CPU used without a screen, as a part of one core. When there was next to no time without one, of all the
+    /// time.
     private func rate(of stretches: [Stretch]) -> Double? {
         let calm = stretches.filter { !$0.hadScreen }
         if calm.length >= Limits.costIsKnown { return calm.cpuTime / calm.length }

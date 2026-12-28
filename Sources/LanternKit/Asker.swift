@@ -8,15 +8,17 @@ import Synchronization
 /// So a reader that hangs costs one thread, and never a second one.
 final class Asker<Value: Sendable>: Sendable {
     private let reader: any Reader<Value>
+    private let patience: Duration
     private let queue = DispatchQueue(label: "lantern.reading.\(Value.self)")
     private let isOut = Mutex(false)
 
-    init(_ reader: any Reader<Value>) {
+    init(_ reader: any Reader<Value>, patience: Duration = Limits.patience) {
         self.reader = reader
+        self.patience = patience
     }
 
     /// What the reader gives. Nothing also when it gives nothing in time, or is still out from an earlier time.
-    func ask(patience: Duration) async -> Value? {
+    func ask() async -> Value? {
         let isFree = isOut.withLock { isOut in
             defer { isOut = true }
             return !isOut

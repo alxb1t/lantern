@@ -1,5 +1,28 @@
 import Foundation
 
+extension Engine {
+    /// What has changed, for who shows it: the new value is asked for.
+    public enum Change: Equatable, Sendable {
+        case load
+        /// Three readings of the load were missed. The next `load` ends it.
+        case noData
+        case processes
+        /// The services were read, and something of them is new. With those that are in another state than before, or
+        /// that are there for the first time.
+        case services([KnownService])
+        /// The health was read: all of it that is due and that answers.
+        case health
+        /// A row was added to the record.
+        case minute(Minute)
+        /// The Mac slept in this stretch. One that begins where an earlier one began takes its place.
+        case asleep(DateInterval)
+        /// A row could not be written, for this reason, such as a full disk. The next one is tried all the same.
+        case notRecorded(String)
+        /// The engine costs too much, and its schedule gives way so far; or nothing gives way any more.
+        case givesWay(GivingWay?)
+    }
+}
+
 /// What was read last.
 public struct Now: Equatable, Sendable {
     /// When the load was read.
@@ -47,8 +70,8 @@ public enum Silence: Equatable, Sendable {
 
 /// What the engine costs the Mac, with the tools it starts.
 public struct EngineCost: Equatable, Sendable {
-    /// The CPU, as a part of one core, on average over the last day. Before there is a day of it, the rest is taken to go
-    /// on as it did without a screen.
+    /// The CPU, as a part of one core, on average over the last day. Before there is a day of it, the rest is taken to
+    /// go on as it did without a screen.
     public let overADay: Double
     /// Nothing when all is read as often as it should be.
     public let givesWay: GivingWay?

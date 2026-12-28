@@ -19,8 +19,9 @@ struct DailyHealth {
         latest = try record.health(from: today, to: today).first?.health ?? Health()
     }
 
-    /// Notes that this value is asked for on this day, and says whether it is for the first time: also when nothing came
-    /// of that, and when the engine was started again. What cannot be noted is not asked, and may be the next time.
+    /// Notes that this value is asked for on this day, and says whether it is for the first time: also when nothing
+    /// came of that, and when the engine was started again. What cannot be noted is not asked, and may be the next
+    /// time.
     func askOnceADay(for value: HealthValue, at moment: Moment) throws -> Bool {
         try record.noteAsked(value, on: day(of: moment), at: moment.date)
     }

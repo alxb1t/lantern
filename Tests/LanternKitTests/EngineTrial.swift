@@ -11,14 +11,14 @@ struct EngineTrial {
     let engine: Engine
 
     /// The load, the processes and the power are asked for with the time since the trial began, and `changing` puts
-    /// other readers in the place of the rest. Without a folder and a time it begins anew; with those of another trial
+    /// other readers in the place of the rest. The record may have `mostPages`: then it is as on a full disk. Without a folder and a time it begins anew; with those of another trial
     /// it goes on after it.
     init(
         in folder: TemporaryFolder? = nil, time: PretendTime = PretendTime(),
         load: @escaping @Sendable (Duration) -> Double? = { _ in 1 },
         onMains: @escaping @Sendable (Duration) -> Bool = { _ in true },
         processes: @escaping @Sendable (Duration) -> [RunningProcess]? = { _ in nil },
-        changing: (inout Mac) -> Void = { _ in }
+        mostPages: Int? = nil, changing: (inout Mac) -> Void = { _ in }
     ) throws {
         var mac = Mac.pretend()
         mac.load = PretendReader {
@@ -33,7 +33,8 @@ struct EngineTrial {
         self.folder = try folder ?? TemporaryFolder()
         // A minute is for a slow machine: no answer is missed for its lateness here.
         engine = try Engine(
-            mac: mac, folder: self.folder.url, time: time, patience: .seconds(60), timeZone: .gmt)
+            mac: mac, folder: self.folder.url, time: time, patience: .seconds(60),
+            mostPages: mostPages, timeZone: .gmt)
         // The services and the health are read beside the rest. The pretend time stands still for them.
         time.beforeEachWait { [weak engine] in await engine?.settle() }
     }
@@ -48,10 +49,7 @@ struct EngineTrial {
     func told(in duration: Duration) async -> [Engine.Change] {
         let changes = await engine.changes()
         await run(for: duration)
-        // One that is cancelled still gets what was told before.
-        let listener = Task { await changes.reduce(into: []) { $0.append($1) } }
-        listener.cancel()
-        return await listener.value
+        return await changes.untilNow()
     }
 
     /// All that is in the record.
@@ -76,6 +74,24 @@ struct EngineTrial {
     }
 
     private var everything: DateInterval { DateInterval(start: .distantPast, end: .distantFuture) }
+}
+
+extension AsyncStream<Engine.Change> {
+    /// All that was told by now. It ends the stream.
+    func untilNow() async -> [Engine.Change] {
+        // One that is cancelled still gets what was told before.
+        let listener = Task { await reduce(into: []) { $0.append($1) } }
+        listener.cancel()
+        return await listener.value
+    }
+}
+
+/// Processes with other names each minute: the record soon needs much room for them.
+func manyNames(at time: Duration) -> [RunningProcess] {
+    (0..<15).map {
+        let name = "loom-\(Int(time / .seconds(60)))-\($0)"
+        return PretendProgram(id: Int32($0 + 20), path: "/opt/acme/bin/\(name)", cores: 0.1)
+    }.running(at: time)
 }
 
 /// Counts what happens on other threads.

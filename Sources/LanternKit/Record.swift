@@ -83,8 +83,8 @@ final class Record {
         try database.run("PRAGMA synchronous = NORMAL")
     }
 
-    /// `starts`, `ends`, `minute`, `over_from` and `over_until` are whole seconds since 1970, `cpu` and `measured` are in milliseconds, and `memory` is in
-    /// kilobytes.
+    /// `starts`, `ends`, `minute`, `over_from` and `over_until` are whole seconds since 1970, `cpu` and `measured` are
+    /// in milliseconds, and `memory` is in kilobytes.
     private static let tables =
         [
             // The names of processes and of apps, each once.
@@ -160,7 +160,8 @@ final class Record {
     }
 
     /// Deletes the rows that ended before this, their processes, the names that nothing has any more, and the sleeps
-    /// that were over by then; and what the services did before. The file keeps its size, and what comes next is written into the room.
+    /// that were over by then; and what the services did before. The file keeps its size, and what comes next is written
+    /// into the room.
     func deleteRows(before date: Date) throws {
         try database.transaction {
             let end = SQLValue.int(date.second)
@@ -214,21 +215,21 @@ final class Record {
     func minutes(in stretch: DateInterval) throws -> [Minute] {
         let (start, end) = marks(of: stretch)
         return try database.rows(
-            "SELECT \(Self.minuteColumns) FROM minute WHERE \(Self.inStretch) ORDER BY ends",
+            "\(Self.selectMinutes) WHERE \(Self.inStretch) ORDER BY ends",
             start, end, read: Self.minute)
     }
 
     /// The oldest row.
     func firstMinute() throws -> Minute? {
         try database.rows(
-            "SELECT \(Self.minuteColumns) FROM minute ORDER BY ends LIMIT 1", read: Self.minute
+            "\(Self.selectMinutes) ORDER BY ends LIMIT 1", read: Self.minute
         ).first
     }
 
     /// The newest row.
     func lastMinute() throws -> Minute? {
         try database.rows(
-            "SELECT \(Self.minuteColumns) FROM minute ORDER BY ends DESC LIMIT 1", read: Self.minute
+            "\(Self.selectMinutes) ORDER BY ends DESC LIMIT 1", read: Self.minute
         ).first
     }
 
@@ -236,12 +237,14 @@ final class Record {
     func overloadedMinutes(until end: Date) throws -> [Minute] {
         try database.rows(
             """
-            SELECT \(Self.minuteColumns) FROM minute WHERE over_from IS NOT NULL AND ends <= ?
+            \(Self.selectMinutes) WHERE over_from IS NOT NULL AND ends <= ?
             ORDER BY ends
             """, .int(end.second), read: Self.minute)
     }
 
-    private static let minuteColumns = "ends, seconds, load, cores, over_from, over_until"
+    /// The columns that `minute` reads.
+    private static let selectMinutes =
+        "SELECT ends, seconds, load, cores, over_from, over_until FROM minute"
 
     private static func minute(_ row: Statement) -> Minute {
         let end = Date(second: row.int(0))
@@ -262,6 +265,13 @@ final class Record {
         ) { DateInterval(start: Date(second: $0.int(0)), end: Date(second: $0.int(1))) }
     }
 
+    /// The processes of these rows, with the names in words.
+    private static let processesInStretch = """
+        FROM minute JOIN process ON minute = ends JOIN name ON name.id = process.name
+            LEFT JOIN name AS app ON app.id = process.app
+        WHERE \(inStretch)
+        """
+
     /// Each process in the row in which it used the most CPU, the heaviest first.
     func highest(in stretch: DateInterval) throws -> [ProcessUse] {
         let (start, end) = marks(of: stretch)
@@ -269,9 +279,7 @@ final class Record {
         return try database.rows(
             """
             SELECT name.text, app.text, cpu, measured, memory, MAX(1.0 * cpu / measured) AS cores
-            FROM minute JOIN process ON minute = ends JOIN name ON name.id = process.name
-                LEFT JOIN name AS app ON app.id = process.app
-            WHERE \(Self.inStretch) GROUP BY process.name ORDER BY cores DESC, name.text
+            \(Self.processesInStretch) GROUP BY process.name ORDER BY cores DESC, name.text
             """, start, end
         ) { row in
             ProcessUse(
@@ -290,9 +298,7 @@ final class Record {
         let rows = try database.rows(
             """
             SELECT name.text, app.text, SUM(cpu), MAX(memory)
-            FROM minute JOIN process ON minute = ends JOIN name ON name.id = process.name
-                LEFT JOIN name AS app ON app.id = process.app
-            WHERE \(Self.inStretch) GROUP BY process.name, process.app
+            \(Self.processesInStretch) GROUP BY process.name, process.app
             """, start, end
         ) { row in
             var usage = Usage()
@@ -313,6 +319,9 @@ extension Date {
 
     /// The nearest whole second since 1970.
     var second: Int { Int(timeIntervalSince1970.rounded()) }
+
+    /// As the record keeps it.
+    var wholeSecond: Date { Date(second: second) }
 }
 
 extension Duration {

@@ -76,7 +76,7 @@ struct KnownServices {
         for entry in (list.user ?? []) + (list.system ?? []) {
             let id = entry.service.id
             guard seen.insert(id).inserted else { continue }
-            var follow = follows[id]
+            let follow = follows[id]
             let failedStarts = failedStarts(of: entry, after: follow, at: moment)
             let state = ServiceState(
                 processID: entry.service.processID, lastExit: entry.service.lastExit,
@@ -89,11 +89,10 @@ struct KnownServices {
                 entry, state: state, since: changes[id]?.since ?? moment.date,
                 before: follow?.known)
             if follow?.known != known { isNew = true }
-            follow = Follow(
+            follows[id] = Follow(
                 known: known,
                 ended: entry.detail?.endedRuns.map { ($0, moment.awake) } ?? follow?.ended,
                 processID: entry.service.processID ?? follow?.processID, failedStarts: failedStarts)
-            follows[id] = follow
         }
         for (id, change) in changes where change.state != nil && !seen.contains(id) {
             guard (id.domain == .system ? list.system : list.user) != nil else { continue }

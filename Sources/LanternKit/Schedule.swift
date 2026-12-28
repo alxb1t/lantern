@@ -36,11 +36,11 @@ struct Schedule {
     }
 
     func interval(of errand: Errand) -> Duration {
-        let least =
+        let least: Duration? =
             switch errand {
             case .services: givesWay?.services
             case .processes: givesWay?.processes
-            case .load, .record, .health: Duration?.none
+            case .load, .record, .health: nil
             }
         return max(ownInterval(of: errand), least ?? .zero)
     }
@@ -53,12 +53,12 @@ struct Schedule {
         case .services:
             return isOnMains ? Limits.servicesOnMains : Limits.servicesOnBattery
         case .health: return isOnMains ? Limits.healthOnMains : Limits.healthOnBattery
-        case .load, .processes: break
+        case .load, .processes:
+            // On battery a screen shows what was read last: section 8 gives it no more.
+            if isOnMains && isScreenOpen { return Limits.screenOpen }
+            // The load goes with the processes, so that the end of a busy time is seen as soon as it is there.
+            return isBusy ? Limits.busy : minute
         }
-        // On battery a screen shows what was read last: section 8 gives it no more.
-        if isOnMains && isScreenOpen { return Limits.screenOpen }
-        // The load goes with the processes, so that the end of a busy time is seen as soon as it is there.
-        return isBusy ? Limits.busy : minute
     }
 
     /// When the next errand is due.

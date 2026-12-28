@@ -2,8 +2,8 @@
 
 /// What this process costs, as the system counts it.
 ///
-/// A tool counts with its CPU time from the moment that the runner has asked for its end, also `ps`, which runs as root.
-/// What macOS does for the process elsewhere is in no figure: launchd that answers `launchctl`, for one.
+/// A tool counts with its CPU time from the moment that the runner has asked for its end, also `ps`, which runs as
+/// root. What macOS does for the process elsewhere is in no figure: launchd that answers `launchctl`, for one.
 public struct OwnCostReader: Reader {
     public init() {}
 

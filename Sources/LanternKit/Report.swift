@@ -111,7 +111,7 @@ extension Mac {
     /// The service to show in detail: one that is not Apple's where there is one, then the first of the
     /// list, for a run count that says something.
     private func sample(of services: [Service]) -> Service? {
-        let others = services.filter { !$0.label.hasPrefix("com.apple.") }
+        let others = services.filter { !$0.hasLabelOfApples }
         return inOrder(others.isEmpty ? services : others).first?.service
     }
 

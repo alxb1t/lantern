@@ -14,16 +14,7 @@ func measure(minutes: Double) async throws -> CostReport {
     let run = Task {
         try await CostReport.measure(.real, for: .seconds(minutes * 60), in: folder)
     }
-    let signals = [SIGINT, SIGTERM, SIGHUP].map { number in
-        // Without this the signal ends the program before its source hears of it.
-        signal(number, SIG_IGN)
-        let source = DispatchSource.makeSignalSource(signal: number)
-        source.setEventHandler { run.cancel() }
-        source.resume()
-        return source
-    }
-    defer { for source in signals { source.cancel() } }
-    return try await run.value
+    return try await run.value(cancelledBy: [SIGINT, SIGTERM, SIGHUP])
 }
 
 let given = CommandLine.arguments.dropFirst().first ?? "20"

@@ -13,6 +13,9 @@ public struct ServiceID: Hashable, Sendable {
 
 extension Service {
     var id: ServiceID { ServiceID(label: label, domain: domain) }
+
+    /// Some of Apple's have another label: only the file that defines them tells.
+    var hasLabelOfApples: Bool { label.hasPrefix("com.apple.") }
 }
 
 /// All services, at one reading.
@@ -53,7 +56,7 @@ final class ServiceListReader: Reader {
     }
 
     private func entry(of service: Service) -> ServiceList.Entry {
-        if service.label.hasPrefix("com.apple.") {
+        if service.hasLabelOfApples {
             return ServiceList.Entry(service: service, isApples: true, detail: nil)
         }
         if let known = apples.withLock({ $0[service.id] }) {

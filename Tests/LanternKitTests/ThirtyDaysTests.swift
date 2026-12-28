@@ -102,30 +102,17 @@ private func trial(
     let time = PretendTime()
     let rows: [Minute]
     do {
-        var mac = Mac.pretend()
-        mac.processes = PretendReader {
-            (0..<15).map {
-                let name = "loom-\(time.now.elapsed / .seconds(60))-\($0)"
-                return PretendProgram(id: Int32($0 + 20), path: "/opt/acme/bin/\(name)", cores: 0.1)
-            }.running(at: time.now.elapsed)
-        }
-        let engine = try Engine(
-            mac: mac, folder: folder.url, time: time, patience: .seconds(60), mostPages: 20)
-        time.give(.seconds(3_600))
-        await engine.run()
-        rows = try await engine.minutes(over: .day)
+        let trial = try EngineTrial(
+            in: folder, time: time, processes: { manyNames(at: $0) }, mostPages: 20)
+        await trial.run(for: .seconds(3_600))
+        rows = try await trial.minutes()
         #expect((1..<60).contains(rows.count))
 
-        let changes = await engine.changes()
-        time.give(.seconds(60))
-        await engine.run()
-        let listener = Task { await changes.reduce(into: []) { $0.append($1) } }
-        listener.cancel()
-        let told = await listener.value
+        let told = await trial.told(in: .seconds(60))
         #expect(told.contains(.notRecorded("database or disk is full")))
         #expect(told.contains(.load))
-        #expect(await engine.now != nil)
-        #expect(try await engine.minutes(over: .day) == rows)
+        #expect(await trial.engine.now != nil)
+        #expect(try await trial.minutes() == rows)
     }
 
     // With room again it goes on, and what was there is whole.

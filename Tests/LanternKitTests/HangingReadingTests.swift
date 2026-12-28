@@ -51,8 +51,8 @@ private func aReadingThatHangsHoldsUpNoOther(hanging: Hanging) async throws {
         await engine.run()
 
         rows = try await engine.minutes(over: .hour).count
-        // While it hangs it is not asked again: it costs one thread, and no second one. On a slow machine even the first
-        // question may still be on its way.
+        // While it hangs it is not asked again: it costs one thread, and no second one. On a slow machine even the
+        // first question may still be on its way.
         #expect(hang.asked.value <= 1)
 
         hang.letGo()
@@ -86,9 +86,7 @@ func aLoadThatHangsIsNoData() async throws {
         await engine.run()
 
         #expect(await engine.now == nil)
-        let listener = Task { await changes.reduce(into: []) { $0.append($1) } }
-        listener.cancel()
-        told = await listener.value.filter { $0 == .load || $0 == .noData }
+        told = await changes.untilNow().filter { $0 == .load || $0 == .noData }
         #expect(told == [.load, .noData] || told.isEmpty)
 
         hang.letGo()
