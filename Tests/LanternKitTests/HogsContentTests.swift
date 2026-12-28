@@ -1,4 +1,5 @@
 import Foundation
+import LanternPretend
 import Testing
 
 @testable import LanternKit
@@ -82,4 +83,23 @@ func theTitleNamesTheTimeThatThereIsARecordOf(period: HogsPeriod, age: Double, t
 @Test func theLastBarIsLitWhileThereIsData() {
     #expect(processes()?.isLit == true)
     #expect(processes(isLit: false)?.isLit == false)
+}
+
+@Test func thePretendStatesSayWhatTheirFramesSay() throws {
+    let day = try #require(HogsScene.processes.content.processes)
+    #expect(day.title == "CPU time over the last 24 hours")
+    #expect(day.rows.count == 12)
+    #expect(day.rows.first?.cpuTime == "1 h 41 min")
+    #expect(day.rows.first?.memory == "1.2 GB")
+    #expect(day.rows.map(\.bars.count) == Array(repeating: 24, count: 12))
+
+    let week = try #require(HogsScene.sevenDays.content.processes)
+    #expect(week.title == "CPU time over the last 7 days")
+    #expect(week.chartTitle == "By 8 hours")
+    #expect(week.rows.map(\.bars.count) == Array(repeating: 21, count: 12))
+
+    let first = try #require(HogsScene.firstDay.content.processes)
+    #expect(first.title == "CPU time since 13:44")
+    #expect(first.rows.count == 7)
+    #expect(first.rows.first?.bars == Array(repeating: nil, count: 23) + [1])
 }

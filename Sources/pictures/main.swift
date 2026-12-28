@@ -20,6 +20,13 @@ let windows: [Picture] = LoadScene.allCases.flatMap { scene in
         scene.frame, height: height, WindowView(content, view: .load, load: scene.content))
 }
 
+/// The window with the list of processes of Hogs.
+let hogs: [Picture] = HogsScene.allCases.flatMap { scene in
+    let content = WindowContent(scene.overview, clock: PopoverScene.clock)
+    return Picture.ofWindow(
+        scene.frame, height: 520, WindowView(content, view: .hogs, hogs: scene.content))
+}
+
 /// The smallest window, with a peak chosen and the clock of 12 hours: the longest line that a choice has. No frame.
 let twelveHours = ClockStyle(has24Hours: false, timeZone: PopoverScene.clock.timeZone)
 let smallest: [Picture] = Picture.ofWindow(
@@ -45,6 +52,7 @@ let screens: [Picture] =
             stop: .row(.hogs))
     }
     + windows
+    + hogs
     + smallest
     // The parts that the later views are made of.
     + Picture.inBoth("component-row", width: 740, height: 644) { _ in ComponentRows() }

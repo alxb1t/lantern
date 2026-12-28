@@ -11,7 +11,7 @@ struct HogsView: View {
 
     var body: some View {
         switch content.list {
-        case .processes: Processes()
+        case .processes: Processes(list: content.processes)
         case .services: Color.clear
         }
     }
@@ -19,6 +19,8 @@ struct HogsView: View {
 
 /// The processes that used the most CPU time. It scrolls under the header.
 private struct Processes: View {
+    /// Nothing before the first answer of the record.
+    let list: HogsContent.Processes?
     @FocusState private var focus: Part?
     /// The ring shows where the keyboard is, once it is used.
     @State private var isKeyboardUsed = false
@@ -31,7 +33,11 @@ private struct Processes: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Color.clear.frame(height: 1)
+                if let list {
+                    HogList(list: list)
+                } else {
+                    Color.clear.frame(height: 1)
+                }
             }
             .padding(.horizontal, Dimension.contentPaddingSide.points)
             .padding(.bottom, Dimension.contentPaddingBottom.points)
