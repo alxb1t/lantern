@@ -40,10 +40,13 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
             self?.quit()
         }
         let open: (Destination) -> Void = { [weak self] in self?.open($0) }
-        let popover = IconPopover(engine: engine, open: open, quit: quit)
+        let popover = IconPopover(
+            engine: engine, open: open, quit: quit,
+            hasWindow: { [window] in window.isOpen })
         self.popover = popover
         let icon = StatusIcon(
             click: { popover.toggle(under: $0) }, willShowMenu: { popover.close() },
+            didShowMenu: { popover.giveKeyboardBack() },
             open: { open(.lastView) }, quit: quit)
         self.icon = icon
         let menu = AppMenu(open: open, quit: quit)

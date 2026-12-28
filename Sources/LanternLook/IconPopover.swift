@@ -11,6 +11,9 @@ final class IconPopover: NSObject, NSPopoverDelegate {
     private let engine: AppEngine
     private let open: (Destination) -> Void
     private let quit: () -> Void
+    /// Whether a window of the app is open.
+    private let hasWindow: @MainActor () -> Bool
+    private let giveBack: @MainActor () -> Void
 
     private let popover = NSPopover()
     /// What it is under.
@@ -22,12 +25,17 @@ final class IconPopover: NSObject, NSPopoverDelegate {
     /// Sees the clicks in other apps.
     private var clicksOutside: Any?
 
+    /// `giveBack` gives the keyboard back to the app that had it. A test says so only.
     init(
-        engine: AppEngine, open: @escaping (Destination) -> Void, quit: @escaping () -> Void
+        engine: AppEngine, open: @escaping (Destination) -> Void, quit: @escaping () -> Void,
+        hasWindow: @escaping @MainActor () -> Bool = { false },
+        giveBack: @escaping @MainActor () -> Void = { NSApplication.shared.hideIfActive() }
     ) {
         self.engine = engine
         self.open = open
         self.quit = quit
+        self.hasWindow = hasWindow
+        self.giveBack = giveBack
         super.init()
         popover.behavior = .applicationDefined
         // Its own ground also lies under the arrow. So the size is that with the room for one, at each side.
@@ -43,12 +51,12 @@ final class IconPopover: NSObject, NSPopoverDelegate {
 
     /// Opens it under this view, or closes it.
     func toggle(under icon: NSView) {
-        guard !isOpen else { return close() }
+        guard !isOpen else { return close(.putAway) }
         self.icon = icon
         following = Task { await engine.followPopover { self.show($0) } }
     }
 
-    func close() {
+    func close(_ end: PopoverEnd = .other) {
         guard isOpen else { return }
         following?.cancel()
         following = nil
@@ -59,6 +67,12 @@ final class IconPopover: NSObject, NSPopoverDelegate {
             self, name: NSWindow.didResignKeyNotification, object: nil)
         (icon as? NSButton)?.highlight(false)
         popover.close()
+        giveKeyboardBack(after: end)
+    }
+
+    /// Also for the menu of the icon, once it is gone: it was put away too.
+    func giveKeyboardBack(after end: PopoverEnd = .putAway) {
+        if end.givesKeyboardBack(hasWindow: hasWindow()) { giveBack() }
     }
 
     /// It has gone from the screen, after `close` or by macOS. By then a click may have opened it again.
@@ -75,7 +89,8 @@ final class IconPopover: NSObject, NSPopoverDelegate {
         }
         guard isOpen, let icon else { return }
         let model = PopoverModel(
-            content, open: open, close: { [weak self] in self?.close() }, quit: quit)
+            content, open: open, close: { [weak self] in self?.close() },
+            dismiss: { [weak self] in self?.close(.putAway) }, quit: quit)
         self.model = model
         let screen = NSHostingView(rootView: OpenPopoverView(model: model))
         screen.sizingOptions = []
@@ -87,7 +102,9 @@ final class IconPopover: NSObject, NSPopoverDelegate {
         // By itself it takes the appearance of the menu bar, which goes by the picture on the desktop.
         popover.appearance = NSApplication.shared.effectiveAppearance
 
-        // The keys go to the window in front, and that is one of the app that is active.
+        // The keys go to the window in front, and that is one of the app that is active. It was hidden when it gave the keyboard
+        // back the last time.
+        NSApplication.shared.unhideWithoutActivation()
         NSApplication.shared.activate()
         popover.show(relativeTo: icon.bounds, of: icon, preferredEdge: .minY)
         // Another macOS may have an arrow of another size.
@@ -118,6 +135,13 @@ final class IconPopover: NSObject, NSPopoverDelegate {
         guard let icon, let window = icon.window else { return false }
         return window.convertToScreen(icon.convert(icon.bounds, to: nil))
             .contains(NSEvent.mouseLocation)
+    }
+}
+
+extension NSApplication {
+    /// Hides the app, with which macOS activates the one that was in front before. The lantern stays in the menu bar.
+    func hideIfActive() {
+        if isActive { hide(nil) }
     }
 }
 

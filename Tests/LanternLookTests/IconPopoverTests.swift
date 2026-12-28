@@ -11,9 +11,12 @@ private final class Icon {
     let window: NSWindow
     let button = NSButton(frame: CGRect(x: 0, y: 0, width: 24, height: 22))
     private(set) var asked: [String] = []
+    /// Whether the app has a window open beside the popover.
+    var hasWindow = false
     private(set) lazy var popover = IconPopover(
         engine: AppEngine { throw NoEngine() },
-        open: { self.asked.append("open \($0)") }, quit: { self.asked.append("quit") })
+        open: { self.asked.append("open \($0)") }, quit: { self.asked.append("quit") },
+        hasWindow: { self.hasWindow }, giveBack: { self.asked.append("keyboard back") })
     private struct NoEngine: Error {}
 
     init() throws {
@@ -51,12 +54,19 @@ extension OnScreen {
             #expect(window.canBecomeKey, "Its keys would not reach it")
             icon.popover.toggle(under: icon.button)
             #expect(!icon.popover.isOpen)
+            #expect(icon.asked == ["keyboard back"])
             try await icon.isGone()
 
             // And a third opens it again.
             _ = try await icon.open()
             icon.popover.close()
             try await icon.isGone()
+            // With a window of the app open, that one has the keyboard.
+            icon.hasWindow = true
+            _ = try await icon.open()
+            icon.popover.toggle(under: icon.button)
+            try await icon.isGone()
+            #expect(icon.asked == ["keyboard back"])
         }
 
         @Test(.timeLimit(.minutes(1)))
@@ -77,6 +87,8 @@ extension OnScreen {
             window = try await icon.open()
             window.sendEvent(try press("\u{1B}", 53, in: window))
             #expect(!icon.popover.isOpen)
+            // Only Escape gave the keyboard back: after the row the window has it.
+            #expect(icon.asked == ["open view(LanternKit.Topic.disk)", "keyboard back"])
             try await icon.isGone()
         }
 

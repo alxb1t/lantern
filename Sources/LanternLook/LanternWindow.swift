@@ -100,6 +100,8 @@ final class LanternWindow: NSObject, NSWindowDelegate {
             window.ignoresMouseEvents = true
             window.orderBack(nil)
         } else {
+            // The popover may have hidden the app, to give the keyboard back.
+            NSApplication.shared.unhideWithoutActivation()
             NSApplication.shared.activate()
             if window.isMiniaturized { window.deminiaturize(nil) }
             window.makeKeyAndOrderFront(nil)

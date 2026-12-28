@@ -8,14 +8,17 @@ final class StatusIcon: NSObject {
     private let menu: IconMenu
     private let click: (NSView) -> Void
     private let willShowMenu: () -> Void
+    private let didShowMenu: () -> Void
 
     /// `click` is given the button, for what opens under it.
     init(
         click: @escaping (NSView) -> Void, willShowMenu: @escaping () -> Void,
+        didShowMenu: @escaping () -> Void = {},
         open: @escaping () -> Void, quit: @escaping () -> Void
     ) {
         self.click = click
         self.willShowMenu = willShowMenu
+        self.didShowMenu = didShowMenu
         menu = IconMenu(open: open, quit: quit)
         super.init()
         item.button?.target = self
@@ -38,6 +41,7 @@ final class StatusIcon: NSObject {
         item.menu = menu.menu
         button.performClick(nil)
         item.menu = nil
+        didShowMenu()
     }
 }
 

@@ -11,7 +11,7 @@ private final class Popover {
     private(set) lazy var model = PopoverModel(
         PopoverContent(PopoverScene.normal.overview),
         open: { self.asked.append("open \($0)") }, close: { self.asked.append("close") },
-        quit: { self.asked.append("quit") })
+        dismiss: { self.asked.append("dismiss") }, quit: { self.asked.append("quit") })
 }
 
 @MainActor
@@ -35,7 +35,7 @@ private final class Popover {
     let popover = Popover()
     popover.model.take(.close)
     popover.model.take(.quit)
-    #expect(popover.asked == ["close", "quit"])
+    #expect(popover.asked == ["dismiss", "quit"])
 }
 
 @MainActor

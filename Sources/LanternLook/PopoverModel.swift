@@ -11,19 +11,21 @@ final class PopoverModel {
 
     @ObservationIgnored private let open: (Destination) -> Void
     @ObservationIgnored private let close: () -> Void
+    @ObservationIgnored private let dismiss: () -> Void
     @ObservationIgnored private let quit: () -> Void
 
     init(
         _ content: PopoverContent, open: @escaping (Destination) -> Void,
-        close: @escaping () -> Void, quit: @escaping () -> Void
+        close: @escaping () -> Void, dismiss: @escaping () -> Void, quit: @escaping () -> Void
     ) {
         self.content = content
         self.open = open
         self.close = close
+        self.dismiss = dismiss
         self.quit = quit
     }
 
-    /// Opens what the button names. The popover closes for it.
+    /// Opens what the button names. The popover closes for it: that is `close`. With Escape it is put away: `dismiss`.
     func press(_ stop: PopoverStop) {
         close()
         open(stop.destination)
@@ -33,7 +35,7 @@ final class PopoverModel {
         switch key {
         case .up, .down, .next, .back: stop = key.moves(from: stop)
         case .press: if let stop { press(stop) }
-        case .close: close()
+        case .close: dismiss()
         case .quit: quit()
         }
     }
