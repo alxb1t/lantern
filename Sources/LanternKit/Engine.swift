@@ -11,6 +11,8 @@ public actor Engine {
     private let power: Asker<Power>
     private let serviceList: Asker<ServiceList>
     private let healthAskers: HealthAskers
+    let folder: URL
+    let folders: any FolderScanner
     private let ownCost: Asker<Cost>
     let home: String
     let serviceDetail: any ServiceDetailReader
@@ -40,6 +42,9 @@ public actor Engine {
     private var dataEnds: Duration?
     /// What used the CPU between the last two readings of the processes.
     private var heaviest: [ProcessUse] = []
+
+    /// What the engine knows of the disk, but for its free space.
+    var scanState = ScanState()
 
     /// The errands that take their time, beside the round of the others: nothing waits for them.
     private var beside: [Errand: Task<Void, Never>] = [:]
@@ -75,6 +80,8 @@ public actor Engine {
         healthAskers = HealthAskers(mac, patience: patience ?? Limits.patienceWithHealth)
         ownCost = Asker(mac.cost, patience: patience ?? Limits.patience)
         home = mac.home
+        self.folder = folder
+        folders = mac.folders
         serviceDetail = mac.serviceDetail
         definitions = mac.definitions
         runsAsker = Asker(patience: patience ?? Limits.patience)
@@ -89,12 +96,14 @@ public actor Engine {
         stretch = Stretch(start: start)
         lastTick = start
         levelRun = try record.levelRun(at: start)
+        scanState.codeFolders = Settings.codeFolders(in: folder)
     }
 
     // MARK: The work
 
     /// Reads and records until its task is cancelled.
     public func run() async {
+        lookForCodeFolders()
         await goRound()
         for task in beside.values { task.cancel() }
         await settle()
@@ -351,7 +360,7 @@ public actor Engine {
 
     /// Does this with the record. When it cannot be written, that is told, and nothing comes of it.
     @discardableResult
-    private func tryToWrite<Result>(_ write: () throws -> Result) -> Result? {
+    func tryToWrite<Result>(_ write: () throws -> Result) -> Result? {
         do {
             return try write()
         } catch {
@@ -360,7 +369,7 @@ public actor Engine {
         }
     }
 
-    private func tell(_ change: Change) {
+    func tell(_ change: Change) {
         for listener in listeners.values { listener.yield(change) }
     }
 
