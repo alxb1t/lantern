@@ -16,7 +16,7 @@ the machine and shows its load, its resource hogs, its disk and its health. This
 | `docs/mac-pass.md` | every proof that needs the operator's Mac and was not run where the code was written, each with its command and, once run, its result |
 | `Sources/LanternKit/` | all that has no looks: what is read from the Mac, what is kept of it, the rules. `Mac` holds a reader for each value |
 | `Sources/LanternLook/` | what is seen: the tokens, the drawings, the icon in the menu bar, the screens. The files of the tokens and of the drawings' coordinates name no SwiftUI and no AppKit |
-| `Sources/app/` | the app itself, small, with its `Info.plist`. `make app` puts `Lantern.app` together in `.build/`; `make trial` starts one for a few seconds, under a name and with a folder of its own |
+| `Sources/app/` | the app itself, small, with its `Info.plist`. `make app` puts `Lantern.app` together in `.build/`; `make trial` starts one for a few seconds, under a name and with a folder of its own, and with `LANTERN_UNSEEN` set: its window is not seen |
 | `Sources/pictures/` | `make pictures`: each screen drawn into `.build/pictures/`, under the name of its frame. No window appears |
 | `Sources/LanternPretend/` | the pretend Mac: the same readers, as a test fills them. The app never links it |
 | `Sources/readings/` | `make readings`: every value read from this Mac and printed, with its source and the time it took. No part of the app |

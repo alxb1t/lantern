@@ -267,6 +267,20 @@ From the tests of the popover, which open it on the screen of GitHub's runner (2
 - Its window can take the keys, and they reach the view when they are sent to it. In a test no click makes the app the
   active one, and then the window is not in front: that a click does it is still to be seen.
 
+From the tests of the window and its pictures (2026-12-28):
+
+- **The three buttons** stay 18 pt from the top and from the left, on the sidebar, after a resize, a move and a new layout. They are
+  placed again after each layout of the window: macOS tells of most of the times that it moves them, but not of all.
+  They are 14 pt wide and 23 pt apart, where the frames have 12 and 20. The room that macOS has for them ends just
+  below them, 32 pt from the top. A control of ours that stands in that room, as in the header, still takes its clicks.
+- **The list of the system** as a sidebar takes the ground of the design. But the chosen item gets a colour of macOS,
+  which came out black in the picture, and the items stand 32 pt apart. So the sidebar is drawn by the app, as section 10 says.
+- **Whether a window can be seen**, macOS tells in `occlusionState`. On the runner it says of each window that it is not
+  seen, also of one in front. So there it proves nothing.
+- macOS moves a window that opens partly under the Dock above it.
+- **One copy at a time:** a port with the app's bundle identifier as its name. A second process with the same name does not get it, and
+  through it asks the first to open its window. `make trial` proves that with two processes.
+
 ## GitHub's runner
 
 A run may find no Mac: on 2026-12-27 two of seven jobs were cancelled after 15 minutes without one, and later that day

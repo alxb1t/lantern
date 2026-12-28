@@ -70,21 +70,12 @@ func buttons(of window: NSWindow) throws -> [CGRect] {
     #expect(window.frame.size == CGSize(width: 760, height: 520))
     #expect(window.contentLayoutRect.height < window.frame.height)
     #expect(window.contentView?.frame.size == window.frame.size)
+    // macOS holds the user to it at a drag.
     #expect(window.contentMinSize == CGSize(width: 680, height: 440))
     #expect(window.minSize == CGSize(width: 680, height: 440))
     #expect(!window.isRestorable)
     #expect(window.frameAutosaveName == "")
     #expect(window.title == "Lantern")
-}
-
-/// A drag of its corner asks for this size: macOS keeps to the smallest.
-@MainActor
-@Test func theWindowCannotBeMadeSmallerThanTheDesignSays() {
-    let window = window()
-    window.setContentSize(CGSize(width: 10, height: 10))
-    window.layoutIfNeeded()
-    // Code may set any size, a user may not: what is seen keeps none of its own.
-    #expect(window.contentMinSize == CGSize(width: 680, height: 440))
 }
 
 /// A control that an iteration puts into the header is not covered by what is left of the title bar.
@@ -122,22 +113,20 @@ func theGroundsAreThoseOfTheDesign(isDark: Bool) throws {
             bytesPerRow: 0, bitsPerPixel: 0)?.retagging(with: .sRGB))
     content.cacheDisplay(in: content.bounds, to: picture)
 
-    func expect(_ token: ColourToken, x: Int, y: Int) throws {
+    func expect(_ token: ColourToken, x: Int, y: Int) {
         let value = isDark ? token.dark : token.light
-        let colour = try #require(
-            picture.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
-        let parts = [colour.redComponent, colour.greenComponent, colour.blueComponent]
-        for (part, shift) in zip(parts, [UInt32(16), 8, 0]) {
-            #expect(
-                abs(part * 255 - CGFloat((value >> shift) & 0xFF)) < 3, "\(token) at \(x), \(y)")
+        var pixel = [0, 0, 0, 0]
+        picture.getPixel(&pixel, atX: x, y: y)
+        for (part, shift) in zip(pixel, [UInt32(16), 8, 0]) {
+            #expect(abs(part - Int((value >> shift) & 0xFF)) < 3, "\(token) at \(x), \(y)")
         }
     }
-    try expect(.groundSidebar, x: 60, y: 300)
-    try expect(.groundSidebar, x: 3, y: 60)
-    try expect(.lineHair, x: 155, y: 300)
-    try expect(.groundSkyTop, x: 400, y: 1)
-    try expect(.groundSkyBottom, x: 400, y: 518)
+    expect(.groundSidebar, x: 60, y: 300)
+    expect(.groundSidebar, x: 3, y: 60)
+    expect(.lineHair, x: 155, y: 300)
+    expect(.groundSkyTop, x: 400, y: 1)
+    expect(.groundSkyBottom, x: 400, y: 518)
     // The view that is chosen.
-    try expect(.fillSelected, x: 12, y: 66)
-    try expect(.fillSelected, x: 142, y: 66)
+    expect(.fillSelected, x: 12, y: 66)
+    expect(.fillSelected, x: 142, y: 66)
 }

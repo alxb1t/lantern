@@ -129,7 +129,7 @@ extension OnScreen {
         func aNewStartHasTheSizeThePlaceAndTheViewOfTheLast() async throws {
             let first = try Trial()
             defer { first.end() }
-            let frame = CGRect(x: 40, y: 50, width: 700, height: 500)
+            let frame = CGRect(x: 40, y: 150, width: 700, height: 500)
             try await first.open(.health).setFrame(frame, display: true)
             first.window.window?.performClose(nil)
 
@@ -157,24 +157,19 @@ extension OnScreen {
             #expect(!window.isMiniaturized)
         }
 
-        /// Nor does anybody under another window.
+        /// Nor does anybody under another window. What macOS says of that on GitHub's Mac, where no window counts as seen, it does
+        /// not say by itself.
         @Test(.timeLimit(.minutes(1)))
-        func coveredItAsksForNothing() async throws {
+        func itAsksForNothingWhileMacOSSaysThatNobodySeesIt() async throws {
             let trial = try Trial()
             defer { trial.end() }
             let window = try await trial.open()
             try await trial.wait(isFollowing: true, "opened")
 
-            let cover = NSWindow(
-                contentRect: window.frame.insetBy(dx: -50, dy: -50), styleMask: .borderless,
-                backing: .buffered, defer: false)
-            cover.isReleasedWhenClosed = false
-            cover.backgroundColor = .black
-            cover.level = .floating
-            cover.orderFrontRegardless()
-            try await trial.wait(isFollowing: false, "covered")
-            cover.close()
-            try await trial.wait(isFollowing: true, "uncovered")
+            trial.window.windowDidChangeOcclusionState(
+                Notification(name: NSWindow.didChangeOcclusionStateNotification, object: window))
+            try await trial.wait(
+                isFollowing: window.occlusionState.contains(.visible), "told by macOS")
         }
 
         @Test(.timeLimit(.minutes(1)))
@@ -198,18 +193,20 @@ extension OnScreen {
         }
 
         /// It has no title bar to take hold of.
-        @Test func itsHeaderAndTheTopOfItsSidebarMoveIt() throws {
+        @Test(.timeLimit(.minutes(1)))
+        func itsHeaderAndTheTopOfItsSidebarMoveIt() async throws {
             let content = WindowContent(PopoverScene.normal.overview)
             let window = DraggedWindow(WindowView(content, view: .load))
             defer { window.close() }
             window.orderFrontRegardless()
             window.layoutIfNeeded()
 
+            // The content and the rest of the sidebar do not, or one of these would be a drag too many below.
             try window.drag(x: 60, y: 300)
             try window.drag(x: 400, y: 300)
-            #expect(window.drags == 0, "It is dragged by its content")
             for (place, (x, y)) in [(400.0, 40.0), (190, 24), (700, 24), (120, 40)].enumerated() {
                 try window.drag(x: x, y: y)
+                while window.drags == place { try await Task.sleep(for: .milliseconds(10)) }
                 #expect(window.drags == place + 1, "at \(x), \(y)")
             }
         }
