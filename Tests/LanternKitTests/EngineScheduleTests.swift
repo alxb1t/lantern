@@ -112,6 +112,21 @@ private struct ScheduleTrial {
     #expect(try await schedule.rows() == [0...60, 60...120])
 }
 
+/// The popover and the window can be open at the same time, and close in any order.
+@Test func theReadingsStayCloseUntilTheLastScreenIsClosed() async throws {
+    let schedule = try ScheduleTrial()
+    let engine = schedule.trial.engine
+    _ = await schedule.readings(in: .seconds(41))
+
+    await engine.setScreenOpen(true)
+    await engine.setScreenOpen(true)
+    await engine.setScreenOpen(false)
+    #expect(await schedule.readings(in: .seconds(6)) == [41, 46])
+
+    await engine.setScreenOpen(false)
+    #expect(await schedule.readings(in: .seconds(14)) == [60])
+}
+
 @Test func onBatteryAnOpenScreenShowsWhatWasReadLast() async throws {
     let schedule = try ScheduleTrial(onMains: { _ in false })
     _ = await schedule.readings(in: .seconds(1))

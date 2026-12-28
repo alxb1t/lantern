@@ -16,6 +16,7 @@ public actor Engine {
     private var schedule: Schedule
     private var meter = CPUMeter()
     private var thrift = Thrift()
+    private var openScreens = 0
     /// Whether a screen was open since the last look at the cost.
     private var hadScreen = false
     private var stretch: Stretch
@@ -26,6 +27,8 @@ public actor Engine {
     private var listeners: [UUID: AsyncStream<Change>.Continuation] = [:]
 
     private var lastLoad: (date: Date, load: Load)?
+    /// Since when the load has its level. Nothing after a time that nobody saw.
+    private var levelRun: LevelRun?
     /// Until when that is good enough to show, by `Moment.awake`. Nothing when it is not any more.
     private var dataEnds: Duration?
     /// What used the CPU between the last two readings of the processes.
@@ -35,6 +38,9 @@ public actor Engine {
     private var beside: [Errand: Task<Void, Never>] = [:]
     private var knownServices: KnownServices
     private var areServicesRead = false
+    /// Whether an answer has come by now, be it that the Mac does not give them.
+    private(set) var areServicesAsked = false
+    private(set) var isHealthAsked = false
     private var dailyHealth: DailyHealth
     /// The newest changes that could not be written yet.
     private var unwritten: [ServiceID: ServiceChange] = [:]
@@ -67,6 +73,7 @@ public actor Engine {
         schedule = Schedule(start: start.elapsed)
         stretch = Stretch(start: start)
         lastTick = start
+        levelRun = try record.levelRun(at: start)
     }
 
     // MARK: The work
@@ -101,9 +108,12 @@ public actor Engine {
         }
     }
 
-    /// Whether the popover or the window is open: then the Mac is read more often, and at once.
+    /// Each screen, the popover and the window, says once that it opens and once that it is closed. While any is open the
+    /// Mac is read more often, and at once.
     public func setScreenOpen(_ isOpen: Bool) {
-        change { $0.isScreenOpen = isOpen }
+        openScreens = max(0, openScreens + (isOpen ? 1 : -1))
+        guard schedule.isScreenOpen != (openScreens > 0) else { return }
+        change { $0.isScreenOpen = openScreens > 0 }
         if isOpen { hadScreen = true }
         pause?.cancel()
     }
@@ -133,6 +143,7 @@ public actor Engine {
         }
         if let end = dataEnds, end <= time.now.awake {
             dataEnds = nil
+            levelRun = nil
             tell(.noData)
         }
     }
@@ -184,6 +195,7 @@ public actor Engine {
         else { return }
         keep(stretch, until: stretch.lastReading)
         stretch = Stretch(start: moment)
+        levelRun = nil
         meter = CPUMeter()
         heaviest = []
         knownServices.noticeGap()
@@ -240,6 +252,9 @@ public actor Engine {
         dataEnds = moment.awake + threeReadings
         stretch.add(load, at: moment)
         lastLoad = (moment.date, load)
+        if levelRun?.level != load.level {
+            levelRun = LevelRun(level: load.level, start: moment.elapsed)
+        }
         tell(.load)
     }
 
@@ -253,13 +268,20 @@ public actor Engine {
     }
 
     private func readServices(at moment: Moment) async {
+        let list = await serviceList.ask()
+        guard !Task.isCancelled else { return }
+        if list == nil, !areServicesAsked {
+            areServicesAsked = true
+            tell(.services([]))
+        }
         guard
-            let list = await serviceList.ask(),
+            let list,
             // One with a sleep in the middle is of no one time.
             time.now.asleep(since: moment) <= Limits.noSleep
         else { return }
         let (changes, toTell) = knownServices.take(list, at: moment)
         areServicesRead = true
+        areServicesAsked = true
         for change in changes { unwritten[change.id] = change }
         tryToWrite {
             try record.add(unwritten.values)
@@ -273,7 +295,9 @@ public actor Engine {
         await healthAskers.ask(for: values) {
             await self.keep($0, at: moment)
         }
-        if !Task.isCancelled { tell(.health) }
+        guard !Task.isCancelled else { return }
+        isHealthAsked = true
+        tell(.health)
     }
 
     /// The battery and the SSD are asked through a slow tool: once a day (plan 00, D3).
@@ -328,10 +352,12 @@ public actor Engine {
     /// What was read last. Nothing when there is no data: before the first reading of the load, and after three
     /// readings in a row were missed on the schedule in force, until the next one.
     public var now: Now? {
-        guard let lastLoad, let dataEnds, time.now.awake < dataEnds else { return nil }
+        let moment = time.now
+        guard let lastLoad, let dataEnds, moment.awake < dataEnds else { return nil }
         return Now(
-            date: lastLoad.date, load: lastLoad.load, isOnMains: schedule.isOnMains,
-            processes: heaviest)
+            date: lastLoad.date, load: lastLoad.load,
+            levelSince: levelRun?.began(by: moment) ?? lastLoad.date,
+            isOnMains: schedule.isOnMains, processes: heaviest)
     }
 
     /// Says each change as it comes, from now on.

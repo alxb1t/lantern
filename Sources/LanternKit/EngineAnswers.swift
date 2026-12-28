@@ -11,7 +11,8 @@ extension Engine {
         case power
         /// The services were read, and something of them is new. With those that are in another state than at the
         /// reading before. Of those that this engine sees for the first time, only the ones that are failing or
-        /// crash-looping are in it: at its first reading that is every service of the Mac.
+        /// crash-looping are in it: at its first reading that is every service of the Mac. When that gave nothing, it is
+        /// told once, with none.
         case services([KnownService])
         /// The health was read: all of it that is due and that answers.
         case health
@@ -31,10 +32,22 @@ public struct Now: Equatable, Sendable {
     /// When the load was read.
     public let date: Date
     public let load: Load
+    /// Since when the load has its level, without a break. A sleep, and a time without readings, is one.
+    public let levelSince: Date
     public let isOnMains: Bool
     /// What used the CPU between the last two readings of the processes, the heaviest first. Empty until there are two:
     /// after the start, and after each sleep.
     public let processes: [ProcessUse]
+
+    public init(
+        date: Date, load: Load, levelSince: Date, isOnMains: Bool, processes: [ProcessUse] = []
+    ) {
+        self.date = date
+        self.load = load
+        self.levelSince = levelSince
+        self.isOnMains = isOnMains
+        self.processes = processes
+    }
 }
 
 /// One row of the record: a minute on mains, five on battery.
