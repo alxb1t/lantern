@@ -1,10 +1,18 @@
 import LanternKit
 import SwiftUI
 
-/// The chart of the last 24 hours, as wide as it is given room. VoiceOver reads it as one sentence, and the number of
-/// each peak.
+/// The chart of the last 24 hours, as wide as it is given room. A click chooses a peak or a bar, and a dashed rule
+/// follows the pointer. VoiceOver reads it as one sentence with what is chosen as its value, a step reads each bar, and
+/// the number of each peak is a button.
 struct DayChartView: View {
     let chart: DayChart
+    var selection: LoadContent.Selection?
+    var isFocused = false
+    var take: (LoadStep) -> Void = { _ in }
+    /// A click gives the chart the keyboard, wherever in it.
+    var clicked: () -> Void = {}
+    /// Where the pointer is, while it is over the chart.
+    @State private var pointed: CGPoint?
 
     var body: some View {
         GeometryReader { space in
@@ -13,20 +21,63 @@ struct DayChartView: View {
                 drawn(drawing)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(chart.sentence)
+                    .accessibilityValue(selection?.words ?? "")
+                    .accessibilityAdjustableAction { direction in
+                        switch direction {
+                        case .increment: take(.laterBar)
+                        case .decrement: take(.earlierBar)
+                        @unknown default: break
+                        }
+                    }
                 ForEach(drawing.peaks.indices, id: \.self) { place in
-                    let peak = drawing.peaks[place]
-                    Text(peak.words)
-                        .font(.token(.caption))
-                        .fontWeight(.semibold)
-                        .foregroundStyle(Color(ColourToken.stateWatch))
-                        .fixedSize()
-                        .frame(width: peak.box.width, height: peak.box.height)
-                        .position(x: peak.box.midX, y: peak.box.midY)
-                        .accessibilityLabel("Peak, load \(peak.words)")
+                    number(drawing.peaks[place])
+                }
+                if let pointed, let pointer = drawing.pointer(at: pointed, chart: chart) {
+                    PartShape(part: pointer.rule.part)
+                        .fill(Color(pointer.rule.colour))
+                        .accessibilityHidden(true)
+                    text(
+                        pointer.words.text, .axis, .textPrimary, .regular, in: pointer.words.box,
+                        pointer.words.side
+                    )
+                    .accessibilityHidden(true)
+                }
+            }
+            .frame(width: space.size.width, height: DayChartDrawing.height, alignment: .topLeading)
+            .contentShape(Rectangle())
+            .onTapGesture(coordinateSpace: LocalCoordinateSpace()) { place in
+                clicked()
+                if let step = drawing.step(at: place) { take(step) }
+            }
+            .onContinuousHover(coordinateSpace: LocalCoordinateSpace()) { phase in
+                switch phase {
+                case .active(let place): pointed = place
+                case .ended: pointed = nil
                 }
             }
         }
         .frame(height: DayChartDrawing.height)
+        .focusRing(isFocused, radius: .radiusControl)
+    }
+
+    /// The number over a peak, on its pill when that peak is chosen.
+    private func number(_ peak: DayChartDrawing.PeakNumber) -> some View {
+        Text(peak.words)
+            .font(.token(.caption))
+            .fontWeight(.semibold)
+            .foregroundStyle(Color(peak.isChosen ? ColourToken.accent : .stateWatch))
+            .fixedSize()
+            .frame(width: peak.box.width, height: peak.box.height)
+            .background {
+                if peak.isChosen {
+                    RoundedRectangle(cornerRadius: 4, style: .circular)
+                        .fill(Color(ColourToken.fillSelected))
+                }
+            }
+            .position(x: peak.box.midX, y: peak.box.midY)
+            .accessibilityLabel("Peak, load \(peak.words)")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { take(.peak(peak.began)) }
     }
 
     /// The bars, the lines, the words and, on the first day, the note with the small drawing.

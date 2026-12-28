@@ -27,9 +27,9 @@ struct Picture {
         }
     }
 
-    /// The window of the app, in both. Its size is the one that it opens with.
-    static func ofWindow(_ name: String, _ view: WindowView) -> [Picture] {
-        inBoth(name, width: 760, height: 520) { _ in view }.map { picture in
+    /// The window of the app, in both. It is as wide as it opens, and as high as its frame.
+    static func ofWindow(_ name: String, height: Double, _ view: WindowView) -> [Picture] {
+        inBoth(name, width: 760, height: height) { _ in view }.map { picture in
             var picture = picture
             picture.isWindow = true
             return picture
@@ -41,6 +41,7 @@ struct Picture {
         let window: NSWindow =
             isWindow ? SharpMainWindow(view) : SharpWindow(view, size: size)
         window.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
+        if isWindow { window.setContentSize(size) }
         // The buttons stand beside the content, in the frame that macOS has round it.
         guard let content = isWindow ? window.contentView?.superview : window.contentView else {
             throw NotDrawn()

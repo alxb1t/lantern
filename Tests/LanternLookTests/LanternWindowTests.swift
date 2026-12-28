@@ -28,6 +28,8 @@ private final class Trial {
     }
 
     var wordsSaid: [String] { words.all }
+    /// The time of what is chosen on the chart of the Load view.
+    var chosen: String? { window.loadContent?.selection?.title }
 
     /// Opens it, and waits until it is there.
     func open(_ view: Topic? = nil) async throws -> MainWindow {
@@ -157,6 +159,91 @@ extension OnScreen {
 
             window.performClose(nil)
             #expect(!trial.window.isFollowingLoad)
+        }
+
+        /// A choice is made by a click and moved and cleared by the keys. Each is sent until it does something: the view
+        /// takes them soon after it is there.
+        @Test(.timeLimit(.minutes(1)))
+        func aClickOnTheChartChoosesAndTheKeysMoveAndClear() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            let window = try await trial.open(.load)
+            window.makeKey()
+            try await trial.wait { trial.window.loadContent != nil }
+            // In the middle of the chart's height, well inside its plot.
+            while trial.chosen == nil {
+                try click(window, x: 400, y: 180)
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            let clicked = trial.chosen
+            // Left, then Escape.
+            while trial.chosen == clicked {
+                try press(window, "\u{F702}", code: 123)
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            while trial.chosen != nil {
+                try press(window, "\u{1B}", code: 53)
+                try await Task.sleep(for: .milliseconds(50))
+            }
+
+            // Escape clears also when the keyboard is elsewhere: it is that of the button `Clear`.
+            trial.window.loadSession.take(.bar(100))
+            try await trial.wait { trial.chosen != nil }
+            try click(window, x: 60, y: 300)
+            while trial.chosen != nil {
+                _ = window.performKeyEquivalent(with: try key(window, "\u{1B}", code: 53))
+                try await Task.sleep(for: .milliseconds(50))
+            }
+        }
+
+        /// Not when the window is only out of sight.
+        @Test(.timeLimit(.minutes(1)))
+        func theChoiceIsGoneWhenTheViewIsLeftOrTheWindowClosed() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            let window = try await trial.open(.load)
+            try await trial.wait { trial.window.loadContent != nil }
+            trial.window.loadSession.take(.bar(100))
+            #expect(trial.chosen != nil)
+            window.miniaturize(nil)
+            try await trial.wait(isFollowing: false, "minimised")
+            #expect(trial.chosen != nil)
+            trial.window.open()
+            try await trial.wait(isFollowing: true, "out of the Dock")
+            #expect(trial.chosen != nil)
+
+            _ = try await trial.open(.disk)
+            #expect(trial.chosen == nil)
+            _ = try await trial.open(.load)
+            trial.window.loadSession.take(.bar(100))
+            #expect(trial.chosen != nil)
+            window.performClose(nil)
+            #expect(trial.chosen == nil)
+        }
+
+        /// A click of the pointer here, counted from the top left of the window.
+        private func click(_ window: NSWindow, x: Double, y: Double) throws {
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                window.sendEvent(
+                    try #require(
+                        NSEvent.mouseEvent(
+                            with: type, location: CGPoint(x: x, y: window.frame.height - y),
+                            modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                            windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                            clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1)))
+            }
+        }
+
+        private func key(_ window: NSWindow, _ characters: String, code: UInt16) throws -> NSEvent {
+            try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                    windowNumber: window.windowNumber, context: nil, characters: characters,
+                    charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
+        }
+
+        private func press(_ window: NSWindow, _ characters: String, code: UInt16) throws {
+            window.sendEvent(try key(window, characters, code: code))
         }
 
         /// In the Dock nobody looks at it, and the keys do not go to it.

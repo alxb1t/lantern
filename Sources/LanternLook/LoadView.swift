@@ -1,27 +1,143 @@
+import AppKit
 import LanternKit
 import SwiftUI
 
-/// The Load view, under the header: the load now, the last 24 hours, and what uses the CPU now. It scrolls under the
-/// header. `docs/design/SPEC.md`, section 5.1.
+/// The Load view, under the header: the load now, the last 24 hours, what ran at the chosen time, and what uses the CPU
+/// now. It scrolls under the header. `docs/design/SPEC.md`, section 5.1.
+///
+/// Tab goes to the chart, where Left and Right choose, and then to the three buttons of a choice. Escape clears from
+/// anywhere.
 struct LoadView: View {
     let content: LoadContent
+    var take: (LoadStep) -> Void = { _ in }
+    @FocusState private var focus: Part?
+    /// The ring shows where the keyboard is, once it is used.
+    @State private var isKeyboardUsed = false
+
+    /// What Tab goes to.
+    private enum Part: Hashable { case chart, previous, next, clear }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 LoadFigure(figure: content.figure)
                     .padding(.bottom, Space.six.points)
-                DayChartView(chart: content.chart)
+                DayChartView(
+                    chart: content.chart, selection: content.selection, isFocused: hasRing(.chart),
+                    take: take,
+                    clicked: {
+                        isKeyboardUsed = false
+                        focus = .chart
+                    }
+                )
+                .part(.chart, $focus) { key in
+                    switch key {
+                    case .leftArrow: take(.earlierBar)
+                    case .rightArrow: take(.laterBar)
+                    case .escape: take(.clear)
+                    default: return false
+                    }
+                    isKeyboardUsed = true
+                    return true
+                }
+                if let selection = content.selection {
+                    line(selection)
+                        .padding(.top, Space.seven.points)
+                        .padding(.bottom, Space.two.points)
+                    if let rows = selection.rows {
+                        ProcessList(
+                            title: LoadContent.thenTitle, cpuOfDayTitle: content.cpuOfDayTitle,
+                            rows: rows)
+                    }
+                }
                 ProcessList(
                     title: LoadContent.nowTitle, cpuOfDayTitle: content.cpuOfDayTitle,
                     rows: content.rows
                 )
-                .padding(.top, Space.five.points)
+                .padding(.top, spaceAboveNow)
             }
             .padding(.horizontal, Dimension.contentPaddingSide.points)
             .padding(.bottom, Dimension.contentPaddingBottom.points)
         }
         .scrollBounceBehavior(.basedOnSize)
+        // A button that goes, or that cannot be used any more, leaves the keyboard to the chart.
+        .onChange(of: content.selection) {
+            let selection = content.selection
+            let isGone =
+                switch focus {
+                case .previous?: selection?.hasPrevious != true
+                case .next?: selection?.hasNext != true
+                case .clear?: selection == nil
+                case .chart?, nil: false
+                }
+            if isGone { focus = .chart }
+        }
+        .onChange(of: focus) {
+            isKeyboardUsed = NSApplication.shared.currentEvent?.type == .keyDown
+        }
+    }
+
+    /// Under a list of then, under the line alone, and under the chart.
+    private var spaceAboveNow: Double {
+        guard let selection = content.selection else { return Space.five.points }
+        return selection.rows == nil ? 0 : Space.eight.points
+    }
+
+    private func hasRing(_ part: Part) -> Bool { isKeyboardUsed && focus == part }
+
+    /// The line of a choice: its time, what there is to say of it, and `‹`, `›` and `Clear`.
+    private func line(_ selection: LoadContent.Selection) -> some View {
+        HStack(spacing: Space.five.points) {
+            Text(selection.title)
+                .font(.token(.body))
+                .fontWeight(.semibold)
+            Text(selection.detail)
+                .font(.token(.body))
+                .foregroundStyle(Color(ColourToken.textSecondary))
+            if selection.isOverloaded {
+                HStack(spacing: Space.two.points) {
+                    StateMark(status: .watch)
+                    Text(LoadContent.Selection.overloaded)
+                        .font(.token(.body))
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Color(ColourToken.stateWatch))
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Spacer(minLength: 0)
+            peakButton(.previousPeak, .previousPeak, .previous, isEnabled: selection.hasPrevious)
+            peakButton(.nextPeak, .nextPeak, .next, isEnabled: selection.hasNext)
+            PushButton(LoadContent.clearTitle) { take(.clear) }
+                // Escape, wherever the keyboard is.
+                .keyboardShortcut(.cancelAction)
+                .focusable(false)
+                .focusRing(hasRing(.clear), radius: .radiusControl)
+                .part(.clear, $focus) { key in press(key, .clear) }
+        }
+        .lineLimit(1)
+        .frame(height: ControlLook.symbolSide)
+    }
+
+    private func peakButton(
+        _ action: SymbolAction, _ step: LoadStep, _ part: Part, isEnabled: Bool
+    ) -> some View {
+        SymbolButton(action) { take(step) }
+            .focusable(false)
+            .disabled(!isEnabled)
+            .opacity(isEnabled ? 1 : SidebarItemLook.disabledOpacity)
+            .focusRing(hasRing(part), radius: .radiusControl)
+            .part(part, $focus, isEnabled: isEnabled) { key in press(key, step) }
+    }
+
+    /// Space and Return press the button that has the keyboard, and Escape clears.
+    private func press(_ key: KeyEquivalent, _ step: LoadStep) -> Bool {
+        switch key {
+        case .space, .return: take(step)
+        case .escape: take(.clear)
+        default: return false
+        }
+        isKeyboardUsed = true
+        return true
     }
 }
 

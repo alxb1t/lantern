@@ -79,11 +79,12 @@ struct Sidebar: View {
 }
 
 extension View {
-    /// Makes this one stop for the keyboard. It says of a key whether it was for it.
-    fileprivate func part<Part: Hashable>(
-        _ part: Part, _ focus: FocusState<Part?>.Binding, take: @escaping (KeyEquivalent) -> Bool
+    /// Makes this one stop for the keyboard, unless it cannot be used. It says of a key whether it was for it.
+    func part<Part: Hashable>(
+        _ part: Part, _ focus: FocusState<Part?>.Binding, isEnabled: Bool = true,
+        take: @escaping (KeyEquivalent) -> Bool
     ) -> some View {
-        focusable()
+        focusable(isEnabled)
             .focused(focus, equals: part)
             .focusEffectDisabled()
             .onKeyPress(phases: [.down, .repeat]) { press in

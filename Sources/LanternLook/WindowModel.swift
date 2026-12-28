@@ -15,15 +15,18 @@ final class WindowModel {
 
     @ObservationIgnored private let viewChanged: (Topic) -> Void
     @ObservationIgnored private let openSettings: () -> Void
+    /// What the user does about the choice on the chart of the Load view.
+    @ObservationIgnored let takeStep: (LoadStep) -> Void
 
     init(
         _ content: WindowContent, view: Topic, viewChanged: @escaping (Topic) -> Void = { _ in },
-        openSettings: @escaping () -> Void = {}
+        openSettings: @escaping () -> Void = {}, takeStep: @escaping (LoadStep) -> Void = { _ in }
     ) {
         self.content = content
         self.view = view
         self.viewChanged = viewChanged
         self.openSettings = openSettings
+        self.takeStep = takeStep
     }
 
     /// Goes to the view above or below in the sidebar, and stays at the last one.

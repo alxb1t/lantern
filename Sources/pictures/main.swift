@@ -9,8 +9,15 @@ import LanternPretend
 /// The window with the Load view: the other views come with their own iterations.
 let windows: [Picture] = LoadScene.allCases.flatMap { scene in
     let content = WindowContent(scene.overview, clock: PopoverScene.clock)
+    let height: Double =
+        switch scene {
+        case .now, .firstDay, .noData, .onBattery: 520
+        case .peakSelected: 700
+        case .momentSelected: 672
+        case .asleep, .noRecord: 566
+        }
     return Picture.ofWindow(
-        scene.frame, WindowView(content, view: .load, load: scene.content))
+        scene.frame, height: height, WindowView(content, view: .load, load: scene.content))
 }
 
 /// All that is built so far: a new screen is added here.

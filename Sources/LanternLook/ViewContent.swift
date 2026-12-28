@@ -12,7 +12,11 @@ struct ViewContent: View {
     var body: some View {
         switch model.view {
         case .load:
-            if let load = model.load { LoadView(content: load) } else { Color.clear }
+            if let load = model.load {
+                LoadView(content: load, take: model.takeStep)
+            } else {
+                Color.clear
+            }
         case .hogs, .disk, .health: Color.clear
         }
     }
