@@ -1,6 +1,5 @@
 import Darwin
 import Foundation
-import LanternKit
 
 /// A tree of folders and files that a test builds, and what the system says that each of them takes on disk.
 struct FolderTree {
