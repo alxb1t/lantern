@@ -44,31 +44,48 @@ public struct AppEngine: Sendable {
         await follower.value
     }
 
-    /// Lasts for as long as the popover is open, until its task is cancelled. It shows at once what was read last, and then
-    /// each thing that is new, and meanwhile the engine reads as often as for a screen.
+    /// Lasts for as long as the popover is open, until its task is cancelled.
     @MainActor
     public func followPopover(
         clock: @escaping @MainActor () -> ClockStyle = { .system },
         show: @escaping @MainActor (PopoverContent) -> Void
     ) async {
-        guard let engine else { return show(PopoverContent(Overview(), clock: clock())) }
+        await follow({ PopoverContent($0, clock: clock()) }, show: show)
+    }
+
+    /// Lasts for as long as the window is seen, until its task is cancelled.
+    @MainActor
+    public func followWindow(
+        clock: @escaping @MainActor () -> ClockStyle = { .system },
+        show: @escaping @MainActor (WindowContent) -> Void
+    ) async {
+        await follow({ WindowContent($0, clock: clock()) }, show: show)
+    }
+
+    /// Shows at once what was read last, and then each thing that is new, and meanwhile the engine reads as often as for a
+    /// screen.
+    @MainActor
+    private func follow<Content: Equatable>(
+        _ content: @MainActor (Overview) -> Content, show: @MainActor (Content) -> Void
+    ) async {
+        guard let engine else { return show(content(Overview())) }
         let changes = await engine.changes()
         await engine.setScreenOpen(true)
-        var last = PopoverContent(await engine.overview, clock: clock())
+        var last = content(await engine.overview)
         if !Task.isCancelled { show(last) }
-        for await change in changes where change.isInPopover {
-            let content = PopoverContent(await engine.overview, clock: clock())
-            guard content != last, !Task.isCancelled else { continue }
-            last = content
-            show(content)
+        for await change in changes where change.isInOverview {
+            let next = content(await engine.overview)
+            guard next != last, !Task.isCancelled else { continue }
+            last = next
+            show(next)
         }
         await engine.setScreenOpen(false)
     }
 }
 
 extension Engine.Change {
-    /// Whether the popover may say something else after it.
-    fileprivate var isInPopover: Bool {
+    /// Whether a screen may say something else of the four views after it.
+    fileprivate var isInOverview: Bool {
         switch self {
         case .load, .noData, .power, .services, .health, .minute: true
         case .processes, .asleep, .notRecorded, .givesWay: false

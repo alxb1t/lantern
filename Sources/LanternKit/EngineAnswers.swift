@@ -107,6 +107,6 @@ public enum Span: Sendable {
 }
 
 /// What a view shows.
-public enum Topic: CaseIterable, Sendable {
+public enum Topic: String, CaseIterable, Codable, Sendable {
     case load, hogs, disk, health
 }

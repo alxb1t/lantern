@@ -69,6 +69,7 @@ private func everything(in folder: URL) throws -> [String: [String]] {
 private let writers = [
     "LanternKit/DataFolder.swift": ["createDirectory", "createFile"],
     "LanternKit/Database.swift": ["sqlite3_open_v2"],
+    "LanternKit/WindowMemory.swift": [".write("],
     // What a tool says of its errors goes nowhere.
     "LanternKit/SystemToolRunner.swift": ["O_WRONLY"],
     // What it says goes to the standard error.

@@ -85,21 +85,19 @@ private final class Screen {
     #expect(screen.words == [])
 }
 
-/// A popover that is open, and all that it was given to show.
+/// A screen that is open, and all that it was given to show.
 @MainActor
-private final class OpenPopover {
-    private(set) var shown: [PopoverContent] = []
+private final class OpenScreen<Content: Sendable> {
+    typealias Show = @MainActor (Content) -> Void
+    private(set) var shown: [Content] = []
     private var following: Task<Void, Never>?
 
-    init(_ app: AppEngine) async throws {
-        following = Task {
-            await app.followPopover(
-                clock: { PopoverScene.clock }, show: { self.shown.append($0) })
-        }
+    init(_ follow: @escaping @MainActor (@escaping Show) async -> Void) async throws {
+        following = Task { await follow { self.shown.append($0) } }
         try await wait { !$0.isEmpty }
     }
 
-    func wait(until isDone: ([PopoverContent]) -> Bool) async throws {
+    func wait(until isDone: ([Content]) -> Bool) async throws {
         while !isDone(shown) { try await Task.sleep(for: .milliseconds(5)) }
     }
 
@@ -110,6 +108,16 @@ private final class OpenPopover {
 }
 
 @MainActor
+private func openPopover(_ app: AppEngine) async throws -> OpenScreen<PopoverContent> {
+    try await OpenScreen { await app.followPopover(clock: { PopoverScene.clock }, show: $0) }
+}
+
+@MainActor
+private func openWindow(_ app: AppEngine) async throws -> OpenScreen<WindowContent> {
+    try await OpenScreen { await app.followWindow(clock: { PopoverScene.clock }, show: $0) }
+}
+
+@MainActor
 @Test(.timeLimit(.minutes(2)))
 func anOpenPopoverFollowsTheEngine() async throws {
     let times = Times()
@@ -117,7 +125,7 @@ func anOpenPopoverFollowsTheEngine() async throws {
         times.add(time)
         return time < .seconds(20) ? 2 : 12
     })
-    let popover = try await OpenPopover(AppEngine { trial.engine })
+    let popover = try await openPopover(AppEngine { trial.engine })
 
     await trial.run(for: .seconds(30))
     try await popover.wait { $0.last?.line == "Overloaded since 11:00." }
@@ -139,7 +147,7 @@ func aPopoverThatOpensLateSaysAtOnceWhatWasReadLast() async throws {
     let trial = try EngineTrial(load: { _ in 7 })
     await trial.run(for: .seconds(660))
 
-    let popover = try await OpenPopover(AppEngine { trial.engine })
+    let popover = try await openPopover(AppEngine { trial.engine })
     await popover.close()
 
     #expect(popover.shown.map(\.line) == ["Busy since 11:00."])
@@ -150,8 +158,35 @@ func aPopoverThatOpensLateSaysAtOnceWhatWasReadLast() async throws {
 @Test(.timeLimit(.minutes(2)))
 func withoutAnEngineThePopoverHasNoData() async throws {
     struct Refused: Error {}
-    let popover = try await OpenPopover(AppEngine { throw Refused() })
+    let popover = try await openPopover(AppEngine { throw Refused() })
     await popover.close()
 
     #expect(popover.shown.map(\.line) == ["No reading yet."])
+}
+
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func thePopoverAndTheWindowTogetherAreScreensUntilBothAreClosed() async throws {
+    let times = Times()
+    let trial = try EngineTrial(load: { time in
+        times.add(time)
+        return 2
+    })
+    let app = AppEngine { trial.engine }
+    let popover = try await openPopover(app)
+    let window = try await openWindow(app)
+
+    await trial.run(for: .seconds(10))
+    try await window.wait { $0.last?.readTime == "Read 11:00:10" }
+    #expect(window.shown.first?.readTime == "No reading yet")
+    #expect(times.take() == [0, 5, 10])
+
+    await popover.close()
+    await trial.run(for: .seconds(10))
+    try await window.wait { $0.last?.readTime == "Read 11:00:20" }
+    #expect(times.take() == [15, 20])
+
+    await window.close()
+    await trial.run(for: .seconds(60))
+    #expect(times.take() == [60])
 }

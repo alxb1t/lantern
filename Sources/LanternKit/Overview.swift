@@ -21,6 +21,17 @@ public struct Overview: Equatable, Sendable {
         self.services = services
         self.health = health
     }
+
+    /// The worst state inside a view. Nothing when nothing is known of it: without data that is so of all.
+    func status(of view: Topic) -> Status? {
+        guard let now else { return nil }
+        return switch view {
+        case .load: now.load.level.status
+        case .hogs: services.value?.status
+        case .disk: disk.value?.status
+        case .health: health.value.flatMap { health in health.worst.flatMap(health.status) }
+        }
+    }
 }
 
 /// A value, or why there is none.
@@ -33,6 +44,10 @@ public enum Answer<Value: Equatable & Sendable>: Equatable, Sendable {
 
     init(_ value: Value?, isAsked: Bool) {
         self = value.map(Answer.read) ?? (isAsked ? .notAvailable : .notReadYet)
+    }
+
+    var value: Value? {
+        if case .read(let value) = self { value } else { nil }
     }
 }
 

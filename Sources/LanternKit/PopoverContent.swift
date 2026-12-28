@@ -31,10 +31,7 @@ public struct PopoverContent: Equatable, Sendable {
             },
         ]
         line = Self.line(of: rows, now: now, clock: clock)
-        readTime =
-            now.isOnMains
-            ? "Read \(clock.words(for: now.date, withSeconds: true))"
-            : "Read \(clock.words(for: now.date)), on battery"
+        readTime = now.readTime(clock)
     }
 
     fileprivate static let notReadYet = "reading"
@@ -139,6 +136,15 @@ public struct PopoverRow: Equatable, Sendable {
             }
         return ([name, value.map(\.text).joined(separator: " ")] + [side].compactMap(\.self))
             .joined(separator: ", ")
+    }
+}
+
+extension Now {
+    /// When it was read: `Read 14:32:05`. On battery that is longer ago, and the seconds do not matter.
+    func readTime(_ clock: ClockStyle) -> String {
+        isOnMains
+            ? "Read \(clock.words(for: date, withSeconds: true))"
+            : "Read \(clock.words(for: date)), on battery"
     }
 }
 
