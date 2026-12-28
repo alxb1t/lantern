@@ -57,6 +57,26 @@ private final class Trial {
         #expect(window.isFollowing == isFollowing)
     }
 
+    /// Does this again and again until it has had its effect, and says which one had none.
+    func send(
+        _ name: String, until isDone: @MainActor () -> Bool, _ act: @MainActor () throws -> Void
+    ) async throws {
+        let end = ContinuousClock.now + .seconds(8)
+        while !isDone() {
+            guard ContinuousClock.now < end else {
+                let window = window.window
+                Issue.record(
+                    """
+                    \(name) does nothing. Chosen: \(chosen ?? "nothing"), key: \(window?.isKeyWindow ?? false), app \
+                    active: \(NSApplication.shared.isActive), keyboard: \(String(describing: window?.firstResponder))
+                    """)
+                return
+            }
+            try act()
+            try await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
     func end() {
         window.window?.close()
         try? FileManager.default.removeItem(at: folder)
@@ -162,7 +182,7 @@ extension OnScreen {
         }
 
         /// A choice is made by a click and moved and cleared by the keys. Each is sent until it does something: the view
-        /// takes them soon after it is there.
+        /// takes them soon after it is there. One that does nothing is named, and the next one is tried all the same.
         @Test(.timeLimit(.minutes(1)))
         func aClickOnTheChartChoosesAndTheKeysMoveAndClear() async throws {
             let trial = try Trial()
@@ -170,29 +190,35 @@ extension OnScreen {
             let window = try await trial.open(.load)
             window.makeKey()
             try await trial.wait { trial.window.loadContent != nil }
+            let session = trial.window.loadSession
+
             // In the middle of the chart's height, well inside its plot.
-            while trial.chosen == nil {
+            try await trial.send("a click on the chart", until: { trial.chosen != nil }) {
                 try click(window, x: 400, y: 180)
-                try await Task.sleep(for: .milliseconds(50))
             }
-            let clicked = trial.chosen
-            // Left, then Escape.
-            while trial.chosen == clicked {
-                try press(window, "\u{F702}", code: 123)
-                try await Task.sleep(for: .milliseconds(50))
+            if trial.chosen == nil { session.take(.bar(100)) }
+            for (name, characters, code) in [
+                ("Left", "\u{F702}", UInt16(123)), ("Right", "\u{F703}", 124),
+            ] {
+                let before = trial.chosen
+                try await trial.send(name, until: { trial.chosen != before }) {
+                    try press(window, characters, code: code)
+                }
             }
-            while trial.chosen != nil {
+            try await trial.send("Escape on the chart", until: { trial.chosen == nil }) {
                 try press(window, "\u{1B}", code: 53)
-                try await Task.sleep(for: .milliseconds(50))
             }
 
-            // Escape clears also when the keyboard is elsewhere: it is that of the button `Clear`.
-            trial.window.loadSession.take(.bar(100))
+            // Escape clears also when the keyboard is at the sidebar: it is that of the button `Clear`.
+            session.take(.bar(100))
             try await trial.wait { trial.chosen != nil }
-            try click(window, x: 60, y: 300)
-            while trial.chosen != nil {
-                _ = window.performKeyEquivalent(with: try key(window, "\u{1B}", code: 53))
-                try await Task.sleep(for: .milliseconds(50))
+            try click(window, x: 110, y: 96)
+            try await trial.wait { trial.memory.place.view == .hogs }
+            try click(window, x: 110, y: 66)
+            try await trial.wait { trial.memory.place.view == .load }
+            session.take(.bar(100))
+            try await trial.send("Escape in the sidebar", until: { trial.chosen == nil }) {
+                try press(window, "\u{1B}", code: 53)
             }
         }
 
