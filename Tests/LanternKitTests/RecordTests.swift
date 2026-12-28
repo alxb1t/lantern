@@ -98,6 +98,19 @@ private func folder(with contents: [String: Data]) throws -> TemporaryFolder {
     #expect(try await next.minutes() == rows)
 }
 
+/// The waiting for an engine must not look into a folder that a test made itself: to look is to repair it.
+@Test func theFilesThatACrashLeftAreAsTheyWereWhenTheNextEngineOpensThem() async throws {
+    let running = try await trial()
+    await running.run(for: .seconds(120))
+    let left = try contents(of: running.folder.url)
+    #expect(left.keys.contains("lantern.db-wal"))
+    let copy = try folder(with: left)
+
+    try await copy.engineIsGone()
+
+    #expect(try contents(of: copy.url) == left)
+}
+
 /// A number as SQLite writes it, the highest byte first.
 private func number(in data: Data, at start: Int, bytes: Int) -> Int {
     data[start..<(start + bytes)].reduce(0) { $0 << 8 | Int($1) }

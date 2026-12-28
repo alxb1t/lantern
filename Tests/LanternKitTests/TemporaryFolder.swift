@@ -8,7 +8,9 @@ final class TemporaryFolder: @unchecked Sendable {
         .appending(path: "lantern-test-\(UUID().uuidString)")
     private var closed: [URL] = []
     /// The engine that a trial opened on this folder last, for as long as it is there.
-    weak var engine: Engine?
+    weak var engine: Engine? { didSet { isToBeWaitedFor = true } }
+    /// From when a trial opens an engine here until that one is seen gone, with its record free.
+    private var isToBeWaitedFor = false
 
     init() throws {
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -24,13 +26,18 @@ final class TemporaryFolder: @unchecked Sendable {
 
     /// Waits until that engine is gone and has closed its record: only then can the next one have the folder. The test lets
     /// go of it at the end of its scope, but what the engine was doing may hold it for a moment longer, on another thread.
+    ///
+    /// Where no trial has opened one, the files are not looked at. A test may have put them there as a crash leaves them,
+    /// and SQLite repairs what it looks into.
     func engineIsGone() async throws {
+        guard isToBeWaitedFor else { return }
         // A limit, so that an engine that stays for good fails its test and does not hang it.
         let end = ContinuousClock.now + .seconds(60)
         while engine != nil || isRecordHeld {
             guard ContinuousClock.now < end else { throw EngineStays() }
             try await Task.sleep(for: .milliseconds(1))
         }
+        isToBeWaitedFor = false
     }
 
     struct EngineStays: Error {}
