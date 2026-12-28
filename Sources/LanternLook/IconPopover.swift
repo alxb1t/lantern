@@ -1,0 +1,118 @@
+import AppKit
+import LanternKit
+import SwiftUI
+
+/// The popover under the icon. While it is closed it draws nothing and asks for nothing.
+///
+/// It opens and closes itself, and leaves none of it to `NSPopover`: that would close at the press of the button on the
+/// icon, and the click that ends that press would open it again.
+@MainActor
+final class IconPopover: NSObject, NSPopoverDelegate {
+    private let engine: AppEngine
+    private let open: (Destination) -> Void
+    private let quit: () -> Void
+
+    private let popover = NSPopover()
+    /// What it is under.
+    private weak var icon: NSView?
+    /// Follows the engine, from the click that opens it to the end.
+    private var following: Task<Void, Never>?
+    /// Nothing until there is something to show.
+    private var model: PopoverModel?
+    /// Sees the clicks in other apps.
+    private var clicksOutside: Any?
+
+    init(
+        engine: AppEngine, open: @escaping (Destination) -> Void, quit: @escaping () -> Void
+    ) {
+        self.engine = engine
+        self.open = open
+        self.quit = quit
+        super.init()
+        popover.behavior = .applicationDefined
+        // Its own ground also lies under the arrow.
+        popover.hasFullSizeContent = true
+        popover.contentSize = PopoverView.size
+        popover.delegate = self
+    }
+
+    var isOpen: Bool { following != nil }
+    /// Its window, for a test.
+    var window: NSWindow? { popover.contentViewController?.view.window }
+
+    /// Opens it under this view, or closes it.
+    func toggle(under icon: NSView) {
+        guard !isOpen else { return close() }
+        self.icon = icon
+        following = Task { await engine.followPopover { self.show($0) } }
+    }
+
+    func close() {
+        guard isOpen else { return }
+        following?.cancel()
+        following = nil
+        model = nil
+        if let clicksOutside { NSEvent.removeMonitor(clicksOutside) }
+        clicksOutside = nil
+        NotificationCenter.default.removeObserver(
+            self, name: NSWindow.didResignKeyNotification, object: nil)
+        (icon as? NSButton)?.highlight(false)
+        popover.close()
+    }
+
+    /// It has gone from the screen, after `close` or by macOS. By then a click may have opened it again.
+    func popoverDidClose(_ notification: Notification) {
+        guard !popover.isShown else { return }
+        if model != nil { close() }
+        popover.contentViewController = nil
+    }
+
+    private func show(_ content: PopoverContent) {
+        if let model {
+            model.content = content
+            return
+        }
+        guard isOpen, let icon else { return }
+        let model = PopoverModel(
+            content, open: open, close: { [weak self] in self?.close() }, quit: quit)
+        self.model = model
+        let screen = NSHostingView(rootView: OpenPopoverView(model: model))
+        screen.sizingOptions = []
+        screen.frame = CGRect(origin: .zero, size: PopoverView.size)
+        let keys = KeyView(screen) { model.take($0) }
+        let controller = NSViewController()
+        controller.view = keys
+        popover.contentViewController = controller
+        // By itself it takes the appearance of the menu bar, which goes by the picture on the desktop.
+        popover.appearance = NSApplication.shared.effectiveAppearance
+
+        // The keys go to the window in front, and that is one of the app that is active.
+        NSApplication.shared.activate()
+        popover.show(relativeTo: icon.bounds, of: icon, preferredEdge: .minY)
+        (icon as? NSButton)?.highlight(true)
+        if let window {
+            window.makeKey()
+            window.makeFirstResponder(keys)
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(somethingElseIsInFront),
+                name: NSWindow.didResignKeyNotification, object: window)
+        }
+        clicksOutside = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.somethingElseIsInFront() }
+        }
+    }
+
+    /// A press on the icon is left to the click that it ends with.
+    @objc private func somethingElseIsInFront() {
+        guard NSEvent.pressedMouseButtons == 0 || !isPointerOnIcon else { return }
+        close()
+    }
+
+    private var isPointerOnIcon: Bool {
+        guard let icon, let window = icon.window else { return false }
+        return window.convertToScreen(icon.convert(icon.bounds, to: nil))
+            .contains(NSEvent.mouseLocation)
+    }
+}

@@ -7,6 +7,7 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
     private let engine: AppEngine
     private let say: @MainActor (String) -> Void
     private var icon: StatusIcon?
+    private var popover: IconPopover?
     /// The engine at work. To cancel it is the way to end the app.
     private var work: Task<Void, Never>?
     private var isEngineOver = false
@@ -21,7 +22,16 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
     }
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
-        let icon = StatusIcon(click: {}, open: nil, quit: { [weak self] in self?.quit() })
+        let quit = { [weak self] in
+            self?.popover?.close()
+            self?.quit()
+        }
+        let popover = IconPopover(
+            engine: engine, open: { [weak self] in self?.open($0) }, quit: quit)
+        self.popover = popover
+        let icon = StatusIcon(
+            click: { popover.toggle(under: $0) }, willShowMenu: { popover.close() }, open: nil,
+            quit: quit)
         self.icon = icon
         // An app without a window may be put to a nap, in which its readings come late. The Mac still sleeps when it wants.
         noNap = ProcessInfo.processInfo.beginActivity(
@@ -45,6 +55,9 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
             }
         }
     }
+
+    /// The one place through which the popover and the menu open the window. There is no window yet: nothing opens.
+    private func open(_ destination: Destination) {}
 
     /// Ends the engine, and when it has put all in order the app. The app's own controls call this, and not `terminate`:
     /// that one waits for the engine in a loop of its own, and called from a task it would wait for good.

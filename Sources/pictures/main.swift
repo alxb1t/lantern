@@ -1,10 +1,20 @@
 import AppKit
+import LanternKit
+import LanternLook
+import LanternPretend
 
 // Draws each screen that is built into a folder, `pictures <folder>`: each under the name of its frame in
 // `docs/design/html/`, for a reviewer who lays the two side by side. No window appears on the screen.
 
 /// All that is built so far: a new screen is added here.
-let screens = Picture.inBoth("icon-looks", width: 760, height: 250) { IconLooks(isDark: $0) }
+let screens: [Picture] =
+    Picture.inBoth("icon-looks", width: 760, height: 250) { IconLooks(isDark: $0) }
+    // The popover by itself: its frames show it under a menu bar, on a desktop.
+    + PopoverScene.allCases.flatMap { scene in
+        Picture.inBoth(scene.frame, width: 320, height: 247) { _ in
+            PopoverView(PopoverContent(scene.overview, clock: PopoverScene.clock))
+        }
+    }
 
 guard let folder = CommandLine.arguments.dropFirst().first else {
     print("Into which folder?")

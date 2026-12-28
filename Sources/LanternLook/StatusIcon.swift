@@ -6,10 +6,16 @@ import LanternKit
 final class StatusIcon: NSObject {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let menu: IconMenu
-    private let click: () -> Void
+    private let click: (NSView) -> Void
+    private let willShowMenu: () -> Void
 
-    init(click: @escaping () -> Void, open: (() -> Void)?, quit: @escaping () -> Void) {
+    /// `click` is given the button, for what opens under it.
+    init(
+        click: @escaping (NSView) -> Void, willShowMenu: @escaping () -> Void,
+        open: (() -> Void)?, quit: @escaping () -> Void
+    ) {
         self.click = click
+        self.willShowMenu = willShowMenu
         menu = IconMenu(open: open, quit: quit)
         super.init()
         item.button?.target = self
@@ -22,13 +28,15 @@ final class StatusIcon: NSObject {
     }
 
     @objc private func clicked() {
+        guard let button = item.button else { return }
         guard let event = NSApplication.shared.currentEvent, event.asksForMenu else {
-            return click()
+            return click(button)
         }
+        willShowMenu()
         // An item that has a menu shows it at every click, so it has one only for this click. It is shown until the
         // user is done with it.
         item.menu = menu.menu
-        item.button?.performClick(nil)
+        button.performClick(nil)
         item.menu = nil
     }
 }
