@@ -13,6 +13,20 @@ public enum Limits {
     /// A shorter peak is not marked.
     static let shortestPeak = Duration.seconds(120)
 
+    // The states *watch* and *warn* of the rest.
+
+    /// The free part of the disk: below this.
+    static let watchFreeDisk = 0.1
+    static let warnFreeDisk = 0.05
+    /// What the battery still holds of its design: at this, or below it.
+    static let watchBatteryPercent = 80
+    /// The wear of the SSD: from here on.
+    static let watchWearPercent = 80
+    static let warnWearPercent = 100
+    /// So many failed starts of a service within this time are a crash loop.
+    static let crashLoop = 5
+    static let crashLoopTime = Duration.seconds(600)
+
     // How often the Mac is read, and a row is written.
 
     /// A row of the record, with a reading of the load and the processes at its end.

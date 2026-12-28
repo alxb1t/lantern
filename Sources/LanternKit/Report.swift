@@ -88,7 +88,7 @@ extension Mac {
     }
 
     private func words(_ services: [Service]) -> String {
-        let states = services.map(ServiceState.init)
+        let states = services.map(ListedState.init)
         let running = states.count { $0 == .running }
         let idle = states.count { $0 == .idle }
         return "\(services.count): \(running) running, \(idle) idle, "
@@ -116,8 +116,8 @@ extension Mac {
     }
 
     /// Those first that ended with an error or by a signal, then those that run, then the idle ones.
-    private func inOrder(_ services: [Service]) -> [(state: ServiceState, service: Service)] {
-        services.map { (ServiceState($0), $0) }
+    private func inOrder(_ services: [Service]) -> [(state: ListedState, service: Service)] {
+        services.map { (ListedState($0), $0) }
             .sorted { ($0.0, $0.1.label) < ($1.0, $1.1.label) }
     }
 
@@ -210,8 +210,8 @@ extension Mac {
     }
 }
 
-/// What a service does now, in the order of the list.
-private enum ServiceState: Comparable {
+/// What a service does now, in the order of the list. It names the error, where `ServiceState` says *failing*.
+private enum ListedState: Comparable {
     case exitCode(Int32)
     case signal(Int32)
     case running
