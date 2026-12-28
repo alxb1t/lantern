@@ -5,6 +5,8 @@ struct PartShape: Shape {
     let part: DrawnPart
     /// How large the drawing is, against its grid.
     var scale = 1.0
+    /// How a line of it turns a corner.
+    var lineJoin = CGLineJoin.miter
 
     nonisolated func path(in frame: CGRect) -> Path {
         let outline = Path(part.path)
@@ -15,7 +17,7 @@ struct PartShape: Shape {
                 outline.strokedPath(
                     StrokeStyle(
                         lineWidth: width, lineCap: hasRoundEnds ? .round : .butt,
-                        dash: dash.map { CGFloat($0) }))
+                        lineJoin: lineJoin, dash: dash.map { CGFloat($0) }))
             }
         return shape.applying(
             CGAffineTransform(translationX: frame.minX, y: frame.minY).scaledBy(x: scale, y: scale))
