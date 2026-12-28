@@ -91,8 +91,12 @@ public final class LoadSession {
         tell()
     }
 
-    /// The view is left, or the window closes: the choice is not remembered.
-    public func leave() { take(.clear) }
+    /// The view is left, or the window closes: the choice is not remembered, and nothing that was said is taken to be
+    /// on screen still. Who showed it drops it.
+    public func leave() {
+        take(.clear)
+        shown = nil
+    }
 
     /// Waits until every question is answered.
     func settled() async {

@@ -21,7 +21,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     private var followingLoad: Task<Void, Never>?
     /// What it said last.
     private(set) var loadContent: LoadContent?
-    /// The same one for the life of the app: what is chosen on the chart stays while the window is not seen.
+    /// The same one for the life of the app: what is chosen on the chart stays while the window is open and not seen.
     private(set) lazy var loadSession = LoadSession(
         self.engine,
         show: { [weak self] in
@@ -79,11 +79,19 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         followLoad()
     }
 
+    /// The view is left, or the window closes: what was chosen there and what it said are dropped, so that an old number
+    /// never stands beside a new read time.
+    private func forgetLoad() {
+        loadSession.leave()
+        loadContent = nil
+        model?.load = nil
+    }
+
     /// The Load view reads the record only while the window is seen and it is the view that is chosen. Once it is left,
-    /// what was chosen there is forgotten.
+    /// it is forgotten.
     private func followLoad() {
         let isChosen = (model?.view ?? memory.place.view) == .load
-        if !isChosen { loadSession.leave() }
+        if !isChosen { forgetLoad() }
         guard following != nil, isChosen else {
             followingLoad?.cancel()
             followingLoad = nil
@@ -164,7 +172,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         isOpen = false
         isAwaited = false
         isFullScreen = false
-        loadSession.leave()
+        forgetLoad()
         rest()
         memory.finish()
     }

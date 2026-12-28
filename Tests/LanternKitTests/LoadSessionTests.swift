@@ -323,6 +323,21 @@ func theLastBarIsNamedWithTheLoadNowThatItShows() async throws {
     await trial.rest()
 }
 
+/// What was said before the view was left is not taken to be on screen still: all is told anew.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func afterTheViewWasLeftAllIsToldAnew() async throws {
+    let trial = try await Trial()
+    await trial.rest()
+    trial.session.leave()
+    let told = trial.shown.all.count
+
+    trial.follow()
+
+    try await trial.shown.wait { _ in trial.shown.all.count > told }
+    await trial.rest()
+}
+
 /// The load of a choice is the highest of the rows of its stretch.
 @MainActor
 @Test(.timeLimit(.minutes(2)))

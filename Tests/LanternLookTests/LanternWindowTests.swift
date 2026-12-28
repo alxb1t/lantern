@@ -222,7 +222,7 @@ extension OnScreen {
                 by: { try press(window, "\u{1B}", code: 53) })
         }
 
-        /// Not when the window is only out of sight.
+        /// Not when the window is only out of sight. What the view said is dropped with it.
         @Test(.timeLimit(.minutes(1)))
         func theChoiceIsGoneWhenTheViewIsLeftOrTheWindowClosed() async throws {
             let trial = try Trial()
@@ -239,12 +239,15 @@ extension OnScreen {
             #expect(trial.chosen != nil)
 
             _ = try await trial.open(.disk)
-            #expect(trial.chosen == nil)
+            #expect(trial.window.loadContent == nil)
             _ = try await trial.open(.load)
+            // What it said before is gone: it is there again with the first answer of the engine.
+            try await trial.wait { trial.window.loadContent != nil }
+            #expect(trial.chosen == nil)
             trial.window.loadSession.take(.bar(100))
             #expect(trial.chosen != nil)
             window.performClose(nil)
-            #expect(trial.chosen == nil)
+            #expect(trial.window.loadContent == nil)
         }
 
         /// A click of the pointer here, counted from the top left of the window.
