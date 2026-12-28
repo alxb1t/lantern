@@ -1,0 +1,209 @@
+import Foundation
+import LanternPretend
+import Testing
+
+@testable import LanternKit
+
+private func service(_ label: String, id: Int32? = nil, lastExit: LastExit = .code(0)) -> Service {
+    Service(
+        label: label, domain: .system, processID: id, lastExit: lastExit, program: nil,
+        arguments: [], startsOnDemand: nil)
+}
+
+/// A trial whose Mac has these services of the system, by the seconds since the time began.
+private func trial(
+    in folder: TemporaryFolder? = nil, time: PretendTime = PretendTime(),
+    services: @escaping @Sendable (Double) -> [Service]
+) throws -> EngineTrial {
+    try EngineTrial(
+        in: folder, time: time, onMains: { _ in false },
+        changing: { mac in
+            mac.userServices = PretendReader(nil)
+            mac.systemServices = PretendReader { services(time.now.elapsed / .seconds(1)) }
+            mac.serviceDetail = PretendServiceDetailReader { _, _ in
+                ServiceDetail(
+                    definition: nil, state: "not running", program: nil, runs: 1,
+                    lastExit: .code(1))
+            }
+        })
+}
+
+extension EngineTrial {
+    fileprivate func since(_ label: String) async throws -> Double {
+        let service = try #require(await engine.services?.first { $0.id.label == label })
+        return service.since.timeIntervalSince(time.now.date) + time.now.elapsed / .seconds(1)
+    }
+}
+
+@Test func afterARestartAStateGoesOnWhenItIsTheSame() async throws {
+    let folder = try TemporaryFolder()
+    let time = PretendTime()
+    let services: @Sendable (Double) -> [Service] = {
+        [
+            service("com.acme.loomd", lastExit: .code(1)),
+            service("com.apple.shuttled", id: $0 < 1_000 ? 77 : nil),
+            service($0 < 1_000 ? "com.acme.old" : "com.acme.new"),
+        ]
+    }
+    do {
+        let first = try trial(in: folder, time: time, services: services)
+        await first.run(for: .seconds(600))
+        #expect(try await first.since("com.apple.shuttled") == 0)
+    }
+    time.pass(.seconds(10_000))
+
+    let second = try trial(in: folder, time: time, services: services)
+    await second.run(for: .seconds(301))
+
+    #expect(try await second.since("com.acme.loomd") == 0)
+    #expect(try await second.since("com.apple.shuttled") == 10_600)
+    #expect(try await second.since("com.acme.new") == 10_600)
+    #expect(await second.engine.services?.count == 3)
+}
+
+/// Only what changed is written, whatever the readings.
+@Test func theRecordHoldsTheChangesOnly() async throws {
+    let folder = try TemporaryFolder()
+    let time = PretendTime()
+    do {
+        let trial = try trial(in: folder, time: time) { time in
+            [
+                service("com.acme.loomd"),
+                // Another process each time, and one state.
+                service("com.apple.spindled", id: Int32(time / 300) + 400),
+                service("com.apple.shuttled", id: time < 3_000 || time > 6_000 ? 77 : nil),
+            ]
+        }
+        await trial.run(for: .seconds(9_000))
+    }
+
+    let rows = try Database(file: folder.url.appending(path: "lantern.db")).rows(
+        """
+        SELECT domain || '/' || label || ' ' || state || ' ' || (starts - (SELECT MIN(starts) FROM service_state))
+        FROM service_state JOIN service ON service.id = service ORDER BY label, starts
+        """
+    ) { $0.text(0) }
+    #expect(
+        rows == [
+            "system/com.acme.loomd 0 0", "system/com.apple.shuttled 1 0",
+            "system/com.apple.shuttled 0 3000", "system/com.apple.shuttled 1 6300",
+            "system/com.apple.spindled 1 0",
+        ])
+}
+
+/// An app that starts again in the middle of a crash loop has seen none of its failed starts.
+@Test(arguments: [(60.0, ServiceState.crashLooping), (3_000, .failing)])
+func aCrashLoopGoesOnAfterAShortRestart(pause: Double, state: ServiceState) async throws {
+    let folder = try TemporaryFolder()
+    let time = PretendTime()
+    let runs: @Sendable (Double) -> Int = { min(Int($0 / 60), 20) }
+    func trial() throws -> EngineTrial {
+        try EngineTrial(
+            in: folder, time: time,
+            changing: { mac in
+                mac.userServices = PretendReader(nil)
+                mac.systemServices = PretendReader([service("com.acme.loomd", lastExit: .code(1))])
+                mac.serviceDetail = PretendServiceDetailReader { _, _ in
+                    ServiceDetail(
+                        definition: nil, state: "not running", program: nil,
+                        runs: runs(time.now.elapsed / .seconds(1)), lastExit: .code(1))
+                }
+            })
+    }
+    do {
+        let first = try trial()
+        await first.run(for: .seconds(1_200))
+        #expect(await first.engine.services?.map(\.state) == [.crashLooping])
+    }
+    time.pass(.seconds(pause))
+
+    let second = try trial()
+    await second.run(for: .seconds(1))
+    #expect(await second.engine.services?.map(\.state) == [state])
+    #expect(try await second.since("com.acme.loomd") == (state == .failing ? 4_200 : 300))
+    // It starts no more, and ten minutes say so.
+    await second.run(for: .seconds(601))
+    #expect(await second.engine.services?.map(\.state) == [.failing])
+}
+
+@Test func afterThirtyDaysTheNewestChangeOfEachServiceIsLeft() async throws {
+    let day = 86_400.0
+    let folder = try TemporaryFolder()
+    let time = PretendTime()
+    let services: @Sendable (Double) -> [Service] = { time in
+        [
+            service("com.apple.shuttled", id: Int(time / 600).isMultiple(of: 2) ? 77 : nil),
+            service("com.acme.loomd"),
+        ] + (time < 1_000 ? [service("com.acme.gone")] : [])
+    }
+    do {
+        let trial = try trial(in: folder, time: time) { services(min($0, 6_300)) }
+        await trial.run(for: .seconds(9_000))
+        time.pass(.seconds(29 * day))
+        await trial.run(for: .seconds(1_000))
+        time.pass(.seconds(2 * day))
+        await trial.run(for: .seconds(1_000))
+        #expect(try await trial.since("com.acme.loomd") == 0)
+        #expect(try await trial.since("com.apple.shuttled") == 6_000)
+    }
+
+    let database = try Database(file: folder.url.appending(path: "lantern.db"))
+    #expect(
+        try database.rows(
+            "SELECT label FROM service_state JOIN service ON service.id = service ORDER BY label"
+        ) { $0.text(0) } == ["com.acme.loomd", "com.apple.shuttled"])
+    #expect(try database.rows("SELECT count(*) FROM service") { $0.int(0) } == [2])
+}
+
+/// A screen hears of what is new, and of the services that are in another state.
+@Test func aNewStateIsTold() async throws {
+    let trial = try trial { time in
+        [
+            service("com.apple.shuttled", id: 77),
+            service("com.acme.loomd", id: time < 900 ? 400 : nil, lastExit: .code(1)),
+        ]
+    }
+    func told(in seconds: Double) async -> [[String]] {
+        await trial.told(in: .seconds(seconds)).compactMap { change in
+            guard case .services(let services) = change else { return nil }
+            return services.map { "\($0.id.label) \($0.state)" }
+        }
+    }
+
+    #expect(await told(in: 1) == [["com.acme.loomd running", "com.apple.shuttled running"]])
+    #expect(await told(in: 800) == [])
+    #expect(await told(in: 300) == [["com.acme.loomd failing"]])
+}
+
+/// Its row comes at its time, and the services when they are there.
+@Test(.timeLimit(.minutes(2)))
+func aPrintThatHangsHoldsUpNoOther() async throws {
+    let isOver = DispatchSemaphore(value: 0)
+    defer { isOver.signal() }
+    let asked = Counter()
+    var mac = Mac.pretend()
+    mac.serviceDetail = PretendServiceDetailReader { _, _ in
+        asked.add()
+        isOver.wait()
+        isOver.signal()
+        return .pretend
+    }
+    let time = PretendTime()
+    let folder = try TemporaryFolder()
+    let engine = try Engine(mac: mac, folder: folder.url, time: time, patience: .seconds(60))
+
+    time.give(.seconds(600))
+    await engine.run()
+
+    #expect(try await engine.minutes(over: .hour).count == 10)
+    #expect(await engine.services == nil)
+    #expect(asked.value <= 1)
+
+    isOver.signal()
+    time.beforeEachWait { [weak engine] in await engine?.settle() }
+    while await engine.services == nil {
+        time.give(.seconds(60))
+        await engine.run()
+    }
+    #expect(await engine.services?.count == 2)
+}

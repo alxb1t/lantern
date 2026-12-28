@@ -8,6 +8,27 @@ public enum ServiceDomain: Hashable, Sendable {
     case background(UInt32)
 }
 
+extension ServiceDomain {
+    /// As `launchctl` names it, and the record.
+    var target: String {
+        switch self {
+        case .system: "system"
+        case .user(let id): "gui/\(id)"
+        case .background(let id): "user/\(id)"
+        }
+    }
+
+    init?(target: String) {
+        let parts = target.split(separator: "/")
+        switch (parts.first, parts.last.flatMap { UInt32($0) }) {
+        case ("system", nil): self = .system
+        case ("gui", let id?): self = .user(id)
+        case ("user", let id?): self = .background(id)
+        default: return nil
+        }
+    }
+}
+
 /// How the last run of a service ended, by what launchd keeps of it.
 public enum LastExit: Equatable, Sendable {
     /// No run of it has ended yet.

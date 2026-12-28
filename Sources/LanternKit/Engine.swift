@@ -10,6 +10,9 @@ public actor Engine {
         /// Three readings of the load were missed. The next `load` ends it.
         case noData
         case processes
+        /// The services were read, and something of them is new. With those that are in another state than before, or
+        /// that are there for the first time.
+        case services([KnownService])
         /// A row was added to the record.
         case minute(Minute)
         /// The Mac slept in this stretch. One that begins where an earlier one began takes its place.
@@ -19,16 +22,20 @@ public actor Engine {
     }
 
     private let time: any EngineTime
-    private let patience: Duration
+    /// How long a test waits for any reading. Nothing for the limits that the app goes by.
+    private let patience: Duration?
     private let record: Record
     private let load: Asker<Load>
     private let processes: Asker<[RunningProcess]>
     private let power: Asker<Power>
+    private let serviceList: Asker<ServiceList>
 
     private var schedule: Schedule
     private var meter = CPUMeter()
     private var stretch: Stretch
     private var lastTick: Moment
+    /// When the last gap was over, by `Moment.elapsed`.
+    private var lastGap: Duration?
     /// The last sleep, as long as no row came after it.
     private var lastSleep: DateInterval?
     /// When the old rows were last deleted, by `Moment.elapsed`.
@@ -42,15 +49,22 @@ public actor Engine {
     /// What used the CPU between the last two readings of the processes.
     private var heaviest: [ProcessUse] = []
 
+    /// The errands that take their time, beside the round of the others: nothing waits for them.
+    private var beside: [Errand: Task<Void, Never>] = [:]
+    private var knownServices: KnownServices
+    private var areServicesRead = false
+    /// The newest changes that could not be written yet.
+    private var unwritten: [ServiceID: ServiceChange] = [:]
+
     /// Opens the record in this folder, and makes the folder when it is not there. It throws a `RecordError` when
     /// the record is not one that it can go on with.
     public init(mac: Mac, folder: URL, time: any EngineTime = SystemTime()) throws {
-        try self.init(mac: mac, folder: folder, time: time, patience: Limits.patience)
+        try self.init(mac: mac, folder: folder, time: time, patience: nil)
     }
 
     /// For the tests: with another limit for a reading, and one for the size of the record.
     init(
-        mac: Mac, folder: URL, time: any EngineTime, patience: Duration, mostPages: Int? = nil
+        mac: Mac, folder: URL, time: any EngineTime, patience: Duration?, mostPages: Int? = nil
     ) throws {
         self.time = time
         self.patience = patience
@@ -58,6 +72,9 @@ public actor Engine {
         load = Asker(mac.load)
         processes = Asker(mac.processes)
         power = Asker(mac.power)
+        serviceList = Asker(ServiceListReader(mac))
+        knownServices = KnownServices(
+            changes: try record.newestChanges(), lastSeen: try record.lastMinute()?.end)
         let start = time.now
         schedule = Schedule(start: start.elapsed)
         stretch = Stretch(start: start)
@@ -68,6 +85,17 @@ public actor Engine {
 
     /// Reads and records until its task is cancelled.
     public func run() async {
+        await goRound()
+        for task in beside.values { task.cancel() }
+        await settle()
+    }
+
+    /// Waits until nothing is at work beside the round.
+    func settle() async {
+        for task in beside.values { await task.value }
+    }
+
+    private func goRound() async {
         while !Task.isCancelled {
             await tick()
             let next = nextTick
@@ -102,7 +130,10 @@ public actor Engine {
         noticeGap(until: moment)
         lastTick = moment
         let due = schedule.take(at: moment.elapsed)
-        if !due.isEmpty { await read(due, at: moment) }
+        if due.contains(.services) {
+            goBeside(.services) { await $0.readServices(at: moment) }
+        }
+        if due.contains(.load) { await read(due, at: moment) }
         if due.contains(.record), !Task.isCancelled { closeMinute(at: moment) }
         if let end = dataEnds, end <= time.now.awake {
             dataEnds = nil
@@ -121,6 +152,17 @@ public actor Engine {
         }
     }
 
+    /// Runs an errand beside the round. While the last one of its kind still goes on, there is no new one.
+    private func goBeside(
+        _ errand: Errand, _ work: @escaping @Sendable (isolated Engine) async -> Void
+    ) {
+        guard beside[errand] == nil else { return }
+        beside[errand] = Task {
+            await work(self)
+            beside[errand] = nil
+        }
+    }
+
     /// Sees whether nobody was there since the last tick, for the Mac slept or the engine was held up. Then nobody can
     /// say which minute what is new belongs to: what was read before is a row that ends with its last reading, and
     /// all begins anew. The minute in which the Mac fell asleep may have no reading, and then it has no row.
@@ -134,6 +176,8 @@ public actor Engine {
         stretch = Stretch(start: moment)
         meter = CPUMeter()
         heaviest = []
+        lastGap = moment.elapsed
+        knownServices.noticeGap()
         schedule.begin(at: moment.elapsed)
         if isAsleep { keepSleep(of: slept, until: moment) }
     }
@@ -159,7 +203,7 @@ public actor Engine {
     }
 
     private func readPower() async {
-        guard let power = await power.ask(patience: patience) else { return }
+        guard let power = await power.ask(patience: patience ?? Limits.patience) else { return }
         change { $0.isOnMains = power.isOnMains }
     }
 
@@ -183,7 +227,7 @@ public actor Engine {
     }
 
     private func readLoad(at moment: Moment) async {
-        guard let load = await load.ask(patience: patience) else { return }
+        guard let load = await load.ask(patience: patience ?? Limits.patience) else { return }
         change { $0.isBusy = load.level >= .busy }
         dataEnds = moment.awake + threeReadings
         stretch.add(load, at: moment)
@@ -192,12 +236,33 @@ public actor Engine {
     }
 
     private func readProcesses(at moment: Moment) async {
-        guard let processes = await processes.ask(patience: patience),
+        guard let processes = await processes.ask(patience: patience ?? Limits.patience),
             let usage = meter.usage(of: processes, at: moment.elapsed)
         else { return }
         stretch.usage.append(usage)
         heaviest = usage.heaviest
         tell(.processes)
+    }
+
+    private func readServices(at moment: Moment) async {
+        guard
+            let list = await serviceList.ask(patience: patience ?? Limits.patienceWithServices),
+            // A reading with a sleep in the middle is of no one time.
+            lastGap.map({ $0 <= moment.elapsed }) ?? true
+        else { return }
+        let (changes, isNew) = knownServices.take(list, at: moment)
+        areServicesRead = true
+        for change in changes { unwritten[change.id] = change }
+        do {
+            try record.add(unwritten.values)
+            unwritten = [:]
+        } catch {
+            tell(.notRecorded("\(error)"))
+        }
+        if isNew {
+            let changed = Set(changes.map(\.id))
+            tell(.services(knownServices.all.filter { changed.contains($0.id) }))
+        }
     }
 
     /// Writes the row of the stretch that ends now, and begins the next.
@@ -301,6 +366,19 @@ public actor Engine {
     /// rows, which hold the heaviest of each minute: a small, steady process reads low.
     public func cpuTime(over span: Span) throws -> [ProcessUse] {
         try record.total(in: interval(of: span))
+    }
+
+    /// Every service of the Mac, by label. Nothing before the first reading of them.
+    public var services: [KnownService]? {
+        areServicesRead ? knownServices.all : nil
+    }
+
+    /// The state of a view: the worst that is in it. Nothing when nothing is known of it.
+    public func status(of view: Topic) -> Status? {
+        switch view {
+        case .load: now?.load.level.status
+        case .hogs: services?.map(\.state.status).max()
+        }
     }
 
     private func interval(of span: Span) -> DateInterval {

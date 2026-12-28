@@ -114,5 +114,6 @@ private func dayAndHour() async throws -> EngineTrial {
     // The first reading of the processes has nothing to be compared with.
     #expect(told.count { $0 == .load } == 2)
     #expect(told.count { $0 == .processes } == 1)
-    #expect(told.count == 4)
+    #expect(told.contains(.services(try #require(await trial.engine.services))))
+    #expect(told.count == 5)
 }

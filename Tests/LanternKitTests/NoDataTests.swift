@@ -125,6 +125,6 @@ extension EngineTrial {
 @Test func beforeTheFirstReadingNothingIsToldOfNoData() async throws {
     let trial = try EngineTrial(load: { _ in nil })
 
-    #expect(await trial.told(in: .seconds(600)) == [])
+    #expect(await !trial.told(in: .seconds(600)).contains(.noData))
     #expect(await trial.engine.now == nil)
 }

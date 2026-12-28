@@ -10,13 +10,15 @@ struct EngineTrial {
     let folder: TemporaryFolder
     let engine: Engine
 
-    /// The load, the processes and the power are asked for with the time since the trial began. Without a folder and a
-    /// time it begins anew; with those of another trial it goes on after it.
+    /// The load, the processes and the power are asked for with the time since the trial began, and `changing` puts
+    /// other readers in the place of the rest. Without a folder and a time it begins anew; with those of another trial
+    /// it goes on after it.
     init(
         in folder: TemporaryFolder? = nil, time: PretendTime = PretendTime(),
         load: @escaping @Sendable (Duration) -> Double? = { _ in 1 },
         onMains: @escaping @Sendable (Duration) -> Bool = { _ in true },
-        processes: @escaping @Sendable (Duration) -> [RunningProcess]? = { _ in nil }
+        processes: @escaping @Sendable (Duration) -> [RunningProcess]? = { _ in nil },
+        changing: (inout Mac) -> Void = { _ in }
     ) throws {
         var mac = Mac.pretend()
         mac.load = PretendReader {
@@ -26,11 +28,14 @@ struct EngineTrial {
         }
         mac.power = PretendReader { Power(isOnMains: onMains(time.now.elapsed), charge: 70) }
         mac.processes = PretendReader { processes(time.now.elapsed) }
+        changing(&mac)
         self.time = time
         self.folder = try folder ?? TemporaryFolder()
         // A minute is for a slow machine: no answer is missed for its lateness here.
         engine = try Engine(
             mac: mac, folder: self.folder.url, time: time, patience: .seconds(60))
+        // The services and the health are read beside the rest. The pretend time stands still for them.
+        time.beforeEachWait { [weak engine] in await engine?.settle() }
     }
 
     /// Runs the engine for so long, by the pretend time.

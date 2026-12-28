@@ -1,6 +1,7 @@
 import Foundation
-import LanternKit
 import Testing
+
+@testable import LanternKit
 
 private let end = Date(timeIntervalSince1970: 1_798_714_862)
 
@@ -40,4 +41,17 @@ private func use(_ name: String, _ app: String?, percent: Double) -> ProcessUse 
     #expect(
         DateInterval(start: end - 3_600, end: end).sleepLine(timeZone: .gmt)
             == "11:01:02  The Mac slept since 10:01:02")
+}
+
+@Test(arguments: [
+    (ServiceState.failing, LastExit.code(78), "is failing since 2026-12-31 11:01:02: exit code 78"),
+    (.crashLooping, .signal(11), "is crash-looping since 2026-12-31 11:01:02: signal 11"),
+    (.running, .never, "is running since 2026-12-31 11:01:02: no run has ended"),
+])
+func aServiceIsOneLine(state: ServiceState, lastExit: LastExit, words: String) {
+    let service = KnownService(
+        id: ServiceID(label: "com.acme.loomd", domain: .system), state: state, since: end,
+        lastExit: lastExit, runs: 5, isApples: false, program: nil, arguments: [], definition: nil)
+
+    #expect(service.line(at: end + 60, timeZone: .gmt) == "11:02:02  com.acme.loomd \(words)")
 }

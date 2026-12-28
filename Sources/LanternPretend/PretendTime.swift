@@ -17,6 +17,7 @@ public final class PretendTime: EngineTime {
     private let clocks: Mutex<Clocks>
     private let late: Duration
     private let asleep: [Range<Duration>]
+    private let work = Mutex<(@Sendable () async -> Void)?>(nil)
 
     /// Starts on the last day of 2026, at eleven in Greenwich. Each wait ends as much later as `late` says. The Mac
     /// sleeps in these stretches of `Moment.elapsed`, the first one first: a wait that is to end in one ends when it
@@ -54,7 +55,14 @@ public final class PretendTime: EngineTime {
         clocks.withLock { $0.start += seconds }
     }
 
+    /// Does this at the start of each wait, before the clocks move: what goes on beside the engine's round, and has to
+    /// be over by then.
+    public func beforeEachWait(_ work: @escaping @Sendable () async -> Void) {
+        self.work.withLock { $0 = work }
+    }
+
     public func wait(until elapsed: Duration, tolerance: Duration) async throws {
+        await work.withLock(\.self)?()
         try Task.checkCancellation()
         var target = elapsed + late
         if let sleep = asleep.first(where: { $0.contains(target) }) { target = sleep.upperBound }

@@ -36,6 +36,9 @@ public enum Limits {
     static let screenOpen = Duration.seconds(5)
     /// The same while the load is busy (plan 01, D1).
     static let busy = Duration.seconds(10)
+    /// The services, with the run counts of those that are not Apple's.
+    static let servicesOnMains = Duration.seconds(60)
+    static let servicesOnBattery = Duration.seconds(300)
     /// How much later than its time a reading may come, as a part of the time between two: macOS then wakes the
     /// processor once for many.
     static let lateness = 0.1
@@ -45,6 +48,8 @@ public enum Limits {
     static let missedReadings = 3
     /// A reading that has not come by then is a missed one. A system tool has 2 seconds of these.
     static let patience = Duration.seconds(3)
+    /// The same for the services, which are some thirty tools, one after the other. Nothing else waits for them.
+    static let patienceWithServices = Duration.seconds(120)
 
     // Sleep.
 

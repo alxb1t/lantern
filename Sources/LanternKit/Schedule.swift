@@ -4,6 +4,7 @@ enum Errand: CaseIterable {
     case processes
     /// Writes a row, with a reading of the load and of the processes at its end.
     case record
+    case services
 }
 
 /// When each errand is due, by the time that goes on while the Mac sleeps.
@@ -22,14 +23,19 @@ struct Schedule {
         begin(at: start)
     }
 
-    /// Begins anew: the load and the processes are due at once, and the first row a minute later.
+    /// Begins anew: the readings are due at once, and the first row a minute later.
     mutating func begin(at start: Duration) {
         last = [.record: start]
     }
 
     func interval(of errand: Errand) -> Duration {
         let minute = isOnMains ? Limits.minuteOnMains : Limits.minuteOnBattery
-        if errand == .record { return minute }
+        switch errand {
+        case .record: return minute
+        case .services:
+            return isOnMains ? Limits.servicesOnMains : Limits.servicesOnBattery
+        case .load, .processes: break
+        }
         // On battery a screen shows what was read last: section 8 gives it no more.
         if isOnMains && isScreenOpen { return Limits.screenOpen }
         // The load goes with the processes, so that the end of a busy time is seen as soon as it is there.
@@ -44,7 +50,7 @@ struct Schedule {
     /// What is due by now. It counts as done.
     mutating func take(at now: Duration) -> Set<Errand> {
         var taken = Set(Errand.allCases.filter { due($0) <= now })
-        if taken.contains(.record) { taken = Set(Errand.allCases) }
+        if taken.contains(.record) { taken.formUnion([.load, .processes]) }
         for errand in taken {
             // One that comes a little late does not move those after it. One that comes much too late does.
             let due = due(errand)

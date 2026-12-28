@@ -28,7 +28,7 @@ final class Record {
     static let fileName = "lantern.db"
     static let version = 1
 
-    private let database: Database
+    let database: Database
     /// The number that stands for each name in the rows.
     private var names: [String: Int] = [:]
 
@@ -85,25 +85,26 @@ final class Record {
 
     /// `starts`, `ends`, `minute`, `over_from` and `over_until` are whole seconds since 1970, `cpu` and `measured` are in milliseconds, and `memory` is in
     /// kilobytes.
-    private static let tables = [
-        // The names of processes and of apps, each once.
-        "CREATE TABLE name (id INTEGER PRIMARY KEY, text TEXT NOT NULL UNIQUE)",
-        // `over_from` and `over_until` are the time in it with the load above the cores, when there was one.
-        // `measured` is the time over which the CPU time of its processes was gained: that of the row, unless a
-        // reading of the processes was missed.
-        """
-        CREATE TABLE minute (
-            ends INTEGER PRIMARY KEY, seconds INTEGER NOT NULL, load REAL NOT NULL, cores INTEGER NOT NULL,
-            measured INTEGER NOT NULL, over_from INTEGER, over_until INTEGER)
-        """,
-        """
-        CREATE TABLE process (
-            minute INTEGER NOT NULL, name INTEGER NOT NULL, app INTEGER, cpu INTEGER NOT NULL,
-            memory INTEGER NOT NULL, PRIMARY KEY (minute, name)) WITHOUT ROWID
-        """,
-        // The stretches in which the Mac slept. A time that is neither here nor in a row has no record.
-        "CREATE TABLE asleep (starts INTEGER PRIMARY KEY, ends INTEGER NOT NULL)",
-    ]
+    private static let tables =
+        [
+            // The names of processes and of apps, each once.
+            "CREATE TABLE name (id INTEGER PRIMARY KEY, text TEXT NOT NULL UNIQUE)",
+            // `over_from` and `over_until` are the time in it with the load above the cores, when there was one.
+            // `measured` is the time over which the CPU time of its processes was gained: that of the row, unless a
+            // reading of the processes was missed.
+            """
+            CREATE TABLE minute (
+                ends INTEGER PRIMARY KEY, seconds INTEGER NOT NULL, load REAL NOT NULL, cores INTEGER NOT NULL,
+                measured INTEGER NOT NULL, over_from INTEGER, over_until INTEGER)
+            """,
+            """
+            CREATE TABLE process (
+                minute INTEGER NOT NULL, name INTEGER NOT NULL, app INTEGER, cpu INTEGER NOT NULL,
+                memory INTEGER NOT NULL, PRIMARY KEY (minute, name)) WITHOUT ROWID
+            """,
+            // The stretches in which the Mac slept. A time that is neither here nor in a row has no record.
+            "CREATE TABLE asleep (starts INTEGER PRIMARY KEY, ends INTEGER NOT NULL)",
+        ] + serviceTables
 
     // MARK: Writing
 
@@ -159,7 +160,7 @@ final class Record {
     }
 
     /// Deletes the rows that ended before this, their processes, the names that nothing has any more, and the sleeps
-    /// that were over by then. The file keeps its size, and what comes next is written into the room.
+    /// that were over by then; and what the services did before. The file keeps its size, and what comes next is written into the room.
     func deleteRows(before date: Date) throws {
         try database.transaction {
             let end = SQLValue.int(date.second)
@@ -171,6 +172,7 @@ final class Record {
                 DELETE FROM name WHERE id NOT IN (
                     SELECT name FROM process UNION SELECT app FROM process WHERE app IS NOT NULL)
                 """)
+            try deleteChanges(before: end)
         }
         // Some of these may be gone.
         names = [:]
@@ -205,6 +207,13 @@ final class Record {
     func firstMinute() throws -> Minute? {
         try database.rows(
             "SELECT \(Self.minuteColumns) FROM minute ORDER BY ends LIMIT 1", read: Self.minute
+        ).first
+    }
+
+    /// The newest row.
+    func lastMinute() throws -> Minute? {
+        try database.rows(
+            "SELECT \(Self.minuteColumns) FROM minute ORDER BY ends DESC LIMIT 1", read: Self.minute
         ).first
     }
 
@@ -283,12 +292,12 @@ final class Record {
 }
 
 extension Date {
-    fileprivate init(second: Int) {
+    init(second: Int) {
         self.init(timeIntervalSince1970: Double(second))
     }
 
     /// The nearest whole second since 1970.
-    fileprivate var second: Int { Int(timeIntervalSince1970.rounded()) }
+    var second: Int { Int(timeIntervalSince1970.rounded()) }
 }
 
 extension Duration {
