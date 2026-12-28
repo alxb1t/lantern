@@ -74,7 +74,7 @@ struct DiskView: View {
                 if !stops(focus).contains(where: { $0 == at }) { at = stops(focus).first }
                 heard = at
                 // What was clicked is in sight, and the view stays where it is.
-                if let at, NSApplication.shared.isAtAClick { scroll.scrollTo(at) }
+                if let at, !NSApplication.shared.isAtAClick { scroll.scrollTo(at) }
             }
         }
         .noteKeyboard(focus, in: $isKeyboardUsed)

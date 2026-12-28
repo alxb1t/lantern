@@ -201,7 +201,7 @@ struct HeaderSwitch<Choice: Hashable & Sendable>: View {
         }
         .noteKeyboard(focus, in: $isKeyboardUsed)
         .onChange(of: focus) {
-            if focus != nil, NSApplication.shared.isAtAClick { reached() }
+            if focus != nil, !NSApplication.shared.isAtAClick { reached() }
         }
     }
 
