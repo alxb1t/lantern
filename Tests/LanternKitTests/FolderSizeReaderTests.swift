@@ -2,43 +2,14 @@ import Foundation
 import LanternKit
 import Testing
 
-/// A tree of folders and files that a test builds, and what the system says that each of them takes on disk.
-private struct Tree {
-    private let folder: TemporaryFolder
-    var path: String { folder.url.path }
-
-    init() throws {
-        folder = try TemporaryFolder()
-    }
-
-    func write(_ count: Int, bytesTo name: String) throws {
-        let file = folder.url.appending(path: name)
-        try folder.write(Data(), to: file)
-        let handle = try FileHandle(forWritingTo: file)
-        try handle.write(contentsOf: Data(repeating: 7, count: count))
-        // Before it is on the disk, a file may take no blocks yet.
-        try handle.synchronize()
-        try handle.close()
-    }
-
-    func close(_ name: String) throws {
-        try folder.close(folder.url.appending(path: name))
-    }
-
-    /// What these entries take on disk, each on its own. The tree itself is `.`.
-    func bytesOnDisk(of names: String...) throws -> Int {
-        try names.reduce(0) { sum, name in
-            sum + Int(try status(ofPath: "\(path)/\(name)").st_blocks) * 512
-        }
-    }
-
-    func read(_ name: String = "") -> FolderSize? {
+extension FolderTree {
+    fileprivate func read(_ name: String = "") -> FolderSize? {
         FtsFolderSizeReader().read(name.isEmpty ? path : "\(path)/\(name)").value
     }
 }
 
 @Test func aFolderTakesWhatAllBelowItTakesOnDisk() throws {
-    let tree = try Tree()
+    let tree = try FolderTree()
     try tree.write(1, bytesTo: "one")
     try tree.write(70_000, bytesTo: "warp/thread")
     try tree.write(5_000, bytesTo: "warp/weft/.hidden")
@@ -50,7 +21,7 @@ private struct Tree {
 }
 
 @Test func aFileWithSeveralLinksIsCountedOnce() throws {
-    let tree = try Tree()
+    let tree = try FolderTree()
     try tree.write(70_000, bytesTo: "warp/thread")
     try tree.write(70_000, bytesTo: "warp/other")
     try FileManager.default.linkItem(
@@ -61,9 +32,9 @@ private struct Tree {
 }
 
 @Test func aLinkIsNotFollowed() throws {
-    let elsewhere = try Tree()
+    let elsewhere = try FolderTree()
     try elsewhere.write(70_000, bytesTo: "thread")
-    let tree = try Tree()
+    let tree = try FolderTree()
     try FileManager.default.createSymbolicLink(
         atPath: "\(tree.path)/folder", withDestinationPath: elsewhere.path)
     try FileManager.default.createSymbolicLink(
@@ -76,7 +47,7 @@ private struct Tree {
 }
 
 @Test func aFileIsCountedWithoutBeingOpened() throws {
-    let tree = try Tree()
+    let tree = try FolderTree()
     try tree.write(70_000, bytesTo: "secret")
     try tree.close("secret")
 
@@ -85,7 +56,7 @@ private struct Tree {
 }
 
 @Test func whatIsRefusedBelowAFolderIsNotInItsSize() throws {
-    let tree = try Tree()
+    let tree = try FolderTree()
     try tree.write(5_000, bytesTo: "open/thread")
     try tree.write(70_000, bytesTo: "closed/thread")
     try tree.write(70_000, bytesTo: "open/closed/thread")
@@ -98,7 +69,7 @@ private struct Tree {
 }
 
 @Test func aFolderThatCannotBeOpenedIsToldFromAnEmptyOne() throws {
-    let tree = try Tree()
+    let tree = try FolderTree()
     for name in ["empty", "closed"] {
         try FileManager.default.createDirectory(
             atPath: "\(tree.path)/\(name)", withIntermediateDirectories: false)
