@@ -161,7 +161,7 @@ private struct ScheduleTrial {
 }
 
 /// A time that stands still, and a wait that ends only when it is cut short.
-private final class StandingTime: EngineTime {
+final class StandingTime: EngineTime {
     let (waits, wait) = AsyncStream.makeStream(of: Duration.self)
     let now = Moment(date: .now, elapsed: .seconds(100), awake: .seconds(100))
 

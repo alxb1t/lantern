@@ -77,7 +77,7 @@ func theHealthWaitsForItsLastValueUnlessOneIsNotWell(heat: HeatState, isTold: Bo
         return .pretend
     }
     let folder = try TemporaryFolder()
-    let engine = try Engine(mac: mac, folder: folder.url, time: PretendTimeThatStands())
+    let engine = try Engine(mac: mac, folder: folder.url, time: StandingTime())
     let run = Task { await engine.run() }
     while await engine.health.heat == nil { try await Task.sleep(for: .milliseconds(5)) }
 
@@ -90,14 +90,6 @@ func theHealthWaitsForItsLastValueUnlessOneIsNotWell(heat: HeatState, isTold: Bo
     }
     run.cancel()
     await run.value
-}
-
-/// A time in which nothing is due any more after the start.
-private struct PretendTimeThatStands: EngineTime {
-    let now = Moment(date: .now, elapsed: .seconds(100), awake: .seconds(100))
-    func wait(until elapsed: Duration, tolerance: Duration) async throws {
-        try await Task.sleep(for: .seconds(1_000_000))
-    }
 }
 
 @Test func thereIsNoHistoryUntilTenMinutesAreRecorded() async throws {

@@ -271,15 +271,15 @@ public actor Engine {
     private func readServices(at moment: Moment) async {
         let list = await serviceList.ask()
         guard !Task.isCancelled else { return }
-        if list == nil, !areServicesAsked {
-            areServicesAsked = true
-            tell(.services([]))
+        guard let list else {
+            if !areServicesAsked {
+                areServicesAsked = true
+                tell(.services([]))
+            }
+            return
         }
-        guard
-            let list,
-            // One with a sleep in the middle is of no one time.
-            time.now.asleep(since: moment) <= Limits.noSleep
-        else { return }
+        // One with a sleep in the middle is of no one time.
+        guard time.now.asleep(since: moment) <= Limits.noSleep else { return }
         let (changes, toTell) = knownServices.take(list, at: moment)
         areServicesRead = true
         areServicesAsked = true
@@ -397,7 +397,7 @@ public actor Engine {
         case .load: now?.load.level.status
         case .hogs: services?.map(\.state.status).max()
         case .disk: health.status(of: .disk)
-        case .health: health.worst.flatMap(health.status)
+        case .health: health.worstStatus
         }
     }
 

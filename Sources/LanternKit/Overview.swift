@@ -29,7 +29,7 @@ public struct Overview: Equatable, Sendable {
         case .load: now.load.level.status
         case .hogs: services.value?.status
         case .disk: disk.value?.status
-        case .health: health.value.flatMap { health in health.worst.flatMap(health.status) }
+        case .health: health.value?.worstStatus
         }
     }
 }
@@ -83,9 +83,8 @@ extension Engine {
 
     /// The health is told by its worst value. While some may still come, a value that is well is not known to be that.
     private var healthAnswer: Answer<Health> {
-        let status = health.worst.flatMap(health.status) ?? .ok
-        let isKnown = isHealthAsked || status > .ok
-        return Answer(isKnown && health.worst != nil ? health : nil, isAsked: isHealthAsked)
+        let isKnown = health.worstStatus.map { isHealthAsked || $0 > .ok } ?? false
+        return Answer(isKnown ? health : nil, isAsked: isHealthAsked)
     }
 
     /// A record that cannot be read is told of when a row is written. Here it is as one without a history.
