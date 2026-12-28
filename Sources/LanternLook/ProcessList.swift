@@ -57,7 +57,10 @@ struct ProcessList: View {
         name: some View, app: some View, cpu: some View, cpuOfDay: some View, memory: some View
     ) -> some View {
         HStack(spacing: 0) {
-            name.frame(maxWidth: .infinity, alignment: .leading)
+            name
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // A long name ends before the next column begins, as in the smallest window.
+                .padding(.trailing, Space.three.points)
             app.frame(width: Self.app, alignment: .leading)
             cpu.frame(width: Self.figure, alignment: .trailing)
             cpuOfDay.frame(width: Self.figure, alignment: .trailing)

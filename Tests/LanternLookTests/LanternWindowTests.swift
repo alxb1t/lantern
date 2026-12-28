@@ -231,12 +231,50 @@ extension OnScreen {
             window.makeKey()
             try await trial.wait { trial.window.loadContent != nil }
 
-            try await trial.send(
-                "Tab, then Left", until: { trial.chosen != nil },
-                by: {
-                    try press(window, "\t", code: 48)
+            // A trial of what moves the keyboard here.
+            var said: [String] = [
+                "everywhere \(NSApplication.shared.isFullKeyboardAccessEnabled)",
+                "by itself \(window.autorecalculatesKeyViewLoop)",
+            ]
+            func name(_ responder: NSResponder?) -> String {
+                guard let responder else { return "none" }
+                let place = (responder as? NSView).map { $0.convert($0.bounds, to: nil) }
+                let number = UInt(bitPattern: ObjectIdentifier(responder).hashValue) % 9973
+                return "\(type(of: responder))#\(number) \(place.map { "\($0)" } ?? "")"
+            }
+            func chain() -> String {
+                var names: [String] = []
+                var view = window.firstResponder as? NSView
+                for _ in 0..<8 {
+                    view = view?.nextValidKeyView
+                    names.append(name(view))
+                }
+                return names.joined(separator: " > ")
+            }
+            func go(_ stage: String, _ act: @MainActor () throws -> Void) async throws {
+                said.append("== \(stage): at \(name(window.firstResponder)); next \(chain())")
+                for _ in 0..<7 {
+                    try act()
+                    try await Task.sleep(for: .milliseconds(100))
                     try press(window, "\u{F702}", code: 123)
-                })
+                    try await Task.sleep(for: .milliseconds(100))
+                    let isChart = trial.chosen != nil
+                    said.append("\(isChart ? "CHART " : "")\(name(window.firstResponder))")
+                    trial.window.loadSession.take(.clear)
+                }
+            }
+            try await Task.sleep(for: .milliseconds(500))
+            let tab: @MainActor () throws -> Void = { try self.press(window, "\t", code: 48) }
+            try await go("Tab", tab)
+            try await go("the next key view", { window.selectNextKeyView(nil) })
+            window.recalculateKeyViewLoop()
+            try await go("Tab, worked out again", tab)
+            window.autorecalculatesKeyViewLoop = true
+            try await go("Tab, worked out by itself", tab)
+            try await go(
+                "Tab of the app",
+                { NSApplication.shared.sendEvent(try self.key(window, "\t", code: 48)) })
+            Issue.record("\(said.joined(separator: "\n"))")
         }
 
         /// The chart has the keyboard when the window is closed. Opened again, the arrows go from view to view.
