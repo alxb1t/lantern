@@ -625,6 +625,63 @@ extension OnScreen {
             try await expectFolded()
         }
 
+        /// The period switch goes with a click on `Services`: the keyboard goes along to the list switch, and Tab goes
+        /// from there into the list.
+        @Test(.timeLimit(.minutes(1)))
+        func tabGoesIntoTheServicesAfterAClickOnTheirSwitch() async throws {
+            let trial = try Trial(mac: .withAFailingService(apples: 1))
+            defer { trial.end() }
+            trial.read()
+            let window = try await trial.open(.hogs)
+            window.makeKey()
+            try await trial.wait {
+                segments("Period", in: window) != nil && window.firstResponder !== window
+            }
+            func tab(_ name: String) async throws {
+                let before = window.firstResponder
+                try await trial.send(
+                    name, until: { window.firstResponder !== before },
+                    by: { try press(window, "\t", code: 48) })
+            }
+            for name in ["Tab from the views", "Tab from the settings", "Tab from the list switch"]
+            {
+                try await tab(name)
+            }
+
+            try await trial.send(
+                "a click on Services", until: { trial.window.hogsContent?.list == .services },
+                by: {
+                    let control = try #require(segments("List", in: window))
+                    try click(control, across: 0.75)
+                })
+            try await trial.wait {
+                segments("Period", in: window) == nil && trial.window.hogsContent?.services != nil
+            }
+            try await tab("Tab after the click")
+            try await trial.send(
+                "Return in the list", until: { trial.opened != nil },
+                by: { try press(window, "\r", code: 36) })
+        }
+
+        /// The chart has the keyboard, and the window is opened on another view, as by a row of the popover: the chart
+        /// goes, and the arrows go from view to view again.
+        @Test(.timeLimit(.minutes(1)))
+        func openedOnAnotherViewTheSidebarHasTheKeyboard() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            let window = try await trial.open(.load)
+            window.makeKey()
+            try await trial.wait { trial.window.loadContent != nil }
+            try await trial.send(
+                "a click on the chart", until: { trial.chosen != nil },
+                by: { try click(window, x: 400, y: 180) })
+
+            _ = try await trial.open(.disk)
+            try await trial.send(
+                "Down on the other view", until: { trial.memory.place.view != .disk },
+                by: { try press(window, "\u{F701}", code: 125) })
+        }
+
         /// The switch of this name, as it stands in the window.
         private func segments(_ label: String, in window: NSWindow) -> SegmentsControl? {
             func search(_ view: NSView) -> SegmentsControl? {
