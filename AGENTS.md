@@ -21,6 +21,7 @@ the machine and shows its load, its resource hogs, its disk and its health. This
 | `Sources/pictures/` | `make pictures`: each screen drawn into `.build/pictures/`, under the name of its frame. No window appears |
 | `Sources/LanternPretend/` | the pretend Mac: the same readers, as a test fills them. The app never links it |
 | `Sources/readings/` | `make readings`: every value read from this Mac and printed, with its source and the time it took. No part of the app |
+| `Sources/services/` | `make services`: how many services there are, the groups with their counts, and those that fail, read once from this Mac; it writes nothing. No part of the app |
 | `Sources/engine/` | `make engine`: the engine by itself, with a line for each minute that it records. The engine and its record are in `LanternKit`: `Engine` answers what a screen asks |
 | `Sources/peak/` | `make peak`: busy loops, copies of itself, make a real peak, and it is printed with its processes; about 10 minutes. No part of the app, and never of `make check` |
 | `Sources/cost/` | `make cost`: what the engine costs in 20 minutes, red above the limit; `MINUTES=2` for a trial |

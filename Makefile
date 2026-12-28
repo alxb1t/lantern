@@ -3,7 +3,7 @@
 # come first, the slowest last.
 CHECKS := format build tests
 
-.PHONY: check app trial readings engine cost peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
+.PHONY: check app trial readings services engine cost peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
 .NOTPARALLEL:
 
 check: $(CHECKS)
@@ -91,6 +91,12 @@ trial:
 # Of the folders it shows the size of one, .build here: `make readings FOLDER=~/.npm` asks for another.
 readings:
 	swift run -c release readings $(if $(FOLDER),"$(FOLDER)")
+
+# The services of this Mac, read once: how many, the groups with their counts, and each that fails. It writes nothing.
+# `make services APPLE=1` also reads the run counts of all of Apple's, one after the other, and says how long that
+# took: some half a minute.
+services:
+	swift run -c release services $(if $(APPLE),--apple)
 
 # The engine by itself, with a line for each minute that it records, for each service that begins to fail, for each
 # reading of the health, and when its schedule gives way. Ctrl-C ends it, and it goes on with the same
