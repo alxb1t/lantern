@@ -6,7 +6,8 @@ public struct Now: Equatable, Sendable {
     public let date: Date
     public let load: Load
     public let isOnMains: Bool
-    /// What used the CPU between the last two readings of the processes, the heaviest first.
+    /// What used the CPU between the last two readings of the processes, the heaviest first. Empty until there are two:
+    /// after the start, and after each sleep.
     public let processes: [ProcessUse]
 }
 

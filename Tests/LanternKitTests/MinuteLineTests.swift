@@ -35,3 +35,9 @@ private func use(_ name: String, _ app: String?, percent: Double) -> ProcessUse 
         minute.line([], timeZone: .gmt)
             == "11:01:02  300 s  load 1.00 calm         no process was measured")
 }
+
+@Test func aSleepIsOneLine() {
+    #expect(
+        DateInterval(start: end - 3_600, end: end).sleepLine(timeZone: .gmt)
+            == "11:01:02  The Mac slept since 10:01:02")
+}

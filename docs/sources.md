@@ -27,6 +27,7 @@ build. The files are in `Sources/LanternKit/`.
 | the load over 1, 5 and 15 minutes, and the cores | read in code | `getloadavg`, `ProcessInfo` | `SystemLoadReader`, `Load.swift` | yes, under 1 ms | yes, at once |
 | every process, of every user: id, parent, user, resident memory, CPU time since its start, path | read by a tool | `ps` | `PsProcessReader`, `Processes.swift` | about 527, 231 of other users, in 29 to 75 ms | 644, 207 of other users, in 100 ms, 33 of them CPU |
 | the app that a process belongs to | read by a tool | the path, then the chain of parents, both from `ps` | `AppFinder`, `AppFinder.swift` | | 252 an app, 94 of them through a parent; 376 `macOS`; 16 nothing |
+| whether the Mac slept, and for how long | read in code | the difference of two clocks: `ContinuousClock` goes on in a sleep, `SuspendingClock` stands still | `SystemTime`, `EngineTime.swift` | it never sleeps | Mac pass |
 | a process's memory as Activity Monitor shows it | not available for other users' processes | | | | refused. The resident memory of `ps` is shown (plan 03, D3) |
 
 - Code alone reads the processes of its own user and none of root's: `proc_pidinfo` answered for 454 of 686.
@@ -35,6 +36,10 @@ build. The files are in `Sources/LanternKit/`.
   with all of its CPU time.
 - The record keeps the 15 heaviest names of each minute. What a process used over a day or over 7 days is added up from
   these rows, so a small, steady process reads low.
+- A sleep is seen at the first reading after it. The minute in which it began has no row, unless the load was read more
+  often then; what the processes used in it is not counted.
+- A peak is as long as the readings saw the load above the cores: each 10 seconds once it is busy. The minute before the
+  first of these is not in it.
 - A few processes give a bare name in place of a path.
 
 ## Background services
