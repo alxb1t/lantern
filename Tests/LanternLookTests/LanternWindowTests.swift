@@ -12,19 +12,28 @@ private final class Trial {
     let engine: Engine
     let window: LanternWindow
     let memory: WindowMemory
+    /// The clipboard and the Finder of the trial: no test reaches the real ones.
+    let actions = PretendFileActions()
+    private var reading: Task<Void, Never>?
     private let words = Words()
     @MainActor private final class Words { var all: [String] = [] }
 
     /// As after a new start it can go on with the place that another has kept.
-    init(after other: Trial? = nil) throws {
+    init(after other: Trial? = nil, mac: Mac = .pretend()) throws {
         NSApplication.shared.setActivationPolicy(.accessory)
         folder = FileManager.default.temporaryDirectory.appending(
             path: "lantern-test-\(UUID().uuidString)")
-        let engine = try Engine(mac: .pretend(), folder: folder)
+        let engine = try Engine(mac: mac, folder: folder)
         self.engine = engine
         memory = WindowMemory(folder: other?.folder ?? folder)
         window = LanternWindow(
-            engine: AppEngine { engine }, memory: memory, say: { [words] in words.all.append($0) })
+            engine: AppEngine { engine }, memory: memory, actions: actions,
+            say: { [words] in words.all.append($0) })
+    }
+
+    /// Has the engine read the Mac, as the app does.
+    func read() {
+        reading = Task { [engine] in await engine.run() }
     }
 
     var wordsSaid: [String] { words.all }
@@ -78,8 +87,64 @@ private final class Trial {
     }
 
     func end() {
+        reading?.cancel()
         window.window?.close()
         try? FileManager.default.removeItem(at: folder)
+    }
+}
+
+extension Trial {
+    private var items: [HogsContent.ServiceItem] {
+        window.hogsContent?.services?.items ?? []
+    }
+
+    /// The detail of the opened service.
+    var opened: HogsContent.OpenedService? {
+        items.lazy.compactMap { if case .detail(let opened) = $0 { opened } else { nil } }.first
+    }
+
+    /// How many rows of Apple's are listed.
+    var apples: Int {
+        items.count { if case .service(let row) = $0 { row.owner == .apple } else { false } }
+    }
+
+    func isFolded(_ owner: ServiceOwner) -> Bool {
+        items.contains {
+            if case .group(let group) = $0 {
+                group.owner == owner && !group.isUnfolded
+            } else {
+                false
+            }
+        }
+    }
+}
+
+extension Mac {
+    fileprivate static let failing = ServiceID(
+        label: "com.acme.loom", domain: .user(Mac.pretendUser))
+    fileprivate static let failingFile = "/Library/LaunchAgents/com.acme.loom.plist"
+
+    /// A service that is not Apple's and whose last run failed, and so many of Apple's that are well.
+    fileprivate static func withAFailingService(apples: Int) -> Mac {
+        .pretend(
+            userServices: [
+                Service(
+                    label: failing.label, domain: failing.domain, processID: nil,
+                    lastExit: .code(1), program: "/opt/acme/bin/loom",
+                    arguments: ["loom"], startsOnDemand: true)
+            ],
+            systemServices: (0..<apples).map {
+                Service(
+                    label: "com.apple.\(10 + $0)", domain: .system, processID: nil,
+                    lastExit: .code(0), program: "/usr/libexec/shuttled", arguments: [],
+                    startsOnDemand: true)
+            },
+            serviceDetails: [
+                failing.label: ServiceDetail(
+                    definition: failingFile, state: "not running", program: "/opt/acme/bin/loom",
+                    runs: 3, lastExit: .code(1))
+            ],
+            definitions: [failingFile: ServiceDefinition(runsAtLoad: true)])
     }
 }
 
@@ -425,6 +490,129 @@ extension OnScreen {
             _ = try await trial.open()
             try await trial.wait { trial.window.hogsContent != nil }
             #expect(trial.window.hogsContent?.list == .services)
+        }
+
+        /// The window with the list of services of a Mac on which one service fails: its row is the first, with the groups
+        /// *Mine*, *Other software* and *Apple* under it.
+        private func services(apples: Int = 1) async throws -> (Trial, MainWindow) {
+            let trial = try Trial(mac: .withAFailingService(apples: apples))
+            trial.read()
+            let window = try await trial.open(.hogs)
+            window.makeKey()
+            trial.window.hogsSession.choose(HogsList.services)
+            try await trial.wait { trial.window.hogsContent?.services != nil }
+            return (trial, window)
+        }
+
+        /// The places from the top of the window: the header, the column headers, the row, and 16 points before each group.
+        @Test(.timeLimit(.minutes(1)))
+        func aClickOpensAServiceAndASecondFoldsIt() async throws {
+            let (trial, window) = try await services()
+            defer { trial.end() }
+
+            try await trial.send(
+                "a click on the row", until: { trial.opened != nil },
+                by: { try click(window, x: 320, y: 89) })
+            try await trial.wait { trial.opened?.starts == "at login" }
+            try await trial.send(
+                "a second click on the row", until: { trial.opened == nil },
+                by: { try click(window, x: 320, y: 89) })
+        }
+
+        /// The panel stands 6 points under the row, and its buttons at its foot.
+        @Test(.timeLimit(.minutes(1)))
+        func theTwoButtonsCopyThePathAndShowTheFile() async throws {
+            let (trial, window) = try await services()
+            defer { trial.end() }
+            trial.window.hogsSession.take(.press(.service(Mac.failing)))
+            try await trial.wait { trial.opened?.starts == "at login" }
+
+            try await trial.send(
+                "a click on Copy path", until: { trial.actions.clipboard != nil },
+                by: { try click(window, x: 370, y: 241) })
+            #expect(trial.actions.clipboard == Mac.failingFile)
+            #expect(trial.opened?.copyTitle == "Copied")
+            #expect(trial.actions.shown.isEmpty)
+            try await trial.send(
+                "a click on Show in Finder", until: { !trial.actions.shown.isEmpty },
+                by: { try click(window, x: 250, y: 241) })
+            #expect(trial.actions.shown.first == Mac.failingFile)
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func aClickUnfoldsAppleAndShowMoreShowsTheRest() async throws {
+            let (trial, window) = try await services(apples: 8)
+            defer { trial.end() }
+            #expect(trial.apples == 0)
+
+            try await trial.send(
+                "a click on Apple", until: { trial.apples > 0 },
+                by: { try click(window, x: 320, y: 226) })
+            #expect(trial.apples == 5)
+            try await trial.send(
+                "a click on Show 3 more", until: { trial.apples == 8 },
+                by: { try click(window, x: 215, y: 395) })
+        }
+
+        /// Tab goes from the sidebar to the list switch and into the list, where the keyboard begins at the first row.
+        @Test(.timeLimit(.minutes(1)))
+        func tabReachesTheServicesAndTheKeysOpenFoldAndUnfold() async throws {
+            let (trial, window) = try await services()
+            defer { trial.end() }
+            try await trial.wait {
+                segments("List", in: window) != nil && window.firstResponder !== window
+            }
+            for name in ["Tab from the views", "Tab from the settings", "Tab from the list switch"]
+            {
+                let before = window.firstResponder
+                try await trial.send(
+                    name, until: { window.firstResponder !== before },
+                    by: { try press(window, "\t", code: 48) })
+            }
+
+            try await trial.send(
+                "Return on the first row", until: { trial.opened != nil },
+                by: { try press(window, "\r", code: 36) })
+            try await trial.send(
+                "Escape", until: { trial.opened == nil },
+                by: { try press(window, "\u{1B}", code: 53) })
+            // Past *Mine* and *Other software* to *Apple*, and Return there.
+            for _ in 0..<3 { try press(window, "\u{F701}", code: 125) }
+            try await trial.send(
+                "Return on Apple", until: { trial.apples > 0 },
+                by: { try press(window, "\r", code: 36) })
+            // Up to *Other software*, which folds.
+            try press(window, "\u{F700}", code: 126)
+            try await trial.send(
+                "Space on Other software", until: { trial.isFolded(.otherSoftware) },
+                by: { try press(window, " ", code: 49) })
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func whatWasUnfoldedIsFoldedAgainAfterTheViewWasLeftOrTheWindowClosed() async throws {
+            let (trial, window) = try await services()
+            defer { trial.end() }
+            func unfold() {
+                trial.window.hogsSession.take(.press(.service(Mac.failing)))
+                trial.window.hogsSession.take(.press(.group(.apple)))
+                #expect(trial.opened != nil)
+                #expect(trial.apples == 1)
+            }
+            func expectFolded() async throws {
+                try await trial.wait { trial.window.hogsContent?.services != nil }
+                #expect(trial.opened == nil)
+                #expect(trial.apples == 0)
+            }
+
+            unfold()
+            _ = try await trial.open(.disk)
+            _ = try await trial.open(.hogs)
+            try await expectFolded()
+
+            unfold()
+            window.performClose(nil)
+            _ = try await trial.open()
+            try await expectFolded()
         }
 
         /// The switch of this name, as it stands in the window.

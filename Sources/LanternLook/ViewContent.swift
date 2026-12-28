@@ -20,7 +20,7 @@ struct ViewContent: View {
             }
         case .hogs:
             if let hogs = model.hogs {
-                HogsView(content: hogs)
+                HogsView(content: hogs, take: model.takeService)
             } else {
                 Color.clear
             }
@@ -62,6 +62,11 @@ struct ViewHeaderRight: View {
                 HeaderSwitch(
                     label: "Period", choices: HogsPeriod.allCases, chosen: hogs.period,
                     name: \.name, choose: model.takePeriod)
+            } else if let services = model.hogs?.services {
+                Text(services.headline)
+                    .font(.token(.caption))
+                    .foregroundStyle(Color(ColourToken.textSecondary))
+                    .allowsHitTesting(false)
             }
         case .disk: EmptyView()
         }

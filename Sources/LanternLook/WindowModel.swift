@@ -24,12 +24,15 @@ final class WindowModel {
     /// What the user chooses on the two switches of the Hogs view.
     @ObservationIgnored let takeList: (HogsList) -> Void
     @ObservationIgnored let takePeriod: (HogsPeriod) -> Void
+    /// What the user does in the list of services.
+    @ObservationIgnored let takeService: (HogsStep) -> Void
 
     init(
         _ content: WindowContent, view: Topic, viewChanged: @escaping (Topic) -> Void = { _ in },
         openSettings: @escaping () -> Void = {}, takeStep: @escaping (LoadStep) -> Void = { _ in },
         takeList: @escaping (HogsList) -> Void = { _ in },
-        takePeriod: @escaping (HogsPeriod) -> Void = { _ in }
+        takePeriod: @escaping (HogsPeriod) -> Void = { _ in },
+        takeService: @escaping (HogsStep) -> Void = { _ in }
     ) {
         self.content = content
         self.view = view
@@ -38,6 +41,7 @@ final class WindowModel {
         self.takeStep = takeStep
         self.takeList = takeList
         self.takePeriod = takePeriod
+        self.takeService = takeService
     }
 
     /// Goes to the view above or below in the sidebar, and stays at the last one.

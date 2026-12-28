@@ -16,6 +16,11 @@ private let exceptions = [
     // `make peak` starts copies of its own program as busy loops, by the path of the one that runs, so that the record
     // has their name (plan 03, D12). The app does not link it.
     "peak/Loops.swift": ["posix_spawn"],
+    // The two buttons of the detail of a service (plan 04, D2).
+    "LanternLook/MacFileActions.swift": [
+        "NSWorkspace.shared.activateFileViewerSelecting", "NSPasteboard.general.clearContents",
+        "NSPasteboard.general.setString",
+    ],
 ]
 
 @Test func theThreeToolsAreAClosedSet() {
@@ -106,6 +111,8 @@ func eachToolIsRunWithFixedArguments(tool: SystemTool) {
     "let desk = NSWorkspace.shared\n\ndesk.openApplication(at: app, configuration: how)",
     "let open = NSWorkspace.shared.open\nopen(address)",
     "NSWorkspace.shared.notificationCenter",
+    "NSPasteboard.general.setString(path, forType: .string)",
+    "let board = NSPasteboard(name: .find)",
     "LSOpenCFURLRef(address, nil)",
     "@Environment(\\.openURL) private var openURL",
     "OpenURLAction { _ in .systemAction }",
@@ -166,8 +173,8 @@ private func withoutExceptions(_ allowed: [String], _ found: [String]) -> [Strin
     found.filter { !allowed.contains($0) }
 }
 
-/// The places in a source text that can start a process or have another app opened, or that open the runner to
-/// other tools.
+/// The places in a source text that can start a process, have another app opened or reach the clipboard, or that
+/// open the runner to other tools.
 ///
 /// It reads strings too, for a name that is looked up at run time stands in one. It leaves out the lines that
 /// are a comment.
@@ -183,7 +190,7 @@ private func waysToStartAProcess(in source: String) -> [String] {
         #"(?<![.\w])`?system`?\s*\("#,
         #"\b(Darwin|Foundation)\.`?system\b"#,
         #"\bLSOpen\w*|\b[oO]penURL\w*|\bLink\s*\("#,
-        #"\b(NSWorkspace|SMAppService)\b[\w.]*"#,
+        #"\b(NSWorkspace|SMAppService|NSPasteboard)\b[\w.]*"#,
         #"\bNSAppleScript\b|\bOSAScript\w*|\bOSAKit\b"#,
         #"\bAuthorizationExecuteWithPrivileges\b"#,
         // A function under another name.

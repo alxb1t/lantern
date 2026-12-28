@@ -23,7 +23,7 @@ if let name = Bundle.main.bundleIdentifier {
 
 let lantern = LanternApp(
     engine: AppEngine { try Engine(mac: .real, folder: DataFolder.url()) },
-    folder: try? DataFolder.url(),
+    folder: try? DataFolder.url(), actions: MacFileActions(),
     // `make trial` sets it: nobody is to see the window of a trial.
     isWindowUnseen: ProcessInfo.processInfo.environment["LANTERN_UNSEEN"] != nil, copy: copy,
     say: say)

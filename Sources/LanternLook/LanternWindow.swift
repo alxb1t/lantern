@@ -9,6 +9,7 @@ import LanternKit
 final class LanternWindow: NSObject, NSWindowDelegate {
     private let engine: AppEngine
     private let memory: WindowMemory
+    private let actions: any FileActions
     private let isUnseen: Bool
     private let say: @MainActor (String) -> Void
 
@@ -33,10 +34,12 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     /// What it said last.
     private(set) var hogsContent: HogsContent?
     /// The same one for the life of the app: which list and which period are chosen stays until it ends.
-    private(set) lazy var hogsSession = HogsSession(self.engine) { [weak self] in
-        self?.hogsContent = $0
-        self?.model?.hogs = $0
-    }
+    private(set) lazy var hogsSession = HogsSession(
+        self.engine, actions: self.actions,
+        show: { [weak self] in
+            self?.hogsContent = $0
+            self?.model?.hogs = $0
+        })
     /// From the call that opens it until it is closed.
     private(set) var isOpen = false
     /// It comes to the front when there is something to show.
@@ -48,11 +51,12 @@ final class LanternWindow: NSObject, NSWindowDelegate {
 
     /// For a trial it can be `isUnseen`: it opens, but nobody sees it, and it takes neither the pointer nor the keyboard.
     init(
-        engine: AppEngine, memory: WindowMemory, isUnseen: Bool = false,
+        engine: AppEngine, memory: WindowMemory, actions: any FileActions, isUnseen: Bool = false,
         say: @escaping @MainActor (String) -> Void = { _ in }
     ) {
         self.engine = engine
         self.memory = memory
+        self.actions = actions
         self.isUnseen = isUnseen
         self.say = say
     }
@@ -159,7 +163,8 @@ final class LanternWindow: NSObject, NSWindowDelegate {
             openSettings: {},
             takeStep: { [weak self] in self?.loadSession.take($0) },
             takeList: { [weak self] in self?.hogsSession.choose($0) },
-            takePeriod: { [weak self] in self?.hogsSession.choose($0) })
+            takePeriod: { [weak self] in self?.hogsSession.choose($0) },
+            takeService: { [weak self] in self?.hogsSession.take($0) })
         model.load = loadContent
         model.hogs = hogsContent
         self.model = model

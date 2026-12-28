@@ -23,7 +23,8 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
     /// hand. `folder` is that of the app's data. In a trial its window can be unseen. As the one `copy` it answers the
     /// others.
     public init(
-        engine: AppEngine, folder: URL?, isWindowUnseen: Bool = false, copy: OneCopy? = nil,
+        engine: AppEngine, folder: URL?, actions: any FileActions, isWindowUnseen: Bool = false,
+        copy: OneCopy? = nil,
         say: @escaping @MainActor (String) -> Void
     ) {
         self.engine = engine
@@ -31,7 +32,8 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
         self.say = say
         let memory = WindowMemory(folder: folder, say: say)
         self.memory = memory
-        window = LanternWindow(engine: engine, memory: memory, isUnseen: isWindowUnseen, say: say)
+        window = LanternWindow(
+            engine: engine, memory: memory, actions: actions, isUnseen: isWindowUnseen, say: say)
     }
 
     public func applicationDidFinishLaunching(_ notification: Notification) {

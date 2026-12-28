@@ -27,6 +27,9 @@ struct RowLook: Equatable {
         height: Dimension.rowReservedControlHeight.points
     )
 
+    /// How far the ground of a flush row that can be pressed reaches out at each side.
+    static let reach = Space.four.points
+
     /// Below the line under the name.
     static let belowLine = 6.0
 

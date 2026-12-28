@@ -4,15 +4,16 @@ import SwiftUI
 
 /// The Hogs view, under the header. `docs/design/SPEC.md`, section 5.2.
 ///
-/// Its list of processes is one stop of the keyboard, after the two switches: there Up, Down, Page Up and Page Down
-/// scroll. The list of services is still to come.
+/// Each of its lists is one stop of the keyboard, after the switches. In the processes Up, Down, Page Up and Page Down
+/// scroll; in the services the arrows go from row to row.
 struct HogsView: View {
     let content: HogsContent
+    let take: (HogsStep) -> Void
 
     var body: some View {
         switch content.list {
         case .processes: Processes(list: content.processes)
-        case .services: Color.clear
+        case .services: ServicesView(services: content.services, take: take)
         }
     }
 }
