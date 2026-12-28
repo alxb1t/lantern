@@ -34,6 +34,7 @@ list come to the screen with iterations 3 to 7.
 | Point at the window's three buttons; fill the screen and come back | Their colours and signs; they stand on the sidebar again |
 | Close the window | Which app has the keyboard then |
 | Type in another app, click the lantern, then press Escape or click the lantern again; do the same by a right-click and close the menu; type on | The keys reach the other app again, with no click there |
+| Type in another app, click the lantern, then click another icon in the menu bar, or open Spotlight; put that away and type on | Whether the keys reach the other app: the popover closes as for a click in another app, and Lantern does not give the keyboard back |
 | With the window open behind another app, click the lantern | Whether the window comes in front too: macOS may bring it with the popover |
 | The same, then press Escape; do it also with the window on another space | Where the keys go: Lantern keeps them for a window that is open and not in the Dock, also one that is not in front. To hide the app then would take that window away until the next click on the lantern |
 | Minimise the window, type in another app, click the lantern, press Escape; then click the window in the Dock | The keys reach the other app again; the window is still in the Dock, and comes back from there |
