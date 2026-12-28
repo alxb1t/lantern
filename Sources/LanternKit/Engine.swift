@@ -118,6 +118,7 @@ public actor Engine {
         await goRound()
         for task in beside.values { task.cancel() }
         scanState.task?.cancel()
+        scanState.again?.cancel()
         await settle()
     }
 
@@ -125,6 +126,7 @@ public actor Engine {
     func settle() async {
         for task in beside.values { await task.value }
         await scanState.task?.value
+        await scanState.again?.value
     }
 
     private func goRound() async {

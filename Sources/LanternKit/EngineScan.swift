@@ -10,6 +10,8 @@ struct ScanState {
     var progress: ScanProgress?
     /// The scan that is at work.
     var task: Task<Void, Never>?
+    /// The reading of the refused places that is at work.
+    var again: Task<Void, Never>?
     /// When the last daily scan of this engine began, by `Moment.elapsed`.
     var lastDaily: Duration?
 }
@@ -39,6 +41,36 @@ extension Engine {
         scanState.task = Task {
             await follow(steps, from: start)
             scanState.task = nil
+        }
+    }
+
+    /// Reads the places that the last full scan was refused once more, for the user may have allowed them since (plan 05,
+    /// D14). The answers go into that scan and into the record. While a scan runs, or the last such reading, it does
+    /// nothing.
+    public func readRefusedAgain() async {
+        guard scanState.task == nil, scanState.again == nil, let last = scanState.last else {
+            return
+        }
+        let places = KnownPlace.allCases.filter { last.places[$0]?.answer == .notAllowed }
+        guard !places.isEmpty else { return }
+        let steps = scanRun.steps(
+            places: places.map { ($0, $0.path(in: home)) }, codeFolders: nil)
+        let again = Task {
+            await take(steps, into: last.start)
+            scanState.again = nil
+        }
+        scanState.again = again
+        await again.value
+    }
+
+    /// Puts each answer into the scan that began then. A newer one, which may have come meanwhile, knows better.
+    private func take(_ steps: AsyncStream<ScanStep>, into start: Date) async {
+        for await step in steps {
+            guard case .place(let place, let answer) = step, var last = scanState.last,
+                last.start == start
+            else { break }
+            last.places[place] = PlaceReading(answer, date: time.now.date.wholeSecond)
+            keep(last)
         }
     }
 
@@ -85,8 +117,12 @@ extension Engine {
 
     /// Takes a full scan as the last one. One that cannot be written is shown all the same.
     private func finish(_ scan: DiskScan) {
-        scanState.last = scan
         scanState.progress = nil
+        keep(scan)
+    }
+
+    private func keep(_ scan: DiskScan) {
+        scanState.last = scan
         tryToWrite { try record.keep(scan) }
         tell(.scan)
     }
