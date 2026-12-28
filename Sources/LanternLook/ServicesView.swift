@@ -305,13 +305,15 @@ private struct ServiceDetailPanel: View {
             Text(title)
                 .foregroundStyle(Color(ColourToken.textSecondary))
                 .frame(width: 84, height: 16, alignment: .leading)
+                // It is said with its words.
+                .accessibilityHidden(true)
             Text(words)
                 .font(.token(type))
                 .lineLimit(4)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: 16)
+                .accessibilityLabel("\(title): \(words)")
         }
-        .accessibilityElement(children: .combine)
     }
 
     private func button(_ title: String, symbol: String, stop: ServiceStop) -> some View {
