@@ -6,6 +6,8 @@ import Testing
 /// A drawing as a file in `docs/design/icons/` has it: only what those files use of SVG is read.
 struct DesignDrawing {
     let parts: [DrawnPart]
+    /// The colour of each part, as the file writes it.
+    let colours: [String]
     /// The parts of its mask, when it has one.
     let mask: [DrawnPart]
 
@@ -14,14 +16,22 @@ struct DesignDrawing {
         var text = try String(contentsOf: file, encoding: .utf8)
         text.replace(/<metadata.*?<\/metadata>/.dotMatchesNewlines(), with: "")
         let defined = text.firstMatch(of: /<defs>.*?<\/defs>/.dotMatchesNewlines())
-        mask = try defined.map { try Self.parts(in: String($0.output)) } ?? []
+        let mask = try defined.map { try Self.parts(in: String($0.output)).map(\.0) } ?? []
         if let defined { text.removeSubrange(defined.range) }
-        parts = try Self.parts(in: text)
-        try #require(!parts.isEmpty)
+        try self.init(svg: text, mask: mask)
     }
 
-    private static func parts(in text: String) throws -> [DrawnPart] {
-        try text.matches(of: /<(path|rect|circle)\s([^>]*?)\/?>/).map { element in
+    /// From the text of an SVG, such as one of those in a frame.
+    init(svg: String, mask: [DrawnPart] = []) throws {
+        let parts = try Self.parts(in: svg)
+        try #require(!parts.isEmpty)
+        self.parts = parts.map(\.0)
+        colours = parts.map(\.colour)
+        self.mask = mask
+    }
+
+    private static func parts(in text: String) throws -> [(DrawnPart, colour: String)] {
+        try text.matches(of: /<(path|rect|circle)\s([^>]*?)\/?>/).compactMap { element in
             var values: [String: String] = [:]
             for value in element.2.matches(of: /([a-z0-9-]+)="([^"]*)"/) {
                 values[String(value.1)] = String(value.2)
@@ -42,12 +52,18 @@ struct DesignDrawing {
                 var path = PathText(try #require(values["d"]))
                 shape = .outline(try path.steps())
             }
-            guard values["fill"] == "none" else { return DrawnPart(shape) }
-            #expect(values["stroke-linecap"] == "round")
+            // A line may have no colour to be filled with, and leave that to be the default.
+            let isLine = values["fill"] == "none" || values["stroke"] != nil
+            guard isLine else { return (DrawnPart(shape), values["fill"] ?? "") }
+            // What has neither is not seen.
+            guard let colour = values["stroke"] else { return nil }
             let dash = (values["stroke-dasharray"] ?? "").split(separator: " ").compactMap {
                 Double($0)
             }
-            return DrawnPart(shape, .line(width: try number("stroke-width"), dash: dash))
+            let ink = DrawnPart.Ink.line(
+                width: try values["stroke-width"] == nil ? 1 : number("stroke-width"), dash: dash,
+                hasRoundEnds: values["stroke-linecap"] == "round")
+            return (DrawnPart(shape, ink), colour)
         }
     }
 }
@@ -111,7 +127,8 @@ func inWords(_ part: DrawnPart) -> String {
     let ink =
         switch part.ink {
         case .filled: "filled"
-        case .line(let width, let dash): "line \(words(width)) \(dash)"
+        case .line(let width, let dash, let hasRoundEnds):
+            "line \(words(width)) \(dash)\(hasRoundEnds ? " round" : "")"
         }
     let shape =
         switch part.shape {

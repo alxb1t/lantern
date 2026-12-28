@@ -76,7 +76,7 @@ private func byName<Token, Value>(
     Dictionary(uniqueKeysWithValues: tokens.map { (name($0), value($0)) })
 }
 
-private func written(_ colour: UInt32) -> String {
+func written(_ colour: UInt32) -> String {
     let digits = String(colour, radix: 16, uppercase: true)
     return "#" + String(repeating: "0", count: 6 - digits.count) + digits
 }

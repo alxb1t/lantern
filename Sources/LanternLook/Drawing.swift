@@ -19,8 +19,8 @@ public struct DrawnPart: Equatable, Sendable {
 
     public enum Ink: Equatable, Sendable {
         case filled
-        /// A line of this width with round ends. It may be broken: so long a dash, so long a gap.
-        case line(width: Double, dash: [Double] = [])
+        /// A line of this width, with round ends or cut straight. It may be broken: so long a dash, so long a gap.
+        case line(width: Double, dash: [Double] = [], hasRoundEnds: Bool = true)
     }
 
     public let shape: Shape
@@ -36,6 +36,12 @@ public struct DrawnPart: Equatable, Sendable {
     ) -> DrawnPart {
         DrawnPart(.box(CGRect(x: x, y: y, width: width, height: height), corner: corner))
     }
+}
+
+/// A part with its colour.
+struct ColouredPart: Equatable, Sendable {
+    let part: DrawnPart
+    let colour: ColourToken
 }
 
 extension CGPoint {
