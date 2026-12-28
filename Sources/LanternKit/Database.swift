@@ -16,9 +16,6 @@ struct SQLError: Error, CustomStringConvertible {
 
     /// Somebody else has the file.
     var isBusy: Bool { code & 0xff == SQLITE_BUSY }
-
-    /// The file is one of something else.
-    var isNoDatabase: Bool { code & 0xff == SQLITE_NOTADB }
 }
 
 /// One SQLite file, kept open. Each statement is prepared once, and used again.
@@ -27,21 +24,10 @@ final class Database {
     private var statements: [String: Statement] = [:]
 
     /// Opens a file that is there.
-    convenience init(file: URL) throws {
-        try self.init(name: file.path(percentEncoded: false), flags: SQLITE_OPEN_READWRITE)
-    }
-
-    /// Opens a file as if nobody ever wrote to it. SQLite then looks at no lock and at no other file, and leaves
-    /// nothing behind: what is still beside the file is not seen.
-    convenience init(reading file: URL) throws {
-        try self.init(
-            name: file.absoluteString + "?immutable=1",
-            flags: SQLITE_OPEN_READONLY | SQLITE_OPEN_URI)
-    }
-
-    private init(name: String, flags: Int32) throws {
+    init(file: URL) throws {
         var handle: OpaquePointer?
-        let code = sqlite3_open_v2(name, &handle, flags, nil)
+        let code = sqlite3_open_v2(
+            file.path(percentEncoded: false), &handle, SQLITE_OPEN_READWRITE, nil)
         guard code == SQLITE_OK, let handle else {
             let words = String(cString: sqlite3_errstr(code))
             sqlite3_close(handle)
@@ -53,11 +39,6 @@ final class Database {
     deinit {
         for statement in statements.values { sqlite3_finalize(statement.handle) }
         sqlite3_close(handle)
-    }
-
-    /// The number that a program gives the form of its tables: 0 in a new file.
-    var version: Int {
-        get throws { try rows("PRAGMA user_version") { $0.int(0) }.first ?? 0 }
     }
 
     func run(_ sql: String, _ values: SQLValue...) throws {

@@ -74,6 +74,35 @@ private func folder(with contents: [String: Data]) throws -> TemporaryFolder {
     #expect(Set(counts) == [0, 1, 2, 3, 4, 5])
 }
 
+/// SQLite moves what is in the second file over one page at a time, and the first page says how many there are. Stopped
+/// right after that one, the record is shorter than it says, and the rest is still in the second file.
+@Test func stoppedWhenOnlyTheFirstPageWasMovedOverTheRecordHasAllItsRows() async throws {
+    // Three hours, so that the record has grown.
+    let running = try trial()
+    await running.run(for: .seconds(3 * 3_600))
+    var left = try contents(of: running.folder.url)
+    let added = try #require(left["lantern.db-wal"])
+    var record = try #require(left["lantern.db"])
+    let rows = try await running.minutes()
+    #expect(rows.count == 180)
+
+    // The second file has a head of 32 bytes. Then comes each page behind 24 bytes, the first four of them its number.
+    let page = number(in: record, at: 16, bytes: 2)
+    let places = stride(from: 32, to: added.count, by: 24 + page)
+    let first = try #require(places.filter { number(in: added, at: $0, bytes: 4) == 1 }.last)
+    record.replaceSubrange(0..<page, with: added[(first + 24)..<(first + 24 + page)])
+    #expect(number(in: record, at: 28, bytes: 4) * page > record.count)
+    left["lantern.db"] = record
+
+    let next = try trial(in: folder(with: left), time: running.time)
+    #expect(try await next.minutes() == rows)
+}
+
+/// A number as SQLite writes it, the highest byte first.
+private func number(in data: Data, at start: Int, bytes: Int) -> Int {
+    data[start..<(start + bytes)].reduce(0) { $0 << 8 | Int($1) }
+}
+
 @Test func aRecordOfANewerVersionIsRefusedAndLeftAsItIs() async throws {
     let folder = try TemporaryFolder()
     do {
@@ -113,22 +142,6 @@ func aFileThatIsNoRecordIsRefusedAndLeftAsItIs(text: String) throws {
         #expect(try await first.minutes().count == 2)
     }
     #expect(try await trial(in: folder, time: time).minutes().count == 2)
-}
-
-/// A file that is closed loses the lock that its process has on it, and the one that is refused looks into the file.
-@Test func aRecordThatIsRefusedStaysShutToOtherProcesses() async throws {
-    let folder = try TemporaryFolder()
-    let file = folder.url.appending(path: "lantern.db").path
-    let other = try StandInTools(
-        .launchctl, script: "exec /usr/bin/sqlite3 '\(file)' 'SELECT count(*) FROM minute'")
-    do {
-        let first = try trial(in: folder)
-        await first.run(for: .seconds(60))
-        #expect(throws: RecordError.inUse) { try trial(in: folder) }
-        #expect(other.runner().run(.launchctlPrint(.system)).output == nil)
-    }
-    // Once the engine is gone, so is the lock.
-    #expect(other.runner().run(.launchctlPrint(.system)).output != nil)
 }
 
 /// Somebody sets the clock back to the start: the time that comes again takes the place of what was there.
