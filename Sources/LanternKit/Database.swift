@@ -31,8 +31,8 @@ final class Database {
         try self.init(name: file.path(percentEncoded: false), flags: SQLITE_OPEN_READWRITE)
     }
 
-    /// Opens a file as if nobody ever wrote to it. SQLite then looks at no lock and at no other file, and leaves nothing
-    /// behind: what is still beside the file is not seen.
+    /// Opens a file as if nobody ever wrote to it. SQLite then looks at no lock and at no other file, and leaves
+    /// nothing behind: what is still beside the file is not seen.
     convenience init(reading file: URL) throws {
         try self.init(
             name: file.absoluteString + "?immutable=1",

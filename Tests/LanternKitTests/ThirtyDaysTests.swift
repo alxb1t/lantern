@@ -60,8 +60,8 @@ private func trial(
     }
 }
 
-/// Somebody sets the date far off, for a trial of something else, and sets it right again. With the date alone, all rows
-/// would then be too old, or the next ones.
+/// Somebody sets the date far off, for a trial of something else, and sets it right again. By the date alone, all rows
+/// would be too old in between.
 @Test(arguments: [60.0, -60])
 func aDateThatIsSetFarOffForAWhileTakesNoRowAway(days: Double) async throws {
     let folder = try TemporaryFolder()
@@ -85,7 +85,8 @@ func aDateThatIsSetFarOffForAWhileTakesNoRowAway(days: Double) async throws {
     #expect(try await anHour().contains(rows))
 }
 
-/// When the engine was not at work for long, nobody can say whether the date is right. What is too old goes a day later.
+/// When the engine was not at work for long, nobody can say whether the date is right. What is too old goes a day
+/// later.
 @Test func afterAMonthAwayTheOldRowsGoWithTheNextDay() async throws {
     let folder = try TemporaryFolder()
     let time = PretendTime()
