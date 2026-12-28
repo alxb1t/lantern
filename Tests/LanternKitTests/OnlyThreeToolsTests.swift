@@ -12,7 +12,10 @@ private let exceptions = [
         "posix_spawn_file_actions_destroy", "posix_spawn_file_actions_addopen",
         "posix_spawn_file_actions_adddup2", "posix_spawnattr_t", "posix_spawnattr_init",
         "posix_spawnattr_destroy", "posix_spawnattr_setflags", "toolsUnder",
-    ]
+    ],
+    // `make peak` starts copies of its own program as busy loops, by the path of the one that runs, so that the record
+    // has their name (plan 03, D12). The app does not link it.
+    "peak/Loops.swift": ["posix_spawn"],
 ]
 
 @Test func theThreeToolsAreAClosedSet() {

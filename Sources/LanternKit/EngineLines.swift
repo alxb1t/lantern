@@ -128,7 +128,7 @@ extension Health {
 
 extension Date {
     /// The time of day, such as `17:05:09`.
-    fileprivate func clock(in timeZone: TimeZone) -> String {
+    func clock(in timeZone: TimeZone) -> String {
         formatted(
             Date.VerbatimFormatStyle(
                 format: """

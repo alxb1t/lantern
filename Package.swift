@@ -20,6 +20,8 @@ let package = Package(
         .executableTarget(name: "engine", dependencies: ["LanternKit"]),
         // `make cost`: what the engine costs, measured while it runs by itself.
         .executableTarget(name: "cost", dependencies: ["LanternKit"]),
+        // `make peak`: busy loops make a real peak, and it is printed with its processes. No part of the app.
+        .executableTarget(name: "peak", dependencies: ["LanternKit"]),
         // `make pictures`: each screen drawn into a file, to be laid beside its frame of the design. It shows pretend states.
         .executableTarget(
             name: "pictures", dependencies: ["LanternKit", "LanternLook", "LanternPretend"]),
