@@ -13,6 +13,8 @@ do {
     let changes = await engine.changes()
     // It never throws: it would end in silence, and the engine go on.
     let lines = Task<Void, Never> {
+        // The start of the last full scan that was there: a line is for each new one.
+        var scanned = await engine.diskState.last?.start
         for await change in changes {
             switch change {
             case .minute(let minute):
@@ -32,7 +34,13 @@ do {
             case .notRecorded(let reason): say("A row could not be written: \(reason)")
             case .givesWay:
                 if let cost = await engine.cost { say(cost.line(at: Date())) }
-            case .load, .processes, .power, .disk, .scan: break
+            case .scan:
+                let disk = await engine.diskState
+                if disk.progress == nil, let scan = disk.last, scan.start != scanned {
+                    scanned = scan.start
+                    say(scan.line())
+                }
+            case .load, .processes, .power, .disk: break
             }
         }
     }

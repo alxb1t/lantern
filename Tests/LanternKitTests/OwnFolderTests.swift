@@ -46,9 +46,22 @@ private func everything(in folder: URL) throws -> [String: [String]] {
     let before = try everything(in: home.url)
     let folder = try DataFolder.url(environment: [:], home: home.url)
 
+    let code = "\(Mac.pretendHome)/Developer"
+    let found = PretendFolderScanner(
+        [code: .read(FolderUse(bytes: 1, lastUsed: nil))],
+        projects: [
+            code: [
+                DependencyProject(path: "\(code)/loom", folders: 1, bytes: 1, lastTouched: nil)
+            ]
+        ])
     let time = PretendTime()
     do {
-        let engine = try Engine(mac: .pretend(), folder: folder, time: time)
+        let engine = try Engine(mac: .pretend(folders: found), folder: folder, time: time)
+        // A scan of the disk too, and the places that it was refused.
+        await engine.scan()
+        await engine.settle()
+        await engine.readRefusedAgain()
+        #expect(await engine.diskState.last?.projects.count == 1)
         time.give(.seconds(3_600))
         await engine.run()
         _ = try await engine.cpuTime(over: .week)
