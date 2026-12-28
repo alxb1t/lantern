@@ -94,6 +94,7 @@ public enum Limits {
     static let processesOfAMinute = 15
     /// How long a row is kept, with its processes, and a sleep.
     static let rowsAreKept = Duration.seconds(30 * 86_400)
-    /// How often the older ones are deleted.
+    /// How often the older ones are deleted. It is also how far the date is believed to have moved since the last time:
+    /// a date that was set wrong for less than this takes no row away.
     static let cleaning = Duration.seconds(86_400)
 }

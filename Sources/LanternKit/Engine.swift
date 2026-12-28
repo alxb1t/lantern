@@ -22,8 +22,6 @@ public actor Engine {
     private var lastTick: Moment
     /// The last sleep, as long as no row came after it.
     private var lastSleep: DateInterval?
-    /// When the old rows were last deleted, by `Moment.elapsed`.
-    private var lastCleaning: Duration?
     private var pause: Task<Void, any Error>?
     private var listeners: [UUID: AsyncStream<Change>.Continuation] = [:]
 
@@ -304,17 +302,10 @@ public actor Engine {
         lastSleep = nil
         tryToWrite {
             // First, so that a full disk gets some room.
-            try clean(at: end)
+            try record.clean(at: end.date)
             try record.add(minute, stretch.usage)
             tell(.minute(minute))
         }
-    }
-
-    /// Deletes what is too old, with the first row after a start and then once a day.
-    private func clean(at moment: Moment) throws {
-        if let lastCleaning, moment.elapsed - lastCleaning < Limits.cleaning { return }
-        try record.deleteRows(before: moment.date - Limits.rowsAreKept / .seconds(1))
-        lastCleaning = moment.elapsed
     }
 
     /// Does this with the record. When it cannot be written, that is told, and nothing comes of it.

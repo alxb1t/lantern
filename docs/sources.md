@@ -197,6 +197,8 @@ pretend days on mains, with SQLite's pages of 4 KB as on a Mac.
 - **A change of a service takes about 15 bytes.** How often Apple's services go from idle to running and back on a real
   Mac is not known: `make cost` counts it, and says what it comes to in 30 days.
 - After 30 days the file grows no more. On battery there is a fifth of the rows.
+- The old rows go once a day, by the date. When that is far from the date of the last time, the Mac was off for long or
+  somebody has set the clock, and nobody can say which: what is too old then goes a day later.
 - With the month in it, the CPU time of all processes over 7 days takes 0.15 s, and over a day 0.03 s.
 
 ## The runner

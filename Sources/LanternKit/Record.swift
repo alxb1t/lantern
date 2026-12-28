@@ -104,6 +104,8 @@ final class Record {
             """,
             // The stretches in which the Mac slept. A time that is neither here nor in a row has no record.
             "CREATE TABLE asleep (starts INTEGER PRIMARY KEY, ends INTEGER NOT NULL)",
+            // One row: when the old rows were last deleted.
+            "CREATE TABLE cleaning (id INTEGER PRIMARY KEY, at INTEGER NOT NULL)",
         ] + serviceTables + healthTables
 
     // MARK: Writing
@@ -159,24 +161,38 @@ final class Record {
         }
     }
 
-    /// Deletes the rows that ended before this, their processes, the names that nothing has any more, and the sleeps
-    /// that were over by then; and what the services did before. The file keeps its size, and what comes next is written
-    /// into the room.
-    func deleteRows(before date: Date) throws {
+    /// Deletes what is too old, once a day.
+    ///
+    /// Nobody can say whether a date is right that is far from the last one: the Mac was off for a month, or somebody
+    /// has set the clock, and sets it back soon. So it counts as one day later at the most. What is still too old then
+    /// goes a day after.
+    func clean(at date: Date) throws {
+        let day = Limits.cleaning / .seconds(1)
+        let last = try database.rows("SELECT at FROM cleaning") { Date(second: $0.int(0)) }.first
+        if let last, abs(date.timeIntervalSince(last)) < day { return }
+        let today = min(date, (last ?? date) + day)
         try database.transaction {
-            let end = SQLValue.int(date.second)
-            try database.run("DELETE FROM process WHERE minute < ?", end)
-            try database.run("DELETE FROM minute WHERE ends < ?", end)
-            try database.run("DELETE FROM asleep WHERE ends < ?", end)
-            try database.run(
-                """
-                DELETE FROM name WHERE id NOT IN (
-                    SELECT name FROM process UNION SELECT app FROM process WHERE app IS NOT NULL)
-                """)
-            try deleteChanges(before: end)
+            try deleteRows(before: today - Limits.rowsAreKept / .seconds(1))
+            try database.run("INSERT OR REPLACE INTO cleaning VALUES (1, ?)", .int(date.second))
         }
         // Some of these may be gone.
         names = [:]
+    }
+
+    /// Deletes the rows that ended before this, their processes, the names that nothing has any more, and the sleeps
+    /// that were over by then; and what the services did before. The file keeps its size, and what comes next is written
+    /// into the room.
+    private func deleteRows(before date: Date) throws {
+        let end = SQLValue.int(date.second)
+        try database.run("DELETE FROM process WHERE minute < ?", end)
+        try database.run("DELETE FROM minute WHERE ends < ?", end)
+        try database.run("DELETE FROM asleep WHERE ends < ?", end)
+        try database.run(
+            """
+            DELETE FROM name WHERE id NOT IN (
+                SELECT name FROM process UNION SELECT app FROM process WHERE app IS NOT NULL)
+            """)
+        try deleteChanges(before: end)
     }
 
     private func id(of name: String) throws -> Int {

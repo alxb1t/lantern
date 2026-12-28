@@ -264,7 +264,7 @@ func aPrintThatHangsHoldsUpNoOther() async throws {
     #expect(await engine.services?.count == 2)
 }
 
-/// The record may grow no more, as on a full disk, when many services come. A month later it has room again.
+/// The record may grow no more, as on a full disk, when many services come. A month and a day later it has room again.
 @Test func whatCouldNotBeWrittenIsWrittenLater() async throws {
     let folder = try TemporaryFolder()
     let time = PretendTime()
@@ -284,8 +284,10 @@ func aPrintThatHangsHoldsUpNoOther() async throws {
             await trial.told(in: .seconds(60)).contains(
                 .notRecorded("database or disk is full")))
 
-        time.pass(.seconds(31 * 86_400))
-        await trial.run(for: .seconds(180))
+        for days in [31.0, 1] {
+            time.pass(.seconds(days * 86_400))
+            await trial.run(for: .seconds(180))
+        }
     }
 
     let record = try Record(folder: folder.url)

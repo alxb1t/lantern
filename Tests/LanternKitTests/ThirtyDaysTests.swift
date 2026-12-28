@@ -27,14 +27,15 @@ private func trial(
     await trial.run(for: .seconds(day))
     #expect(try await trial.minutes().count == 276)
 
-    // Half of the first day is then thirty days old.
-    trial.time.pass(.seconds(29.5 * day))
-    await trial.run(for: .seconds(301))
+    // Half of the first day is thirty days old when a day more is over.
+    trial.time.pass(.seconds(28.5 * day))
+    await trial.run(for: .seconds(day + 301))
 
     let now = trial.time.now.date
     let minutes = try await trial.minutes()
-    #expect(minutes.count == 145)
-    #expect(try #require(minutes.first).end >= now - 30 * day - 1)
+    let first = try #require(minutes.first)
+    #expect(first.end >= now - 30 * day - 1)
+    #expect(first.end <= now - 30 * day + 600)
     let beginning = try await trial.engine.historyBegan()
     #expect(beginning == minutes.first?.start)
     // The sleep of that day is gone with its rows.
@@ -42,23 +43,67 @@ private func trial(
     #expect(try await trial.engine.silence(in: asleep) == .noRecord)
 }
 
-/// The old rows go once a day, and no other time: that is a write of its own.
+/// The old rows go once a day, and no other time: that is a write of its own. The Mac is off for the most of each day.
 @Test func overAMonthNoRowIsOlderThanADayMore() async throws {
-    let trial = try trial()
-    for _ in 0..<3 {
-        await trial.run(for: .seconds(day))
-        trial.time.pass(.seconds(9.7 * day))
-    }
-    for _ in 0..<8 {
-        await trial.run(for: .seconds(day / 4))
-        let now = trial.time.now.date
+    let folder = try TemporaryFolder()
+    let time = PretendTime()
+    for number in 0..<40 {
+        let trial = try trial(in: folder, time: time)
+        await trial.run(for: .seconds(7_200))
+        let now = time.now.date
         let began = try #require(try await trial.engine.historyBegan())
-        #expect(began > now - 31 * day - 600)
+        #expect(began > now - 31 * day - 7_200)
+        // No row goes before its time: an hour has twelve.
+        let lastDays = DateInterval(start: now - 30 * day, end: now)
+        #expect(try await trial.engine.minutes(in: lastDays).count == 24 * min(number + 1, 30))
+        time.pass(.seconds(day - 7_200))
     }
-    // All of the second day is still there.
-    let second = trial.time.now.date - (2 + 9.7 + 1 + 9.7 + 1) * day
-    let rows = try await trial.engine.minutes(in: DateInterval(start: second, duration: day))
-    #expect(rows.count >= 288)
+}
+
+/// Somebody sets the date far off, for a trial of something else, and sets it right again. With the date alone, all rows
+/// would then be too old, or the next ones.
+@Test(arguments: [60.0, -60])
+func aDateThatIsSetFarOffForAWhileTakesNoRowAway(days: Double) async throws {
+    let folder = try TemporaryFolder()
+    let time = PretendTime()
+    /// Lantern starts, and is at work for an hour. Gives all rows of the record.
+    func anHour() async throws -> [Minute] {
+        let trial = try trial(in: folder, time: time)
+        await trial.run(for: .seconds(3_600))
+        return try await trial.minutes()
+    }
+    let rows = try await anHour()
+    #expect(rows.count == 12)
+
+    time.setClock(by: days * day)
+    for _ in 0..<2 { _ = try await anHour() }
+    time.setClock(by: -days * day)
+    #expect(try await anHour().contains(rows))
+
+    // Nor on the next day.
+    time.pass(.seconds(day))
+    #expect(try await anHour().contains(rows))
+}
+
+/// When the engine was not at work for long, nobody can say whether the date is right. What is too old goes a day later.
+@Test func afterAMonthAwayTheOldRowsGoWithTheNextDay() async throws {
+    let folder = try TemporaryFolder()
+    let time = PretendTime()
+    let start = time.now.date
+    do {
+        let trial = try trial(in: folder, time: time)
+        await trial.run(for: .seconds(day / 2))
+    }
+    time.pass(.seconds(60 * day))
+
+    // Lantern starts anew with the Mac.
+    for hours in [1.0, 22, 2] {
+        let trial = try trial(in: folder, time: time)
+        await trial.run(for: .seconds(hours * 3_600))
+    }
+
+    let began = try #require(try Record(folder: folder.url).firstMinute()).start
+    #expect(began == start + 60.5 * day)
 }
 
 /// The room of what is gone is used again, also that of names that nothing has any more.
@@ -71,17 +116,17 @@ private func trial(
         do {
             let trial = try trial(in: folder, time: time)
             await trial.run(for: .seconds(day))
-            #expect(try await trial.minutes().count == 288)
         }
         sizes.append(try Data(contentsOf: file).count)
         time.pass(.seconds(31 * day))
     }
 
+    // The rows of a time go when the one after the next begins: for the days between nobody can say that they were.
     #expect(sizes[0] > 100_000)
-    #expect(try #require(sizes.max()) <= sizes[0] + 8_192)
-    let names = try Database(file: file).rows("SELECT count(*) FROM name") { $0.int(0) }
-    // Those of the last time. Its last reading is on the next day.
-    #expect(names == [30])
+    #expect(try #require(sizes.max()) <= sizes[1] + 32_768)
+    let database = try Database(file: file)
+    #expect(try database.rows("SELECT count(*) FROM minute") { $0.int(0) } == [2 * 288])
+    #expect(try database.rows("SELECT count(*) FROM name") { $0.int(0) } == [2 * 30])
 }
 
 @Test func theHistoryBeganWithItsFirstRow() async throws {
