@@ -116,5 +116,7 @@ private func dayAndHour() async throws -> EngineTrial {
     #expect(told.count { $0 == .processes } == 1)
     #expect(told.contains(.services([])))
     #expect(told.contains(.health))
-    #expect(told.count == 6)
+    // The free space, once: it does not change.
+    #expect(told.contains(.disk))
+    #expect(told.count == 7)
 }

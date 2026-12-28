@@ -10,6 +10,10 @@ final class WindowModel {
     var load: LoadContent?
     /// What the Hogs view says. Nothing until it is seen.
     var hogs: HogsContent?
+    /// What the Disk view says. Nothing until it is seen.
+    var disk: DiskContent?
+    /// The known place under the pointer, in the bar or in the list.
+    var pointed: KnownPlace?
     /// How often the window has come up again after it was closed, or was opened on another view. The sidebar takes the
     /// keyboard each time.
     var openingsAgain = 0
@@ -27,13 +31,16 @@ final class WindowModel {
     @ObservationIgnored let takePeriod: (HogsPeriod) -> Void
     /// What the user does in the list of services.
     @ObservationIgnored let takeService: (HogsStep) -> Void
+    /// What the user does in the Disk view.
+    @ObservationIgnored let takeDisk: (DiskStep) -> Void
 
     init(
         _ content: WindowContent, view: Topic, viewChanged: @escaping (Topic) -> Void = { _ in },
         openSettings: @escaping () -> Void = {}, takeStep: @escaping (LoadStep) -> Void = { _ in },
         takeList: @escaping (HogsList) -> Void = { _ in },
         takePeriod: @escaping (HogsPeriod) -> Void = { _ in },
-        takeService: @escaping (HogsStep) -> Void = { _ in }
+        takeService: @escaping (HogsStep) -> Void = { _ in },
+        takeDisk: @escaping (DiskStep) -> Void = { _ in }
     ) {
         self.content = content
         self.view = view
@@ -43,6 +50,7 @@ final class WindowModel {
         self.takeList = takeList
         self.takePeriod = takePeriod
         self.takeService = takeService
+        self.takeDisk = takeDisk
     }
 
     /// Goes to the view above or below in the sidebar, and stays at the last one.

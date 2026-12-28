@@ -3,7 +3,7 @@
 # come first, the slowest last.
 CHECKS := format build tests
 
-.PHONY: check app trial readings services engine cost peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
+.PHONY: check app trial readings services disk engine cost peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
 .NOTPARALLEL:
 
 check: $(CHECKS)
@@ -100,6 +100,19 @@ readings:
 # took: some half a minute.
 services:
 	swift run -c release services $(if $(APPLE),--apple)
+
+# The known places that macOS does not guard, ~/.cache, ~/.npm, ~/go/pkg/mod and ~/.ollama/models, scanned at the
+# lowest priority: the size of each, when it was last used, and what the scan cost. Then, not beside it, `du -sk` reads
+# each that was there, and the two sizes are set against each other. It is red above 5%. It writes only into .build/.
+DISK := .build/disk
+
+disk:
+	@mkdir -p $(DISK)
+	swift run -c release disk "$(DISK)/scanned.txt"
+	@echo; : > $(DISK)/du.txt; cut -f 2- $(DISK)/scanned.txt | while IFS= read -r path; do \
+		du -sk "$$path" >> $(DISK)/du.txt || true; \
+	done
+	@swift run -c release disk --against $(DISK)/scanned.txt $(DISK)/du.txt
 
 # The engine by itself, with a line for each minute that it records, for each service that begins to fail, for each
 # reading of the health, and when its schedule gives way. Ctrl-C ends it, and it goes on with the same

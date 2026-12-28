@@ -11,6 +11,13 @@ public actor Engine {
     private let power: Asker<Power>
     private let serviceList: Asker<ServiceList>
     private let healthAskers: HealthAskers
+    /// The free space, which is asked with each reading of the load: the health asks by itself, for its record.
+    private let freeSpace: Asker<Disk>
+    let folder: URL
+    let folders: any FolderScanner
+    /// The CPU time that the scans used, and what says it of a thread.
+    let scanCost = ScanCost()
+    let scanClock: @Sendable () -> Duration
     private let ownCost: Asker<Cost>
     let home: String
     let serviceDetail: any ServiceDetailReader
@@ -41,6 +48,9 @@ public actor Engine {
     /// What used the CPU between the last two readings of the processes.
     private var heaviest: [ProcessUse] = []
 
+    /// What the engine knows of the disk, but for its free space.
+    var scanState = ScanState()
+
     /// The errands that take their time, beside the round of the others: nothing waits for them.
     private var beside: [Errand: Task<Void, Never>] = [:]
     private var knownServices: KnownServices
@@ -49,6 +59,8 @@ public actor Engine {
     private(set) var areServicesAsked = false
     private(set) var isHealthAsked = false
     private var dailyHealth: DailyHealth
+    /// What was told of the free space last.
+    private var toldDisk = Answer<Disk>.notReadYet
     /// The newest changes that could not be written yet.
     private var unwritten: [ServiceID: ServiceChange] = [:]
     private var unwrittenTallies: [ServiceID: ServiceTally] = [:]
@@ -63,7 +75,8 @@ public actor Engine {
     /// of the health.
     init(
         mac: Mac, folder: URL, time: any EngineTime, patience: Duration?, mostPages: Int? = nil,
-        timeZone: TimeZone = .autoupdatingCurrent
+        timeZone: TimeZone = .autoupdatingCurrent,
+        scanClock: @escaping @Sendable () -> Duration = { ScanThread.cpuTime }
     ) throws {
         self.time = time
         record = try Record(folder: folder, mostPages: mostPages)
@@ -73,8 +86,12 @@ public actor Engine {
         serviceList = Asker(
             ServiceListReader(mac), patience: patience ?? Limits.patienceWithServices)
         healthAskers = HealthAskers(mac, patience: patience ?? Limits.patienceWithHealth)
+        freeSpace = Asker(mac.disk, patience: patience ?? Limits.patience)
         ownCost = Asker(mac.cost, patience: patience ?? Limits.patience)
         home = mac.home
+        self.folder = folder
+        folders = mac.folders
+        self.scanClock = scanClock
         serviceDetail = mac.serviceDetail
         definitions = mac.definitions
         runsAsker = Asker(patience: patience ?? Limits.patience)
@@ -89,20 +106,30 @@ public actor Engine {
         stretch = Stretch(start: start)
         lastTick = start
         levelRun = try record.levelRun(at: start)
+        scanState.codeFolders = Settings.codeFolders(in: folder)
+        scanState.last = try record.lastScan()
     }
 
     // MARK: The work
 
     /// Reads and records until its task is cancelled.
     public func run() async {
+        lookForCodeFolders()
         await goRound()
+        // Noted before the scan is cut off: that ends it, and whoever waits for its end asks at once for more. A run
+        // whose task is not cancelled has only run out of pretend time.
+        if Task.isCancelled { scanState.isEnding = true }
         for task in beside.values { task.cancel() }
+        scanState.task?.cancel()
+        scanState.again?.cancel()
         await settle()
     }
 
     /// Waits until nothing is at work beside the round.
     func settle() async {
         for task in beside.values { await task.value }
+        await scanState.task?.value
+        await scanState.again?.value
     }
 
     private func goRound() async {
@@ -154,6 +181,8 @@ public actor Engine {
         await read(due, at: moment)
         if due.contains(.record), !Task.isCancelled {
             closeMinute(at: moment)
+            // On battery it waits. A scan that runs when the plug goes out is finished.
+            if schedule.isOnMains { scanIfDue(at: moment) }
             await weigh(at: moment)
         }
         if let end = dataEnds, end <= time.now.awake {
@@ -166,7 +195,8 @@ public actor Engine {
     /// Looks at what the engine costs, and has the schedule give way when that is too much, or no more.
     private func weigh(at moment: Moment) async {
         guard let cost = await ownCost.ask() else { return }
-        thrift.take(cost.cpuTime, at: moment.awake, hadScreen: hadScreen)
+        // What the scans used is left out: to give way makes no scan cheaper, and one a day is by plan (A5).
+        thrift.take(cost.cpuTime - scanCost.total, at: moment.awake, hadScreen: hadScreen)
         hadScreen = schedule.isScreenOpen
         guard schedule.givesWay != thrift.givesWay else { return }
         change { $0.givesWay = thrift.givesWay }
@@ -181,6 +211,7 @@ public actor Engine {
             }
             if due.contains(.load) {
                 group.addTask { await self.readLoad(at: moment) }
+                group.addTask { await self.readFreeSpace(at: moment) }
             }
             if due.contains(.processes) {
                 group.addTask { await self.readProcesses(at: moment) }
@@ -273,6 +304,19 @@ public actor Engine {
         tell(.load)
     }
 
+    private func readFreeSpace(at moment: Moment) async {
+        let disk = await freeSpace.ask()
+        guard !Task.isCancelled else { return }
+        dailyHealth.see(disk, at: moment)
+        tellFreeSpace()
+    }
+
+    private func tellFreeSpace() {
+        guard diskState.disk != toldDisk else { return }
+        toldDisk = diskState.disk
+        tell(.disk)
+    }
+
     private func readProcesses(at moment: Moment) async {
         guard let processes = await processes.ask(),
             let usage = meter.usage(of: processes, at: moment.elapsed)
@@ -314,6 +358,7 @@ public actor Engine {
         }
         guard !Task.isCancelled else { return }
         isHealthAsked = true
+        tellFreeSpace()
         tell(.health)
     }
 
@@ -329,6 +374,7 @@ public actor Engine {
         tryToWrite {
             try dailyHealth.keep(answer, at: moment, interval: schedule.interval(of: .health))
         }
+        tellFreeSpace()
     }
 
     /// Writes the row of the stretch that ends now, and begins the next.
@@ -351,7 +397,7 @@ public actor Engine {
 
     /// Does this with the record. When it cannot be written, that is told, and nothing comes of it.
     @discardableResult
-    private func tryToWrite<Result>(_ write: () throws -> Result) -> Result? {
+    func tryToWrite<Result>(_ write: () throws -> Result) -> Result? {
         do {
             return try write()
         } catch {
@@ -360,7 +406,7 @@ public actor Engine {
         }
     }
 
-    private func tell(_ change: Change) {
+    func tell(_ change: Change) {
         for listener in listeners.values { listener.yield(change) }
     }
 

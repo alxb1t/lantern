@@ -110,3 +110,22 @@ func whatGivesWayIsOneLine(overADay: Double, givesWay: GivingWay?, words: String
 
     #expect(cost.line(at: end, timeZone: .gmt) == "11:01:02  The engine costs \(words)")
 }
+
+@Test func aScanOfTheDiskIsOneLine() {
+    let used = FolderUse(bytes: 21_000_000_000, lastUsed: end)
+    let project = DependencyProject(
+        path: "/Users/loom/Code/shuttle", folders: 2, bytes: 1_500_000_000, lastTouched: nil)
+    let scan = DiskScan(
+        start: end - 120, end: end,
+        places: [
+            .toolCaches: PlaceReading(.read(used), date: end),
+            .docker: PlaceReading(.notAllowed, date: end),
+            .downloads: PlaceReading(.notFound, date: end),
+        ],
+        projects: [project, project])
+
+    #expect(
+        scan.line(timeZone: .gmt)
+            == "11:01:02  The disk was scanned in 2 min: Tool caches 21 GB, Docker not allowed, "
+            + "Downloads not found; 2 projects with 3 GB of dependency folders")
+}

@@ -153,7 +153,7 @@ public final class HogsSession {
                 listing.isNotGiven = services == nil
                 tell()
                 readRuns()
-            case .processes, .power, .health, .notRecorded, .givesWay: continue
+            case .processes, .power, .health, .disk, .scan, .notRecorded, .givesWay: continue
             }
         }
     }

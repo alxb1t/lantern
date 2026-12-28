@@ -82,6 +82,16 @@ struct Sidebar: View {
     private func hasRing(_ part: Part) -> Bool { isKeyboardUsed && focus == part }
 }
 
+extension NSApplication {
+    /// Whether what happens now comes from a click: the last event is one, in a window that is on the screen. That of a
+    /// window that has closed since stays the last until another event is taken, as in the tests.
+    var isAtAClick: Bool {
+        guard let event = currentEvent, event.type == .leftMouseDown || event.type == .leftMouseUp
+        else { return false }
+        return event.window?.isVisible == true
+    }
+}
+
 extension View {
     /// Notes each time that the focus moves whether a key moved it: only then the ring shows.
     func noteKeyboard(_ focus: some Equatable, in isKeyboardUsed: Binding<Bool>) -> some View {

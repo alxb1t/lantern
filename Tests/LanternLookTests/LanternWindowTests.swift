@@ -1,5 +1,6 @@
 import AppKit
 import LanternPretend
+import Synchronization
 import Testing
 
 @testable import LanternKit
@@ -11,7 +12,7 @@ private nonisolated(unsafe) var restarts = 0
 /// AppKit may stop the loop of the main thread. The program that runs the tests is Swift's: it ends then, as with a
 /// success and without a word, and the tests after that moment never run. So it goes on with the loop here. The end of the
 /// tests comes from `Testing`, and is left alone.
-private func keepTheTestsGoing() {
+func keepTheTestsGoing() {
     guard !isGuarded else { return }
     isGuarded = true
     atexit {
@@ -177,6 +178,45 @@ extension Mac {
             ],
             definitions: [failingFile: ServiceDefinition(runsAtLoad: true)])
     }
+}
+
+/// A pretend Mac with a few of the known places and four projects. The Downloads are refused, and it counts how often
+/// they were asked for.
+private final class CountedFolders: FolderScanner {
+    static let caches = KnownPlace.toolCaches.path(in: Mac.pretendHome)
+    private static let code = "\(Mac.pretendHome)/Developer"
+    private let downloads = Mutex(0)
+    private let inner: PretendFolderScanner
+
+    init() {
+        let used = FolderAnswer.read(
+            FolderUse(bytes: 2_000_000_000, lastUsed: Date(timeIntervalSince1970: 1_700_000_000)))
+        inner = PretendFolderScanner(
+            [
+                Self.caches: used, KnownPlace.downloads.path(in: Mac.pretendHome): .notAllowed,
+                Self.code: used,
+            ],
+            projects: [
+                Self.code: (1...4).map {
+                    DependencyProject(
+                        path: "\(Self.code)/loom-\($0)", folders: 1, bytes: $0 * 1_000,
+                        lastTouched: nil)
+                }
+            ])
+    }
+
+    var downloadsAsked: Int { downloads.withLock(\.self) }
+
+    func measure(_ path: String, goesOn: () -> Bool) -> FolderAnswer? {
+        if path == KnownPlace.downloads.path(in: Mac.pretendHome) { downloads.withLock { $0 += 1 } }
+        return inner.measure(path, goesOn: goesOn)
+    }
+
+    func projects(in codeFolder: String, goesOn: () -> Bool) -> [DependencyProject]? {
+        inner.projects(in: codeFolder, goesOn: goesOn)
+    }
+
+    func isFolder(_ path: String) -> Bool { inner.isFolder(path) }
 }
 
 /// A window that says when it would be dragged, and stays where it is.
@@ -523,6 +563,82 @@ extension OnScreen {
             #expect(trial.window.hogsContent?.list == .services)
         }
 
+        /// Plan 05, *Done when*: on a pretend battery no scan starts by itself, and a click on `Rescan` starts one, which
+        /// the view follows to its end.
+        @Test(.timeLimit(.minutes(1)))
+        func aClickOnRescanStartsAScanOfThePretendMacAndTheViewFollowsIt() async throws {
+            let folders = CountedFolders()
+            let trial = try Trial(
+                mac: .pretend(folders: folders, power: Power(isOnMains: false, charge: 70)))
+            defer { trial.end() }
+            trial.read()
+            let window = try await trial.open(.disk)
+            window.setContentSize(NSSize(width: 760, height: 666))
+            window.layoutIfNeeded()
+            window.makeKey()
+            try await trial.wait { trial.window.diskContent?.figure != nil }
+            #expect(trial.window.diskContent?.header == "Not scanned yet")
+            #expect(folders.downloadsAsked == 0)
+
+            try await trial.send(
+                "a click on Rescan", until: { trial.window.diskContent?.dependencies != nil },
+                by: { try click(window, x: 700, y: 24) })
+            #expect(trial.window.diskContent?.header.hasPrefix("Scanned today") == true)
+            #expect(await trial.engine.diskState.last != nil)
+        }
+
+        /// What was made long and what is under the pointer go when the view is left or the window closes. The sort stays.
+        @Test(.timeLimit(.minutes(1)))
+        func theDiskViewIsFollowedOnlyWhileItIsSeenAndForgottenWhenItIsLeft() async throws {
+            let trial = try Trial(mac: .pretend(folders: CountedFolders()))
+            defer { trial.end() }
+            let window = try await trial.open(.disk)
+            try await trial.wait { trial.window.diskContent != nil }
+            #expect(trial.window.isFollowingDisk)
+            trial.window.diskSession.take(.rescan)
+            try await trial.wait { trial.window.diskContent?.dependencies != nil }
+            trial.window.diskSession.take(.sort(.untouched))
+            trial.window.diskSession.take(.showMore)
+            #expect(trial.window.diskContent?.dependencies?.more == nil)
+
+            func expectForgotten() async throws {
+                try await trial.wait { trial.window.diskContent?.dependencies != nil }
+                #expect(trial.window.diskContent?.dependencies?.more == "Show 1 more")
+                #expect(trial.window.diskContent?.dependencies?.sort == .untouched)
+                #expect(trial.window.pointed == nil)
+            }
+            _ = try await trial.open(.hogs)
+            #expect(!trial.window.isFollowingDisk)
+            #expect(trial.window.diskContent == nil)
+            _ = try await trial.open(.disk)
+            try await expectForgotten()
+
+            trial.window.diskSession.take(.showMore)
+            window.performClose(nil)
+            #expect(!trial.window.isFollowingDisk)
+            #expect(trial.window.diskContent == nil)
+            _ = try await trial.open()
+            try await expectForgotten()
+        }
+
+        /// Plan 05, D14: also when the window is closed by then.
+        @Test(.timeLimit(.minutes(1)))
+        func afterOpenSystemSettingsTheRefusedPlacesAreReadOnceMore() async throws {
+            let folders = CountedFolders()
+            let trial = try Trial(mac: .pretend(folders: folders))
+            defer { trial.end() }
+            let window = try await trial.open(.disk)
+            trial.window.diskSession.take(.rescan)
+            try await trial.wait { trial.window.diskContent?.dependencies != nil }
+            #expect(folders.downloadsAsked == 1)
+
+            trial.window.diskSession.take(.openSystemSettings)
+            #expect(trial.actions.settingsOpened == 1)
+            window.performClose(nil)
+            trial.window.appBecameActive()
+            try await trial.wait { folders.downloadsAsked == 2 }
+        }
+
         /// The window with the list of services of a Mac on which one service fails: its row is the first, with the groups
         /// *Mine*, *Other software* and *Apple* under it.
         private func services(apples: Int = 1) async throws -> (Trial, MainWindow) {
@@ -704,7 +820,7 @@ extension OnScreen {
         }
 
         /// The switch of this name, as it stands in the window.
-        private func segments(_ label: String, in window: NSWindow) -> SegmentsControl? {
+        func segments(_ label: String, in window: NSWindow) -> SegmentsControl? {
             func search(_ view: NSView) -> SegmentsControl? {
                 if let control = view as? SegmentsControl, control.accessibilityLabel() == label {
                     return control
@@ -720,7 +836,7 @@ extension OnScreen {
 
         /// A click on a control, so far across it. It follows the pointer from the press to the release, which has to be
         /// waiting for it then: else the press never ends.
-        private func click(_ control: NSView, across share: Double) throws {
+        func click(_ control: NSView, across share: Double) throws {
             let window = try #require(control.window)
             let box = control.convert(control.bounds, to: nil)
             let point = CGPoint(x: box.minX + box.width * share, y: box.midY)
@@ -750,7 +866,7 @@ extension OnScreen {
         /// Does this in a loop of its own, and lets that run on for a while. While AppKit waits for the release of a click
         /// it stops the loop of the main thread, and what it does late for a click or a key may do so too. So that of the
         /// tests is not the one that is stopped.
-        private func inOwnLoop(for seconds: Double, _ work: @escaping @MainActor () -> Void) {
+        func inOwnLoop(for seconds: Double, _ work: @escaping @MainActor () -> Void) {
             RunLoop.main.perform(inModes: [.default]) {
                 MainActor.assumeIsolated(work)
             }
@@ -761,7 +877,7 @@ extension OnScreen {
         }
 
         /// A click of the pointer here, counted from the top left of the window.
-        private func click(_ window: NSWindow, x: Double, y: Double) throws {
+        func click(_ window: NSWindow, x: Double, y: Double) throws {
             for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
                 window.sendEvent(
                     try #require(
@@ -773,7 +889,7 @@ extension OnScreen {
             }
         }
 
-        private func key(
+        func key(
             _ window: NSWindow, _ characters: String, code: UInt16,
             _ held: NSEvent.ModifierFlags = []
         ) throws -> NSEvent {
@@ -784,7 +900,7 @@ extension OnScreen {
                     charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
         }
 
-        private func press(
+        func press(
             _ window: NSWindow, _ characters: String, code: UInt16,
             _ held: NSEvent.ModifierFlags = []
         ) throws {

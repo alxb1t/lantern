@@ -93,6 +93,11 @@ public enum Limits {
     /// At night macOS wakes up now and then, for less than this. That is no end of the sleep.
     static let shortWake = Duration.seconds(60)
 
+    // The disk.
+
+    /// A scan of the disk starts by itself so long after the start of the last one (plan 05, D9).
+    static let betweenDailyScans = Duration.seconds(86_400)
+
     // The record.
 
     /// macOS sets its clock by the time of a server. When that puts it back by no more than this, no row makes room for

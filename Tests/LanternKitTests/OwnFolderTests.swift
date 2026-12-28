@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import LanternPretend
 import Testing
@@ -46,9 +47,22 @@ private func everything(in folder: URL) throws -> [String: [String]] {
     let before = try everything(in: home.url)
     let folder = try DataFolder.url(environment: [:], home: home.url)
 
+    let code = "\(Mac.pretendHome)/Developer"
+    let found = PretendFolderScanner(
+        [code: .read(FolderUse(bytes: 1, lastUsed: nil))],
+        projects: [
+            code: [
+                DependencyProject(path: "\(code)/loom", folders: 1, bytes: 1, lastTouched: nil)
+            ]
+        ])
     let time = PretendTime()
     do {
-        let engine = try Engine(mac: .pretend(), folder: folder, time: time)
+        let engine = try Engine(mac: .pretend(folders: found), folder: folder, time: time)
+        // A scan of the disk too, and the places that it was refused.
+        await engine.scan()
+        await engine.settle()
+        await engine.readRefusedAgain()
+        #expect(await engine.diskState.last?.projects.count == 1)
         time.give(.seconds(3_600))
         await engine.run()
         _ = try await engine.cpuTime(over: .week)
@@ -62,13 +76,69 @@ private func everything(in folder: URL) throws -> [String: [String]] {
     let files = after.filter { $0.key.hasPrefix(own + "/") }
     #expect(files.keys.contains(own + "/lantern.db"))
     #expect(files.values.allSatisfy { $0.first == "600" })
-    #expect(files.keys.allSatisfy { $0.hasPrefix(own + "/lantern.db") })
+    #expect(files.keys.contains(own + "/settings.json"))
+    #expect(
+        files.keys.allSatisfy {
+            $0.hasPrefix(own + "/lantern.db") || $0 == own + "/settings.json"
+        })
+}
+
+/// When each entry below this folder was last written to or changed in its rights, its name or its dates.
+private func changes(in folder: URL) throws -> [String: [Date]] {
+    let files = FileManager.default
+    var found: [String: [Date]] = [:]
+    for path in try files.subpathsOfDirectory(atPath: folder.path) {
+        var status = stat()
+        try #require(lstat(folder.appending(path: path).path, &status) == 0)
+        found[path] = [status.st_mtimespec, status.st_ctimespec].map {
+            Date(timeIntervalSince1970: Double($0.tv_sec) + Double($0.tv_nsec) / 1e9)
+        }
+    }
+    return found
+}
+
+/// The test above gives the engine a pretend scanner. Here the walk of the app goes through a home folder of the test.
+@Test func theRealWalkOfAScanChangesNothingOutsideItsOwnFolder() async throws {
+    let home = try TemporaryFolder()
+    for name in [
+        ".cache/loom/thread", ".npm/loom/thread", "Downloads/letter.txt",
+        "Developer/loom/.git/HEAD", "Developer/loom/main.js", "Developer/loom/node_modules/thread",
+    ] {
+        try home.write(Data("a thread".utf8), to: home.url.appending(path: name))
+    }
+    try FileManager.default.createSymbolicLink(
+        atPath: home.url.appending(path: ".cache/round").path, withDestinationPath: ".")
+    let folder = try DataFolder.url(environment: [:], home: home.url)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let own = "Library/Application Support/Lantern"
+    let outside = { (path: String) in !path.hasPrefix(own) }
+    let dates = try changes(in: home.url).filter { outside($0.key) }
+    let before = try everything(in: home.url).filter { outside($0.key) }
+
+    var mac = Mac.pretend(folders: FtsFolderScanner())
+    mac.home = home.url.path
+    do {
+        let engine = try Engine(mac: mac, folder: folder, time: PretendTime())
+        await engine.scan()
+        await engine.settle()
+        await engine.readRefusedAgain()
+        // It has been through them.
+        let last = try #require(await engine.diskState.last)
+        #expect(last.places[.toolCaches]?.use?.lastUsed != nil)
+        #expect(last.places[.downloads]?.use?.lastUsed != nil)
+        #expect(last.projects.map(\.name) == ["loom"])
+    }
+
+    // The dates first: a look into a folder changes neither of the two.
+    #expect(try changes(in: home.url).filter { outside($0.key) } == dates)
+    #expect(try everything(in: home.url).filter { outside($0.key) } == before)
 }
 
 /// What a file of the app's parts does on purpose, though the scan looks for it.
 private let writers = [
     "LanternKit/DataFolder.swift": ["createDirectory", "createFile"],
     "LanternKit/Database.swift": ["sqlite3_open_v2"],
+    "LanternKit/Settings.swift": [".write("],
     "LanternKit/WindowMemory.swift": [".write("],
     // What a tool says of its errors goes nowhere.
     "LanternKit/SystemToolRunner.swift": ["O_WRONLY"],

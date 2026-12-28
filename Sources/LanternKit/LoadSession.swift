@@ -68,7 +68,7 @@ public final class LoadSession {
             switch change {
             case .minute, .asleep: isRecorded = true
             case .load, .processes, .noData: isRecorded = false
-            case .power, .services, .health, .notRecorded, .givesWay: continue
+            case .power, .services, .health, .disk, .scan, .notRecorded, .givesWay: continue
             }
             let next = await engine.now
             var new: LoadDay?
