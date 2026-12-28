@@ -26,18 +26,7 @@ struct HogList: View {
             cpuTime: Text(HogsContent.cpuTimeTitle), chart: Text(list.chartTitle),
             memory: Text(HogsContent.memoryTitle)
         )
-        .font(.token(.caption))
-        .fontWeight(.medium)
-        .foregroundStyle(Color(ColourToken.textSecondary))
-        .lineLimit(1)
-        // The hairline is the last point of the header.
-        .frame(height: 26)
-        .padding(.bottom, 1)
-        .overlay(alignment: .bottom) {
-            Color(ColourToken.lineHair).frame(height: 1)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
+        .columnHeader()
     }
 
     private func row(_ row: HogsContent.Row) -> some View {

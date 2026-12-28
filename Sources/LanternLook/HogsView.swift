@@ -1,4 +1,3 @@
-import AppKit
 import LanternKit
 import SwiftUI
 
@@ -40,18 +39,9 @@ private struct Processes: View {
                     Color.clear.frame(height: 1)
                 }
             }
-            .padding(.horizontal, Dimension.contentPaddingSide.points)
-            .padding(.bottom, Dimension.contentPaddingBottom.points)
+            .viewPadding()
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .scrollPosition($scroll)
-        .onScrollGeometryChange(for: ScrollPlace.self) { geometry in
-            ScrollPlace(
-                offset: geometry.contentOffset.y, seen: geometry.containerSize.height,
-                content: geometry.contentSize.height)
-        } action: { _, new in
-            place = new
-        }
+        .keyScrolled($scroll, $place)
         // Inside the edges, where the whole list is the stop.
         .overlay {
             if isKeyboardUsed, focus == .list {
@@ -64,22 +54,10 @@ private struct Processes: View {
             }
         }
         .part(.list, $focus) { key in
-            switch key {
-            case .upArrow: scrollTo(.up)
-            case .downArrow: scrollTo(.down)
-            case .pageUp: scrollTo(.pageUp)
-            case .pageDown: scrollTo(.pageDown)
-            default: return false
-            }
+            guard scroll.used(key, at: place) else { return false }
             isKeyboardUsed = true
             return true
         }
-        .onChange(of: focus) {
-            isKeyboardUsed = NSApplication.shared.currentEvent?.type == .keyDown
-        }
-    }
-
-    private func scrollTo(_ step: ScrollStep) {
-        scroll.scrollTo(y: place.offset(after: step))
+        .noteKeyboard(focus, in: $isKeyboardUsed)
     }
 }

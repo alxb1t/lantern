@@ -1,6 +1,6 @@
 import Foundation
 
-/// How a time of day is written: `14:32`, or `2:32 PM`.
+/// How a time of day is written, `14:32` or `2:32 PM`, and a day of this clock's time zone.
 public struct ClockStyle: Equatable, Sendable {
     public let has24Hours: Bool
     public let timeZone: TimeZone
@@ -29,6 +29,26 @@ public struct ClockStyle: Equatable, Sendable {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         return calendar
+    }
+
+    func isSameDay(_ one: Date, _ other: Date) -> Bool {
+        calendar.isDate(one, inSameDayAs: other)
+    }
+
+    /// A day, such as `15 Aug`.
+    func dayWords(for date: Date) -> String {
+        let months = [
+            "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+        ]
+        let parts = calendar.dateComponents([.month, .day], from: date)
+        return "\(parts.day ?? 0) \(months[(parts.month ?? 1) - 1])"
+    }
+
+    /// A day, with its year when that is another than the year of `now`: `21 Nov 2025`.
+    func dayWords(for date: Date, seenFrom now: Date) -> String {
+        let year = calendar.component(.year, from: date)
+        let words = dayWords(for: date)
+        return year == calendar.component(.year, from: now) ? words : "\(words) \(year)"
     }
 
     func words(for date: Date, withSeconds: Bool = false) -> String {

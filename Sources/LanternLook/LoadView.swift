@@ -1,4 +1,3 @@
-import AppKit
 import LanternKit
 import SwiftUI
 
@@ -38,11 +37,7 @@ struct LoadView: View {
                     case .leftArrow: take(.earlierBar)
                     case .rightArrow: take(.laterBar)
                     case .escape: take(.clear)
-                    case .upArrow: scrollTo(.up)
-                    case .downArrow: scrollTo(.down)
-                    case .pageUp: scrollTo(.pageUp)
-                    case .pageDown: scrollTo(.pageDown)
-                    default: return false
+                    default: guard scroll.used(key, at: place) else { return false }
                     }
                     isKeyboardUsed = true
                     return true
@@ -63,18 +58,9 @@ struct LoadView: View {
                 )
                 .padding(.top, spaceAboveNow)
             }
-            .padding(.horizontal, Dimension.contentPaddingSide.points)
-            .padding(.bottom, Dimension.contentPaddingBottom.points)
+            .viewPadding()
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .scrollPosition($scroll)
-        .onScrollGeometryChange(for: ScrollPlace.self) { geometry in
-            ScrollPlace(
-                offset: geometry.contentOffset.y, seen: geometry.containerSize.height,
-                content: geometry.contentSize.height)
-        } action: { _, new in
-            place = new
-        }
+        .keyScrolled($scroll, $place)
         // A button that goes, or that cannot be used any more, leaves the keyboard to the chart.
         .onChange(of: content.selection) {
             let selection = content.selection
@@ -87,13 +73,7 @@ struct LoadView: View {
                 }
             if isGone { focus = .chart }
         }
-        .onChange(of: focus) {
-            isKeyboardUsed = NSApplication.shared.currentEvent?.type == .keyDown
-        }
-    }
-
-    private func scrollTo(_ step: ScrollStep) {
-        scroll.scrollTo(y: place.offset(after: step))
+        .noteKeyboard(focus, in: $isKeyboardUsed)
     }
 
     /// Under a list of then, under the line alone, and under the chart.

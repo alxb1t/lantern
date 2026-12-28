@@ -43,7 +43,7 @@ public enum HogsScene: String, CaseIterable, Sendable {
             // It has no list of processes.
             case .services: [Hog]()
             }
-        let stretches = period == .week ? 21 : 24
+        let stretches = period.stretches
         let isFirstDay = self == .firstDay
         return HogsDay(
             period: period, end: end,

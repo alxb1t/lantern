@@ -250,3 +250,21 @@ private struct RowSlot<Controls: View>: View {
         .padding(.trailing, Space.three.points)
     }
 }
+
+extension View {
+    /// Makes this the headers over the columns of a list: small soft words over a hairline, said as one.
+    func columnHeader() -> some View {
+        font(.token(.caption))
+            .fontWeight(.medium)
+            .foregroundStyle(Color(ColourToken.textSecondary))
+            .lineLimit(1)
+            // The hairline is the last point of the header.
+            .frame(height: 26)
+            .padding(.bottom, 1)
+            .overlay(alignment: .bottom) {
+                Color(ColourToken.lineHair).frame(height: 1)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+    }
+}

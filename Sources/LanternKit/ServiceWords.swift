@@ -10,6 +10,17 @@ extension ServiceOwner {
     }
 }
 
+extension ServiceState {
+    var words: String {
+        switch self {
+        case .idle: "idle"
+        case .running: "running"
+        case .failing: "failing"
+        case .crashLooping: "crash-looping"
+        }
+    }
+}
+
 extension LastExit {
     /// As the column *Last exit* has it.
     public var inColumn: String {

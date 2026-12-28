@@ -62,6 +62,11 @@ extension HogsContent {
         /// All that stands under the column headers, from the top.
         public let items: [ServiceItem]
 
+        /// The detail of the opened service, when there is one.
+        public var opened: OpenedService? {
+            items.lazy.compactMap { if case .detail(let opened) = $0 { opened } else { nil } }.first
+        }
+
         /// The places of the keyboard, from the top.
         public var stops: [ServiceStop] {
             items.flatMap { item -> [ServiceStop] in
@@ -162,6 +167,16 @@ extension HogsContent {
     public static let lastExitTitle = "Last exit"
 }
 
+extension [KnownService] {
+    /// Those in this state first, and then by name.
+    fileprivate func sorted(first state: ServiceState) -> [KnownService] {
+        sorted {
+            ($0.state == state ? 0 : 1, $0.id.label, $0.id.domain.target)
+                < ($1.state == state ? 0 : 1, $1.id.label, $1.id.domain.target)
+        }
+    }
+}
+
 extension HogsContent.Services {
     /// The groups show so many rows before `Show … more`.
     private static let shortest = 5
@@ -181,11 +196,7 @@ extension HogsContent.Services {
             if row.isOpened { items.append(.detail(Self.opened(service, listing, clock))) }
         }
         // First those that are not well, with no title.
-        let above = services.filter { $0.state.status != .ok }
-            .sorted {
-                ($0.state == .crashLooping ? 0 : 1, $0.id.label, $0.id.domain.target)
-                    < ($1.state == .crashLooping ? 0 : 1, $1.id.label, $1.id.domain.target)
-            }
+        let above = services.filter { $0.state.status != .ok }.sorted(first: .crashLooping)
         above.forEach(add)
         for owner in ServiceOwner.allCases {
             let count = services.count { $0.owner == owner }
@@ -202,10 +213,7 @@ extension HogsContent.Services {
                         isUnfolded: isUnfolded)))
             guard isUnfolded else { continue }
             let rest = services.filter { $0.owner == owner && $0.state.status == .ok }
-                .sorted {
-                    ($0.state == .running ? 0 : 1, $0.id.label, $0.id.domain.target)
-                        < ($1.state == .running ? 0 : 1, $1.id.label, $1.id.domain.target)
-                }
+                .sorted(first: .running)
             let isShort = !listing.long.contains(owner) && rest.count > Self.shortest
             rest.prefix(isShort ? Self.shortest : rest.count).forEach(add)
             if isShort {
@@ -227,21 +235,12 @@ extension HogsContent.Services {
         }
         return HogsContent.ServiceRow(
             id: service.id, owner: service.owner, name: service.id.label, state: service.state,
-            stateWords: words(for: service.state),
+            stateWords: service.state.words,
             since: clock.isSameDay(service.since, listing.now)
                 ? clock.words(for: service.since)
                 : clock.dayWords(for: service.since, seenFrom: listing.now),
             runs: runs, lastExit: service.lastExit.inColumn,
             isLastExitSoft: service.lastExit == .code(0), isOpened: listing.opened == service.id)
-    }
-
-    private static func words(for state: ServiceState) -> String {
-        switch state {
-        case .running: "running"
-        case .idle: "idle"
-        case .failing: "failing"
-        case .crashLooping: "crash-looping"
-        }
     }
 
     private static func opened(
@@ -286,18 +285,5 @@ extension HogsContent.Services {
         case .signal(let signal): "ended by signal \(signal)"
         case .never: "ended"
         }
-    }
-}
-
-extension ClockStyle {
-    func isSameDay(_ one: Date, _ other: Date) -> Bool {
-        calendar.isDate(one, inSameDayAs: other)
-    }
-
-    /// A day, with its year when that is another than the year of `now`: `21 Nov 2025`.
-    func dayWords(for date: Date, seenFrom now: Date) -> String {
-        let year = calendar.component(.year, from: date)
-        let words = dayWords(for: date)
-        return year == calendar.component(.year, from: now) ? words : "\(words) \(year)"
     }
 }

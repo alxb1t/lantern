@@ -40,7 +40,7 @@ extension Mac {
             }
             return [
                 service.id.label.padded(to: labels),
-                service.state == .crashLooping ? "crash-looping" : "failing",
+                service.state.words,
                 service.owner.title.padded(to: groups),
                 "last exit \(service.lastExit.inColumn.padded(to: exits))",
                 definition?.startsInWords(clock, service.id.domain) ?? "not available",

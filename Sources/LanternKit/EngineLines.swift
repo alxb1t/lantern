@@ -60,17 +60,6 @@ extension KnownService {
     }
 }
 
-extension ServiceState {
-    fileprivate var words: String {
-        switch self {
-        case .idle: "idle"
-        case .running: "running"
-        case .failing: "failing"
-        case .crashLooping: "crash-looping"
-        }
-    }
-}
-
 extension LastExit {
     fileprivate var words: String {
         switch self {

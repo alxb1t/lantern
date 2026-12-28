@@ -1,4 +1,3 @@
-import AppKit
 import LanternKit
 import SwiftUI
 
@@ -30,8 +29,7 @@ struct ServicesView: View {
                         Color.clear.frame(height: 1)
                     }
                 }
-                .padding(.horizontal, Dimension.contentPaddingSide.points)
-                .padding(.bottom, Dimension.contentPaddingBottom.points)
+                .viewPadding()
             }
             .scrollBounceBehavior(.basedOnSize)
             .part(.list, $focus) { key in
@@ -40,8 +38,8 @@ struct ServicesView: View {
                 return true
             }
         }
+        .noteKeyboard(focus, in: $isKeyboardUsed)
         .onChange(of: focus) {
-            isKeyboardUsed = NSApplication.shared.currentEvent?.type == .keyDown
             if focus != nil, at == nil { at = services?.stops.first }
         }
         .onChange(of: services?.stops ?? []) { old, new in at = new.kept(at, from: old) }
@@ -58,7 +56,7 @@ struct ServicesView: View {
             at = at ?? services.stops.first
             if let at { take(.press(at)) }
         case .escape:
-            guard let opened = services.openedID else { return false }
+            guard let opened = services.opened?.id else { return false }
             take(.fold)
             at = .service(opened)
         default: return false
@@ -108,11 +106,6 @@ struct ServicesView: View {
 }
 
 extension HogsContent.Services {
-    /// The opened service, when there is one.
-    fileprivate var openedID: ServiceID? {
-        items.lazy.compactMap { if case .detail(let opened) = $0 { opened.id } else { nil } }.first
-    }
-
     /// What stands at this stop of the keyboard.
     fileprivate func item(of stop: ServiceStop) -> HogsContent.ServiceItem.ID {
         switch stop {
@@ -167,18 +160,7 @@ private struct ServiceColumnHeader: View {
         } lastExit: {
             Text(HogsContent.lastExitTitle)
         }
-        .font(.token(.caption))
-        .fontWeight(.medium)
-        .foregroundStyle(Color(ColourToken.textSecondary))
-        .lineLimit(1)
-        // The hairline is the last point of the header.
-        .frame(height: 26)
-        .padding(.bottom, 1)
-        .overlay(alignment: .bottom) {
-            Color(ColourToken.lineHair).frame(height: 1)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
+        .columnHeader()
     }
 }
 

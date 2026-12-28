@@ -50,10 +50,6 @@ extension HogsContent.Services {
     fileprivate var rows: [HogsContent.ServiceRow] {
         items.compactMap { if case .service(let row) = $0 { row } else { nil } }
     }
-
-    fileprivate var detail: HogsContent.OpenedService? {
-        items.lazy.compactMap { if case .detail(let opened) = $0 { opened } else { nil } }.first
-    }
 }
 
 @Test func nothingIsListedBeforeTheServicesAreRead() {
@@ -183,7 +179,7 @@ extension HogsContent.Services {
 
     #expect(list.words.prefix(2) == ["com.acme.loom", "detail"])
     #expect(list.rows.first?.isOpened == true)
-    let detail = try #require(list.detail)
+    let detail = try #require(list.opened)
     #expect(detail.command == "/bin/zsh ~/bin/loom.sh")
     #expect(detail.definedIn == "~/Library/LaunchAgents/com.acme.loom.plist")
     #expect(detail.path == "/Users/loom/Library/LaunchAgents/com.acme.loom.plist")
@@ -212,8 +208,8 @@ func theLastRunIsSaidByItsDayAndHowItEnded(run: ServiceRun?, words: String) thro
 
     let list = try built([service("a", counts: counts)]) { $0.opened = id("a") }
 
-    #expect(list.detail?.lastRun == words)
-    #expect(list.detail?.failed == "0 of 1 run since 26 Dec")
+    #expect(list.opened?.lastRun == words)
+    #expect(list.opened?.failed == "0 of 1 run since 26 Dec")
 }
 
 @Test func whatIsNotKnownOfAServiceIsSaidSo() throws {
@@ -225,12 +221,12 @@ func theLastRunIsSaidByItsDayAndHowItEnded(run: ServiceRun?, words: String) thro
         $0.opened = id("b")
     }
 
-    #expect(mine.detail?.command == "not available")
-    #expect(mine.detail?.definedIn == "not available")
-    #expect(mine.detail?.path == nil)
-    #expect(mine.detail?.failed == "not seen yet")
-    #expect(apples.detail?.failed == "not available")
-    #expect(apples.detail?.lastRun == "not seen yet")
+    #expect(mine.opened?.command == "not available")
+    #expect(mine.opened?.definedIn == "not available")
+    #expect(mine.opened?.path == nil)
+    #expect(mine.opened?.failed == "not seen yet")
+    #expect(apples.opened?.failed == "not available")
+    #expect(apples.opened?.lastRun == "not seen yet")
     // Without a file the two buttons are not stops of the keyboard.
     #expect(!mine.stops.contains(.copy(id("a"))))
 }
@@ -273,7 +269,7 @@ func theLastRunIsSaidByItsDayAndHowItEnded(run: ServiceRun?, words: String) thro
     #expect(list.rows.map(\.since) == ["15 Aug", "21 Dec", "21 Dec", "14:05", "21 Dec", "21 Dec"])
     #expect(list.rows.map(\.runs) == ["134", "1", "1", "212", "1", "2"])
     #expect(list.rows.map(\.lastExit) == ["1", "none", "none", "0", "0", "0"])
-    #expect(list.detail?.command == "/bin/zsh ~/bin/notebook-autocommit.sh")
-    #expect(list.detail?.lastRun == "today 02:00, ended with exit code 1")
-    #expect(list.detail?.failed == "134 of 134 runs since 15 Aug")
+    #expect(list.opened?.command == "/bin/zsh ~/bin/notebook-autocommit.sh")
+    #expect(list.opened?.lastRun == "today 02:00, ended with exit code 1")
+    #expect(list.opened?.failed == "134 of 134 runs since 15 Aug")
 }

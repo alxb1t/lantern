@@ -106,14 +106,3 @@ public struct HogsContent: Equatable, Sendable {
         return "CPU time over the last \(day.period.name)"
     }
 }
-
-extension ClockStyle {
-    /// A day, such as `15 Aug`.
-    func dayWords(for date: Date) -> String {
-        let months = [
-            "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-        ]
-        let parts = calendar.dateComponents([.month, .day], from: date)
-        return "\(parts.day ?? 0) \(months[(parts.month ?? 1) - 1])"
-    }
-}

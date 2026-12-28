@@ -99,9 +99,7 @@ extension Trial {
     }
 
     /// The detail of the opened service.
-    var opened: HogsContent.OpenedService? {
-        items.lazy.compactMap { if case .detail(let opened) = $0 { opened } else { nil } }.first
-    }
+    var opened: HogsContent.OpenedService? { window.hogsContent?.services?.opened }
 
     /// How many rows of Apple's are listed.
     var apples: Int {

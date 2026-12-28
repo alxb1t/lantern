@@ -51,7 +51,7 @@ public struct HogsDay: Equatable, Sendable {
 
 extension HogsPeriod {
     /// How many bars the chart of a row has.
-    var stretches: Int {
+    public var stretches: Int {
         switch self {
         case .day: 24
         case .week: 21

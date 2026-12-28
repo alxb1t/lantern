@@ -29,6 +29,45 @@ struct ViewContent: View {
     }
 }
 
+extension View {
+    /// The paddings of the window round what stands under the header.
+    func viewPadding() -> some View {
+        padding(.horizontal, Dimension.contentPaddingSide.points)
+            .padding(.bottom, Dimension.contentPaddingBottom.points)
+    }
+
+    /// For a scroll view that the keyboard scrolls: keeps where it stands.
+    func keyScrolled(_ position: Binding<ScrollPosition>, _ place: Binding<ScrollPlace>)
+        -> some View
+    {
+        scrollBounceBehavior(.basedOnSize)
+            .scrollPosition(position)
+            .onScrollGeometryChange(for: ScrollPlace.self) { geometry in
+                ScrollPlace(
+                    offset: geometry.contentOffset.y, seen: geometry.containerSize.height,
+                    content: geometry.contentSize.height)
+            } action: { _, new in
+                place.wrappedValue = new
+            }
+    }
+}
+
+extension ScrollPosition {
+    /// Scrolls as this key says. Says whether it is a key that scrolls.
+    mutating func used(_ key: KeyEquivalent, at place: ScrollPlace) -> Bool {
+        let step: ScrollStep
+        switch key {
+        case .upArrow: step = .up
+        case .downArrow: step = .down
+        case .pageUp: step = .pageUp
+        case .pageDown: step = .pageDown
+        default: return false
+        }
+        scrollTo(y: place.offset(after: step))
+        return true
+    }
+}
+
 /// What stands in the header beside the name of the view, such as the list switch of Hogs.
 struct ViewHeaderLeft: View {
     let model: WindowModel
@@ -53,23 +92,29 @@ struct ViewHeaderRight: View {
     var body: some View {
         switch model.view {
         case .load, .health:
-            Text(model.content.readTime)
-                .font(.token(.caption))
-                .foregroundStyle(Color(ColourToken.textSecondary))
-                .allowsHitTesting(false)
+            HeaderNote(words: model.content.readTime)
         case .hogs:
             if let hogs = model.hogs, hogs.list == .processes {
                 HeaderSwitch(
                     label: "Period", choices: HogsPeriod.allCases, chosen: hogs.period,
                     name: \.name, choose: model.takePeriod)
             } else if let services = model.hogs?.services {
-                Text(services.headline)
-                    .font(.token(.caption))
-                    .foregroundStyle(Color(ColourToken.textSecondary))
-                    .allowsHitTesting(false)
+                HeaderNote(words: services.headline)
             }
         case .disk: EmptyView()
         }
+    }
+}
+
+/// Words in the header that take no click, such as a read time or a count.
+private struct HeaderNote: View {
+    let words: String
+
+    var body: some View {
+        Text(words)
+            .font(.token(.caption))
+            .foregroundStyle(Color(ColourToken.textSecondary))
+            .allowsHitTesting(false)
     }
 }
 
@@ -102,9 +147,7 @@ private struct HeaderSwitch<Choice: Hashable & Sendable>: View {
             isKeyboardUsed = true
             return true
         }
-        .onChange(of: focus) {
-            isKeyboardUsed = NSApplication.shared.currentEvent?.type == .keyDown
-        }
+        .noteKeyboard(focus, in: $isKeyboardUsed)
     }
 
     /// At the first and at the last it stays.

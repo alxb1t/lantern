@@ -137,11 +137,7 @@ private final class Trial {
         }
     }
 
-    var opened: HogsContent.OpenedService? {
-        (shown.list?.items ?? []).lazy.compactMap {
-            if case .detail(let opened) = $0 { opened } else { nil }
-        }.first
-    }
+    var opened: HogsContent.OpenedService? { shown.list?.opened }
 
     /// Those of Apple's that stand in the list, with their runs.
     var apples: [String] { rows.filter { $0.owner == .apple }.map(\.runs) }

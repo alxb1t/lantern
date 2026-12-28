@@ -73,9 +73,7 @@ struct Sidebar: View {
             isKeyboardUsed = false
             focus = .views
         }
-        .onChange(of: focus) {
-            isKeyboardUsed = NSApplication.shared.currentEvent?.type == .keyDown
-        }
+        .noteKeyboard(focus, in: $isKeyboardUsed)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Views")
     }
@@ -84,6 +82,13 @@ struct Sidebar: View {
 }
 
 extension View {
+    /// Notes each time that the focus moves whether a key moved it: only then the ring shows.
+    func noteKeyboard(_ focus: some Equatable, in isKeyboardUsed: Binding<Bool>) -> some View {
+        onChange(of: focus) {
+            isKeyboardUsed.wrappedValue = NSApplication.shared.currentEvent?.type == .keyDown
+        }
+    }
+
     /// Makes this one stop for the keyboard, unless it cannot be used. It says of a key whether it was for it.
     func part<Part: Hashable>(
         _ part: Part, _ focus: FocusState<Part?>.Binding, isEnabled: Bool = true,
