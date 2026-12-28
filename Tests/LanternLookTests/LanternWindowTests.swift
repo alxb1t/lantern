@@ -5,6 +5,29 @@ import Testing
 @testable import LanternKit
 @testable import LanternLook
 
+private nonisolated(unsafe) var isGuarded = false
+private nonisolated(unsafe) var restarts = 0
+
+/// AppKit may stop the loop of the main thread. The program that runs the tests is Swift's: it ends then, as with a
+/// success and without a word, and the tests after that moment never run. So it goes on with the loop here. The end of the
+/// tests comes from `Testing`, and is left alone.
+private func keepTheTestsGoing() {
+    guard !isGuarded else { return }
+    isGuarded = true
+    atexit {
+        let stack = Thread.callStackSymbols
+        guard let exit = stack.firstIndex(where: { $0.contains(" exit + ") }),
+            stack.indices.contains(exit + 1), stack[exit + 1].contains("libswift_Concurrency")
+        else { return }
+        while restarts < 20 {
+            restarts += 1
+            print("LOOK the loop was stopped, and goes on (\(restarts))")
+            fflush(stdout)
+            CFRunLoopRun()
+        }
+    }
+}
+
 /// A window of the app with a folder of its own, on a pretend Mac.
 @MainActor
 private final class Trial {
@@ -20,6 +43,7 @@ private final class Trial {
 
     /// As after a new start it can go on with the place that another has kept.
     init(after other: Trial? = nil, mac: Mac = .pretend()) throws {
+        keepTheTestsGoing()
         NSApplication.shared.setActivationPolicy(.accessory)
         folder = FileManager.default.temporaryDirectory.appending(
             path: "lantern-test-\(UUID().uuidString)")
@@ -711,26 +735,29 @@ extension OnScreen {
             }
             nonisolated(unsafe) let down = try event(.leftMouseDown)
             nonisolated(unsafe) let up = try event(.leftMouseUp)
-            // While it waits for the release, AppKit stops the loop of the main thread. The one that runs these tests would
-            // end the program then, without a word: so the click has a loop of its own.
             let under = window.contentView?.superview?.hitTest(point)
             print(
                 "LOOK click at \(point), under it \(String(describing: under)), control \(control)")
-            RunLoop.main.perform(inModes: [.default]) {
-                MainActor.assumeIsolated {
-                    NSApplication.shared.postEvent(up, atStart: false)
-                    window.sendEvent(down)
-                    // Where nothing waited for it, it is sent as any other.
-                    if let left = NSApplication.shared.nextEvent(
-                        matching: .leftMouseUp, until: nil, inMode: .default, dequeue: true)
-                    {
-                        print("LOOK the release was left over")
-                        window.sendEvent(left)
-                    }
+            inOwnLoop(for: 0.5) {
+                NSApplication.shared.postEvent(up, atStart: false)
+                window.sendEvent(down)
+                // Where nothing waited for it, it is sent as any other.
+                if let left = NSApplication.shared.nextEvent(
+                    matching: .leftMouseUp, until: nil, inMode: .default, dequeue: true)
+                {
+                    window.sendEvent(left)
                 }
             }
-            // The loop runs on for a while: what AppKit does late for a click would else stop the loop of the tests.
-            let end = Date(timeIntervalSinceNow: 0.5)
+        }
+
+        /// Does this in a loop of its own, and lets that run on for a while. While AppKit waits for the release of a click
+        /// it stops the loop of the main thread, and what it does late for a click or a key may do so too. So that of the
+        /// tests is not the one that is stopped.
+        private func inOwnLoop(for seconds: Double, _ work: @escaping @MainActor () -> Void) {
+            RunLoop.main.perform(inModes: [.default]) {
+                MainActor.assumeIsolated(work)
+            }
+            let end = Date(timeIntervalSinceNow: seconds)
             repeat {
                 RunLoop.main.run(mode: .default, before: end)
             } while Date() < end
@@ -764,7 +791,8 @@ extension OnScreen {
             _ window: NSWindow, _ characters: String, code: UInt16,
             _ held: NSEvent.ModifierFlags = []
         ) throws {
-            window.sendEvent(try key(window, characters, code: code, held))
+            nonisolated(unsafe) let event = try key(window, characters, code: code, held)
+            inOwnLoop(for: 0.2) { window.sendEvent(event) }
         }
 
         /// In the Dock nobody looks at it, and the keys do not go to it.
