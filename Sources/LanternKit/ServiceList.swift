@@ -105,6 +105,8 @@ final class ServiceListReader: Reader {
         // A file that is being replaced cannot be read for a moment.
         guard let signature = signature.read(program).value else { return nil }
         let isSigned = signature.team != nil
+        // One that is not there may be back in a moment, as when its updater replaces it.
+        guard signature.isThere else { return isSigned }
         signed.withLock { $0[program] = isSigned }
         return isSigned
     }

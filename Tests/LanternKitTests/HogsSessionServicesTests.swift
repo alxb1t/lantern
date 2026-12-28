@@ -411,37 +411,38 @@ func beforeTheFirstAnswerNothingIsSaidOfTheServices() async throws {
     await following.value
 }
 
-/// A print of Apple's that gives nothing is not kept: the pass ends there, and the next reading of the services goes on
-/// with the others. One that never answers is asked for after them, once in a pass.
+/// A print of Apple's that gives nothing is not kept, and the pass goes on. At the next reading of the services it is
+/// asked for again, after the others, once in a pass: one that never answers keeps no other one blank.
 @MainActor
-@Test(.timeLimit(.minutes(2)), arguments: [true, false])
-func aCountOfApplesThatCouldNotBeReadIsAskedForAgain(answersAtLast: Bool) async throws {
+@Test(.timeLimit(.minutes(2)))
+func aCountOfApplesThatCouldNotBeReadIsAskedForAgain() async throws {
     let failures = Mutex(0)
     let trial = try await Trial(
         apples: 8,
         answers: { label in
-            label != "com.apple.10"
-                || failures.withLock { count in
+            if label == "com.apple.12" {
+                return failures.withLock { count in
                     count += 1
-                    return answersAtLast && count > 1
+                    return count > 1
                 }
+            }
+            return label != "com.apple.10"
         })
     trial.press(.group(.apple))
     await trial.session.settled()
 
-    #expect(trial.apples == Array(repeating: "", count: 5))
-    #expect(trial.asked.ofApples == ["com.apple.10"])
+    #expect(trial.apples == ["", "4", "", "4", "4"])
+    #expect(trial.asked.ofApples == (10..<15).map { "com.apple.\($0)" })
 
     await trial.engine.run(for: .seconds(60))
-    try await trial.wait { trial.apples.suffix(4) == ["4", "4", "4", "4"] }
+    try await trial.wait { trial.apples == ["", "4", "4", "4", "4"] }
     await trial.session.settled()
-    #expect(trial.apples.first == (answersAtLast ? "4" : ""))
 
     let before = trial.asked.ofApples.count
     await trial.engine.run(for: .seconds(60))
-    try await trial.wait { answersAtLast || trial.asked.ofApples.count > before }
+    try await trial.wait { trial.asked.ofApples.count > before }
     await trial.session.settled()
-    #expect(trial.asked.ofApples.filter { $0 != "com.apple.10" }.count == 4)
+    #expect(trial.asked.ofApples.filter { $0 != "com.apple.10" }.count == 5)
     await trial.rest()
 }
 
@@ -472,6 +473,33 @@ func theCountsAsTheyComeInAreToldOfTogether() async throws {
     #expect(trial.shown.all.count == told + 2)
     for place in trial.pauses.durations.indices.dropFirst() { trial.pauses.end(place) }
     await trial.rest()
+}
+
+/// A telling that waits for more counts is dropped with the view.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func nothingIsToldAfterTheViewWasLeft() async throws {
+    let gate = Gate()
+    let trial = try await Trial(
+        apples: 5, holdsTellings: true,
+        answers: { label in
+            if label == "com.apple.12" { gate.pass() }
+            return true
+        })
+    trial.press(.group(.apple))
+    let reading = trial.session.reading
+    try await trial.wait { trial.asked.ofApples.count == 3 && trial.pauses.durations.count == 1 }
+    let telling = trial.session.telling
+    await trial.rest()
+
+    trial.session.leave()
+    let told = trial.shown.all.count
+    trial.pauses.end(0)
+    await telling?.value
+
+    #expect(trial.shown.all.count == told)
+    gate.open()
+    await reading?.value
 }
 
 /// *Starts* that is answered after the service was folded, or opened anew, is not shown.

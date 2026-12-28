@@ -39,7 +39,7 @@ public final class HogsSession {
     /// Those of Apple's whose count could not be read: they are asked for after the others.
     var unread: Set<ServiceID> = []
     /// Waits to tell of counts that have come in.
-    private var telling: Task<Void, Never>?
+    private(set) var telling: Task<Void, Never>?
 
     /// Both stay until the app ends.
     private(set) var list = HogsList.processes
@@ -180,6 +180,8 @@ public final class HogsSession {
         day = nil
         shown = nil
         stopReading()
+        telling?.cancel()
+        telling = nil
         openings += 1
         copies += 1
         listing = ServiceListing(now: date(), home: listing.home)
@@ -221,6 +223,8 @@ public final class HogsSession {
         guard telling == nil else { return }
         telling = Task { [weak self, pause] in
             await pause(.milliseconds(500))
+            // Cancelled: the view was left, and nothing of it is to be told.
+            guard !Task.isCancelled else { return }
             self?.telling = nil
             self?.tell()
         }

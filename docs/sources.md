@@ -88,8 +88,9 @@ build. The files are in `Sources/LanternKit/`.
   script, its first argument that is a path, or the command handed to it before that, when the command names a path in
   the home folder; `java` takes none. With neither, as with `-m`, the interpreter itself is what it runs. A script is
   not signed, and its file is not opened. One run by itself is known by the ending of its name.
-- A signature is read once for each program, and only when it decides. One that could not be read, as of a file that
-  is being replaced, is read again at the next reading, and until then the service is *other software*. A file without
+- A signature is read once for each program, and only when it decides. A file that is there and gave no answer is
+  read again at the next reading, and until then the service is *other software*. A file that is not there has no
+  signature and counts as not signed; it is looked for again, for an updater may only be replacing it. A file without
   a signature is read all the same, and names no team.
 - **No file in a folder that macOS guards is
   opened**, neither a program nor a definition, for macOS would ask: such a program counts as not signed.

@@ -6,7 +6,11 @@ public struct SecuritySignatureReader: SignatureReader {
     public init() {}
 
     public func read(_ path: String) -> Reading<Signature> {
-        Reading(signature(of: path), how: "SecCodeCopySigningInformation")
+        // A file that is not there has no signature, which is not as one that could not be read.
+        let isGone = access(path, F_OK) != 0 && errno == ENOENT
+        return Reading(
+            isGone ? Signature(team: nil, isThere: false) : signature(of: path),
+            how: "SecCodeCopySigningInformation")
     }
 
     private func signature(of path: String) -> Signature? {

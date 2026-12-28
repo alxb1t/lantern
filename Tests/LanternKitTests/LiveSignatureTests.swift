@@ -20,6 +20,8 @@ struct LiveSignature {
     }
 
     @Test func aFileThatIsNotThereHasNoSignature() {
-        #expect(SecuritySignatureReader().read("/nowhere/loom").value == nil)
+        #expect(
+            SecuritySignatureReader().read("/nowhere/loom").value
+                == Signature(team: nil, isThere: false))
     }
 }

@@ -130,6 +130,47 @@ func aSignatureThatCouldNotBeReadIsAskedForAgain(team: String?, expected: Servic
     #expect(asked.all.count == 2)
 }
 
+/// A program that is gone is still one's own, as that of an agent whose file was deleted. It may be back in a moment, as
+/// one that its updater replaces, so it is looked for again.
+@Test func aProgramThatIsNotThereCountsAsNotSignedAndIsLookedForAgain() async throws {
+    let asked = Asked()
+    let program = "\(home)/bin/loom"
+    let trial = try await EngineTrial(changing: { mac in
+        mac.userServices = PretendReader([
+            Service(
+                label: "com.acme.loom", domain: .user(501), processID: nil, lastExit: .code(0),
+                program: program, arguments: [program], startsOnDemand: nil)
+        ])
+        mac.systemServices = PretendReader([])
+        mac.serviceDetail = PretendServiceDetailReader { label, _ in
+            ServiceDetail(
+                definition: "\(agents)/\(label).plist", state: "not running", program: program,
+                runs: 1, lastExit: .code(78))
+        }
+        mac.signature = ReturningSignature(asked: asked)
+    })
+    await trial.run(for: .seconds(1))
+    #expect(await trial.engine.services?.first?.owner == .mine)
+
+    await trial.run(for: .seconds(600))
+
+    #expect(await trial.engine.services?.first?.owner == .otherSoftware)
+    #expect(asked.all.count == 2)
+}
+
+/// Not there the first time that it is asked, and then signed by a developer.
+private struct ReturningSignature: SignatureReader {
+    let asked: Asked
+
+    func read(_ path: String) -> Reading<Signature> {
+        let isFirst = asked.all.isEmpty
+        asked.add(path)
+        return Reading(
+            isFirst ? Signature(team: nil, isThere: false) : Signature(team: "ACME123456"),
+            how: "pretended")
+    }
+}
+
 /// Gives nothing the first time that it is asked.
 private struct LateSignature: SignatureReader {
     let asked: Asked

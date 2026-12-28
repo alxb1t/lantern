@@ -94,19 +94,21 @@ extension HogsSession {
     /// Reads the run counts of those of Apple's that stand in the list and were not asked for, one after the other
     /// (plan 04, D6).
     func readRuns() {
-        guard reading == nil, let engine, nextOfApples != nil else { return }
+        guard reading == nil, let engine, nextOfApples(after: []) != nil else { return }
         let before = readBefore
         reading = Task { [weak self] in
             await before?.value
-            while !Task.isCancelled, let id = self?.nextOfApples {
+            // A pass takes each one once, so that one that never answers is not asked for in a loop.
+            var tried: Set<ServiceID> = []
+            while !Task.isCancelled, let id = self?.nextOfApples(after: tried) {
+                tried.insert(id)
                 // A reading that has begun is waited for, also when the view is left meanwhile.
                 let detail = await Task { await engine.runs(of: id) }.value
                 guard !Task.isCancelled else { return }
-                // One that could not be printed ends this pass: it is asked for again at the next reading of the
-                // services, and not in a loop when it never answers.
+                // One that could not be printed is asked for again at the next reading of the services.
                 guard let detail else {
                     self?.unread.insert(id)
-                    break
+                    continue
                 }
                 self?.unread.subtract([id])
                 self?.listing.runsOfApples.updateValue(detail.runs, forKey: id)
@@ -125,11 +127,12 @@ extension HogsSession {
         self.reading = nil
     }
 
-    /// The next one of which the runs are to be read. Nothing while the view or the list is not seen.
-    private var nextOfApples: ServiceID? {
+    /// The next one of which the runs are to be read in this pass, after those that it has tried. Nothing while the view
+    /// or the list is not seen.
+    private func nextOfApples(after tried: Set<ServiceID>) -> ServiceID? {
         guard isSeen, list == .services else { return nil }
         let waiting = (latest?.items ?? []).compactMap { item -> ServiceID? in
-            guard case .service(let row) = item, row.owner == .apple,
+            guard case .service(let row) = item, row.owner == .apple, !tried.contains(row.id),
                 listing.runsOfApples.index(forKey: row.id) == nil
             else { return nil }
             return row.id
