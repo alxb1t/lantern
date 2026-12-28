@@ -174,24 +174,50 @@ extension OnScreen {
                 isFollowing: window.occlusionState.contains(.visible), "told by macOS")
         }
 
+        /// A key is pressed until it does something: the sidebar has the keyboard soon after the window is there.
         @Test(.timeLimit(.minutes(1)))
         func theArrowsGoFromViewToView() async throws {
             let trial = try Trial()
             defer { trial.end() }
             let window = try await trial.open(.load)
             window.makeKey()
-            try await trial.wait { window.firstResponder !== window }
 
-            for _ in 0..<2 {
-                let down = try #require(
-                    NSEvent.keyEvent(
-                        with: .keyDown, location: .zero, modifierFlags: [.numericPad, .function],
-                        timestamp: 0, windowNumber: window.windowNumber, context: nil,
-                        characters: "\u{F701}", charactersIgnoringModifiers: "\u{F701}",
-                        isARepeat: false, keyCode: 125))
-                window.sendEvent(down)
+            for (key, code, last) in [
+                ("\u{F701}", UInt16(125), Topic.health), ("\u{F700}", 126, .load),
+            ] {
+                while trial.memory.place.view != last {
+                    let press = try #require(
+                        NSEvent.keyEvent(
+                            with: .keyDown, location: .zero,
+                            modifierFlags: [.numericPad, .function],
+                            timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                            characters: key, charactersIgnoringModifiers: key, isARepeat: false,
+                            keyCode: code))
+                    window.sendEvent(press)
+                    try await Task.sleep(for: .milliseconds(20))
+                }
             }
-            try await trial.wait { trial.memory.place.view == .disk }
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func aClickOnTheSidebarChoosesTheView() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            let window = try await trial.open(.load)
+
+            // Beside the name, where the item has nothing drawn.
+            for (view, y) in [(Topic.disk, 126.0), (.hogs, 96)] {
+                for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                    let click = try #require(
+                        NSEvent.mouseEvent(
+                            with: type, location: CGPoint(x: 110, y: window.frame.height - y),
+                            modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                            windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                            clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1))
+                    window.sendEvent(click)
+                }
+                try await trial.wait { trial.memory.place.view == view }
+            }
         }
 
         /// It has no title bar to take hold of. The four places are the empty header, the name in it, the read time and the

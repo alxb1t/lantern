@@ -71,9 +71,11 @@ public struct AppEngine: Sendable {
         guard let engine else { return show(content(Overview())) }
         let changes = await engine.changes()
         await engine.setScreenOpen(true)
+        try? await Task.sleep(for: .milliseconds(500))
         var last = content(await engine.overview)
         if !Task.isCancelled { show(last) }
         for await change in changes where change.isInOverview {
+            try? await Task.sleep(for: .milliseconds(500))
             let next = content(await engine.overview)
             guard next != last, !Task.isCancelled else { continue }
             last = next
