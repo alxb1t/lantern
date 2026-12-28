@@ -76,7 +76,7 @@ func aServiceIsOneLine(state: ServiceState, lastExit: LastExit, words: String) {
         disk: Dated(Disk(bytes: 494_400_000_000, freeBytes: 91_400_000_000), date: end))
 
     #expect(
-        health.line(at: end, timeZone: .gmt) == "11:01:02  battery 80%, 244 cycles, Good (watch); "
+        health.line(at: end, timeZone: .gmt) == "11:01:02  battery 80%, 244 cycles, Good (ok); "
             + "SSD Verified, wear not available (ok); heat fair, 53 °C, 1.5 h above nominal today (ok); "
             + "memory pressure critical, 8 GB of 9 GB swap in use (warn); 44 crashes in 30 days; "
             + "disk 91 GB of 494 GB free (ok)")

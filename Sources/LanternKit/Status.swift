@@ -24,10 +24,11 @@ extension Battery {
     /// `Good` when code asks it.
     private static let normalConditions: Set = ["Normal", "Good"]
 
-    public var status: Status {
-        guard Self.normalConditions.contains(condition) else { return .warn }
-        return capacityPercent <= Limits.watchBatteryPercent ? .watch : .ok
-    }
+    var isNormal: Bool { Self.normalConditions.contains(condition) }
+
+    /// macOS's own condition alone (plan 06, D1): what the battery still holds only falls, and a *watch* for it would
+    /// never let go.
+    public var status: Status { isNormal ? .ok : .warn }
 }
 
 extension Drive {

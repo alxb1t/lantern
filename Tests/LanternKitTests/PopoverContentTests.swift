@@ -39,12 +39,27 @@ extension PopoverContent {
     }
 }
 
+extension PopoverScene {
+    /// The scene as plan 06 reads it. A frame with a battery at 80% has Health at *watch*, and such a battery is *ok*
+    /// now (D1): the memory at *warning* holds the state there (D2, D8).
+    var overviewByPlan06: Overview {
+        var overview = overview
+        if case .read(var health) = overview.health, health.battery?.value.capacityPercent == 80 {
+            health.memory = Dated(MemoryUse(pressure: .warning, memory: nil), date: .now)
+            overview.health = .read(health)
+        }
+        return overview
+    }
+}
+
 @Test(arguments: PopoverScene.allCases)
 func eachStateSaysTheWordsOfItsFrame(scene: PopoverScene) throws {
-    let content = PopoverContent(scene.overview, clock: PopoverScene.clock)
+    let content = PopoverContent(scene.overviewByPlan06, clock: PopoverScene.clock)
     let frame = try Frame(scene)
 
-    #expect(content.texts == frame.texts)
+    // The row names the memory where the frames name that battery.
+    #expect(
+        content.texts == frame.texts.map { $0 == "battery 80%" ? "memory pressure warning" : $0 })
     #expect(content.sign.label == frame.labels.first)
     #expect(content.isOnBattery == (scene == .onBattery))
 }
@@ -155,6 +170,9 @@ private func swap(_ gigabytes: Double, _ pressure: MemoryPressure?) -> MemoryUse
 }
 
 private let goodBattery = Battery(cycles: 9, capacityPercent: 91, condition: "Good")
+private let fadedBattery = Battery(cycles: 900, capacityPercent: 80, condition: "Normal")
+private let brokenBattery = Battery(
+    cycles: 900, capacityPercent: 78, condition: "Service Recommended")
 
 private struct HealthInWords: Sendable {
     let words: String
@@ -168,8 +186,17 @@ private struct HealthInWords: Sendable {
         Self(
             "battery 91%", .ok,
             known(battery: goodBattery, memory: swap(6.8, .normal), crashes: 44)),
-        Self("swap 6.8 GB", .watch, known(battery: goodBattery, memory: swap(6.8, .warning))),
-        Self("swap 7.5 GB", .warn, known(battery: goodBattery, memory: swap(7.5, .critical))),
+        Self(
+            "memory pressure warning", .watch,
+            known(battery: goodBattery, memory: swap(6.8, .warning))),
+        Self(
+            "memory pressure critical", .warn,
+            known(battery: goodBattery, memory: swap(7.5, .critical))),
+        // The swap says nothing of the state, however full it is.
+        Self("battery 80%", .ok, known(battery: fadedBattery, memory: swap(8, .normal))),
+        Self(
+            "battery needs service", .warn,
+            known(battery: brokenBattery, memory: swap(1, .warning))),
         Self(
             "SSD failing", .warn, known(battery: goodBattery, drive: wear(3, selfTest: "Failing"))),
         Self("SSD wear 85%", .watch, known(battery: goodBattery, drive: wear(85))),
@@ -179,7 +206,7 @@ private struct HealthInWords: Sendable {
         // A Mac without a battery, and then without more.
         Self("SSD verified", .ok, known(drive: wear(3), heat: .fair)),
         Self("heat normal", .ok, known(heat: .nominal, memory: swap(1, .normal))),
-        Self("swap 1 GB", .ok, known(memory: swap(1, .normal))),
+        Self("memory pressure normal", .ok, known(memory: swap(1, .normal))),
         Self(
             "memory pressure critical", .warn,
             known(memory: MemoryUse(pressure: .critical, memory: nil))),
