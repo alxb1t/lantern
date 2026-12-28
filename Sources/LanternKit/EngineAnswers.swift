@@ -7,6 +7,8 @@ extension Engine {
         /// Three readings of the load were missed. The next `load` ends it.
         case noData
         case processes
+        /// The plug went in or out.
+        case power
         /// The services were read, and something of them is new. With those that are in another state than at the
         /// reading before. Of those that this engine sees for the first time, only the ones that are failing or
         /// crash-looping are in it: at its first reading that is every service of the Mac.

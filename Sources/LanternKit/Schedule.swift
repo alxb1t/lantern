@@ -1,5 +1,7 @@
 /// What the engine does by the clock.
 enum Errand: CaseIterable {
+    /// What the Mac runs on. It is read with each reading of the load, and more often with a screen open.
+    case power
     case load
     case processes
     /// Writes a row, with a reading of the load and of the processes at its end.
@@ -40,7 +42,7 @@ struct Schedule {
             switch errand {
             case .services: givesWay?.services
             case .processes: givesWay?.processes
-            case .load, .record, .health: nil
+            case .power, .load, .record, .health: nil
             }
         return max(ownInterval(of: errand), least ?? .zero)
     }
@@ -53,6 +55,9 @@ struct Schedule {
         case .services:
             return isOnMains ? Limits.servicesOnMains : Limits.servicesOnBattery
         case .health: return isOnMains ? Limits.healthOnMains : Limits.healthOnBattery
+        case .power:
+            // Also on battery, for the plug may go in: then the load is read as often.
+            return isScreenOpen ? Limits.screenOpen : ownInterval(of: .load)
         case .load, .processes:
             // On battery a screen shows what was read last: section 8 gives it no more.
             if isOnMains && isScreenOpen { return Limits.screenOpen }
@@ -70,6 +75,7 @@ struct Schedule {
     mutating func take(at now: Duration) -> Set<Errand> {
         var taken = Set(Errand.allCases.filter { due($0) <= now })
         if taken.contains(.record) { taken.formUnion([.load, .processes]) }
+        if taken.contains(.load) { taken.insert(.power) }
         for errand in taken {
             // One that comes a little late does not move those after it. One that comes much too late does.
             let due = due(errand)

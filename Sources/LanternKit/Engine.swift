@@ -90,7 +90,7 @@ public actor Engine {
         while !Task.isCancelled {
             await tick()
             let next = nextTick
-            let tolerance = schedule.interval(of: .load) * Limits.lateness
+            let tolerance = schedule.interval(of: .power) * Limits.lateness
             let pause = Task { [time] in try await time.wait(until: next, tolerance: tolerance) }
             self.pause = pause
             let end = await withTaskCancellationHandler {
@@ -128,7 +128,7 @@ public actor Engine {
         if due.contains(.health) {
             goBeside(.health) { await $0.readHealth(at: moment) }
         }
-        if due.contains(.load) { await read(due, at: moment) }
+        await read(due, at: moment)
         if due.contains(.record), !Task.isCancelled {
             closeMinute(at: moment)
             await weigh(at: moment)
@@ -152,8 +152,12 @@ public actor Engine {
     private func read(_ due: Set<Errand>, at moment: Moment) async {
         // All at the same time, so that one that hangs keeps no other waiting.
         await withDiscardingTaskGroup { group in
-            group.addTask { await self.readPower() }
-            group.addTask { await self.readLoad(at: moment) }
+            if due.contains(.power) {
+                group.addTask { await self.readPower() }
+            }
+            if due.contains(.load) {
+                group.addTask { await self.readLoad(at: moment) }
+            }
             if due.contains(.processes) {
                 group.addTask { await self.readProcesses(at: moment) }
             }
@@ -208,8 +212,9 @@ public actor Engine {
     }
 
     private func readPower() async {
-        guard let power = await power.ask() else { return }
+        guard let power = await power.ask(), power.isOnMains != schedule.isOnMains else { return }
         change { $0.isOnMains = power.isOnMains }
+        tell(.power)
     }
 
     /// Changes the schedule, and with it the time after which there is no data. When the load is now to be read more

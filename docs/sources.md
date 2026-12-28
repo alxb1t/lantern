@@ -135,6 +135,8 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
   are asked once a calendar day, at the first of these readings; the record notes it before they are asked, so they are
   not asked again after a restart, or when nothing came. A reading that gives nothing leaves what was read earlier the same
   day, with its time.
+- **On mains or on battery** is read with each reading of the load, and each five seconds while a screen is open: on
+  battery the load rests for five minutes, and the plug may go in meanwhile.
 - **The hours above nominal** are the engine's own: a reading above nominal stands for the time since the one before, at
   most one interval, without the time asleep. After a start the first reading stands for nothing.
 - **Battery.** The percentage is the system's own figure, as System Information shows it. No interface was found that

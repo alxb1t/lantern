@@ -121,6 +121,30 @@ private struct ScheduleTrial {
     #expect(await schedule.readings(in: .seconds(599)) == [300, 600])
 }
 
+/// On battery the load is read each five minutes, and a screen may open long before the next one.
+@Test func aScreenThatOpensSeesThatThePlugIsIn() async throws {
+    let schedule = try ScheduleTrial(onMains: { $0 >= .seconds(330) })
+    #expect(await schedule.readings(in: .seconds(340)) == [0, 300])
+
+    await schedule.trial.engine.setScreenOpen(true)
+
+    #expect(await schedule.readings(in: .seconds(11)) == [340, 345, 350])
+    #expect(await schedule.trial.engine.now?.isOnMains == true)
+}
+
+@Test func anOpenScreenSeesThePlugGoInAndOut() async throws {
+    let schedule = try ScheduleTrial(onMains: { (.seconds(133)..<(.seconds(146))).contains($0) })
+    #expect(await schedule.readings(in: .seconds(100)) == [0])
+    await schedule.trial.engine.setScreenOpen(true)
+
+    // Looked at each five seconds. The load is read only while the plug is in, and once as it goes out.
+    let told = await schedule.trial.told(in: .seconds(60))
+
+    #expect(schedule.loads.take() == [135, 140, 145, 150])
+    #expect(told.count { $0 == .power } == 2)
+    #expect(await schedule.trial.engine.now?.isOnMains == false)
+}
+
 /// A time that stands still, and a wait that ends only when it is cut short.
 private final class StandingTime: EngineTime {
     let (waits, wait) = AsyncStream.makeStream(of: Duration.self)
