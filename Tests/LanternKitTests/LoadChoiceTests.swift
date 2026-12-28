@@ -127,3 +127,9 @@ private func chosen(_ peak: Peak) -> LoadChoice {
     #expect(day(later: 24_600).kept(bar(40)) == nil)
     #expect(day(later: 24_540).kept(bar(40)) == bar(40))
 }
+
+/// The clock was set back: the chart ends where the choice begins, or before.
+@Test func aChoiceThatLiesAfterTheChartIsGone() {
+    #expect(day(later: -600).kept(bar(143)) == nil)
+    #expect(day(later: -540).kept(bar(143)) == bar(143))
+}

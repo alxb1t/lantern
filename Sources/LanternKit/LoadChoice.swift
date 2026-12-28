@@ -62,9 +62,9 @@ extension LoadDay {
     }
 
     /// The same choice on this day, which is mostly a later one than that on which it was made. A peak has its new end.
-    /// Nothing when it has left the chart.
+    /// Nothing when it has left the chart, or when the clock was set back and it begins at or after the chart's end.
     public func kept(_ choice: LoadChoice) -> LoadChoice? {
-        guard choice.stretch.end > start else { return nil }
+        guard choice.stretch.end > start, choice.stretch.start < end else { return nil }
         guard choice.isPeak else { return choice }
         let same = peaks.first {
             $0.stretch.start < choice.stretch.end && $0.stretch.end > choice.stretch.start
