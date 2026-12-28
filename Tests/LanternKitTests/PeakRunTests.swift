@@ -80,7 +80,8 @@ private struct PeakTrial {
 
     func run(
         load: (@Sendable (Duration) -> Double)? = nil,
-        processes: (@Sendable (Duration) -> [RunningProcess])? = nil, count: Int? = nil
+        processes: (@Sendable (Duration) -> [RunningProcess])? = nil, count: Int? = nil,
+        power: (@Sendable (Duration) -> Power?)? = nil, say: (String) -> Void = { _ in }
     ) async throws -> PeakReport {
         time.give(.seconds(7_200))
         var mac = Mac.pretend()
@@ -95,8 +96,10 @@ private struct PeakTrial {
         mac.processes = PretendReader {
             processes?(time.now.elapsed) ?? Self.programs().running(at: time.now.elapsed)
         }
+        if let power { mac.power = PretendReader { power(time.now.elapsed) } }
         return try await PeakReport.measure(
             mac, loops: loops, count: count, in: folder.url, time: time, patience: .seconds(60),
+            say: say,
             before: { engine in
                 // The services and the health are read beside the rest, and the time stands still for them.
                 time.beforeEachWait { [weak engine] in await engine?.settle() }
@@ -200,6 +203,41 @@ private struct PeakTrial {
 
     #expect(trial.time.now.elapsed < .seconds(240))
     #expect(trial.loops.stops > 0)
+}
+
+private let onBattery = Power(isOnMains: false, charge: 80)
+private let onMains = Power(isOnMains: true, charge: 80)
+
+@Test func onBatteryItDoesNotStart() async throws {
+    let trial = try PeakTrial()
+    var said: [String] = []
+
+    let error = await #expect(throws: PeakReport.OnBattery.self) {
+        _ = try await trial.run(power: { _ in onBattery }, say: { said.append($0) })
+    }
+
+    #expect("\(try #require(error))".contains("needs mains power"))
+    #expect(trial.loops.count == 0)
+    #expect(said.isEmpty)
+}
+
+@Test func aMacThatDoesNotSayHowItIsPoweredGoesOn() async throws {
+    let trial = try PeakTrial()
+
+    let report = try await trial.run(power: { _ in nil })
+
+    #expect(report.failure == nil)
+}
+
+@Test func withThePlugPulledInTheRunMoreLoopsAreNotAdvised() async throws {
+    let trial = try PeakTrial()
+
+    let report = try await trial.run(
+        load: { _ in 7 }, power: { $0 < .seconds(60) ? onMains : onBattery })
+
+    let failure = try #require(report.failure)
+    #expect(failure.contains("on battery"))
+    #expect(!failure.contains("LOOPS"))
 }
 
 @Test func theReportSaysThePeakAndItsProcesses() {

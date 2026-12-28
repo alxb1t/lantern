@@ -18,9 +18,19 @@ public struct PeakReport: Sendable {
     public let cores: Int
     /// The highest load of the run, also when no peak came of it.
     public let highestLoad: Double
+    /// The Mac was on battery at some time in the run.
+    var wasOnBattery = false
 }
 
 extension PeakReport {
+    /// The run does not start on battery: there a calm load is read every 5 minutes only, and the peak would be over
+    /// before the next reading.
+    public struct OnBattery: Error, CustomStringConvertible {
+        public let description =
+            "`make peak` needs mains power: on battery the load is read only every 5 minutes, and no peak would be "
+            + "seen. Plug the Mac in, and run it again."
+    }
+
     /// How long each loop runs.
     static let loopTime = Duration.seconds(240)
     /// Also on a Mac that something else keeps overloaded the run ends, after so long.
@@ -38,7 +48,8 @@ extension PeakReport {
     /// ended, and gives it. No loop runs any more afterwards, however it ends. It throws when its task is cancelled
     /// before the end. The folder is left to the caller, who made it.
     ///
-    /// Without a `count` there are four loops more than the cores. `say` is told at the start what will be done.
+    /// Without a `count` there are four loops more than the cores. `say` is told at the start what will be done. On
+    /// battery it throws `OnBattery` and starts nothing; a Mac that does not say how it is powered goes on.
     public static func measure(
         _ mac: Mac, loops: any BusyLoops, count: Int? = nil, in folder: URL,
         time: any EngineTime = SystemTime(), say: (String) -> Void = { _ in }
@@ -52,6 +63,8 @@ extension PeakReport {
         _ mac: Mac, loops: any BusyLoops, count: Int?, in folder: URL, time: any EngineTime,
         patience: Duration?, say: (String) -> Void = { _ in }, before: (Engine) -> Void = { _ in }
     ) async throws -> PeakReport {
+        let isOnBattery = { @Sendable in mac.power.read().value?.isOnMains == false }
+        if isOnBattery() { throw OnBattery() }
         let cores = mac.load.read().value?.cores ?? ProcessInfo.processInfo.processorCount
         let count = count ?? usualLoops(cores: cores)
         let watch = Watch(time: time)
@@ -62,7 +75,9 @@ extension PeakReport {
         defer { loops.stop() }
         try loops.start(count, for: loopTime)
         let start = time.now.elapsed
+        let pulled = Flag()
         watch.ask { [weak engine] in
+            if isOnBattery() { pulled.raise() }
             let passed = time.now.elapsed - start
             // They end by themselves: this takes them out of the system's list.
             if passed >= loopTime { loops.stop() }
@@ -93,18 +108,24 @@ extension PeakReport {
         if let peak { processes = try await engine.processes(in: peak.stretch) }
         let highest = try await engine.minutes(over: .day).map(\.load).max()
         return PeakReport(
-            peak: peak, processes: processes, loops: count, cores: cores, highestLoad: highest ?? 0)
+            peak: peak, processes: processes, loops: count, cores: cores, highestLoad: highest ?? 0,
+            wasOnBattery: pulled.isUp || isOnBattery())
     }
 
     static func opening(loops: Int, cores: Int) -> String {
         "Starts \(loops) busy loops for \(loopTime.inWords), on a Mac with \(cores) cores, and watches with an "
-            + "engine of its own until the peak has ended. It takes about 10 min, or somewhat more when the "
+            + "engine of its own until the peak has ended. It needs mains power. It takes about 10 min, or somewhat more when the "
             + "load falls slowly. Ctrl-C ends it at once, with all its loops. Do nothing else heavy meanwhile."
     }
 
     /// Why the run is red. Nothing when it shows what it is to show.
     public var failure: String? {
         guard let peak else {
+            if wasOnBattery {
+                return
+                    "No peak came, and the Mac was on battery in the run: there the load is read only every 5 "
+                    + "minutes. Plug it in, and run `make peak` again."
+            }
             return "No peak came: the load is to be above \(cores) for "
                 + "\(Limits.shortestPeak.inWords), and the highest that was read is "
                 + "\(highestLoad.oneDecimal). More loops may lift it: make peak LOOPS=\(loops + cores)"
@@ -154,6 +175,13 @@ extension PeakReport {
 
 extension Double {
     fileprivate var oneDecimal: String { String(format: "%.1f", self) }
+}
+
+/// Says that something was seen once.
+private final class Flag: Sendable {
+    private let state = Mutex(false)
+    var isUp: Bool { state.withLock(\.self) }
+    func raise() { state.withLock { $0 = true } }
 }
 
 /// The engine's time, with a question before each wait: whether the run is over. Then the engine ends.
