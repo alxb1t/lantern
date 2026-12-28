@@ -48,4 +48,11 @@ extension View {
     func cell(_ alignment: Alignment = .trailing) -> some View {
         frame(maxWidth: .infinity, alignment: alignment)
     }
+
+    /// Words that stand at the right of their column and stay whole there: wider than it, as in a narrow window, they
+    /// reach out to the left.
+    func wholeCell() -> some View {
+        // With a least width of its own: the frame is otherwise as wide as the words, and they reach out to the right.
+        fixedSize().frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
+    }
 }

@@ -15,14 +15,15 @@ private func used(_ bytes: Int) -> FolderAnswer {
 
 private let code = "\(Mac.pretendHome)/Developer"
 
-/// Four projects, so that the short list is not the whole one. The Downloads are refused.
+/// Four projects, so that the short list is not the whole one: the biggest is the one touched last. The Downloads are
+/// refused.
 private let folders = PretendFolderScanner(
     [path(.toolCaches): used(2_000_000_000), path(.downloads): .notAllowed, code: used(0)],
     projects: [
         code: (1...4).map {
             DependencyProject(
                 path: "\(code)/loom-\($0)", folders: 1, bytes: $0 * 1_000,
-                lastTouched: Date(second: 1_790_000_000 - $0))
+                lastTouched: Date(second: 1_790_000_000 + $0))
         }
     ])
 
@@ -236,7 +237,7 @@ func theStepsGoWhereTheyShould() async throws {
     try await trial.wait { trial.shown.last?.places.contains { $0.isCopied } == false }
 
     trial.session.take(.sort(.untouched))
-    #expect(trial.shown.last?.dependencies?.rows.first?.name == "loom-4")
+    #expect(trial.shown.last?.dependencies?.rows.first?.name == "loom-1")
     trial.session.take(.sort(.size))
     #expect(trial.shown.last?.dependencies?.rows.first?.name == "loom-4")
     #expect(trial.shown.last?.dependencies?.more == "Show 1 more")
@@ -265,30 +266,66 @@ func aSecondCopyHasItsOwnTwoSeconds() async throws {
     await trial.rest()
 }
 
-/// Plan 05, D14: once for each press of `Open System Settings`, also when the view has been left meanwhile.
+/// Plan 05, D14: after a press of `Open System Settings` at each return, for as long as a place is refused, also when
+/// the view has been left meanwhile. The first return may come before the folder is allowed.
 @MainActor
 @Test(.timeLimit(.minutes(2)))
-func whenTheAppBecomesActiveAgainTheRefusedPlacesAreReadOnceMore() async throws {
+func afterAPressEachReturnReadsTheRefusedPlacesUntilNoneIsRefused() async throws {
     let trial = try await Trial()
     try await trial.scan()
     let refused = { trial.scanner.asked.count { $0 == path(.downloads) } }
+    func comeBack() async {
+        trial.session.appBecameActive()
+        await trial.session.settled()
+    }
     #expect(refused() == 1)
 
-    trial.session.appBecameActive()
-    await trial.session.settled()
+    await comeBack()
     #expect(refused() == 1)
 
     trial.session.take(.openSystemSettings)
     #expect(trial.actions.settingsOpened == 1)
     await trial.rest()
     trial.session.leave()
-    trial.session.appBecameActive()
-    await trial.session.settled()
+    await comeBack()
     #expect(refused() == 2)
+    await comeBack()
+    #expect(refused() == 3)
 
+    trial.scanner.now(PretendFolderScanner([path(.downloads): used(1_000)]))
+    await comeBack()
+    #expect(refused() == 4)
+    #expect(await trial.engine.engine.diskState.last?.places[.downloads]?.answer == used(1_000))
+    await comeBack()
+    #expect(refused() == 4)
+}
+
+/// A scan that runs at the return holds the question up until it is over. It is asked once, however often the app came
+/// back meanwhile.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func aReturnInAScanReadsTheRefusedPlacesWhenTheScanIsOver() async throws {
+    let trial = try await Trial(holding: [path(.docker)])
+    defer { trial.scanner.open() }
+    trial.scanner.letGo(path(.docker))
+    try await trial.scan()
+    let refused = { trial.scanner.asked.count { $0 == path(.downloads) } }
+    #expect(refused() == 1)
+
+    trial.session.take(.openSystemSettings)
+    trial.session.take(.rescan)
+    try await trial.wait { trial.shown.last?.isScanning == true }
     trial.session.appBecameActive()
+    trial.session.appBecameActive()
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(refused() == 1)
+
+    trial.scanner.letGo(path(.docker))
     await trial.session.settled()
-    #expect(refused() == 2)
+    await trial.engine.engine.settle()
+    // Once by the scan, which reads it last, and once after it.
+    #expect(refused() == 3)
+    await trial.rest()
 }
 
 @MainActor

@@ -37,7 +37,8 @@ extension DiskContent {
             var said = [name, path]
             if !size.isEmpty { said.append(size) }
             if !used.isEmpty { said.append(used == "empty" ? used : "last used \(used)") }
-            if sign == .read {
+            // A place that this scan was refused has its lock, and the time of that.
+            if sign == .read || (sign == .locked && !read.isEmpty) {
                 said.append("read at \(read)")
             } else if !read.isEmpty {
                 said.append(read)

@@ -51,11 +51,11 @@ struct DiskPlaces: View {
                 Text(row.size)
                     .fontWeight(row.isOld ? .semibold : nil)
                     .foregroundStyle(colour(isSoft: row.isSoft))
-                    .cell()
+                    .wholeCell()
                 Text(row.used)
                     .fontWeight(row.isOld ? .semibold : nil)
                     .foregroundStyle(colour(isSoft: row.isSoft || !row.isOld))
-                    .cell()
+                    .wholeCell()
                 // With a least width of its own: `Open System Settings` is wider than its column, and reaches into the
                 // empty one before it, not over the edge of the list.
                 last(row, isLit: isLit, isRinged: isRinged)

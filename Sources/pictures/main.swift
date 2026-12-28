@@ -67,6 +67,14 @@ let disk: [Picture] = DiskScene.allCases.flatMap { scene in
         WindowView(content, view: .disk, disk: scene.content, pointed: scene.pointed))
 }
 
+/// The Disk view in the narrowest window, as high as it opens so that the last place is in it. No frame.
+let narrowDisk: [Picture] = Picture.ofWindow(
+    "disk-watch-narrow", width: Dimension.windowMinimumWidth.points,
+    height: Dimension.windowDefaultHeight.points,
+    WindowView(
+        WindowContent(DiskScene.notAllowed.overview, clock: PopoverScene.clock), view: .disk,
+        disk: DiskScene.crowded))
+
 /// The smallest window, with a peak chosen and the clock of 12 hours: the longest line that a choice has. No frame.
 let twelveHours = ClockStyle(has24Hours: false, timeZone: PopoverScene.clock.timeZone)
 let smallest: [Picture] = Picture.ofWindow(
@@ -95,6 +103,7 @@ let screens: [Picture] =
     + hogs
     + serviceStates
     + disk
+    + narrowDisk
     + smallest
     // The parts that the later views are made of.
     + Picture.inBoth("component-row", width: 740, height: 644) { _ in ComponentRows() }

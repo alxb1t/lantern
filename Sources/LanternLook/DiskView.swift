@@ -1,3 +1,4 @@
+import AppKit
 import LanternKit
 import SwiftUI
 
@@ -5,7 +6,9 @@ import SwiftUI
 /// It scrolls under the header. `docs/design/SPEC.md`, section 5.3.
 ///
 /// The known places are one stop of the keyboard, the switch of the sort the next, and the projects the last. In a list
-/// Up and Down go from row to row, Left and Right between the two symbols of a place, and Return and Space press.
+/// Up and Down go from row to row, Left and Right between the two symbols of a place, and Return and Space press. Page Up
+/// and Page Down scroll. The row with the keyboard is kept in sight, and so is what Tab comes to; Up at the first place
+/// goes to the top.
 struct DiskView: View {
     let content: DiskContent
     let pointed: KnownPlace?
@@ -21,8 +24,13 @@ struct DiskView: View {
     /// What VoiceOver is at. A list is one stop of the keyboard, so the arrows take VoiceOver along.
     @AccessibilityFocusState private var heard: DiskStop?
     @Environment(\.accessibilityReduceMotion) private var movesInSteps
+    /// Where the view is scrolled to, and what of it is seen: Page Up and Page Down go by these.
+    @State private var position = ScrollPosition(idType: String.self)
+    @State private var extent = ScrollPlace()
 
     private enum Part: Hashable { case places, projects }
+    /// What the view can be scrolled to, beside the rows.
+    private enum Mark: Hashable { case top, sortBy }
 
     var body: some View {
         ScrollViewReader { scroll in
@@ -43,7 +51,11 @@ struct DiskView: View {
                     )
                     .part(.places, $focus) { key in used(key, in: .places, scroll) }
                     if let dependencies = content.dependencies {
-                        DiskProjectsHeading(dependencies: dependencies, take: take)
+                        DiskProjectsHeading(
+                            dependencies: dependencies, take: take,
+                            reached: { scroll.scrollTo(Mark.sortBy) }
+                        )
+                        .id(Mark.sortBy)
                         DiskProjects(
                             dependencies: dependencies, ringed: ringed(.projects), heard: $heard,
                             take: press, openSettings: openSettings
@@ -54,16 +66,23 @@ struct DiskView: View {
                     }
                 }
                 .viewPadding()
+                .id(Mark.top)
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .keyScrolled($position, $extent)
+            .onChange(of: focus) {
+                guard let focus else { return }
+                if !stops(focus).contains(where: { $0 == at }) { at = stops(focus).first }
+                heard = at
+                // What was clicked is in sight, and the view stays where it is.
+                if let at, !NSApplication.shared.isAtAClick { scroll.scrollTo(at) }
+            }
         }
         .noteKeyboard(focus, in: $isKeyboardUsed)
-        .onChange(of: focus) {
-            if let focus, !stops(focus).contains(where: { $0 == at }) { at = stops(focus).first }
-        }
         .onChange(of: content.placeStops + content.projectStops) { old, new in
             at = new.kept(at, from: old)
         }
+        // VoiceOver goes where the keyboard goes, also when the row that it was on is gone, as `Show 16 more` is.
+        .onChange(of: at) { if let at, focus != nil { heard = at } }
     }
 
     private func stops(_ part: Part) -> [DiskStop] {
@@ -93,11 +112,18 @@ struct DiskView: View {
         let stops = stops(part)
         // The list may have the keyboard before it is told where.
         let here = stops.contains { $0 == at } ? at : stops.first
+        // Above the first place stands the free space, which no row brings into sight.
+        var goesToTop = false
         switch key {
-        case .upArrow: at = stops.stop(after: here, by: -1)
+        case .upArrow:
+            goesToTop = part == .places && here == stops.first
+            at = stops.stop(after: here, by: -1)
         case .downArrow: at = stops.stop(after: here, by: 1)
         case .leftArrow: symbol = .finder
         case .rightArrow: symbol = .copy
+        case .pageUp, .pageDown:
+            isKeyboardUsed = true
+            return position.used(key, at: extent)
         case .return, .space:
             at = here
             if here == .settings {
@@ -108,9 +134,10 @@ struct DiskView: View {
         default: return false
         }
         isKeyboardUsed = true
-        if let at {
+        if goesToTop {
+            scroll.scrollTo(Mark.top, anchor: .top)
+        } else if let at {
             scroll.scrollTo(at)
-            heard = at
         }
         return true
     }

@@ -82,6 +82,13 @@ struct Sidebar: View {
     private func hasRing(_ part: Part) -> Bool { isKeyboardUsed && focus == part }
 }
 
+extension NSApplication {
+    /// Whether what happens now comes from a click.
+    var isAtAClick: Bool {
+        currentEvent.map { $0.type == .leftMouseDown || $0.type == .leftMouseUp } ?? false
+    }
+}
+
 extension View {
     /// Notes each time that the focus moves whether a key moved it: only then the ring shows.
     func noteKeyboard(_ focus: some Equatable, in isKeyboardUsed: Binding<Bool>) -> some View {

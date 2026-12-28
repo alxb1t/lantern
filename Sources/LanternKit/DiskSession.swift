@@ -25,8 +25,10 @@ public final class DiskSession {
     private var shown: DiskContent?
     /// When the content was built last: its words of days are those of that day.
     private var built: Date?
-    /// `Open System Settings` was pressed, and the app has not become active since.
-    private var isAwaitingReturn = false
+    /// `Open System Settings` was pressed, and a place may still be refused.
+    private var isAwaitingAllowance = false
+    /// A return waits for the end of a scan.
+    private var isAwaitingScan = false
     /// What is asked of the engine, and the pauses of `Copied`, until each is over.
     private var errands: [Int: Task<Void, Never>] = [:]
     private var number = 0
@@ -85,16 +87,23 @@ public final class DiskSession {
             copy(path)
         case .openSystemSettings:
             actions?.openSystemSettings()
-            isAwaitingReturn = true
+            isAwaitingAllowance = true
         }
     }
 
     /// The app is the active one again. After `Open System Settings` the user may have allowed a folder there, so the
-    /// refused places are read once more (plan 05, D14), whether the view is seen or not.
+    /// refused places are read once more (plan 05, D14), whether the view is seen or not. A return may come before the
+    /// folder is allowed, so this is done at each one for as long as a place is refused. A scan that runs has its end
+    /// first.
     public func appBecameActive() {
-        guard isAwaitingReturn, let engine else { return }
-        isAwaitingReturn = false
-        run { await engine.readRefusedAgain() }
+        guard isAwaitingAllowance, !isAwaitingScan, let engine else { return }
+        isAwaitingScan = true
+        run { [weak self] in
+            await engine.scanEnded()
+            self?.isAwaitingScan = false
+            await engine.readRefusedAgain()
+            if await !engine.hasRefusedPlaces { self?.isAwaitingAllowance = false }
+        }
     }
 
     /// The view is left, or the window closes: the long list and what was copied are dropped, and so is what was read,

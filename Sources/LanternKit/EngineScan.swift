@@ -48,6 +48,16 @@ extension Engine {
         }
     }
 
+    /// Returns when the scan that runs is over, and at once when none does.
+    func scanEnded() async {
+        await scanState.task?.value
+    }
+
+    /// Whether the last full scan was refused a place.
+    var hasRefusedPlaces: Bool {
+        scanState.last?.places.values.contains { $0.answer == .notAllowed } ?? false
+    }
+
     /// Reads the places that the last full scan was refused once more, for the user may have allowed them since (plan 05,
     /// D14). The answers go into that scan and into the record. While a scan runs, or the last such reading, it does
     /// nothing.

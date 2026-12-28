@@ -5,6 +5,8 @@ import SwiftUI
 struct DiskProjectsHeading: View {
     let dependencies: DiskContent.Dependencies
     let take: (DiskStep) -> Void
+    /// The keyboard has come to the switch.
+    let reached: () -> Void
 
     var body: some View {
         HStack(spacing: Space.four.points) {
@@ -24,8 +26,8 @@ struct DiskProjectsHeading: View {
                     .accessibilityHidden(true)
                 HeaderSwitch(
                     label: DiskContent.Dependencies.sortTitle, choices: DiskSort.allCases,
-                    chosen: dependencies.sort, name: \.name
-                ) { take(.sort($0)) }
+                    chosen: dependencies.sort, name: \.name, choose: { take(.sort($0)) },
+                    reached: reached)
             }
         }
         .lineLimit(1)

@@ -133,7 +133,8 @@ private struct HeaderNote: View {
     }
 }
 
-/// `Rescan` in the header of Disk, one stop of the keyboard. While a scan runs it cannot be used.
+/// `Rescan` in the header of Disk, one stop of the keyboard. While a scan runs it is dimmed and takes no press, and stays
+/// a stop: one that went would take the keyboard with it.
 private struct RescanButton: View {
     let isScanning: Bool
     let press: () -> Void
@@ -147,10 +148,10 @@ private struct RescanButton: View {
             .focusable(false)
             .disabled(isScanning)
             .focusRing(isKeyboardUsed && focus != nil, radius: .radiusControl)
-            .part(.button, $focus, isEnabled: !isScanning) { key in
+            .part(.button, $focus) { key in
                 guard key == .space || key == .return else { return false }
                 isKeyboardUsed = true
-                press()
+                if !isScanning { press() }
                 return true
             }
             .noteKeyboard(focus, in: $isKeyboardUsed)
@@ -167,6 +168,8 @@ struct HeaderSwitch<Choice: Hashable & Sendable>: View {
     let chosen: Choice
     let name: (Choice) -> String
     let choose: (Choice) -> Void
+    /// Says that the keyboard has come to it, not by a click, so that a view that scrolls brings it into sight.
+    var reached: () -> Void = {}
     @FocusState private var focus: Part?
     @State private var isKeyboardUsed = false
 
@@ -197,6 +200,9 @@ struct HeaderSwitch<Choice: Hashable & Sendable>: View {
             .accessibilityValue(name(chosen))
         }
         .noteKeyboard(focus, in: $isKeyboardUsed)
+        .onChange(of: focus) {
+            if focus != nil, !NSApplication.shared.isAtAClick { reached() }
+        }
     }
 
     /// A click takes the keyboard along, without a ring: the stop that had it may go with the choice, as the period

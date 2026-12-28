@@ -245,6 +245,9 @@ func anAgeIsSaidInDaysOfTheCalendar(days: Double, words: String) {
     let refused = try row(
         reading: .appCaches, read: [.downloads: PlaceReading(.notAllowed, date: now)])
     #expect(refused.sign == .locked && refused.size == "not allowed")
+    // VoiceOver says when it was read, as for the others.
+    #expect(refused.spoken == "Downloads, ~/Downloads, not allowed, read at 14:32")
+    #expect(waiting.spoken == "Downloads, ~/Downloads, not allowed, waiting")
 }
 
 @Test func theFirstScanHasNoSizeForWhatIsNotReadAndNoGreyLine() {

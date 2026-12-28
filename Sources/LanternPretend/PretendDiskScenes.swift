@@ -26,6 +26,16 @@ public enum DiskScene: String, CaseIterable, Sendable {
             state, now: Self.now, home: Mac.pretendHome, sort: sort, clock: PopoverScene.clock)
     }
 
+    /// What no frame shows, for the smallest window: a disk at *watch*, a place that is not allowed, and one that is
+    /// large and was last used months ago. These are the longest words that the columns and the key have.
+    public static var crowded: DiskContent {
+        var state = DiskScene.notAllowed.state
+        state.disk = .read(Disk(bytes: 460_000_000_000, freeBytes: 40_000_000_000))
+        state.last?.places[.ollamaModels] = PlaceReading(
+            .read(FolderUse(bytes: 10_000_000_000, lastUsed: now - 310 * 86_400)), date: now)
+        return DiskContent(state, now: now, home: Mac.pretendHome, clock: PopoverScene.clock)
+    }
+
     public static let now = PopoverScene.date((14, 32, 0))
 
     public var state: DiskState {

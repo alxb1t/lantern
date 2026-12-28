@@ -29,4 +29,9 @@ import Testing
     #expect(DiskScene.notScanned.content.header == "Not scanned yet")
     #expect(
         DiskScene.noCodeFolders.content.dependencies?.message == "No code folders are set.")
+
+    let crowded = DiskScene.crowded
+    #expect(crowded.panel?.key.last?.word == "watch")
+    #expect(crowded.places.last?.size == "not allowed")
+    #expect(crowded.places.contains { $0.used == "10 months ago" && $0.isOld })
 }

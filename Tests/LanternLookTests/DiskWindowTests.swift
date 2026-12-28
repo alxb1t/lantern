@@ -1,5 +1,6 @@
 import AppKit
 import LanternPretend
+import SwiftUI
 import Testing
 
 @testable import LanternKit
@@ -17,7 +18,7 @@ private final class DiskTrial {
     let model: WindowModel
     let window: MainWindow
 
-    init(_ scene: DiskScene, height: Double) {
+    init(_ scene: DiskScene, width: Double = 760, height: Double) {
         keepTheTestsGoing()
         NSApplication.shared.setActivationPolicy(.accessory)
         model = WindowModel(
@@ -26,7 +27,7 @@ private final class DiskTrial {
             takeDisk: { [done] in done.steps.append($0) })
         model.disk = scene.content
         window = MainWindow(WindowView(model))
-        window.setContentSize(NSSize(width: 760, height: height))
+        window.setContentSize(NSSize(width: width, height: height))
         NSApplication.shared.activate()
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
@@ -62,6 +63,22 @@ private let appCaches = "\(Mac.pretendHome)/Library/Caches"
 private let ollama = "\(Mac.pretendHome)/.ollama/models"
 
 extension OnScreen.LanternWindowTests {
+    /// Waits until the sidebar has the keyboard, which it has soon after the window is there.
+    private func ready(_ trial: DiskTrial) async throws {
+        try await Task.sleep(for: .milliseconds(100))
+        for _ in 0..<500 where trial.window.firstResponder === trial.window {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    private func tab(_ trial: DiskTrial, _ name: String, back: Bool = false) async throws {
+        let window = trial.window
+        let before = window.firstResponder
+        try await trial.send(
+            name, until: { window.firstResponder !== before },
+            by: { try press(window, back ? "\u{19}" : "\t", code: 48, back ? .shift : []) })
+    }
+
     /// The places from the top of the window: the header with `Rescan`, the rows of the known places from 250 on, each
     /// 28 high, the heading of the projects, and under their three rows `Show 16 more`.
     @Test(.timeLimit(.minutes(1)))
@@ -129,16 +146,9 @@ extension OnScreen.LanternWindowTests {
         let trial = DiskTrial(.scanned, height: 666)
         defer { trial.window.close() }
         let window = trial.window
-        // The sidebar has the keyboard soon after the window is there.
-        try await Task.sleep(for: .milliseconds(100))
-        for _ in 0..<500 where window.firstResponder === window {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        try await ready(trial)
         func tab(_ name: String, back: Bool = false) async throws {
-            let before = window.firstResponder
-            try await trial.send(
-                name, until: { window.firstResponder !== before },
-                by: { try press(window, back ? "\u{19}" : "\t", code: 48, back ? .shift : []) })
+            try await self.tab(trial, name, back: back)
         }
         func expect(_ step: DiskStep, _ characters: String, code: UInt16) async throws {
             trial.forget()
@@ -176,5 +186,131 @@ extension OnScreen.LanternWindowTests {
         try await expect(.showInFinder(toolCaches), "\r", code: 36)
         try await tab("Shift-Tab from the places", back: true)
         try await expect(.rescan, "\r", code: 36)
+    }
+
+    /// The button stays a stop while a scan runs: a press does nothing then, and the keyboard is still there after it.
+    @Test(.timeLimit(.minutes(1)))
+    func theKeyboardStaysOnRescanWhileAScanRuns() async throws {
+        let trial = DiskTrial(.scanned, height: 666)
+        defer { trial.window.close() }
+        let window = trial.window
+        try await ready(trial)
+        func expect(_ step: DiskStep, _ characters: String, code: UInt16) async throws {
+            trial.forget()
+            try await trial.send(
+                "the key for \(step)", until: { trial.steps.contains(step) },
+                by: { try press(window, characters, code: code) })
+        }
+        func show(_ scene: DiskScene) async throws {
+            trial.model.disk = scene.content
+            try await Task.sleep(for: .milliseconds(200))
+        }
+        try await tab(trial, "Tab from the views")
+        try await tab(trial, "Tab from the settings")
+        try await expect(.rescan, " ", code: 49)
+
+        try await show(.scanning)
+        trial.forget()
+        try press(window, " ", code: 49)
+        try press(window, "\r", code: 36)
+        #expect(trial.steps.isEmpty)
+        try await show(.scanned)
+        try await expect(.rescan, "\r", code: 36)
+
+        // From there Tab goes on, also while the scan runs.
+        try await show(.scanning)
+        try await tab(trial, "Tab from Rescan in a scan")
+        try await expect(.showInFinder(toolCaches), "\r", code: 36)
+    }
+
+    /// In the smallest window the switch of the sort is below the edge. Its place in the window says where the view is
+    /// scrolled to.
+    @Test(.timeLimit(.minutes(1)))
+    func inTheSmallestWindowTheKeyboardScrollsDisk() async throws {
+        let trial = DiskTrial(.scanned, width: 680, height: 440)
+        defer { trial.window.close() }
+        let window = trial.window
+        try await ready(trial)
+        let control = try #require(segments("Sort by", in: window))
+        /// From the top of the window.
+        func top() -> Double {
+            window.frame.height - control.convert(control.bounds, to: nil).maxY
+        }
+        func isSeen() -> Bool { top() >= 0 && top() + control.bounds.height <= 440 }
+        let start = top()
+        #expect(!isSeen())
+        func send(
+            _ name: String, _ characters: String, code: UInt16, until isDone: @MainActor () -> Bool
+        ) async throws {
+            try await trial.send(
+                name, until: isDone, by: { try press(window, characters, code: code) })
+        }
+        func isAtTheTop() -> Bool { abs(top() - start) < 1 }
+
+        try await tab(trial, "Tab from the views")
+        try await tab(trial, "Tab from the settings")
+        try await tab(trial, "Tab from Rescan")
+        try await send("Page Down", "\u{F72D}", code: 121) { top() < start - 1 }
+        try await send("Page Up", "\u{F72C}", code: 116) { isAtTheTop() }
+        // The keyboard is still at the first place.
+        try await send("Page Down again", "\u{F72D}", code: 121) { top() < start - 1 }
+        try await send("Up at the first place", "\u{F700}", code: 126) { isAtTheTop() }
+        try await send("Page Down after that", "\u{F72D}", code: 121) { top() < start - 1 }
+        try await send("Up once more", "\u{F700}", code: 126) { isAtTheTop() }
+
+        try await tab(trial, "Tab from the places")
+        try await trial.send("the switch coming into sight", until: isSeen, by: {})
+        // On to the projects, back to the top, and Shift-Tab to the switch, which is below the edge again.
+        try await tab(trial, "Tab from the switch")
+        try await send("Page Up in the projects", "\u{F72C}", code: 116) { isAtTheTop() }
+        try await tab(trial, "Shift-Tab to the switch", back: true)
+        try await trial.send("the switch coming back into sight", until: isSeen, by: {})
+    }
+
+    /// A cell of the lists that is wider than its column keeps its words whole and ends where the column ends.
+    @Test(.timeLimit(.minutes(1)))
+    func wordsWiderThanTheirColumnStayWholeAndReachOutToTheLeft() async throws {
+        keepTheTestsGoing()
+        final class Boxes {
+            var free = CGRect.zero
+            var inColumn = CGRect.zero
+        }
+        let boxes = Boxes()
+        let words = Text("not allowed").font(.token(.row))
+        // The second column is from 160 to 180.
+        let view = VStack(alignment: .leading, spacing: 0) {
+            words.fixedSize().onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .named("row"))
+            } action: {
+                boxes.free = $0
+            }
+            ShareColumns(shares: [0.8, 0.1, 0.1]) {
+                Color.clear
+                words.onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: .named("row"))
+                } action: {
+                    boxes.inColumn = $0
+                }
+                .wholeCell()
+                Color.clear
+            }
+            .frame(height: 28)
+        }
+        .frame(width: 200, alignment: .leading)
+        .coordinateSpace(.named("row"))
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 200, height: 60), styleMask: .borderless,
+            backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = NSHostingView(rootView: view)
+        window.orderFrontRegardless()
+        window.layoutIfNeeded()
+        for _ in 0..<500 where boxes.inColumn.width == 0 || boxes.free.width == 0 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(boxes.free.width > 20)
+        #expect(abs(boxes.inColumn.width - boxes.free.width) < 1)
+        #expect(abs(boxes.inColumn.maxX - 180) < 1)
     }
 }
