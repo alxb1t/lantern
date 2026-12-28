@@ -57,13 +57,17 @@ struct ScanRun: Sendable {
                 let answer = scanner.measure(path, goesOn: goesOn)
                 guard goesOn() else { return }
                 // Nothing although nobody said to stop: an error cut the walk off. Such a place is one that could not be
-                // read, or one bad folder would keep every scan from ending.
+                // read: its row says so, and the scan goes on to its end.
                 giver.yield(.place(place, answer ?? .notAllowed))
             }
             guard let codeFolders else { return }
             var projects: [DependencyProject] = []
             for folder in codeFolders {
-                // Nothing when the search was cut off, also by an error: a scan without all projects is no full one.
+                // Nothing when the search was cut off, also by an error: the scan then ends without a result, and the last
+                // one stays. A place has a row to say that it was not read, but projects would be gone from their list
+                // without a word. Only short memory makes `fts` give up here, and that passes: the walk opens each
+                // folder by its full path, so one that is too long is refused and noted long before the 65 535 bytes at
+                // which `fts` itself stops.
                 guard let found = scanner.projects(in: folder, goesOn: goesOn), goesOn() else {
                     return
                 }

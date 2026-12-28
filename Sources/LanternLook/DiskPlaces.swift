@@ -17,7 +17,7 @@ struct DiskPlaces: View {
             hasNotAllowed: content.hasNotAllowed, isScanning: content.isScanning)
     }
 
-    private var narrowShares: [Double]? {
+    private var narrowShares: [Double] {
         DiskColumns.narrowPlaces(
             hasNotAllowed: content.hasNotAllowed, isScanning: content.isScanning)
     }

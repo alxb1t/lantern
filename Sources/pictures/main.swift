@@ -75,6 +75,14 @@ let narrowDisk: [Picture] = Picture.ofWindow(
         WindowContent(DiskScene.notAllowed.overview, clock: PopoverScene.clock), view: .disk,
         disk: DiskScene.crowded))
 
+/// The same while a scan runs. No frame.
+let narrowScan: [Picture] = Picture.ofWindow(
+    "disk-scanning-narrow", width: Dimension.windowMinimumWidth.points,
+    height: Dimension.windowDefaultHeight.points,
+    WindowView(
+        WindowContent(DiskScene.scanning.overview, clock: PopoverScene.clock), view: .disk,
+        disk: DiskScene.crowdedScanning))
+
 /// The smallest window, with a peak chosen and the clock of 12 hours: the longest line that a choice has. No frame.
 let twelveHours = ClockStyle(has24Hours: false, timeZone: PopoverScene.clock.timeZone)
 let smallest: [Picture] = Picture.ofWindow(
@@ -103,7 +111,7 @@ let screens: [Picture] =
     + hogs
     + serviceStates
     + disk
-    + narrowDisk
+    + narrowDisk + narrowScan
     + smallest
     // The parts that the later views are made of.
     + Picture.inBoth("component-row", width: 740, height: 644) { _ in ComponentRows() }

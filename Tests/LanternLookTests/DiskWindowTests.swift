@@ -260,11 +260,58 @@ extension OnScreen.LanternWindowTests {
 
         try await tab(trial, "Tab from the places")
         try await trial.send("the switch coming into sight", until: isSeen, by: {})
-        // On to the projects, back to the top, and Shift-Tab to the switch, which is below the edge again.
+        // On to the projects, whose first row is below the edge: Tab brings it into sight, and the view moves on.
+        let before = top()
         try await tab(trial, "Tab from the switch")
+        try await trial.send(
+            "the first project coming into sight", until: { top() < before - 1 }, by: {})
+        // Back to the top, and Shift-Tab to the switch, which is below the edge again.
         try await send("Page Up in the projects", "\u{F72C}", code: 116) { isAtTheTop() }
         try await tab(trial, "Shift-Tab to the switch", back: true)
         try await trial.send("the switch coming back into sight", until: isSeen, by: {})
+    }
+
+    /// The window is so high that it cuts what is clicked: the switch of the sort in its middle, then the first row of
+    /// the projects. What is clicked takes the keyboard, and the view stays where it is.
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func aClickOnWhatIsSeenInPartDoesNotScrollDisk(isInTheList: Bool) async throws {
+        let trial = DiskTrial(.scanned, width: 680, height: 440)
+        defer { trial.window.close() }
+        let window = trial.window
+        try await ready(trial)
+        let control = try #require(segments("Sort by", in: window))
+        /// From the top of the window.
+        func box() -> CGRect {
+            let box = control.convert(control.bounds, to: nil)
+            return CGRect(
+                x: box.minX, y: window.frame.height - box.maxY, width: box.width,
+                height: box.height)
+        }
+        let start = box()
+        // The rows of the projects begin some 36 points below the middle of the switch.
+        let height = isInTheList ? start.midY + 50 : start.midY + 4
+        window.setContentSize(NSSize(width: 680, height: height))
+        window.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(abs(box().minY - start.minY) < 1)
+        let before = window.firstResponder
+
+        try await trial.send(
+            "a click on what is seen in part",
+            until: {
+                isInTheList ? window.firstResponder !== before : !trial.steps.isEmpty
+            },
+            by: {
+                if isInTheList {
+                    let point = CGPoint(x: 215, y: window.frame.height - (start.midY + 44))
+                    try clickAsTheApp(window, at: point)
+                } else {
+                    try click(control, across: 0.75)
+                }
+            })
+        try await Task.sleep(for: .milliseconds(500))
+
+        #expect(abs(box().minY - start.minY) < 1)
     }
 
     /// A cell of the lists that is wider than its column keeps its words whole and ends where the column ends.

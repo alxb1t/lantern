@@ -175,6 +175,18 @@ func aFolderWithoutItsMarkerIsNoDependencyFolder(name: String) throws {
     #expect(try tree.projects()["loom"]?.lastTouched == day(1))
 }
 
+/// Such a date is left out, and yet there is a file: also the project around the folder that it lies in was touched.
+@Test func aProjectWithDatesInTheFutureInAFolderBelowOnlyWasTouchedNow() throws {
+    let tree = try FolderTree()
+    try tree.write("loom/weft/ahead.js", "loom/node_modules/thread")
+    try tree.date("loom/weft/ahead.js", Date() + 86_400)
+    let before = Date()
+
+    let touched = try #require(try tree.projects()["loom"]?.lastTouched)
+
+    #expect(touched >= before && touched <= Date())
+}
+
 @Test func aProjectWithoutFilesOfItsOwnHasNoDate() throws {
     let tree = try FolderTree()
     try tree.write("loom/node_modules/thread", "loom/.git/HEAD")
@@ -289,4 +301,21 @@ func aSearchThatIsCutOffGivesNothing(limit: Int) throws {
 
     #expect(found == nil)
     #expect(asked == limit)
+}
+
+/// Here only the measuring of the dependency folder hears no: the walk of the code folder must not go on to an end
+/// without it.
+@Test func aDependencyFolderThatIsNotMeasuredToItsEndLeavesNoProjects() throws {
+    let tree = try FolderTree()
+    for number in 0..<100 {
+        try tree.write("loom/node_modules/thread\(number)")
+    }
+    var asked = 0
+
+    let found = FtsFolderScanner().projects(in: tree.path) {
+        asked += 1
+        return asked != 20
+    }
+
+    #expect(found == nil)
 }

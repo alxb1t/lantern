@@ -31,10 +31,23 @@ public enum DiskScene: String, CaseIterable, Sendable {
     public static var crowded: DiskContent {
         var state = DiskScene.notAllowed.state
         state.disk = .read(Disk(bytes: 460_000_000_000, freeBytes: 40_000_000_000))
-        state.last?.places[.ollamaModels] = PlaceReading(
-            .read(FolderUse(bytes: 10_000_000_000, lastUsed: now - 310 * 86_400)), date: now)
+        state.last?.places[.ollamaModels] = old
         return DiskContent(state, now: now, home: Mac.pretendHome, clock: PopoverScene.clock)
     }
+
+    /// The same while a scan runs, which reads the large old place: the column `Read` is there, and its clock of 12
+    /// hours writes the longest time.
+    public static var crowdedScanning: DiskContent {
+        var state = DiskScene.scanning.state
+        state.last?.places[.ollamaModels] = old
+        state.last?.places[.downloads] = PlaceReading(.notAllowed, date: now)
+        let clock = ClockStyle(has24Hours: false, timeZone: PopoverScene.clock.timeZone)
+        return DiskContent(state, now: now, home: Mac.pretendHome, clock: clock)
+    }
+
+    /// A large place that was last used ten months ago.
+    private static let old = PlaceReading(
+        .read(FolderUse(bytes: 10_000_000_000, lastUsed: now - 310 * 86_400)), date: now)
 
     public static let now = PopoverScene.date((14, 32, 0))
 

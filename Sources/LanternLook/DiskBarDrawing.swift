@@ -45,18 +45,29 @@ enum DiskColumns {
     /// While a place is not allowed and no scan runs: there the button needs room.
     static let placesNotAllowed = [0.45, 0.12, 0.17, 0.26]
     static let projects = [0.40, 0.14, 0.18, 0.28]
-    /// In a list narrower than this, as in the smallest window, the columns of `placesNotAllowed` are too narrow for
-    /// `not allowed` and for the age of an old place beside its size. The last column gives them room, where the button
-    /// reaches into the empty age of its row.
-    static let narrowList = 500.0
-    static let placesNotAllowedNarrow = [0.45, 0.14, 0.22, 0.19]
+    /// What `10 months ago` takes in semibold, the widest age that stands out, and the least room that it leaves to the
+    /// size before it. It stays whole and reaches out to the left of a column that is too narrow for it.
+    static let oldAgeWidth = 86.0
+    static let sizeGap = 6.0
+    /// A list narrower than this is narrow: there the narrower of the two age columns above holds the age and the gap
+    /// no more.
+    static let narrowList = (oldAgeWidth + sizeGap) / min(places[2], placesNotAllowed[2])
+    /// Those of a narrow list. The age takes room from the name: the last column needs its own for `Read`.
+    static let narrowedPlaces = [0.49, 0.14, 0.21, 0.16]
+    /// Here the last column gives some too, where the button reaches into the empty age of its row.
+    static let narrowedPlacesNotAllowed = [0.45, 0.14, 0.22, 0.19]
 
     static func places(hasNotAllowed: Bool, isScanning: Bool) -> [Double] {
         hasNotAllowed && !isScanning ? placesNotAllowed : places
     }
 
-    /// Those of a narrow list, where they are others.
-    static func narrowPlaces(hasNotAllowed: Bool, isScanning: Bool) -> [Double]? {
-        hasNotAllowed && !isScanning ? placesNotAllowedNarrow : nil
+    /// Those of a narrow list.
+    static func narrowPlaces(hasNotAllowed: Bool, isScanning: Bool) -> [Double] {
+        hasNotAllowed && !isScanning ? narrowedPlacesNotAllowed : narrowedPlaces
+    }
+
+    /// Which of the two a list of this width takes. A list may have no others for a narrow one.
+    static func shares(_ shares: [Double], narrow: [Double]?, in width: Double) -> [Double] {
+        width < narrowList ? narrow ?? shares : shares
     }
 }

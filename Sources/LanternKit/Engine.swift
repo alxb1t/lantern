@@ -116,6 +116,9 @@ public actor Engine {
     public func run() async {
         lookForCodeFolders()
         await goRound()
+        // Noted before the scan is cut off: that ends it, and whoever waits for its end asks at once for more. A run
+        // whose task is not cancelled has only run out of pretend time.
+        if Task.isCancelled { scanState.isEnding = true }
         for task in beside.values { task.cancel() }
         scanState.task?.cancel()
         scanState.again?.cancel()

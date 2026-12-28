@@ -81,18 +81,34 @@ func theColumnsAreThoseOfTheirFrame(name: String) throws {
     #expect(DiskColumns.places(hasNotAllowed: true, isScanning: true) == DiskColumns.places)
 }
 
-/// The list of the smallest window is 466 points wide. `not allowed` measures 63 there, and `10 months ago` in semibold
-/// about 91, which stands beside a size.
-@Test func inANarrowListTheSizeAndTheAgeHaveRoomBesideAPlaceNotAllowed() throws {
-    let shares = try #require(DiskColumns.narrowPlaces(hasNotAllowed: true, isScanning: false))
-    let widths = shares.map { $0 * 466 }
-    #expect(466 < DiskColumns.narrowList)
-    #expect(widths[1] >= 64 && widths[2] >= 100)
-    // The name and its path lose nothing, and the two symbols of a row still fit at the end.
-    #expect(shares[0] == DiskColumns.placesNotAllowed[0] && widths[3] >= 60)
-    #expect(abs(shares.reduce(0, +) - 1) < 0.001)
-    #expect(DiskColumns.narrowPlaces(hasNotAllowed: false, isScanning: false) == nil)
-    #expect(DiskColumns.narrowPlaces(hasNotAllowed: true, isScanning: true) == nil)
+/// From the list of the smallest window, 460 points at the least, to that of the frames' own: `10 months ago` in
+/// semibold leaves the size its gap, `not allowed` of 63 points has its column, and the last one holds `2:31 PM` of 52.
+@Test(arguments: [false, true], [false, true])
+func inAnyListTheSizeAndTheAgeHaveTheirRoom(hasNotAllowed: Bool, isScanning: Bool) {
+    for width in stride(from: 460.0, through: 564, by: 1) {
+        let shares = DiskColumns.shares(
+            DiskColumns.places(hasNotAllowed: hasNotAllowed, isScanning: isScanning),
+            narrow: DiskColumns.narrowPlaces(
+                hasNotAllowed: hasNotAllowed, isScanning: isScanning),
+            in: width)
+        let columns = shares.map { $0 * width }
+        #expect(columns[2] - 86 >= 6, "a list of \(width)")
+        #expect(columns[1] >= 63, "a list of \(width)")
+        #expect(columns[3] >= 58, "a list of \(width)")
+        // The name and its path lose little.
+        #expect(shares[0] >= 0.45 && abs(shares.reduce(0, +) - 1) < 0.001)
+    }
+}
+
+/// The frames' own list is no narrow one.
+@Test func aListOfTheFramesKeepsTheirColumns() {
+    for hasNotAllowed in [false, true] {
+        let wide = DiskColumns.places(hasNotAllowed: hasNotAllowed, isScanning: false)
+        let narrow = DiskColumns.narrowPlaces(hasNotAllowed: hasNotAllowed, isScanning: false)
+        #expect(DiskColumns.shares(wide, narrow: narrow, in: 564) == wide)
+        #expect(DiskColumns.shares(wide, narrow: narrow, in: 484) == narrow)
+    }
+    #expect(DiskColumns.shares(DiskColumns.projects, narrow: nil, in: 460) == DiskColumns.projects)
 }
 
 private struct Motions: Decodable {

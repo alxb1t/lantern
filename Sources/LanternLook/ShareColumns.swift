@@ -8,7 +8,7 @@ struct ShareColumns: Layout {
     var narrow: [Double]? = nil
 
     private func shares(in width: Double) -> [Double] {
-        width < DiskColumns.narrowList ? narrow ?? shares : shares
+        DiskColumns.shares(shares, narrow: narrow, in: width)
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

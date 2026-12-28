@@ -14,6 +14,8 @@ struct ScanState {
     var again: Task<Void, Never>?
     /// When the last daily scan of this engine began, by `Moment.elapsed`.
     var lastDaily: Duration?
+    /// The engine ends: what it starts now, nobody would cut off.
+    var isEnding = false
 }
 
 /// The scan of the disk. None of it holds up the round.
@@ -28,9 +30,9 @@ extension Engine {
 
     /// Scans the disk: the known places, one after the other, and then the code folders. It returns at once, and
     /// `diskState` says how far it is. While a scan runs it does nothing. A reading of the refused places that is at
-    /// work ends.
+    /// work ends. An engine that ends starts none.
     public func scan() {
-        guard scanState.task == nil else { return }
+        guard scanState.task == nil, !scanState.isEnding else { return }
         // One place at a time: the reading of the refused places ends at its next question. This scan reads them anyway.
         scanState.again?.cancel()
         lookForCodeFolders()
@@ -60,11 +62,11 @@ extension Engine {
 
     /// Reads the places that the last full scan was refused once more, for the user may have allowed them since (plan 05,
     /// D14). The answers go into that scan and into the record. While a scan runs, or the last such reading, it does
-    /// nothing.
+    /// nothing, and so it does in an engine that ends.
     public func readRefusedAgain() async {
-        guard scanState.task == nil, scanState.again == nil, let last = scanState.last else {
-            return
-        }
+        guard !scanState.isEnding, scanState.task == nil, scanState.again == nil,
+            let last = scanState.last
+        else { return }
         let places = KnownPlace.allCases.filter { last.places[$0]?.answer == .notAllowed }
         guard !places.isEmpty else { return }
         let steps = scanRun.steps(
@@ -77,8 +79,9 @@ extension Engine {
         await again.value
     }
 
-    /// Puts each answer into the scan that began then. A newer one, which may have come meanwhile, knows better.
-    private func take(_ steps: AsyncStream<ScanStep>, into start: Date) async {
+    /// Puts each answer into the scan that began then. A newer one, which may have come meanwhile, knows better: an
+    /// answer that was on its way as the reading was cut off can still come.
+    func take(_ steps: AsyncStream<ScanStep>, into start: Date) async {
         for await step in steps {
             guard case .place(let place, let answer) = step, var last = scanState.last,
                 last.start == start

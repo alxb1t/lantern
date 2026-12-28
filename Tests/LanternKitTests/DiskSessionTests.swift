@@ -328,6 +328,40 @@ func aReturnInAScanReadsTheRefusedPlacesWhenTheScanIsOver() async throws {
     await trial.rest()
 }
 
+/// Quit in a scan that a return waits for: the scan is cut off, which is its end for whoever waits. Nothing is read
+/// from then on, and no scan starts.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func aReturnThatWaitsForAScanReadsNothingWhenTheEngineEnds() async throws {
+    let trial = try await Trial(holding: [path(.docker)])
+    defer { trial.scanner.open() }
+    trial.scanner.letGo(path(.docker))
+    try await trial.scan()
+    let engine = trial.engine.engine
+    trial.session.take(.openSystemSettings)
+    trial.session.take(.rescan)
+    try await trial.wait { trial.shown.last?.isScanning == true }
+    trial.session.appBecameActive()
+    try await Task.sleep(for: .milliseconds(50))
+
+    let running = Task { await engine.run() }
+    running.cancel()
+    await running.value
+    await trial.session.settled()
+    await engine.settle()
+    let asked = trial.scanner.asked
+    #expect(asked.count { $0 == path(.downloads) } == 1)
+
+    // Nothing would hold up a scan that began now.
+    trial.scanner.open()
+    await engine.scan()
+    await engine.readRefusedAgain()
+    await engine.settle()
+    #expect(await engine.diskState.progress == nil)
+    #expect(trial.scanner.asked == asked)
+    await trial.rest()
+}
+
 @MainActor
 @Test(.timeLimit(.minutes(2)))
 func leftTheViewDropsTheLongListAndTheCopyAndKeepsTheSort() async throws {

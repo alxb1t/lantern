@@ -143,6 +143,27 @@ func anAnswerThatComesAfterANewerScanIsLeftOut() async throws {
     #expect(await engine.diskState.last == newer)
 }
 
+/// The reading of the refused places ends as a scan begins, so from outside no answer comes that late. The second
+/// lock on it is tried by itself.
+@Test func anAnswerForAnotherScanThanTheLastIsLeftOut() async throws {
+    let trial = try await EngineTrial(changing: { $0.folders = GateScanner(refused) })
+    await trial.engine.scan()
+    await trial.engine.settle()
+    let last = try #require(await trial.engine.diskState.last)
+    func answer() -> AsyncStream<ScanStep> {
+        AsyncStream {
+            $0.yield(.place(.docker, used(7)))
+            $0.finish()
+        }
+    }
+
+    await trial.engine.take(answer(), into: last.start - 60)
+    #expect(await trial.engine.diskState.last == last)
+
+    await trial.engine.take(answer(), into: last.start)
+    #expect(await trial.engine.diskState.last?.places[.docker]?.answer == used(7))
+}
+
 @Test(.timeLimit(.minutes(2)))
 func theEngineEndsAtOnceWhileMacOSAsksAboutARefusedFolder() async throws {
     let scanner = GateScanner(refused, holding: [path(.docker)], isDeaf: true)
