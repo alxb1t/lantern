@@ -89,7 +89,7 @@ struct OwnerRule {
             let path = url.path(percentEncoded: false).lowercased()
             return folders.contains { path.hasPrefix($0) }
         }
-        let file = URL(filePath: path).standardized
+        let file = URL(filePath: path, directoryHint: .notDirectory).standardized
         // The name first: what lies in one is not even looked at.
         return liesInOne(file) || liesInOne(file.resolvingSymlinksInPath())
     }
