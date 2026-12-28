@@ -5,17 +5,24 @@ extension NSColor {
     /// A colour of the design. It follows the appearance, and *Increase contrast*, by itself.
     public static func token(_ token: ColourToken) -> NSColor {
         NSColor(name: nil) { appearance in
-            let match = appearance.bestMatch(from: [
-                .aqua, .darkAqua, .accessibilityHighContrastAqua,
-                .accessibilityHighContrastDarkAqua,
-            ])
             let value = token.value(
-                isDark: match == .darkAqua || match == .accessibilityHighContrastDarkAqua,
-                isHighContrast: match == .accessibilityHighContrastAqua
-                    || match == .accessibilityHighContrastDarkAqua)
+                in: appearance.bestMatch(from: [
+                    .aqua, .darkAqua, .accessibilityHighContrastAqua,
+                    .accessibilityHighContrastDarkAqua,
+                ]) ?? .darkAqua)
             func part(_ shift: UInt32) -> CGFloat { CGFloat((value >> shift) & 0xFF) / 255 }
             return NSColor(srgbRed: part(16), green: part(8), blue: part(0), alpha: 1)
         }
+    }
+}
+
+extension ColourToken {
+    /// The value in one of the four appearances of macOS.
+    func value(in appearance: NSAppearance.Name) -> UInt32 {
+        value(
+            isDark: appearance == .darkAqua || appearance == .accessibilityHighContrastDarkAqua,
+            isHighContrast: appearance == .accessibilityHighContrastAqua
+                || appearance == .accessibilityHighContrastDarkAqua)
     }
 }
 
