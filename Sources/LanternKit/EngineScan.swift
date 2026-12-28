@@ -4,6 +4,12 @@ import Foundation
 struct ScanState {
     /// The folders in which projects are looked for. Nothing until they are looked for.
     var codeFolders: [String]?
+    /// The last full scan.
+    var last: DiskScan?
+    /// Nothing while no scan runs.
+    var progress: ScanProgress?
+    /// The scan that is at work.
+    var task: Task<Void, Never>?
 }
 
 /// The scan of the disk. None of it holds up the round.
@@ -12,7 +18,85 @@ extension Engine {
     public var diskState: DiskState {
         DiskState(
             disk: Answer(health.disk?.value, isAsked: isHealthAsked),
-            codeFolders: scanState.codeFolders ?? [])
+            codeFolders: scanState.codeFolders ?? [],
+            last: scanState.last, progress: scanState.progress)
+    }
+
+    /// Scans the disk: the known places, one after the other, and then the code folders. It returns at once, and
+    /// `diskState` says how far it is. While a scan runs it does nothing.
+    public func scan() {
+        guard scanState.task == nil else { return }
+        lookForCodeFolders()
+        let order = Self.order(after: scanState.last)
+        let steps = scanRun.steps(
+            places: order.map { ($0, $0.path(in: home)) },
+            codeFolders: Self.apart(scanState.codeFolders ?? []))
+        let start = time.now.date.wholeSecond
+        scanState.progress = ScanProgress(order: order, reading: order.first)
+        tell(.scan)
+        scanState.task = Task {
+            await follow(steps, from: start)
+            scanState.task = nil
+        }
+    }
+
+    /// Takes in each step of a scan. One that ends without its projects was cut off: it leaves the last one.
+    private func follow(_ steps: AsyncStream<ScanStep>, from start: Date) async {
+        for await step in steps {
+            guard var progress = scanState.progress else { break }
+            switch step {
+            case .place(let place, let answer):
+                progress.read[place] = PlaceReading(answer, date: time.now.date.wholeSecond)
+                progress.reading = progress.order.first { progress.read[$0] == nil }
+                scanState.progress = progress
+                tell(.scan)
+            case .projects(let projects):
+                finish(
+                    DiskScan(
+                        start: start, end: time.now.date.wholeSecond, places: progress.read,
+                        projects: projects))
+            }
+        }
+        if scanState.progress != nil {
+            scanState.progress = nil
+            tell(.scan)
+        }
+    }
+
+    /// Takes a full scan as the last one. One that cannot be written is shown all the same.
+    private func finish(_ scan: DiskScan) {
+        scanState.last = scan
+        scanState.progress = nil
+        tryToWrite { try record.keep(scan) }
+        tell(.scan)
+    }
+
+    /// The order in which the view shows the places of the last scan: by size, then name, an empty one after those with a
+    /// size, then what was not found, and what was refused last. Without a scan, the order of `KnownPlace`.
+    private static func order(after last: DiskScan?) -> [KnownPlace] {
+        guard let last else { return KnownPlace.allCases }
+        func rank(_ place: KnownPlace) -> (Int, Int, String) {
+            switch last.places[place]?.answer {
+            case .read(let use) where use.bytes > 0 && use.lastUsed != nil:
+                (0, -use.bytes, place.name)
+            case .read: (1, 0, place.name)
+            case .notFound, nil: (2, 0, place.name)
+            case .notAllowed: (3, 0, place.name)
+            }
+        }
+        return KnownPlace.allCases.sorted { rank($0) < rank($1) }
+    }
+
+    /// Each of these folders once, without those that lie in another one of them.
+    private static func apart(_ folders: [String]) -> [String] {
+        var seen: Set<String> = []
+        return folders.filter { folder in
+            seen.insert(folder).inserted && !folders.contains { folder.hasPrefix($0 + "/") }
+        }
+    }
+
+    private var scanRun: ScanRun {
+        ScanRun(scanner: folders, cost: scanCost, clock: scanClock)
     }
 
     /// Looks for the usual code folders, when the settings do not say which there are: once.

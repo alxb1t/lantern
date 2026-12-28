@@ -15,6 +15,9 @@ public actor Engine {
     private let freeSpace: Asker<Disk>
     let folder: URL
     let folders: any FolderScanner
+    /// The CPU time that the scans used, and what says it of a thread.
+    let scanCost = ScanCost()
+    let scanClock: @Sendable () -> Duration
     private let ownCost: Asker<Cost>
     let home: String
     let serviceDetail: any ServiceDetailReader
@@ -72,7 +75,8 @@ public actor Engine {
     /// of the health.
     init(
         mac: Mac, folder: URL, time: any EngineTime, patience: Duration?, mostPages: Int? = nil,
-        timeZone: TimeZone = .autoupdatingCurrent
+        timeZone: TimeZone = .autoupdatingCurrent,
+        scanClock: @escaping @Sendable () -> Duration = { ScanThread.cpuTime }
     ) throws {
         self.time = time
         record = try Record(folder: folder, mostPages: mostPages)
@@ -87,6 +91,7 @@ public actor Engine {
         home = mac.home
         self.folder = folder
         folders = mac.folders
+        self.scanClock = scanClock
         serviceDetail = mac.serviceDetail
         definitions = mac.definitions
         runsAsker = Asker(patience: patience ?? Limits.patience)
@@ -102,6 +107,7 @@ public actor Engine {
         lastTick = start
         levelRun = try record.levelRun(at: start)
         scanState.codeFolders = Settings.codeFolders(in: folder)
+        scanState.last = try record.lastScan()
     }
 
     // MARK: The work
@@ -111,12 +117,14 @@ public actor Engine {
         lookForCodeFolders()
         await goRound()
         for task in beside.values { task.cancel() }
+        scanState.task?.cancel()
         await settle()
     }
 
     /// Waits until nothing is at work beside the round.
     func settle() async {
         for task in beside.values { await task.value }
+        await scanState.task?.value
     }
 
     private func goRound() async {
