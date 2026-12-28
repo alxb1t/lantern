@@ -317,8 +317,8 @@ extension OnScreen {
             let window = try await trial.open(.hogs)
             try await trial.wait { segments("List", in: window) != nil }
 
-            // The right half of each switch, then the left half of the first: each click comes to a window that is not
-            // the key one.
+            // The right half of each switch, then the left half of the first. On GitHub's Mac each click also brings the
+            // window to the front.
             try await trial.send(
                 "a click on Services", until: { trial.window.hogsContent?.list == .services },
                 by: {
@@ -438,7 +438,8 @@ extension OnScreen {
                 }
                 return nil
             }
-            return window.contentView.flatMap(search)
+            guard let content = window.contentView else { return nil }
+            return search(content)
         }
 
         /// A click on a control, so far across it. It follows the pointer from the press to the release, which has to be
