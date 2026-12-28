@@ -127,10 +127,10 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
 | value | state | read with | reader | GitHub's Mac, this code | the operator's Mac, the probe |
 |---|---|---|---|---|---|
 | the size of the disk and its free space | read in code | `statfs` on `/System/Volumes/Data` | `StatfsDiskReader`, `Disk.swift` | 203 GB, 45 free, under 1 ms | 494.4 GB, 91.4 free |
-| the size of one folder | read in code | `fts`, with `FTS_PHYSICAL` and `FTS_XDEV` | `FtsFolderSizeReader`, `FolderSize.swift` | `.build`, 92 MB in 32 ms | three places equal to `du -sk`, to the kilobyte |
-| when a place was last used | no code yet: iteration 5 | the newest access or change date in the same walk | | | read; a walk changes no access date |
-| the dependency folders and their projects | no code yet: iteration 5 | a walk through the code folders | | | by `find` only: 250 in 19 projects, in 0.3 s |
-| when a project was last touched | no code yet: iteration 5 | the newest change date of its files, without its dependency folders and `.git` | | | not looked at |
+| the size of one folder | read in code | `fts`, with `FTS_PHYSICAL` and `FTS_XDEV` | `FtsFolderSizeReader`, `FolderSize.swift`, by the walk of the scan, `FolderWalk.swift` | `.build`, 92 MB in 32 ms | three places equal to `du -sk`, to the kilobyte |
+| when a place was last used | read in code | the newest access or change date of its files, not of its folders, in the walk that adds up the size; never later than now | `FtsFolderScanner`, `FolderScan.swift` | | read; a walk changes no access date |
+| the dependency folders and their projects | read in code | one `fts` walk of each code folder, 8 levels down: a folder is known by its name, and by a marker that `lstat` finds in it or beside it; its project is the nearest folder above with `.git`, or the first below the code folder | `FtsFolderScanner`, `ProjectSearch.swift` | | by `find` only: 250 in 19 projects, in 0.3 s |
+| when a project was last touched | read in code | the newest change date of its files, without its dependency folders and `.git`, in the same walk | `FtsFolderScanner`, `ProjectSearch.swift` | | not looked at |
 
 - **The free space is the figure of `df`.** Foundation's counts 12 GB more, which macOS could clear.
 - A size is counted in thousands, as Finder does: `df -h` and `du -h` count in 1024s, and say 460 GB and 85 free of the
@@ -141,7 +141,8 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
   other apps. A program without Full Disk Access may see such a folder as an empty one, and is told nothing. No code has
   read one yet: iteration 8.
 - `FolderSizeReader` gives an empty folder a size, and counts what it was refused further down. It gives nothing both
-  for a folder that is not there and for one it cannot open: the Disk view has to tell these two apart itself.
+  for a folder that is not there and for one it cannot open. The scan has its own interface, `FolderScanner`, which
+  tells these two apart, and says when a folder was last used.
 
 ## Health
 
