@@ -67,12 +67,15 @@ final class IconMenu: NSObject {
         self.open = open
         self.quit = quit
         super.init()
+        menu.autoenablesItems = false
         add("Open \(Lantern.name)", open == nil ? nil : #selector(openLantern))
         add("Quit \(Lantern.name)", #selector(quitLantern))
     }
 
     private func add(_ title: String, _ action: Selector?) {
-        menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
+        let entry = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+        entry.target = self
+        entry.isEnabled = action != nil
     }
 
     @objc private func openLantern() { open?() }
