@@ -4,6 +4,8 @@ import Foundation
 public struct ServiceListing: Equatable, Sendable {
     /// Nothing before the first reading of them.
     public var services: [KnownService]?
+    /// Whether it is known that macOS did not give them.
+    public var isNotGiven = false
     /// Today. A time of this day is written as a time, and of another day as its day.
     public var now: Date
     public var home: String
@@ -57,6 +59,8 @@ extension HogsContent {
     public struct Services: Equatable, Sendable {
         /// What stands in the header: `568 services, 1 failing`.
         public let headline: String
+        /// Whether macOS gave none: then the headline stands where the list would.
+        public let isNotGiven: Bool
         /// Then the column of the states is wider.
         public let isCrashLooping: Bool
         /// All that stands under the column headers, from the top.
@@ -183,9 +187,17 @@ extension HogsContent.Services {
     private static let notAvailable = "not available"
     private static let notSeen = "not seen yet"
 
-    /// Nothing before the services are read.
+    /// Nothing before the services are read, or before it is known that they will not be.
     public init?(_ listing: ServiceListing, clock: ClockStyle = .system) {
-        guard let services = listing.services else { return nil }
+        guard let services = listing.services else {
+            guard listing.isNotGiven else { return nil }
+            headline = Self.notAvailable
+            isNotGiven = true
+            isCrashLooping = false
+            items = []
+            return
+        }
+        isNotGiven = false
         headline = services.headline
         isCrashLooping = services.contains { $0.state == .crashLooping }
 

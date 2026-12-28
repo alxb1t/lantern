@@ -1,3 +1,4 @@
+import Dispatch
 import Foundation
 import LanternPretend
 import Synchronization
@@ -41,6 +42,40 @@ private final class Pauses: Sendable {
     }
 }
 
+/// Holds back the first reading that comes to it, until the test lets it go.
+private final class Gate: Sendable {
+    private let isShut = Mutex(true)
+    private let opening = DispatchSemaphore(value: 0)
+
+    func pass() {
+        let isFirst = isShut.withLock { isShut in
+            defer { isShut = false }
+            return isShut
+        }
+        if isFirst { opening.wait() }
+    }
+
+    func open() { opening.signal() }
+}
+
+/// Gives another definition at each reading, and holds back the first.
+private final class HeldDefinitions: ServiceDefinitionReader {
+    let gate = Gate()
+    let read = Mutex(0)
+
+    func read(_ path: String) -> Reading<ServiceDefinition> {
+        let number = read.withLock { count in
+            count += 1
+            return count
+        }
+        gate.pass()
+        return Reading(
+            ServiceDefinition(runsAtLoad: number > 1, isKeptRunning: number == 1), how: "pretended")
+    }
+
+    var count: Int { read.withLock(\.self) }
+}
+
 /// A print of the one service that is not Apple's.
 private struct Print: Sendable {
     var runs: Int
@@ -50,7 +85,8 @@ private struct Print: Sendable {
 /// An engine with the one service and so many of Apple's.
 private func services(
     on time: PretendTime, apples: Int, asked: Asked,
-    print: @escaping @Sendable (Double) -> Print
+    print: @escaping @Sendable (Double) -> Print, answers: @escaping @Sendable (String) -> Bool,
+    changing: @escaping @Sendable (inout Mac) -> Void
 ) async throws -> EngineTrial {
     try await EngineTrial(
         time: time,
@@ -73,6 +109,7 @@ private func services(
                 })
             mac.serviceDetail = PretendServiceDetailReader { label, _ in
                 asked.add(label)
+                guard answers(label) else { return nil }
                 if label == loom.label {
                     let now = print(time.now.elapsed / .seconds(1))
                     return ServiceDetail(
@@ -86,6 +123,7 @@ private func services(
             mac.definitions = PretendDefinitionReader([
                 loomFile: ServiceDefinition(times: [.init(minute: 0, hour: 2)])
             ])
+            changing(&mac)
         })
 }
 
@@ -100,15 +138,25 @@ private final class Trial {
     let pauses = Pauses()
     private var following: Task<Void, Never>?
 
+    /// With `holdsTellings` the view's wait before it tells of counts lasts until the test ends it, as that of `Copied`
+    /// does.
     init(
-        apples: Int = 2, print: @escaping @Sendable (Double) -> Print = { _ in Print(runs: 1) }
+        apples: Int = 2, holdsTellings: Bool = false,
+        print: @escaping @Sendable (Double) -> Print = { _ in Print(runs: 1) },
+        answers: @escaping @Sendable (String) -> Bool = { _ in true },
+        changing: @escaping @Sendable (inout Mac) -> Void = { _ in }
     ) async throws {
         let time = PretendTime()
-        let engine = try await services(on: time, apples: apples, asked: asked, print: print)
+        let engine = try await services(
+            on: time, apples: apples, asked: asked, print: print, answers: answers,
+            changing: changing)
         self.engine = engine
         session = HogsSession(
             AppEngine { engine.engine }, actions: actions, clock: { clock },
-            date: { time.now.date }, pause: { [pauses] in await pauses.wait($0) },
+            date: { time.now.date },
+            pause: { [pauses] duration in
+                if holdsTellings || duration == .seconds(2) { await pauses.wait(duration) }
+            },
             show: { [shown] in shown.all.append($0) })
         await engine.run(for: .seconds(1))
         session.choose(HogsList.services)
@@ -312,5 +360,168 @@ func fiveFailedStartsInTenMinutesReadCrashLoopingFirstAndWarnInTheSidebar() asyn
     #expect(trial.shown.list?.headline == "3 services, 1 crash-looping")
     let window = WindowContent(await trial.engine.engine.overview, clock: clock)
     #expect(window.mark(of: .hogs) == .warn)
+    await trial.rest()
+}
+
+/// Whether macOS gave none, or there is no engine to ask, the view says so where the list would stand.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func whenTheServicesAreNotGivenTheViewSaysThatTheyAreNotAvailable() async throws {
+    let trial = try await Trial(changing: { mac in
+        mac.userServices = PretendReader { nil }
+        mac.systemServices = PretendReader { nil }
+    })
+    try await trial.wait { trial.shown.list?.headline == "not available" }
+    #expect(trial.shown.list?.isNotGiven == true)
+    #expect(trial.shown.list?.items.isEmpty == true)
+    await trial.rest()
+
+    // Also when the view is left and seen again.
+    trial.session.leave()
+    trial.follow()
+    try await trial.wait { trial.session.content.services?.headline == "not available" }
+    await trial.rest()
+
+    struct Refused: Error {}
+    let alone = HogsSession(AppEngine { throw Refused() }, clock: { clock }, show: { _ in })
+    alone.choose(HogsList.services)
+    let following = Task { await alone.follow() }
+    while alone.content.services == nil { try await Task.sleep(for: .milliseconds(5)) }
+    #expect(alone.content.services?.headline == "not available")
+    following.cancel()
+    await following.value
+}
+
+/// Before the first answer nothing is said of them.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func beforeTheFirstAnswerNothingIsSaidOfTheServices() async throws {
+    let engine = try await EngineTrial()
+    let shown = Shown()
+    let session = HogsSession(
+        AppEngine { engine.engine }, clock: { clock }, show: { shown.all.append($0) })
+    session.choose(HogsList.services)
+    let following = Task { await session.follow() }
+    // It follows once it has told of the view with no list, and has asked the engine.
+    while shown.all.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+    try await Task.sleep(for: .milliseconds(50))
+
+    #expect(session.content.services == nil)
+    following.cancel()
+    await following.value
+}
+
+/// A print of Apple's that gives nothing is not kept: the pass ends there, and the next reading of the services goes on
+/// with the others. One that never answers is asked for after them, once in a pass.
+@MainActor
+@Test(.timeLimit(.minutes(2)), arguments: [true, false])
+func aCountOfApplesThatCouldNotBeReadIsAskedForAgain(answersAtLast: Bool) async throws {
+    let failures = Mutex(0)
+    let trial = try await Trial(
+        apples: 8,
+        answers: { label in
+            label != "com.apple.10"
+                || failures.withLock { count in
+                    count += 1
+                    return answersAtLast && count > 1
+                }
+        })
+    trial.press(.group(.apple))
+    await trial.session.settled()
+
+    #expect(trial.apples == Array(repeating: "", count: 5))
+    #expect(trial.asked.ofApples == ["com.apple.10"])
+
+    await trial.engine.run(for: .seconds(60))
+    try await trial.wait { trial.apples.suffix(4) == ["4", "4", "4", "4"] }
+    await trial.session.settled()
+    #expect(trial.apples.first == (answersAtLast ? "4" : ""))
+
+    let before = trial.asked.ofApples.count
+    await trial.engine.run(for: .seconds(60))
+    try await trial.wait { answersAtLast || trial.asked.ofApples.count > before }
+    await trial.session.settled()
+    #expect(trial.asked.ofApples.filter { $0 != "com.apple.10" }.count == 4)
+    await trial.rest()
+}
+
+/// The list of a thousand rows is built for each telling, so the counts that come in one by one are not each told of.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func theCountsAsTheyComeInAreToldOfTogether() async throws {
+    let gate = Gate()
+    let trial = try await Trial(
+        apples: 5, holdsTellings: true,
+        answers: { label in
+            if label == "com.apple.12" { gate.pass() }
+            return true
+        })
+    trial.press(.group(.apple))
+    let reading = trial.session.reading
+    let told = trial.shown.all.count
+    try await trial.wait { trial.asked.ofApples.count == 3 && trial.pauses.durations.count == 1 }
+    #expect(trial.pauses.durations == [.milliseconds(500)])
+    #expect(trial.shown.all.count == told)
+
+    trial.pauses.end(0)
+    try await trial.wait { trial.apples == ["4", "4", "", "", ""] }
+    gate.open()
+    await reading?.value
+
+    #expect(trial.apples == Array(repeating: "4", count: 5))
+    #expect(trial.shown.all.count == told + 2)
+    for place in trial.pauses.durations.indices.dropFirst() { trial.pauses.end(place) }
+    await trial.rest()
+}
+
+/// *Starts* that is answered after the service was folded, or opened anew, is not shown.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func aLateAnswerOfStartsIsNotShown() async throws {
+    let definitions = HeldDefinitions()
+    let trial = try await Trial(changing: { $0.definitions = definitions })
+    trial.press(.service(loom))
+    try await trial.wait { definitions.count == 1 }
+    trial.press(.service(loom))
+    trial.press(.service(loom))
+    let told = trial.shown.all.count
+
+    definitions.gate.open()
+    try await trial.wait { trial.opened?.starts == "at login" }
+    await trial.session.settled()
+
+    #expect(definitions.count == 2)
+    let starts = trial.shown.all.dropFirst(told).compactMap { $0.services?.opened?.starts }
+    #expect(starts.allSatisfy { $0 == "" || $0 == "at login" })
+    await trial.rest()
+}
+
+/// The reading of Apple's counts that goes on when the view is left is waited for and dropped: no other is asked for
+/// meanwhile, and the next view reads them anew.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func leavingWhileTheCountsOfApplesAreReadDropsThem() async throws {
+    let gate = Gate()
+    let trial = try await Trial(
+        apples: 3,
+        answers: { label in
+            if label == "com.apple.10" { gate.pass() }
+            return true
+        })
+    trial.press(.group(.apple))
+    try await trial.wait { trial.asked.ofApples.count == 1 }
+    await trial.rest()
+    trial.session.leave()
+    trial.follow()
+    try await trial.wait { trial.shown.list?.items.isEmpty == false }
+    trial.press(.group(.apple))
+
+    #expect(trial.asked.ofApples == ["com.apple.10"])
+    gate.open()
+    try await trial.wait { trial.apples == ["4", "4", "4"] }
+    await trial.session.settled()
+
+    #expect(
+        trial.asked.ofApples == ["com.apple.10", "com.apple.10", "com.apple.11", "com.apple.12"])
     await trial.rest()
 }

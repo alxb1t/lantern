@@ -19,7 +19,11 @@ public final class HogsSession {
         didSet { if listing != oldValue { built = nil } }
     }
     /// The list that was built from it: a thousand rows are not built anew when nothing of it has changed.
-    private var built: HogsContent.Services?
+    private var built: HogsContent.Services? {
+        didSet { if let built { latest = built } }
+    }
+    /// The list that was built last. Which rows it has, the counts of Apple's do not change.
+    private(set) var latest: HogsContent.Services?
     /// Whether the view is seen.
     private(set) var isSeen = false
     /// How often the view was followed.
@@ -32,6 +36,10 @@ public final class HogsSession {
     /// Reads the run counts of Apple's, and the one that did before it was stopped.
     var reading: Task<Void, Never>?
     var readBefore: Task<Void, Never>?
+    /// Those of Apple's whose count could not be read: they are asked for after the others.
+    var unread: Set<ServiceID> = []
+    /// Waits to tell of counts that have come in.
+    private var telling: Task<Void, Never>?
 
     /// Both stay until the app ends.
     private(set) var list = HogsList.processes
@@ -109,14 +117,19 @@ public final class HogsSession {
                 stopReading()
             }
         }
+        // Without an engine nothing reads them.
+        if engine == nil { listing.isNotGiven = true }
         tell()
         guard let engine else { return askAgain() }
         let changes = await engine.changes()
+        // Whether there was an answer is asked first: one that comes in between is then not taken for none.
+        let isAsked = await engine.areServicesAsked
         let services = await engine.services
         let hasData = await engine.now != nil
         guard !Task.isCancelled else { return }
         isLit = hasData
         listing.services = services
+        listing.isNotGiven = isAsked && services == nil
         askAgain()
         tell()
         readRuns()
@@ -125,6 +138,8 @@ public final class HogsSession {
             case .minute:
                 rows += 1
                 if rows >= rowsForAnAnswer { askAgain() }
+                // What could not be read of Apple's is asked for once more.
+                readRuns()
             case .asleep: askAgain()
             case .load, .noData:
                 let hasData = await engine.now != nil
@@ -135,6 +150,7 @@ public final class HogsSession {
                 let services = await engine.services
                 guard !Task.isCancelled else { return }
                 listing.services = services
+                listing.isNotGiven = services == nil
                 tell()
                 readRuns()
             case .processes, .power, .health, .notRecorded, .givesWay: continue
@@ -167,6 +183,8 @@ public final class HogsSession {
         openings += 1
         copies += 1
         listing = ServiceListing(now: date(), home: listing.home)
+        latest = nil
+        unread = []
     }
 
     /// Waits until every question is answered.
@@ -196,6 +214,16 @@ public final class HogsSession {
         guard number == asked else { return }
         day = new
         tell()
+    }
+
+    /// Tells of what comes in one by one, at most twice a second: the list of a thousand rows is built for each telling.
+    func tellSoon() {
+        guard telling == nil else { return }
+        telling = Task { [weak self, pause] in
+            await pause(.milliseconds(500))
+            self?.telling = nil
+            self?.tell()
+        }
     }
 
     func tell() {

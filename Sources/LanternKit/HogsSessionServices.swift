@@ -102,10 +102,18 @@ extension HogsSession {
                 // A reading that has begun is waited for, also when the view is left meanwhile.
                 let detail = await Task { await engine.runs(of: id) }.value
                 guard !Task.isCancelled else { return }
-                self?.listing.runsOfApples.updateValue(detail?.runs, forKey: id)
-                self?.tell()
+                // One that could not be printed ends this pass: it is asked for again at the next reading of the
+                // services, and not in a loop when it never answers.
+                guard let detail else {
+                    self?.unread.insert(id)
+                    break
+                }
+                self?.unread.subtract([id])
+                self?.listing.runsOfApples.updateValue(detail.runs, forKey: id)
+                self?.tellSoon()
             }
             guard !Task.isCancelled else { return }
+            self?.tell()
             self?.reading = nil
         }
     }
@@ -120,13 +128,12 @@ extension HogsSession {
     /// The next one of which the runs are to be read. Nothing while the view or the list is not seen.
     private var nextOfApples: ServiceID? {
         guard isSeen, list == .services else { return nil }
-        for item in listed?.items ?? [] {
-            if case .service(let row) = item, row.owner == .apple,
+        let waiting = (latest?.items ?? []).compactMap { item -> ServiceID? in
+            guard case .service(let row) = item, row.owner == .apple,
                 listing.runsOfApples.index(forKey: row.id) == nil
-            {
-                return row.id
-            }
+            else { return nil }
+            return row.id
         }
-        return nil
+        return waiting.first { !unread.contains($0) } ?? waiting.first
     }
 }
