@@ -26,6 +26,30 @@ enum LanternDrawing {
         DrawnPart(.box(CGRect(x: 1, y: 28.6, width: 24, height: 4.8), corner: 1.68), ink),
     ]
 
+    /// The same on its ground, larger, for an empty list and for the settings
+    /// (`docs/design/icons/drawing-lantern-ground.svg`).
+    static let groundSize = CGSize(width: 64, height: 36)
+    static let onGround: [DrawnPart] = [
+        line([.move(CGPoint(20.52, 7.72)), .halfCircle(CGPoint(33.48, 7.72))]),
+        DrawnPart(.box(CGRect(x: 16.44, y: 7, width: 21.12, height: 4.32), corner: 1.68), ink),
+        line([
+            .move(CGPoint(18.84, 11.32)), .line(CGPoint(18.84, 28.6)),
+            .move(CGPoint(35.16, 11.32)), .line(CGPoint(35.16, 28.6)),
+        ]),
+        line([
+            .move(CGPoint(27, 14.68)),
+            .curve(CGPoint(30, 18.4), CGPoint(30.96, 20.68), to: CGPoint(30.96, 22.84)),
+            .halfCircle(CGPoint(23.04, 22.84)),
+            .curve(CGPoint(23.04, 20.68), CGPoint(24, 18.4), to: CGPoint(27, 14.68)),
+            .close,
+        ]),
+        DrawnPart(.box(CGRect(x: 15, y: 28.6, width: 24, height: 4.8), corner: 1.68), ink),
+        line([
+            .move(CGPoint(1, 34.4)),
+            .curve(CGPoint(17, 33.5), CGPoint(42, 34.9), to: CGPoint(63, 34)),
+        ]),
+    ]
+
     private static let ink = DrawnPart.Ink.line(width: stroke)
 
     private static func line(_ steps: [DrawnPart.Step]) -> DrawnPart {

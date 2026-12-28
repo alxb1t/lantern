@@ -8,7 +8,7 @@ enum SignDrawing {
     /// Its size in the header of the window.
     static let sideInWindow = 16.0
     /// How long its light takes to change.
-    static let changeSeconds = 1.2
+    static let changeSeconds = MotionToken.lanternLight.seconds
 
     /// The handle, the posts, the cap and the foot. They never change.
     static let iron = [
