@@ -182,6 +182,8 @@ private struct LoadFigure: View {
                         .foregroundStyle(Color(ColourToken.textSecondary))
                 }
                 .accessibilityElement(children: .combine)
+                // The line of SF Pro puts it so much lower than the frames have it. What stands under it stays.
+                .offset(y: -1.5)
             } else {
                 Text(LoadContent.noData)
                     .font(.token(.title))
