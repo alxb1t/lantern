@@ -22,11 +22,16 @@ public struct WindowView: View {
 
     public var body: some View {
         HStack(spacing: 0) {
+            // Each of the three is a section of its own, so that Tab goes through the sidebar, then the header, then the view:
+            // without them it went by the rows of the window, from the sidebar into the view and only then to the header.
             Sidebar(model)
+                .focusSection()
             VStack(spacing: 0) {
                 header
+                    .focusSection()
                 ViewContent(model: model)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .focusSection()
             }
             .background {
                 LinearGradient(

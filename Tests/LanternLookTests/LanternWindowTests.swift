@@ -19,9 +19,9 @@ private func keepTheTestsGoing() {
         guard let exit = stack.firstIndex(where: { $0.contains(" exit + ") }),
             stack.indices.contains(exit + 1), stack[exit + 1].contains("libswift_Concurrency")
         else { return }
-        while restarts < 20 {
+        while restarts < 1_000 {
             restarts += 1
-            print("LOOK the loop was stopped, and goes on (\(restarts))")
+            print("The loop of the tests was stopped, and goes on (\(restarts))")
             fflush(stdout)
             CFRunLoopRun()
         }
@@ -95,7 +95,6 @@ private final class Trial {
         _ name: String, until isDone: @MainActor () -> Bool, by act: @MainActor () throws -> Void
     ) async throws {
         let end = ContinuousClock.now + .seconds(8)
-        print("LOOK before \(name): keyboard at \(String(describing: keyboardBox))")
         while !isDone() {
             guard ContinuousClock.now < end else {
                 let window = window.window
@@ -110,7 +109,6 @@ private final class Trial {
             try act()
             try await Task.sleep(for: .milliseconds(50))
         }
-        print("LOOK after \(name): keyboard at \(String(describing: keyboardBox))")
     }
 
     /// Where the stop that has the keyboard stands in the window, counted from its bottom left.
