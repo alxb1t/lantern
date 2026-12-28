@@ -78,7 +78,11 @@ private func bars(_ day: LoadDay) -> [Int: Double] {
         day([row(1_200...1_800, 12), row(600...1_200, 18.9)], peaks: [peak], now: nil),
         clock: clock)
 
-    #expect(chart.peaks == [DayChart.PeakMark(bar: 142, load: 18.9, words: "18.9")])
+    #expect(
+        chart.peaks == [
+            DayChart.PeakMark(
+                bar: 142, load: 18.9, words: "18.9", stretch: peak.stretch, isChosen: false)
+        ])
 }
 
 @Test func theAxisNamesEveryThirdHourAsTheSystemWritesIt() {
@@ -224,7 +228,8 @@ func theViewFollowsTheNumberAtEachReadingAndTheChartAtEachRow() async throws {
     await trial.engine.setScreenOpen(true)
     let shown = Shown()
     let following = Task {
-        await AppEngine { trial.engine }.followLoad(clock: { clock }) { shown.all.append($0) }
+        await LoadSession(AppEngine { trial.engine }, clock: { clock }) { shown.all.append($0) }
+            .follow()
     }
     while shown.all.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
     #expect(shown.all.first?.figure == nil)
@@ -251,8 +256,9 @@ func withoutAnEngineTheViewHasNoData() async {
     struct Refused: Error {}
     let shown = Shown()
 
-    let app = AppEngine { throw Refused() }
-    await app.followLoad(clock: { clock }, show: { shown.all.append($0) })
+    let session = LoadSession(
+        AppEngine { throw Refused() }, clock: { clock }, show: { shown.all.append($0) })
+    await session.follow()
 
     #expect(shown.all.map(\.figure) == [nil])
 }

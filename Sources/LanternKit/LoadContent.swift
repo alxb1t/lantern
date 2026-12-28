@@ -9,6 +9,13 @@ public struct LoadContent: Equatable, Sendable {
     public let rows: [Row]
     /// Such as `CPU, 24 h`, or the span that exists: `CPU, 48 min`.
     public let cpuOfDayTitle: String
+    /// Nothing without a choice.
+    public let selection: Selection?
+
+    public static let thenTitle = "Using the CPU then"
+    public static let clearTitle = "Clear"
+    static let asleep = "The Mac was asleep."
+    static let noRecord = "No record for this time."
 
     public static let noData = "reading"
     public static let nowTitle = "Using the CPU now"
@@ -28,6 +35,29 @@ public struct LoadContent: Equatable, Sendable {
         public let words: String
     }
 
+    /// The line of a choice and the list under it.
+    public struct Selection: Equatable, Sendable {
+        /// The time: `Peak, 10:41 to 10:57`.
+        public let title: String
+        /// Such as `16 min, up to 18.9`, `load 2.4` or `The Mac was asleep.`
+        public let detail: String
+        /// That of a peak: its mark and the word stand in the line.
+        public let isOverloaded: Bool
+        /// What used the CPU then, the heaviest first. Nothing where there is no list: asleep, before the history, and
+        /// before the first answer.
+        public let rows: [Row]?
+        public let hasPrevious: Bool
+        public let hasNext: Bool
+
+        public static let overloaded = "overloaded"
+
+        /// The whole line, for VoiceOver.
+        public var words: String {
+            [title, detail, isOverloaded ? Self.overloaded : ""].filter { !$0.isEmpty }
+                .joined(separator: ", ")
+        }
+    }
+
     public struct Row: Equatable, Sendable {
         public let name: String
         /// Empty when it is not known.
@@ -37,7 +67,10 @@ public struct LoadContent: Equatable, Sendable {
         public let memory: String
     }
 
-    public init(_ day: LoadDay, _ now: Now?, clock: ClockStyle = .system) {
+    public init(
+        _ day: LoadDay, _ now: Now?, clock: ClockStyle = .system, choice: LoadChoice? = nil,
+        answer: LoadAnswer? = nil
+    ) {
         figure = now.map { now in
             let level = now.load.level
             return Figure(
@@ -46,17 +79,54 @@ public struct LoadContent: Equatable, Sendable {
                 mark: level == .overloaded ? level.status : nil,
                 words: "load now, against \(now.load.cores) cores")
         }
-        chart = DayChart(day, clock: clock)
-        rows = (now?.processes ?? []).filter { $0.cores >= Self.leastCores }
-            .prefix(Self.mostRows)
+        chart = DayChart(day, clock: clock, choice: choice)
+        rows = Self.rows(now?.processes ?? [], day)
+        selection = choice.map { Self.selection($0, answer, day, clock: clock) }
+        cpuOfDayTitle = "CPU, " + Self.words(forSpan: day)
+    }
+
+    private static func rows(_ processes: [ProcessUse], _ day: LoadDay) -> [Row] {
+        processes.filter { $0.cores >= leastCores }
+            .prefix(mostRows)
             .map { use in
                 Row(
                     name: use.name, app: use.app ?? "",
                     cpu: "\(Int((use.cores * 100).rounded()))%",
-                    cpuOfDay: Self.words(forCPUTime: day.cpuTimes[use.name] ?? .zero),
+                    cpuOfDay: words(forCPUTime: day.cpuTimes[use.name] ?? .zero),
                     memory: BytesInWords.inMemory(use.residentBytes))
             }
-        cpuOfDayTitle = "CPU, " + Self.words(forSpan: day)
+    }
+
+    /// The answer may still be that of the choice before: its list stays until the new one is there, but what it says
+    /// of a time without a row is shown only where this choice has no bar either.
+    private static func selection(
+        _ choice: LoadChoice, _ answer: LoadAnswer?, _ day: LoadDay, clock: ClockStyle
+    ) -> Selection {
+        let times =
+            "\(clock.words(for: choice.stretch.start)) to \(clock.words(for: choice.stretch.end))"
+        let peak = choice.isPeak ? day.peak(of: choice) : nil
+        let load = day.bars(of: choice).flatMap { day.loads[$0.lowerBound] }
+        let silence = choice.isPeak || load != nil ? nil : answer?.silence
+
+        var detail = load.map { "load " + DayChart.words(forLoad: $0) } ?? ""
+        if let peak {
+            // By the minutes that the title names.
+            let minutes =
+                (choice.stretch.end.timeIntervalSince1970 / 60).rounded(.down)
+                - (choice.stretch.start.timeIntervalSince1970 / 60).rounded(.down)
+            detail =
+                words(forCPUTime: .seconds(minutes * 60))
+                + ", up to " + DayChart.words(forLoad: peak.load)
+        }
+        if let silence { detail = silence == .asleep ? asleep : noRecord }
+        // Without a bar and before its answer nobody knows whether there is anything to list.
+        let isUnknown = !choice.isPeak && load == nil && answer?.choice != choice
+        return Selection(
+            title: choice.isPeak ? "Peak, \(times)" : times, detail: detail,
+            isOverloaded: choice.isPeak,
+            rows: silence != nil || isUnknown ? nil : answer.map { rows($0.processes, day) },
+            hasPrevious: day.has(.previousPeak, from: choice),
+            hasNext: day.has(.nextPeak, from: choice))
     }
 
     /// `38 min`, `1 h 02 min`, and `< 1 min` below one.
