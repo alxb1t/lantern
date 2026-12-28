@@ -75,6 +75,8 @@ build. The files are in `Sources/LanternKit/`.
 - A print of the whole of `gui/<uid>` lists that one domain: 482 rows on the operator's Mac, 17 of them running apps and
   15 services whose label is not Apple's. `launchctl list` showed 29 of these: the rest are most likely in `user/<uid>`.
 - `runs` counts from the login; for the system's, from the start of the Mac.
+- For a job that a program has submitted, the line `path` names no file, such as `(submitted by smd.392)`. By
+  launchd's wording; not yet seen by this code.
 - About a third have no `program` line: the program is then the first of `arguments`.
 
 **Who installed a service** (plan 04, D5)
@@ -83,9 +85,13 @@ build. The files are in `Sources/LanternKit/`.
   and names no team in its signature; what Swift or Go builds on the Mac has a signature without one. All others are
   *other software*.
 - For an interpreter (the shells, `env`, `python`, `node`, `ruby`, `perl`, `osascript` and the like) what it runs is the
-  script, its first argument that is a path, or the command handed to it, when that names a path in the home folder. A
-  script is not signed, and its file is not opened. One run by itself is known by the ending of its name.
-- A signature is read once for each program, and only when it decides. **No file in a folder that macOS guards is
+  script, its first argument that is a path, or the command handed to it before that, when the command names a path in
+  the home folder; `java` takes none. With neither, as with `-m`, the interpreter itself is what it runs. A script is
+  not signed, and its file is not opened. One run by itself is known by the ending of its name.
+- A signature is read once for each program, and only when it decides. One that could not be read, as of a file that
+  is being replaced, is read again at the next reading, and until then the service is *other software*. A file without
+  a signature is read all the same, and names no team.
+- **No file in a folder that macOS guards is
   opened**, neither a program nor a definition, for macOS would ask: such a program counts as not signed.
 
 **The counts** (plan 04, D3)
