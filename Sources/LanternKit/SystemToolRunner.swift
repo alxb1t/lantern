@@ -1,4 +1,5 @@
 import Darwin
+import Synchronization
 
 /// The one place in the package that starts a process: one of the three system tools, by its full path,
 /// without a shell. It blocks its thread until the tool has ended, and stops it after 2 seconds.
@@ -30,6 +31,8 @@ public struct SystemToolRunner: ToolRunner {
     }
 
     private func start(_ tool: SystemTool) -> StartedTool? {
+        letGoOfTheStopped()
+
         var pipeEnds: [Int32] = [-1, -1]
         guard pipe(&pipeEnds) == 0 else { return nil }
         defer { close(pipeEnds[1]) }
@@ -100,9 +103,20 @@ private struct StartedTool {
     }
 
     /// Ends the tool and all of its group. This signal cannot be ignored, and a tool that only reads has
-    /// nothing to put in order. The wait has an end too, for a tool that hangs inside the system.
+    /// nothing to put in order. Its end is not waited for: a tool that hangs inside the system ends later.
     func stop() {
         kill(-id, SIGKILL)
-        _ = status(until: SuspendingClock.now + .seconds(1))
+        stopped.withLock { _ = $0.insert(id) }
+    }
+}
+
+/// The tools that were stopped, by their number. Each stays in the system's list, also when it has ended, until
+/// its end is asked for.
+private let stopped = Mutex<Set<pid_t>>([])
+
+/// Asks each stopped tool for its end, and forgets those that have ended.
+private func letGoOfTheStopped() {
+    stopped.withLock { ids in
+        ids = ids.filter { waitpid($0, nil, WNOHANG) == 0 }
     }
 }

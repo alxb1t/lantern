@@ -2,11 +2,15 @@ import LanternKit
 import LanternPretend
 import Testing
 
-/// The drive, when `system_profiler` writes the first, and the drive the second.
-private func drive(_ outcome: ToolOutcome, log page: [UInt8]? = nil) -> Drive? {
+/// The drive, when `system_profiler` writes the first, and the drives of the Mac answer the second.
+private func reading(_ outcome: ToolOutcome, _ answers: [DriveAnswer] = []) -> Reading<Drive> {
     DriveReader(
-        tools: PretendToolRunner([.systemProfiler(.drive): outcome]), log: PretendDriveLog(page)
-    ).read().value
+        tools: PretendToolRunner([.systemProfiler(.drive): outcome]), log: PretendDriveLog(answers)
+    ).read()
+}
+
+private func drive(_ outcome: ToolOutcome, log page: [UInt8]? = nil) -> Drive? {
+    reading(outcome, page.map { [.page($0)] } ?? []).value
 }
 
 /// The page of a drive that is in order, 512 bytes, with other values at some places.
@@ -94,8 +98,29 @@ func withoutADriveThereIsNeither(outcome: ToolOutcome) {
     #expect(drive(outcome) == nil)
 }
 
-@Test func bothWaysOfReadingTheDriveAreNamed() {
-    let reading = DriveReader(tools: PretendToolRunner([:]), log: PretendDriveLog(nil)).read()
+/// What macOS lists first may be the controller above the drive, which has no page.
+@Test(arguments: [
+    DriveAnswer.nothing(why: "no plug-in, 0xe00002be"),
+    .page([UInt8](repeating: 0, count: 512)),
+])
+func aDriveThatGivesNoPageDoesNotHideTheNext(first: DriveAnswer) {
+    let reading = reading(.notStarted, [first, .page(page([5: 4])), .page(page([5: 60]))])
 
+    #expect(reading.value?.log?.percentageUsed == 4)
     #expect(reading.how == "/usr/sbin/system_profiler SPNVMeDataType, IONVMeSMARTInterface")
+}
+
+/// So a refusal is told from a fault: also when there is a self-test, and when there is nothing at all.
+@Test func withoutAWearTheReadingSaysWhy() {
+    let verified = #"{ "SPNVMeDataType" : [ { "_items" : [ { "smart_status" : "Verified" } ] } ] }"#
+    let refused = reading(.output(verified), [.nothing(why: "no page, 0xe00002e2")])
+    let wrong = reading(.late, [.nothing(why: "no plug-in, 0xe00002be"), .page([])])
+
+    #expect(refused.value == Drive(selfTest: "Verified", log: nil))
+    #expect(refused.how.hasSuffix(", IONVMeSMARTInterface (no page, 0xe00002e2)"))
+    #expect(wrong.value == nil)
+    #expect(
+        wrong.how.hasSuffix(
+            ", IONVMeSMARTInterface (no plug-in, 0xe00002be; a page that cannot be right)"))
+    #expect(reading(.late).how.hasSuffix(", IONVMeSMARTInterface (no drive to ask)"))
 }

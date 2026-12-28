@@ -28,22 +28,27 @@ struct SMARTTable {
     let readData: (@convention(c) (UnsafeMutableRawPointer?, UnsafeMutableRawPointer?) -> Int32)?
 }
 
-/// The page on health of a drive, through a plug-in that the system has made for it. Nothing when anything
-/// about the plug-in or its answer is not as expected.
-func smartPage(from plugIn: UnsafeMutableRawPointer) -> [UInt8]? {
+/// The page on health of a drive, through a plug-in that the system has made for it.
+func smartPage(from plugIn: UnsafeMutableRawPointer) -> DriveAnswer {
+    guard let query = table(UnknownTable.self, of: plugIn)?.queryInterface
+    else { return .nothing(why: "an empty plug-in") }
     var found: UnsafeMutableRawPointer?
-    guard let query = table(UnknownTable.self, of: plugIn)?.queryInterface,
-        query(plugIn, smartInterfaceID, &found) == 0, let drive = found,
-        let functions = table(SMARTTable.self, of: drive)
-    else { return nil }
+    let queried = query(plugIn, smartInterfaceID, &found)
+    guard queried == 0, let drive = found, let functions = table(SMARTTable.self, of: drive)
+    else { return .nothing(why: "no interface, \(hexadecimal(queried))") }
     defer { _ = functions.unknown.release?(drive) }
 
     // The page has 512 bytes. The rest is for a macOS on which it has grown.
     var page = [UInt8](repeating: 0, count: 4096)
-    guard let readData = functions.readData,
-        page.withUnsafeMutableBytes({ readData(drive, $0.baseAddress) }) == 0
-    else { return nil }
-    return Array(page.prefix(512))
+    guard let readData = functions.readData else { return .nothing(why: "an empty interface") }
+    let given = page.withUnsafeMutableBytes { readData(drive, $0.baseAddress) }
+    guard given == 0 else { return .nothing(why: "no page, \(hexadecimal(given))") }
+    return .page(Array(page.prefix(512)))
+}
+
+/// A code of IOKit as its headers write it: `0xe00002c1` is "not privileged".
+func hexadecimal(_ code: Int32) -> String {
+    "0x" + String(UInt32(bitPattern: code), radix: 16)
 }
 
 /// `kIONVMeSMARTInterfaceID`: CCD1DB19-FD9A-4DAF-BF95-12454B230AB6.

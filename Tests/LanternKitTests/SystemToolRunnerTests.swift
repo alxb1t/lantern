@@ -48,6 +48,34 @@ func aToolThatFailsSaysHow(script: String, code: Int32) throws {
     #expect(SystemToolRunner().limit == .seconds(2))
 }
 
+/// A tool that has ended stays in the system's list until the one who started it asks for its end. An app that
+/// is always on would leave one more there with each tool that it stops.
+@Test(.timeLimit(.minutes(2)))
+func aStoppedToolIsLetGoOfWhenTheNextOneStarts() async throws {
+    let file = FileManager.default.temporaryDirectory
+        .appending(path: "lantern-stopped-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: file) }
+    let late = try StandInTools(
+        .ps, script: "echo $$ > '\(file.path)'; while :; do sleep 1; done")
+    let next = try StandInTools(.launchctl, script: "")
+
+    var limit = Duration.milliseconds(250)
+    var id: pid_t?
+    // A slow machine may take longer than the limit to start the stand-in: then it gets more.
+    while id == nil {
+        limit *= 2
+        try #require(late.runner(limit: limit).run(.ps) == .late)
+        let written = try? String(contentsOf: file, encoding: .utf8)
+        id = written.flatMap { pid_t($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    }
+
+    // The signal 0 does nothing, and finds each that is still in the list.
+    while let id, kill(id, 0) == 0 {
+        try #require(next.runner().run(.launchctlPrint(.system)) == .output(""))
+        try await Task.sleep(for: .milliseconds(10))
+    }
+}
+
 @Test(
     .timeLimit(.minutes(2)),
     arguments: [

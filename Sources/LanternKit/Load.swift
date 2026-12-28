@@ -18,16 +18,28 @@ public struct Load: Equatable, Sendable {
 
 /// The load as the system keeps it.
 public struct SystemLoadReader: Reader {
-    public init() {}
+    private let averages: @Sendable () -> [Double]?
+    private let cores: @Sendable () -> Int
+
+    /// Asks this Mac.
+    public init() {
+        self.init(
+            averages: {
+                var averages = [Double](repeating: 0, count: 3)
+                return getloadavg(&averages, 3) == 3 ? averages : nil
+            }, cores: { ProcessInfo.processInfo.processorCount })
+    }
+
+    /// Takes the averages as `getloadavg` fills them in, the one of the shortest time first.
+    init(averages: @escaping @Sendable () -> [Double]?, cores: @escaping @Sendable () -> Int) {
+        self.averages = averages
+        self.cores = cores
+    }
 
     public func read() -> Reading<Load> {
-        var averages = [Double](repeating: 0, count: 3)
-        let given = getloadavg(&averages, 3)
-        let load =
-            given == 3
-            ? Load(
-                oneMinute: averages[0], fiveMinutes: averages[1], fifteenMinutes: averages[2],
-                cores: ProcessInfo.processInfo.processorCount) : nil
+        let load = averages().map {
+            Load(oneMinute: $0[0], fiveMinutes: $0[1], fifteenMinutes: $0[2], cores: cores())
+        }
         return Reading(load, how: "getloadavg, ProcessInfo")
     }
 }

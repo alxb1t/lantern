@@ -114,18 +114,32 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
   `Normal`. When one of the three figures is missing, the whole reading is `not available`.
 - **SSD.** Two sources, and each may be missing alone. The page on health is that of the Mac's own drive, not of an
   external one: the percentage used, which can go past 100, the bytes written, and the bits of a warning. No Mac has
-  answered yet. If the operator's refuses it without a password, the wear reads `not available`.
-- **Degrees.** Apple documents neither interface. The cores are the controller's keys that begin with `Tp` and `Te`. The
-  reader asks the second interface only when the controller gives nothing; it leaves out what is not between 0 and 150.
+  answered yet. macOS may list more than one entry that says it has the page: the first that gives one counts. When
+  none does, the wear reads `not available`, and the source says at which step each gave up, with IOKit's code:
+  `IONVMeSMARTInterface (no page, 0xe00002e2)`. The codes `0xe00002c1`, not privileged, and `0xe00002e2`, not
+  permitted, are a refusal; any other is a fault to look into.
+- **Degrees.** Apple documents neither interface. The app takes the controller's keys that begin with `Tp` and `Te` for
+  the cores (plan 06, D5). The reader asks the second interface only when the controller gives nothing; it leaves out
+  what is not between 0 and 150.
+- **That `Te` are cores is not certain on the operator's Mac.** The table of the app Stats
+  (`Modules/Sensors/values.swift`, read on 2026-12-28) has all ten core sensors of the M1 chips under `Tp`, the two
+  thrifty cores too, and names `Te` from the M3 on. The probe found three `Te` keys on this M1 Pro, and the hottest of
+  all was one of them: if they are no cores, *hottest of the cores* reads too high. `docs/mac-pass.md` has the row that
+  settles it.
 - **The first reading of the degrees is the slow one:** it lists some thousands of keys, one after the other. How long
-  that takes is not known: Mac pass. The reader keeps the list, so keep one `Mac`: each `Mac.real` lists them anew.
+  that takes is not known: Mac pass. The reader keeps the list, so keep one `Mac`: each `Mac.real` lists them anew. A
+  key about which the controller did not answer is asked for again at the next reading.
 - **Crashes.** macOS moves a report into `Retired`, a folder below. A crash is `"bug_type":"309"`; a report of a hang is
   left out.
 
 ## The runner
 
 `SystemToolRunner` starts a tool by its full path, without a shell, and stops it after 2 seconds with all that it
-started. A tool that is late or fails gives no value. It runs these and nothing else:
+started. A tool that is late or fails gives no value. **The 2 seconds hold for the tools only:** nothing limits a
+reading inside the app's own process, and a call into IOKit that hangs holds its thread for good. The engine therefore
+reads away from the main thread, and one reading that hangs must not hold up the others.
+
+The runner runs these and nothing else:
 
 ```
 /bin/ps -axww -o pid=,ppid=,uid=,rss=,time=,comm=
@@ -135,8 +149,11 @@ started. A tool that is late or fails gives no value. It runs these and nothing 
 /usr/sbin/system_profiler SPNVMeDataType -json
 ```
 
-`OnlyThreeToolsTests` reads all of `Sources/` and fails when another file can start a process. It also flags an
-`NSWorkspace` that opens something, for the plan that needs one to make the exception on purpose.
+`OnlyThreeToolsTests` holds this list closed: a new question does not compile until its command is written there too. It
+also reads the text of all of `Sources/` for the names of the usual ways to start a process or to have another app opened,
+`NSWorkspace`, `Link(`, `openURL` and `SMAppService` among them. That is **a net against a slip, and no proof** against
+a call that is hidden on purpose, such as a name put together at run time. A plan that needs one of these ways adds its
+file and the whole call to `exceptions` in that test; any other call in the file is still found.
 
 ## Tried in code
 

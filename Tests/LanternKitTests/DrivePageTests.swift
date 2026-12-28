@@ -90,15 +90,15 @@ private let page = (0..<512).map { UInt8(truncatingIfNeeded: $0 * 7 + 1) }
 @Test func thePageIsWhatTheDriveWrites() {
     let pretend = PretendPlugIn(page: page)
 
-    #expect(smartPage(from: pretend.plugIn) == page)
+    #expect(smartPage(from: pretend.plugIn) == .page(page))
     #expect(pretend.releases == 1)
 }
 
-@Test func aDriveThatRefusesGivesNoPage() {
+@Test func aDriveThatRefusesSaysWithWhichCode() {
     // Not permitted, as IOKit says it.
     let pretend = PretendPlugIn(readGives: Int32(bitPattern: 0xE000_02E2), page: page)
 
-    #expect(smartPage(from: pretend.plugIn) == nil)
+    #expect(smartPage(from: pretend.plugIn) == .nothing(why: "no page, 0xe00002e2"))
     #expect(pretend.releases == 1)
 }
 
@@ -106,9 +106,9 @@ private let page = (0..<512).map { UInt8(truncatingIfNeeded: $0 * 7 + 1) }
     let refusing = PretendPlugIn(queryGives: Int32(bitPattern: 0x8000_0004), page: page)
     let empty = PretendPlugIn(hasDrive: false, page: page)
 
-    #expect(smartPage(from: refusing.plugIn) == nil)
+    #expect(smartPage(from: refusing.plugIn) == .nothing(why: "no interface, 0x80000004"))
     #expect(refusing.releases == 0)
-    #expect(smartPage(from: empty.plugIn) == nil)
+    #expect(smartPage(from: empty.plugIn) == .nothing(why: "no interface, 0x0"))
 }
 
 /// None of these may stop the app.
@@ -117,8 +117,15 @@ private func aPlugInThatLacksAPartIsNoHarm(part: PretendPlugIn.Part) {
     let pretend = PretendPlugIn(page: page)
     pretend.lose(part)
 
-    // Without a way to give the interface back, the page is still there.
-    #expect(smartPage(from: pretend.plugIn) == (part == .release ? page : nil))
+    let answer: DriveAnswer =
+        switch part {
+        case .plugInTable, .query: .nothing(why: "an empty plug-in")
+        case .driveTable: .nothing(why: "no interface, 0x0")
+        case .read: .nothing(why: "an empty interface")
+        // Without a way to give the interface back, the page is still there.
+        case .release: .page(page)
+        }
+    #expect(smartPage(from: pretend.plugIn) == answer)
     #expect(pretend.releases == (part == .read ? 1 : 0))
 }
 

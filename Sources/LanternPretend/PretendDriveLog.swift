@@ -1,14 +1,14 @@
 import LanternKit
 
-/// The page that a test has the drive write. Nothing means that the drive does not give it.
+/// Drives that answer as a test tells them to. Without an answer, the Mac has no such drive.
 public struct PretendDriveLog: DriveLogSource {
-    private let written: [UInt8]?
+    private let given: [DriveAnswer]
 
-    public init(_ page: [UInt8]?) {
-        written = page
+    public init(_ answers: [DriveAnswer] = []) {
+        given = answers
     }
 
-    public func page() -> [UInt8]? {
-        written
+    public func answers() -> [DriveAnswer] {
+        given
     }
 }

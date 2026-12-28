@@ -2,8 +2,13 @@ import Foundation
 import LanternKit
 import Testing
 
-/// The one file that may start a process.
-private let runnersFile = "LanternKit/SystemToolRunner.swift"
+/// What a file of `Sources/` does on purpose, though the scan looks for it: by the end of its path, the
+/// beginnings of what is found there. A plan that lets the app act outside itself adds its file here, with the
+/// whole call, such as `NSWorkspace.shared.activateFileViewerSelecting`: any other in that file is still found.
+private let exceptions = [
+    // The one file that may start a process.
+    "LanternKit/SystemToolRunner.swift": ["posix_spawn", "toolsUnder"]
+]
 
 @Test func theThreeToolsAreAClosedSet() {
     #expect(
@@ -11,30 +16,37 @@ private let runnersFile = "LanternKit/SystemToolRunner.swift"
             == ["/bin/ps", "/bin/launchctl", "/usr/sbin/system_profiler"])
 }
 
-@Test(arguments: [
-    (SystemTool.ps, "/bin/ps -axww -o pid=,ppid=,uid=,rss=,time=,comm="),
-    (.launchctlPrint(.user(501)), "/bin/launchctl print gui/501"),
-    (.launchctlPrint(.system), "/bin/launchctl print system"),
-    (
-        .launchctlPrint(.user(501), label: "com.acme.loom"),
-        "/bin/launchctl print gui/501/com.acme.loom"
-    ),
-    (
-        .launchctlPrint(.system, label: "com.acme.loomd"),
-        "/bin/launchctl print system/com.acme.loomd"
-    ),
-    (
-        .launchctlPrint(.background(501), label: "com.acme.spindle"),
-        "/bin/launchctl print user/501/com.acme.spindle"
-    ),
-    (.systemProfiler(.battery), "/usr/sbin/system_profiler SPPowerDataType -json"),
-    (.systemProfiler(.drive), "/usr/sbin/system_profiler SPNVMeDataType -json"),
-])
-func eachToolIsRunWithFixedArguments(tool: SystemTool, command: String) {
-    #expect(([tool.program.rawValue] + tool.arguments).joined(separator: " ") == command)
+/// The whole command of each question. There is no `default` here: a question, a domain or a part of System
+/// Information that is new does not compile until somebody has written down what it runs.
+private func command(of tool: SystemTool) -> String {
+    switch tool {
+    case .ps: "/bin/ps -axww -o pid=,ppid=,uid=,rss=,time=,comm="
+    case .launchctlPrint(.system, nil): "/bin/launchctl print system"
+    case .launchctlPrint(.system, let label?): "/bin/launchctl print system/\(label)"
+    case .launchctlPrint(.user(let id), nil): "/bin/launchctl print gui/\(id)"
+    case .launchctlPrint(.user(let id), let label?): "/bin/launchctl print gui/\(id)/\(label)"
+    case .launchctlPrint(.background(let id), nil): "/bin/launchctl print user/\(id)"
+    case .launchctlPrint(.background(let id), let label?):
+        "/bin/launchctl print user/\(id)/\(label)"
+    case .systemProfiler(.battery): "/usr/sbin/system_profiler SPPowerDataType -json"
+    case .systemProfiler(.drive): "/usr/sbin/system_profiler SPNVMeDataType -json"
+    }
 }
 
-@Test func nothingButTheRunnerCanStartAProcess() throws {
+@Test(arguments: [
+    SystemTool.ps, .launchctlPrint(.system), .launchctlPrint(.system, label: "com.acme.loomd"),
+    .launchctlPrint(.user(501)), .launchctlPrint(.user(501), label: "com.acme.loom"),
+    .launchctlPrint(.background(501)), .launchctlPrint(.background(501), label: "com.acme.spindle"),
+    .systemProfiler(.battery), .systemProfiler(.drive),
+])
+func eachToolIsRunWithFixedArguments(tool: SystemTool) {
+    #expect(
+        ([tool.program.rawValue] + tool.arguments).joined(separator: " ") == command(of: tool))
+}
+
+/// A net against a slip, and no proof against somebody who hides a call on purpose: it looks for the names of
+/// the usual ways in the text of `Sources/`. A name put together at run time passes it.
+@Test func nothingButTheRunnerStartsAProcess() throws {
     let files = try #require(
         FileManager.default.enumerator(
             at: packageFolder.appending(path: "Sources"),
@@ -49,14 +61,17 @@ func eachToolIsRunWithFixedArguments(tool: SystemTool, command: String) {
         guard let text = try? String(contentsOf: file, encoding: .utf8) else { continue }
         let name = file.pathComponents.suffix(2).joined(separator: "/")
         read.insert(name)
+        let allowed = exceptions[name] ?? []
         let found = waysToStartAProcess(in: text)
-        if name == runnersFile {
-            #expect(found.contains { $0.hasPrefix("posix_spawn") }, "The runner has moved")
-        } else {
-            #expect(found.isEmpty, "\(name) can start a process: \(found)")
+        let others = found.filter { way in !allowed.contains { way.hasPrefix($0) } }
+        #expect(others.isEmpty, "\(name) can start a process: \(others)")
+        for exception in allowed {
+            #expect(
+                found.contains { $0.hasPrefix(exception) }, "\(name) has no \(exception) any more")
         }
     }
-    #expect(read.isSuperset(of: [runnersFile, "LanternKit/Processes.swift"]))
+    #expect(read.isSuperset(of: exceptions.keys))
+    #expect(read.contains("LanternKit/Processes.swift"))
 }
 
 @Test(arguments: [
@@ -72,11 +87,23 @@ func eachToolIsRunWithFixedArguments(tool: SystemTool, command: String) {
     #"system("ps")"#,
     #"Darwin.system("ps")"#,
     "let run = Darwin.system",
+    #"system ("ps")"#,
+    #"`system`("ps")"#,
+    "let run: (UnsafePointer<CChar>?) -> Int32 = system\nrun(command)",
+    "commands.map(system)",
+    "start(with: system, command)",
+    #"@_extern(c, "system") func run(_ command: UnsafePointer<CChar>) -> Int32"#,
+    #"CFBundleGetFunctionPointerForName(bundle, "system" as CFString)"#,
     #"let pipe = popen("ps", "r")"#,
     "NSWorkspace.shared.open(address)",
     "let desk = NSWorkspace.shared\n\ndesk.openApplication(at: app, configuration: how)",
+    "let open = NSWorkspace.shared.open\nopen(address)",
+    "NSWorkspace.shared.notificationCenter",
     "LSOpenCFURLRef(address, nil)",
     "@Environment(\\.openURL) private var openURL",
+    "OpenURLAction { _ in .systemAction }",
+    #"Link("The manual", destination: address)"#,
+    "try SMAppService.mainApp.register()",
     "NSAppleScript(source: text)",
     "try NSUserUnixTask(url: script)",
     "AuthorizationExecuteWithPrivileges(rights, path, [], arguments, nil)",
@@ -94,9 +121,13 @@ func aWayToStartAProcessIsFound(code: String) {
 @Test(arguments: [
     "ProcessInfo.processInfo.thermalState",
     "/// Processes, and the operating system (macOS) they run on.",
+    "    // A Process of the system (or NSTask) is started by the runner alone.",
+    #"let system = reports.count { $0.isOfSystem }\nreturn "\(system) of them the system's""#,
+    "let services = user + system.services",
+    "enum Origin { case user, system }",
+    "NavigationLink(value: view) { Text(view.name) }",
     #"case .system: "system""#,
     "tools.run(.launchctlPrint(.system))",
-    "NSWorkspace.shared.notificationCenter",
     #"open(path, O_RDONLY)"#,
     "dlsym(\n    UnsafeMutableRawPointer(bitPattern: -2),\n    \"SMCopyAllJobDictionaries\")",
 ])
@@ -104,31 +135,49 @@ func whatStartsNoProcessIsLeftAlone(code: String) {
     #expect(waysToStartAProcess(in: code) == [])
 }
 
-/// The places in a source text that can start a process, or that open the runner to other tools.
+/// An exception is for the one call it names.
+@Test func aCallIsFoundWithItsWholeName() {
+    #expect(
+        waysToStartAProcess(
+            in:
+                "NSWorkspace.shared.activateFileViewerSelecting([file])\nNSWorkspace.shared.open(file)"
+        )
+            == ["NSWorkspace.shared.activateFileViewerSelecting", "NSWorkspace.shared.open"])
+}
+
+/// The places in a source text that can start a process or have another app opened, or that open the runner to
+/// other tools.
 ///
-/// It reads comments and strings too: a name that is looked up at run time stands in a string.
-private func waysToStartAProcess(in text: String) -> [String] {
+/// It reads strings too, for a name that is looked up at run time stands in one. It leaves out the lines that
+/// are a comment.
+private func waysToStartAProcess(in source: String) -> [String] {
+    let text = source.split(separator: "\n", omittingEmptySubsequences: false)
+        .filter { !$0.drop { $0 == " " || $0 == "\t" }.hasPrefix("//") }.joined(separator: "\n")
     var patterns = [
         #"\b(Process|NS(Concrete)?Task|NSUser\w*Task)\b"#,
         #"\b_*posix_spawn\w*"#,
         #"\b_*v?fork(pty)?\b"#,
         #"\bexec(l|le|lp|v|ve|vp|vP|vpe)\b"#,
         #"\b(popen|syscall)\b"#,
-        #"(?<![.\w])system\("#,
-        #"\b(Darwin|Foundation)\.system\b"#,
-        #"\bLSOpen\w*|\bopenURL\b"#,
+        #"(?<![.\w])`?system`?\s*\("#,
+        #"\b(Darwin|Foundation)\.`?system\b"#,
+        #"\bLSOpen\w*|\b[oO]penURL\w*|\bLink\s*\("#,
+        #"\b(NSWorkspace|SMAppService)\b[\w.]*"#,
         #"\bNSAppleScript\b|\bOSAScript\w*|\bOSAKit\b"#,
         #"\bAuthorizationExecuteWithPrivileges\b"#,
         // A function under another name.
-        #"_silgen_name\(\s*"system""#,
+        #"_silgen_name\(\s*"system"|@_extern\b"#,
         #"\bdlsym\b[^"]*"system""#,
+        #"\bCFBundleGet(Function|Data)Pointer\w*"#,
         // A function looked up by a name that this test cannot read.
         #"\bdlsym\b(?!\s*\(\s*(?:[^"\n]|,\s*\n)*"\w+"\s*\))"#,
         // The tests' own way to give the runner other tools.
         #"\btoolsUnder\b"#,
     ]
-    if text.contains("NSWorkspace") {
-        patterns.append(#"\.\s*(open|launch)\w*\s*\("#)
+    // The function as a value: `= system`, `(system)`. A file with a `system` of its own means that one.
+    if text.range(of: #"\b(let|var|case)\s+(\w+,\s*)*system\b"#, options: .regularExpression) == nil
+    {
+        patterns.append(#"(?<=[=(,\[:?]|\breturn)\s*`?system`?(?=\s*([,)\];}]|\n|$))"#)
     }
     return patterns.flatMap { pattern in
         var found: [String] = []

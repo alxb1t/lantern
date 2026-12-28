@@ -6,6 +6,9 @@ import Testing
 /// The system's own tools, with a minute in place of two seconds: a slow Mac is no failure here.
 private let patientTools = SystemToolRunner(toolsUnder: "", limit: .seconds(60))
 
+/// GitHub's Mac is a virtual machine: it lists no drive in System Information, and has no controller.
+private let isGitHubs = ProcessInfo.processInfo.environment["CI"] != nil
+
 /// Readings of the Mac that the tests run on, whatever Mac it is.
 struct LiveReadings {
     @Test func load() throws {
@@ -104,24 +107,29 @@ struct LiveReadings {
         }
     }
 
-    /// GitHub's Mac has no drive of this kind, and a Mac may refuse the page of its own.
-    @Test func drive() {
-        let drive = DriveReader(tools: patientTools, log: DrivePlugIn()).read().value
+    /// Every Mac has an SSD of its own. It may refuse its page: then the reading says at which step.
+    @Test(.disabled(if: isGitHubs, "GitHub's Mac lists no SSD"))
+    func drive() throws {
+        let reading = DriveReader(tools: patientTools, log: DrivePlugIn()).read()
+        let drive = try #require(reading.value, "\(reading.how)")
 
-        if let selfTest = drive?.selfTest { #expect(!selfTest.isEmpty) }
+        let selfTest = try #require(drive.selfTest)
+        #expect(!selfTest.isEmpty)
         // A page with something in it is understood.
-        if let page = DrivePlugIn().page(), page.contains(where: { $0 != 0 }) {
-            #expect(drive?.log != nil)
+        let hasPage = DrivePlugIn().answers().contains {
+            if case .page(let page) = $0 { page.contains { $0 != 0 } } else { false }
         }
+        if hasPage { #expect(drive.log != nil, "\(reading.how)") }
     }
 
     @Test func heat() {
         #expect(ThermalStateReader().read().value != nil)
     }
 
-    /// Each of the two kinds is asked, whichever the app would take. GitHub's Mac may have neither, and on
-    /// another they may be called otherwise: what holds is the shape of a sensor.
-    @Test func temperatures() {
+    /// Each of the two kinds is asked, whichever the app would take: what holds on any Mac is the shape of a
+    /// sensor.
+    @Test(.disabled(if: isGitHubs, "GitHub's Mac has no sensor"))
+    func temperatures() {
         let controller = ControllerSensors()
         for source in [controller, PowerUnitSensors()] as [any SensorSource] {
             for sensor in source.sensors() { #expect(!sensor.key.isEmpty) }
@@ -136,6 +144,20 @@ struct LiveReadings {
             #expect(!temperatures.sensors.isEmpty)
             #expect(temperatures.sensors.allSatisfy { $0.degrees > 0 && $0.degrees < 150 })
         }
+    }
+
+    /// Where the cores are known to have keys, their degrees are there.
+    @Test(
+        .disabled(if: isGitHubs, "GitHub's Mac has no sensor"),
+        .enabled(if: areTheCoresKnown, "The keys of this chip are not known"))
+    func theDegreesOfTheCores() throws {
+        let reading = TemperatureReader(
+            controller: ControllerSensors(), powerUnit: PowerUnitSensors()
+        ).read()
+
+        let temperatures = try #require(reading.value, "\(reading.how)")
+        #expect(temperatures.source == .controller)
+        #expect(temperatures.hottestCore != nil)
     }
 
     /// The room for swap may be none yet.
@@ -176,6 +198,16 @@ struct LiveReadings {
                 lines.contains { $0.hasPrefix("\(name) ") && $0.hasSuffix(" ms") },
                 "No line for \(name)")
         }
-        if ProcessInfo.processInfo.environment["CI"] != nil { print(report) }
+        if isGitHubs { print(report) }
     }
+}
+
+/// By the table of the app Stats, the chips of these names have keys that begin with `Tp` or `Te` on their cores.
+/// A later chip may name them otherwise, and then its Mac gives no degrees of a core.
+private var areTheCoresKnown: Bool {
+    var chip = [UInt8](repeating: 0, count: 256)
+    var size = chip.count
+    guard sysctlbyname("machdep.cpu.brand_string", &chip, &size, nil, 0) == 0 else { return false }
+    return String(decoding: chip.prefix { $0 != 0 }, as: UTF8.self)
+        .range(of: "^Apple M[1-6]( (Pro|Max|Ultra))?$", options: .regularExpression) != nil
 }

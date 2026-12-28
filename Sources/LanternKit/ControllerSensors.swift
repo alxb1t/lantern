@@ -10,11 +10,12 @@ protocol Controller: Sendable {
 /// The temperature sensors of the System Management Controller. Apple does not document it.
 ///
 /// It has some thousands of keys, each of four letters and with a value of its own type. There is no list of
-/// them but one key after the other, so the list is made once and kept.
+/// them but one key after the other, so the list is made once and kept. Where the controller did not answer, it
+/// is asked again at the next reading: a key that is missing may be the hottest.
 public final class ControllerSensors: SensorSource {
     private let connect: @Sendable () -> (any Controller)?
-    /// The keys that hold a temperature. None until the controller has listed them.
-    private let keys = Mutex<[UInt32]>([])
+    /// None until the controller has said how many keys it has.
+    private let list = Mutex<KeyList?>(nil)
 
     /// Asks the controller of this Mac.
     public convenience init() {
@@ -28,11 +29,12 @@ public final class ControllerSensors: SensorSource {
 
     public func sensors() -> [Sensor] {
         guard let controller = connect() else { return [] }
-        let known = keys.withLock { keys in
-            if keys.isEmpty { keys = temperatureKeys(of: controller) }
-            return keys
+        let keys = list.withLock { list in
+            if list == nil { list = KeyList(of: controller) }
+            list?.fill(from: controller)
+            return list?.temperatures ?? []
         }
-        return known.compactMap { key in
+        return keys.compactMap { key in
             let question = ControllerMessage(.value, key: key, valueSize: 4)
             // The chip writes a number with its lowest byte first.
             return controller.ask(question).map {
@@ -42,22 +44,44 @@ public final class ControllerSensors: SensorSource {
             }
         }
     }
+}
 
-    private func temperatureKeys(of controller: any Controller) -> [UInt32] {
+/// The keys of the controller, as far as it has told them.
+private struct KeyList {
+    /// The keys that hold a temperature.
+    private(set) var temperatures: [UInt32] = []
+    /// The places in the controller's list about which it has not answered yet.
+    private var open: [UInt32]
+
+    /// Nothing when the controller does not say how many keys it has.
+    init?(of controller: any Controller) {
         // The controller itself is older than the chip, and writes the highest byte first.
         let count = controller.ask(
             ControllerMessage(.value, key: UInt32(letters: "#KEY"), valueSize: 4)
         ).map { number(from: $0.value.prefix(4)) }
         // A Mac has some thousands. Any more, and the number is not what it is taken for.
-        guard let count, count <= 20_000 else { return [] }
-        return (0..<count).compactMap { index in
-            guard let key = controller.ask(ControllerMessage(.keyAtIndex, index: index))?.key,
-                String(letters: key).hasPrefix("T"),
-                let kind = controller.ask(ControllerMessage(.kindOfKey, key: key)),
-                kind.type == UInt32(letters: "flt "), kind.valueSize == 4
-            else { return nil }
-            return key
+        guard let count, count <= 20_000 else { return nil }
+        open = Array(0..<count)
+    }
+
+    /// Asks about each place that is open. One that gets no answer stays open.
+    mutating func fill(from controller: any Controller) {
+        var unanswered: [UInt32] = []
+        for index in open {
+            guard let key = controller.ask(ControllerMessage(.keyAtIndex, index: index))?.key else {
+                unanswered.append(index)
+                continue
+            }
+            guard String(letters: key).hasPrefix("T") else { continue }
+            guard let kind = controller.ask(ControllerMessage(.kindOfKey, key: key)) else {
+                unanswered.append(index)
+                continue
+            }
+            if kind.type == UInt32(letters: "flt "), kind.valueSize == 4 {
+                temperatures.append(key)
+            }
         }
+        open = unanswered
     }
 }
 

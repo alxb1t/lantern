@@ -15,6 +15,7 @@ public struct Disk: Equatable, Sendable {
 /// The disk, by what the system keeps of a mounted volume.
 public struct StatfsDiskReader: Reader {
     private let volume: String
+    private let status: @Sendable (String) -> statfs?
 
     /// Reads the data volume. The one at `/` is macOS itself, sealed, and says less of what is used.
     public init() {
@@ -23,18 +24,24 @@ public struct StatfsDiskReader: Reader {
 
     /// Reads the volume that holds this path.
     public init(volume: String) {
+        self.init(volume: volume) { path in
+            var status = statfs()
+            return statfs(path, &status) == 0 ? status : nil
+        }
+    }
+
+    /// Takes what the system keeps of a volume, by its path, from here.
+    init(volume: String, status: @escaping @Sendable (String) -> statfs?) {
         self.volume = volume
+        self.status = status
     }
 
     public func read() -> Reading<Disk> {
-        var kept = statfs()
-        let isGiven = statfs(volume, &kept) == 0
-        let blockBytes = Int(kept.f_bsize)
-        return Reading(
-            isGiven
-                ? Disk(
-                    bytes: Int(kept.f_blocks) * blockBytes,
-                    freeBytes: Int(kept.f_bavail) * blockBytes) : nil,
-            how: "statfs")
+        let disk = status(volume).map {
+            Disk(
+                bytes: Int($0.f_blocks) * Int($0.f_bsize),
+                freeBytes: Int($0.f_bavail) * Int($0.f_bsize))
+        }
+        return Reading(disk, how: "statfs")
     }
 }

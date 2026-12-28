@@ -26,10 +26,19 @@ public struct DriveLog: Equatable, Sendable {
     }
 }
 
-/// Gives the page on health that the drive of the Mac keeps, as NVMe lays it out.
+/// What comes of asking a drive for the page on health that it keeps.
+public enum DriveAnswer: Equatable, Sendable {
+    /// The page as NVMe lays it out.
+    case page([UInt8])
+    /// The step that gave up, with the code that it gave: by it a refusal is told from a fault.
+    case nothing(why: String)
+}
+
+/// Asks the drives of the Mac for their pages on health.
 public protocol DriveLogSource: Sendable {
-    /// Nothing when the Mac has no such drive, or when it does not answer.
-    func page() -> [UInt8]?
+    /// An answer of each drive that says it has such a page, but for external ones. There may be more of them
+    /// than the Mac has drives, when macOS lists a part of a drive beside it.
+    func answers() -> [DriveAnswer]
 }
 
 /// The self-test through `system_profiler`, and the wear from the drive itself.
@@ -46,10 +55,28 @@ public struct DriveReader: Reader {
         let controllers: [DriveController]? = tools.entries(of: .drive)
         // A drive that can be detached is not the Mac's own.
         let own = controllers?.lazy.flatMap { $0.drives ?? [] }.first { $0.isDetachable != "yes" }
-        let drive = Drive(selfTest: own?.selfTest, log: log.page().flatMap(DriveLog.init(page:)))
+        let (log, how) = readLog()
+        let drive = Drive(selfTest: own?.selfTest, log: log)
         return Reading(
             drive.selfTest == nil && drive.log == nil ? nil : drive,
-            how: "\(SystemTool.ProfilerData.drive.how), IONVMeSMARTInterface")
+            how: "\(SystemTool.ProfilerData.drive.how), \(how)")
+    }
+
+    /// The first page that can be right, and the interface. Without one, the interface with what each drive
+    /// gave in its place.
+    private func readLog() -> (DriveLog?, how: String) {
+        let interface = "IONVMeSMARTInterface"
+        var reasons: [String] = []
+        for answer in log.answers() {
+            switch answer {
+            case .page(let page):
+                if let log = DriveLog(page: page) { return (log, interface) }
+                reasons.append("a page that cannot be right")
+            case .nothing(let why): reasons.append(why)
+            }
+        }
+        if reasons.isEmpty { reasons = ["no drive to ask"] }
+        return (nil, "\(interface) (\(reasons.joined(separator: "; ")))")
     }
 }
 

@@ -16,13 +16,25 @@ public struct Memory: Equatable, Sendable {
 
 /// The memory, by the values that the system keeps under a name.
 public struct SysctlMemoryReader: Reader {
-    public init() {}
+    private let size: @Sendable () -> UInt64?
+    private let swap: @Sendable () -> xsw_usage?
+
+    /// Asks this Mac.
+    public init() {
+        self.init(
+            size: { systemValue("hw.memsize", in: UInt64()) },
+            swap: { systemValue("vm.swapusage", in: xsw_usage()) })
+    }
+
+    /// Takes the two values, as the system keeps them, from here.
+    init(size: @escaping @Sendable () -> UInt64?, swap: @escaping @Sendable () -> xsw_usage?) {
+        self.size = size
+        self.swap = swap
+    }
 
     public func read() -> Reading<Memory> {
         var memory: Memory?
-        if let size = systemValue("hw.memsize", in: UInt64()),
-            let swap = systemValue("vm.swapusage", in: xsw_usage())
-        {
+        if let size = size(), let swap = swap() {
             memory = Memory(
                 bytes: Int(size), swapBytes: Int(swap.xsu_total), swapUsedBytes: Int(swap.xsu_used))
         }

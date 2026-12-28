@@ -1,34 +1,40 @@
 import Foundation
 import IOKit
 
-/// The page on health of the Mac's own drive, through the plug-in that macOS has for it, `NVMeSMARTLib`.
+/// The page on health of the Mac's own drives, through the plug-in that macOS has for it, `NVMeSMARTLib`.
 ///
 /// It needs no password. It only reads: a page that the drive keeps anyway.
 public struct DrivePlugIn: DriveLogSource {
     public init() {}
 
-    public func page() -> [UInt8]? {
+    public func answers() -> [DriveAnswer] {
         // Apple's header gives this property for finding the drives, whatever their class is called.
         let withPage = ["IOPropertyMatch": ["NVMe SMART Capable": true]] as CFDictionary
         var drives: io_iterator_t = 0
-        guard IOServiceGetMatchingServices(kIOMainPortDefault, withPage, &drives) == KERN_SUCCESS
-        else { return nil }
+        let listed = IOServiceGetMatchingServices(kIOMainPortDefault, withPage, &drives)
+        guard listed == KERN_SUCCESS
+        else { return [.nothing(why: "no list of the drives, \(hexadecimal(listed))")] }
         defer { IOObjectRelease(drives) }
+        var answers: [DriveAnswer] = []
         while case let drive = IOIteratorNext(drives), drive != 0 {
             defer { IOObjectRelease(drive) }
-            if !isExternal(drive) { return page(of: drive) }
+            if !isExternal(drive) { answers.append(answer(of: drive)) }
         }
-        return nil
+        return answers
     }
 
+    /// The property stands at the drive, and what is listed may be the controller above it: so it is looked
+    /// for further down too.
     private func isExternal(_ drive: io_service_t) -> Bool {
-        let property = IORegistryEntryCreateCFProperty(
-            drive, "Protocol Characteristics" as CFString, kCFAllocatorDefault, 0)
-        let connection = property?.takeRetainedValue() as? [String: Any]
+        let connection =
+            IORegistryEntrySearchCFProperty(
+                drive, kIOServicePlane, "Protocol Characteristics" as CFString,
+                kCFAllocatorDefault, IOOptionBits(kIORegistryIterateRecursively))
+            as? [String: Any]
         return connection?["Physical Interconnect Location"] as? String == "External"
     }
 
-    private func page(of drive: io_service_t) -> [UInt8]? {
+    private func answer(of drive: io_service_t) -> DriveAnswer {
         // `kIONVMeSMARTUserClientTypeID`: AA0FA6F9-C2D6-457F-B10B-59A13253292F.
         let kind = CFUUIDGetConstantUUIDWithBytes(
             nil, 0xAA, 0x0F, 0xA6, 0xF9, 0xC2, 0xD6, 0x45, 0x7F, 0xB1, 0x0B, 0x59, 0xA1, 0x32, 0x53,
@@ -40,10 +46,9 @@ public struct DrivePlugIn: DriveLogSource {
         var plugIn: UnsafeMutablePointer<UnsafeMutablePointer<IOCFPlugInInterface>?>?
         // How well the plug-in fits the drive: of no use here, but the system wants a place for it.
         var score: Int32 = 0
-        guard
-            IOCreatePlugInInterfaceForService(drive, kind, interface, &plugIn, &score)
-                == KERN_SUCCESS, let plugIn
-        else { return nil }
+        let made = IOCreatePlugInInterfaceForService(drive, kind, interface, &plugIn, &score)
+        guard made == KERN_SUCCESS, let plugIn
+        else { return .nothing(why: "no plug-in, \(hexadecimal(made))") }
         defer { IODestroyPlugInInterface(plugIn) }
         return smartPage(from: UnsafeMutableRawPointer(plugIn))
     }
