@@ -19,7 +19,9 @@ public struct FtsFolderScanner: FolderScanner {
         }
     }
 
-    public func projects(in codeFolder: String, goesOn: () -> Bool) -> [DependencyProject]? { [] }
+    public func projects(in codeFolder: String, goesOn: () -> Bool) -> [DependencyProject]? {
+        ProjectSearch.projects(in: codeFolder, goesOn: goesOn)
+    }
 
     public func isFolder(_ path: String) -> Bool {
         var status = stat()
