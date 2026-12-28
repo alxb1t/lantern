@@ -150,6 +150,10 @@ private struct HeaderSwitch<Choice: Hashable & Sendable>: View {
                 isKeyboardUsed = true
                 return true
             }
+            // With the keyboard at it, VoiceOver is at it too: it says what the control says.
+            .accessibilityElement()
+            .accessibilityLabel(label)
+            .accessibilityValue(name(chosen))
         }
         .noteKeyboard(focus, in: $isKeyboardUsed)
     }

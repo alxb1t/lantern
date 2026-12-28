@@ -75,10 +75,13 @@ private final class Trial {
         while await !isSo() { try await Task.sleep(for: .milliseconds(10)) }
     }
 
-    /// Waits until the engine reads as often as for a screen, or no longer.
-    func wait(isFollowing: Bool, _ after: String) async throws {
+    /// Waits until the engine reads as often as for a screen, or no longer, and the window says the same. What is waited
+    /// for is asked anew in each round: what macOS says may change meanwhile.
+    func wait(isFollowing: @autoclosure @MainActor () -> Bool, _ after: String) async throws {
         let end = ContinuousClock.now + .seconds(20)
-        while await engine.openScreens != (isFollowing ? 1 : 0) {
+        while await engine.openScreens != (isFollowing() ? 1 : 0)
+            || window.isFollowing != isFollowing()
+        {
             guard ContinuousClock.now < end else {
                 let window = try #require(self.window.window)
                 Issue.record(
@@ -87,7 +90,6 @@ private final class Trial {
             }
             try await Task.sleep(for: .milliseconds(10))
         }
-        #expect(window.isFollowing == isFollowing)
     }
 
     /// Does this again and again until it has had its effect, and says which one had none.
@@ -809,8 +811,8 @@ extension OnScreen {
             #expect(!window.isMiniaturized)
         }
 
-        /// Nor does anybody under another window. What macOS says of that on GitHub's Mac, where no window counts as seen, it does
-        /// not say by itself.
+        /// Nor does anybody under another window. A test cannot put one there, so it tells the window what macOS says anew.
+        /// On GitHub's Mac that is mostly that the window is not seen, but not in every run, and it can change meanwhile.
         @Test(.timeLimit(.minutes(1)))
         func itAsksForNothingWhileMacOSSaysThatNobodySeesIt() async throws {
             let trial = try Trial()
