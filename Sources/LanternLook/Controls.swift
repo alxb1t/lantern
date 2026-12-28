@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 // The controls of the design: `docs/design/SPEC.md`, section 10, *Controls*. All are the system's, and none is drawn
@@ -62,7 +63,8 @@ public struct OnOffSwitch: View {
 }
 
 /// The system's segmented control, as the list switch, the period switch and the sort switch are. SwiftUI gives no way
-/// to colour it on macOS. `label` says to VoiceOver what is chosen there.
+/// to colour it on macOS. `label` says to VoiceOver what is chosen there. It does not take the keyboard itself: who
+/// wants it as a stop makes it one, as for a push button.
 public struct SegmentedSwitch<Choice: Hashable>: View {
     private let label: String
     private let choices: [Choice]
@@ -80,12 +82,66 @@ public struct SegmentedSwitch<Choice: Hashable>: View {
     }
 
     public var body: some View {
-        Picker(label, selection: selection) {
-            ForEach(choices, id: \.self) { Text(name($0)).tag($0) }
+        Segments(
+            label: label, names: choices.map(name),
+            chosen: choices.firstIndex(of: selection.wrappedValue)
+        ) { place in
+            selection.wrappedValue = choices[place]
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
         .fixedSize()
+    }
+}
+
+/// The segmented control of AppKit. That of SwiftUI takes no click that also brings its window to the front.
+private struct Segments: NSViewRepresentable {
+    let label: String
+    let names: [String]
+    let chosen: Int?
+    let choose: (Int) -> Void
+
+    func makeNSView(context: Context) -> SegmentsControl {
+        let control = SegmentsControl()
+        control.trackingMode = .selectOne
+        control.target = control
+        control.action = #selector(SegmentsControl.pressed)
+        return control
+    }
+
+    func updateNSView(_ control: SegmentsControl, context: Context) {
+        control.setAccessibilityLabel(label)
+        control.segmentCount = names.count
+        for (place, name) in names.enumerated() { control.setLabel(name, forSegment: place) }
+        control.selectedSegment = chosen ?? -1
+        control.isEnabled = context.environment.isEnabled
+        control.controlSize =
+            switch context.environment.controlSize {
+            case .mini: .mini
+            case .small: .small
+            case .large, .extraLarge: .large
+            default: .regular
+            }
+        control.choose = choose
+        control.invalidateIntrinsicContentSize()
+    }
+
+    func sizeThatFits(
+        _ proposal: ProposedViewSize, nsView control: SegmentsControl, context: Context
+    ) -> CGSize? {
+        control.intrinsicContentSize
+    }
+}
+
+/// It also takes the click that brings its window to the front.
+final class SegmentsControl: NSSegmentedControl {
+    var choose: (Int) -> Void = { _ in }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    /// The keyboard is that of the stop around it, also where macOS is set to give it to controls.
+    override var acceptsFirstResponder: Bool { false }
+    override var canBecomeKeyView: Bool { false }
+
+    @objc func pressed() {
+        if selectedSegment >= 0 { choose(selectedSegment) }
     }
 }
 

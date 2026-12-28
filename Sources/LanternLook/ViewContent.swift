@@ -1,3 +1,4 @@
+import AppKit
 import LanternKit
 import SwiftUI
 
@@ -17,35 +18,94 @@ struct ViewContent: View {
             } else {
                 Color.clear
             }
-        case .hogs, .disk, .health: Color.clear
+        case .hogs:
+            if let hogs = model.hogs {
+                HogsView(content: hogs)
+            } else {
+                Color.clear
+            }
+        case .disk, .health: Color.clear
         }
     }
 }
 
 /// What stands in the header beside the name of the view, such as the list switch of Hogs.
 struct ViewHeaderLeft: View {
-    let view: Topic
+    let model: WindowModel
 
     var body: some View {
-        switch view {
-        case .load, .hogs, .disk, .health: EmptyView()
+        switch model.view {
+        case .hogs:
+            if let hogs = model.hogs {
+                HeaderSwitch(
+                    label: "List", choices: HogsList.allCases, chosen: hogs.list, name: \.name,
+                    choose: model.takeList)
+            }
+        case .load, .disk, .health: EmptyView()
         }
     }
 }
 
 /// What stands at the right of the header, after the lantern sign: a read time, a switch, a count, a button.
 struct ViewHeaderRight: View {
-    let view: Topic
-    let readTime: String
+    let model: WindowModel
 
     var body: some View {
-        switch view {
+        switch model.view {
         case .load, .health:
-            Text(readTime)
+            Text(model.content.readTime)
                 .font(.token(.caption))
                 .foregroundStyle(Color(ColourToken.textSecondary))
                 .allowsHitTesting(false)
-        case .hogs, .disk: EmptyView()
+        case .hogs:
+            if let hogs = model.hogs, hogs.list == .processes {
+                HeaderSwitch(
+                    label: "Period", choices: HogsPeriod.allCases, chosen: hogs.period,
+                    name: \.name, choose: model.takePeriod)
+            }
+        case .disk: EmptyView()
         }
+    }
+}
+
+/// A switch in the header as one stop of the keyboard: there Left and Right change it. The ring shows where the
+/// keyboard is, once it is used.
+private struct HeaderSwitch<Choice: Hashable & Sendable>: View {
+    let label: String
+    let choices: [Choice]
+    let chosen: Choice
+    let name: (Choice) -> String
+    let choose: (Choice) -> Void
+    @FocusState private var focus: Part?
+    @State private var isKeyboardUsed = false
+
+    private enum Part: Hashable { case choices }
+
+    var body: some View {
+        SegmentedSwitch(
+            label, choices: choices, selection: Binding(get: { chosen }, set: { choose($0) }),
+            name: name
+        )
+        .focusable(false)
+        .focusRing(isKeyboardUsed && focus != nil, radius: .radiusControl)
+        .part(.choices, $focus) { key in
+            switch key {
+            case .leftArrow: step(-1)
+            case .rightArrow: step(1)
+            default: return false
+            }
+            isKeyboardUsed = true
+            return true
+        }
+        .onChange(of: focus) {
+            isKeyboardUsed = NSApplication.shared.currentEvent?.type == .keyDown
+        }
+    }
+
+    /// At the first and at the last it stays.
+    private func step(_ by: Int) {
+        guard let place = choices.firstIndex(of: chosen) else { return }
+        let next = min(max(place + by, 0), choices.count - 1)
+        if next != place { choose(choices[next]) }
     }
 }

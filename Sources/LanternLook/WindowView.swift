@@ -11,9 +11,12 @@ public struct WindowView: View {
     }
 
     /// The window as it stands at one moment.
-    public init(_ content: WindowContent, view: Topic, load: LoadContent? = nil) {
+    public init(
+        _ content: WindowContent, view: Topic, load: LoadContent? = nil, hogs: HogsContent? = nil
+    ) {
         let model = WindowModel(content, view: view)
         model.load = load
+        model.hogs = hogs
         self.init(model)
     }
 
@@ -42,12 +45,12 @@ public struct WindowView: View {
                 .accessibilityAddTraits(.isHeader)
                 // It leaves a drag to the area behind it, and so does the sign.
                 .allowsHitTesting(false)
-            ViewHeaderLeft(view: model.view)
+            ViewHeaderLeft(model: model)
             Spacer(minLength: 0)
             HStack(spacing: Space.three.points) {
                 LanternSign(look: model.content.sign, side: SignDrawing.sideInWindow)
                     .allowsHitTesting(false)
-                ViewHeaderRight(view: model.view, readTime: model.content.readTime)
+                ViewHeaderRight(model: model)
             }
         }
         .lineLimit(1)

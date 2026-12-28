@@ -28,6 +28,15 @@ final class LanternWindow: NSObject, NSWindowDelegate {
             self?.loadContent = $0
             self?.model?.load = $0
         })
+    /// Follows what the Hogs view says, while that view is seen.
+    private var followingHogs: Task<Void, Never>?
+    /// What it said last.
+    private(set) var hogsContent: HogsContent?
+    /// The same one for the life of the app: which list and which period are chosen stays until it ends.
+    private(set) lazy var hogsSession = HogsSession(self.engine) { [weak self] in
+        self?.hogsContent = $0
+        self?.model?.hogs = $0
+    }
     /// From the call that opens it until it is closed.
     private(set) var isOpen = false
     /// It comes to the front when there is something to show.
@@ -50,6 +59,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
 
     var isFollowing: Bool { following != nil }
     var isFollowingLoad: Bool { followingLoad != nil }
+    var isFollowingHogs: Bool { followingHogs != nil }
     /// Whether it takes the keys when the popover is put away: it is open and not in the Dock. One that is still awaited
     /// counts, for it comes to the front.
     var takesKeys: Bool { isOpen && (isAwaited || window?.isMiniaturized == false) }
@@ -72,13 +82,18 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     private func follow() {
         guard following == nil else { return }
         following = Task { [weak self, engine] in await engine.followWindow { self?.show($0) } }
-        followLoad()
+        followView()
     }
 
     private func rest() {
         following?.cancel()
         following = nil
+        followView()
+    }
+
+    private func followView() {
         followLoad()
+        followHogs()
     }
 
     /// The view is left, or the window closes: what was chosen there and what it said are dropped, so that an old number
@@ -103,6 +118,25 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         followingLoad = Task { [loadSession] in await loadSession.follow() }
     }
 
+    private func forgetHogs() {
+        hogsSession.leave()
+        hogsContent = nil
+        model?.hogs = nil
+    }
+
+    /// As the Load view, the Hogs view reads the record only while it is seen.
+    private func followHogs() {
+        let isChosen = (model?.view ?? memory.place.view) == .hogs
+        if !isChosen { forgetHogs() }
+        guard following != nil, isChosen else {
+            followingHogs?.cancel()
+            followingHogs = nil
+            return
+        }
+        guard followingHogs == nil else { return }
+        followingHogs = Task { [hogsSession] in await hogsSession.follow() }
+    }
+
     private func show(_ content: WindowContent) {
         if let model {
             model.content = content
@@ -119,12 +153,15 @@ final class LanternWindow: NSObject, NSWindowDelegate {
             content, view: memory.place.view,
             viewChanged: { [weak self, memory] view in
                 memory.remember { $0.view = view }
-                self?.followLoad()
+                self?.followView()
             },
             // The settings are a sheet over the window: iteration 7 opens it here.
             openSettings: {},
-            takeStep: { [weak self] in self?.loadSession.take($0) })
+            takeStep: { [weak self] in self?.loadSession.take($0) },
+            takeList: { [weak self] in self?.hogsSession.choose($0) },
+            takePeriod: { [weak self] in self?.hogsSession.choose($0) })
         model.load = loadContent
+        model.hogs = hogsContent
         self.model = model
         let window = MainWindow(WindowView(model))
         window.center()
@@ -180,6 +217,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         isAwaited = false
         isFullScreen = false
         forgetLoad()
+        forgetHogs()
         rest()
         memory.finish()
     }

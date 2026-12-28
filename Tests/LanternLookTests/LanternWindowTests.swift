@@ -310,6 +310,162 @@ extension OnScreen {
             #expect(trial.window.loadContent == nil)
         }
 
+        @Test(.timeLimit(.minutes(1)))
+        func aClickChangesTheSwitchesOfHogs() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            let window = try await trial.open(.hogs)
+            try await trial.wait { segments("List", in: window) != nil }
+
+            // The right half of each switch, then the left half of the first: each click comes to a window that is not
+            // the key one.
+            try await trial.send(
+                "a click on Services", until: { trial.window.hogsContent?.list == .services },
+                by: {
+                    let control = try #require(segments("List", in: window))
+                    try click(control, across: 0.75)
+                })
+            try await trial.wait { segments("Period", in: window) == nil }
+            try await trial.send(
+                "a click on Processes", until: { trial.window.hogsContent?.list == .processes },
+                by: {
+                    let control = try #require(segments("List", in: window))
+                    try click(control, across: 0.25)
+                })
+            try await trial.wait { segments("Period", in: window) != nil }
+            try await trial.send(
+                "a click on 7 days", until: { trial.window.hogsContent?.period == .week },
+                by: {
+                    let control = try #require(segments("Period", in: window))
+                    try click(control, across: 0.75)
+                })
+        }
+
+        /// Tab goes from the sidebar to the list switch, to the period switch and to the list, and Shift-Tab back. Where the
+        /// keyboard is shows in what Left and Right change.
+        @Test(.timeLimit(.minutes(1)))
+        func tabReachesTheSwitchesOfHogsAndGoesBack() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            let window = try await trial.open(.hogs)
+            window.makeKey()
+            try await trial.wait {
+                segments("Period", in: window) != nil && window.firstResponder !== window
+            }
+            func tab(_ name: String, back: Bool = false) async throws {
+                let before = window.firstResponder
+                try await trial.send(
+                    name, until: { window.firstResponder !== before },
+                    by: {
+                        try press(window, back ? "\u{19}" : "\t", code: 48, back ? .shift : [])
+                    })
+            }
+            func arrow(_ name: String, right: Bool, until isDone: @MainActor () -> Bool)
+                async throws
+            {
+                try await trial.send(
+                    name, until: isDone,
+                    by: {
+                        try press(window, right ? "\u{F703}" : "\u{F702}", code: right ? 124 : 123)
+                    })
+            }
+
+            try await tab("Tab from the views")
+            try await tab("Tab from the settings")
+            try await arrow("Right on the list switch", right: true) {
+                trial.window.hogsContent?.list == .services
+            }
+            try await arrow("Left on the list switch", right: false) {
+                trial.window.hogsContent?.list == .processes
+            }
+            try await trial.wait { segments("Period", in: window) != nil }
+            try await tab("Tab from the list switch")
+            try await arrow("Right on the period switch", right: true) {
+                trial.window.hogsContent?.period == .week
+            }
+            try await tab("Tab from the period switch")
+
+            try await tab("Shift-Tab from the list", back: true)
+            try await arrow("Left on the period switch again", right: false) {
+                trial.window.hogsContent?.period == .day
+            }
+            try await tab("Shift-Tab from the period switch", back: true)
+            try await arrow("Right on the list switch again", right: true) {
+                trial.window.hogsContent?.list == .services
+            }
+            try await tab("Shift-Tab from the list switch", back: true)
+            try await tab("Shift-Tab from the settings", back: true)
+            try await trial.send(
+                "Down in the sidebar", until: { trial.memory.place.view != .hogs },
+                by: { try press(window, "\u{F701}", code: 125) })
+        }
+
+        /// What is chosen stays when the view is left and when the window is closed. What the view said does not.
+        @Test(.timeLimit(.minutes(1)))
+        func whatIsChosenInHogsStays() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            let window = try await trial.open(.hogs)
+            try await trial.wait { trial.window.hogsContent != nil }
+            #expect(trial.window.isFollowingHogs)
+            trial.window.hogsSession.choose(HogsPeriod.week)
+            trial.window.hogsSession.choose(HogsList.services)
+
+            _ = try await trial.open(.disk)
+            #expect(!trial.window.isFollowingHogs)
+            #expect(trial.window.hogsContent == nil)
+            _ = try await trial.open(.hogs)
+            try await trial.wait { trial.window.hogsContent != nil }
+            #expect(trial.window.hogsContent?.list == .services)
+            #expect(trial.window.hogsContent?.period == .week)
+
+            window.performClose(nil)
+            #expect(!trial.window.isFollowingHogs)
+            #expect(trial.window.hogsContent == nil)
+            _ = try await trial.open()
+            try await trial.wait { trial.window.hogsContent != nil }
+            #expect(trial.window.hogsContent?.list == .services)
+        }
+
+        /// The switch of this name, as it stands in the window.
+        private func segments(_ label: String, in window: NSWindow) -> SegmentsControl? {
+            func search(_ view: NSView) -> SegmentsControl? {
+                if let control = view as? SegmentsControl, control.accessibilityLabel() == label {
+                    return control
+                }
+                for below in view.subviews {
+                    if let control = search(below) { return control }
+                }
+                return nil
+            }
+            return window.contentView.flatMap(search)
+        }
+
+        /// A click on a control, so far across it. It follows the pointer from the press to the release, which has to be
+        /// waiting for it then: else the press never ends.
+        private func click(_ control: NSView, across share: Double) throws {
+            let window = try #require(control.window)
+            let box = control.convert(control.bounds, to: nil)
+            let point = CGPoint(x: box.minX + box.width * share, y: box.midY)
+            func event(_ type: NSEvent.EventType) throws -> NSEvent {
+                try #require(
+                    NSEvent.mouseEvent(
+                        with: type, location: point, modifierFlags: [],
+                        timestamp: ProcessInfo.processInfo.systemUptime,
+                        windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                        clickCount: 1,
+                        pressure: type == .leftMouseUp ? 0 : 1))
+            }
+            NSApplication.shared.postEvent(try event(.leftMouseUp), atStart: false)
+            window.sendEvent(try event(.leftMouseDown))
+            // Where nothing waited for it, it is sent as any other.
+            if let left = NSApplication.shared.nextEvent(
+                matching: .leftMouseUp, until: nil, inMode: .default, dequeue: true)
+            {
+                window.sendEvent(left)
+            }
+        }
+
         /// A click of the pointer here, counted from the top left of the window.
         private func click(_ window: NSWindow, x: Double, y: Double) throws {
             for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
