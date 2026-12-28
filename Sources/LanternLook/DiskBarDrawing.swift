@@ -45,8 +45,18 @@ enum DiskColumns {
     /// While a place is not allowed and no scan runs: there the button needs room.
     static let placesNotAllowed = [0.45, 0.12, 0.17, 0.26]
     static let projects = [0.40, 0.14, 0.18, 0.28]
+    /// In a list narrower than this, as in the smallest window, the columns of `placesNotAllowed` are too narrow for
+    /// `not allowed` and for the age of an old place beside its size. The last column gives them room, where the button
+    /// reaches into the empty age of its row.
+    static let narrowList = 500.0
+    static let placesNotAllowedNarrow = [0.45, 0.14, 0.22, 0.19]
 
     static func places(hasNotAllowed: Bool, isScanning: Bool) -> [Double] {
         hasNotAllowed && !isScanning ? placesNotAllowed : places
+    }
+
+    /// Those of a narrow list, where they are others.
+    static func narrowPlaces(hasNotAllowed: Bool, isScanning: Bool) -> [Double]? {
+        hasNotAllowed && !isScanning ? placesNotAllowedNarrow : nil
     }
 }

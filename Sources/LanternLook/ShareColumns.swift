@@ -4,10 +4,16 @@ import SwiftUI
 /// column; one that is wider reaches out as that frame says.
 struct ShareColumns: Layout {
     let shares: [Double]
+    /// Those of a list narrower than `DiskColumns.narrowList`, where they are others.
+    var narrow: [Double]? = nil
+
+    private func shares(in width: Double) -> [Double] {
+        width < DiskColumns.narrowList ? narrow ?? shares : shares
+    }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.replacingUnspecifiedDimensions().width
-        let heights = zip(subviews, shares).map { cell, share in
+        let heights = zip(subviews, shares(in: width)).map { cell, share in
             cell.sizeThatFits(ProposedViewSize(width: width * share, height: proposal.height))
                 .height
         }
@@ -18,7 +24,7 @@ struct ShareColumns: Layout {
         in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
     ) {
         var left = bounds.minX
-        for (cell, share) in zip(subviews, shares) {
+        for (cell, share) in zip(subviews, shares(in: bounds.width)) {
             let width = bounds.width * share
             cell.place(
                 at: CGPoint(x: left, y: bounds.midY), anchor: .leading,
@@ -31,10 +37,11 @@ struct ShareColumns: Layout {
 /// The headers over such columns: the first stands left, as the names under it do, and the others right.
 struct ShareHeader: View {
     let shares: [Double]
+    var narrow: [Double]? = nil
     let titles: [String]
 
     var body: some View {
-        ShareColumns(shares: shares) {
+        ShareColumns(shares: shares, narrow: narrow) {
             ForEach(titles.indices, id: \.self) { place in
                 Text(titles[place]).cell(place == 0 ? .leading : .trailing)
             }

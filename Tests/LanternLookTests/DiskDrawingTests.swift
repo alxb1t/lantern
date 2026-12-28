@@ -81,6 +81,20 @@ func theColumnsAreThoseOfTheirFrame(name: String) throws {
     #expect(DiskColumns.places(hasNotAllowed: true, isScanning: true) == DiskColumns.places)
 }
 
+/// The list of the smallest window is 466 points wide. `not allowed` measures 63 there, and `10 months ago` in semibold
+/// about 91, which stands beside a size.
+@Test func inANarrowListTheSizeAndTheAgeHaveRoomBesideAPlaceNotAllowed() throws {
+    let shares = try #require(DiskColumns.narrowPlaces(hasNotAllowed: true, isScanning: false))
+    let widths = shares.map { $0 * 466 }
+    #expect(466 < DiskColumns.narrowList)
+    #expect(widths[1] >= 64 && widths[2] >= 100)
+    // The name and its path lose nothing, and the two symbols of a row still fit at the end.
+    #expect(shares[0] == DiskColumns.placesNotAllowed[0] && widths[3] >= 60)
+    #expect(abs(shares.reduce(0, +) - 1) < 0.001)
+    #expect(DiskColumns.narrowPlaces(hasNotAllowed: false, isScanning: false) == nil)
+    #expect(DiskColumns.narrowPlaces(hasNotAllowed: true, isScanning: true) == nil)
+}
+
 private struct Motions: Decodable {
     struct Motion: Decodable {
         let what: String

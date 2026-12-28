@@ -9,11 +9,12 @@ struct DiskPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // In a narrow window, with the state of a low disk in it, the gaps are smaller, so that no size is cut.
+            // In a narrow window, with the state of a low disk in it, the gaps are smaller, between the keys and then
+            // in each of them too, so that no size is cut.
             ViewThatFits(in: .horizontal) {
-                keys(spacing: Space.eight.points)
-                keys(spacing: Space.six.points)
-                keys(spacing: Space.four.points)
+                keys(spacing: Space.eight.points, inside: Space.three.points)
+                keys(spacing: Space.six.points, inside: Space.three.points)
+                keys(spacing: Space.four.points, inside: Space.two.points)
             }
             .font(.token(.row))
             .lineLimit(1)
@@ -30,14 +31,14 @@ struct DiskPanel: View {
         .panel(.inWindow, status: panel.status)
     }
 
-    private func keys(spacing: Double) -> some View {
+    private func keys(spacing: Double, inside: Double) -> some View {
         HStack(spacing: spacing) {
-            ForEach(panel.key.indices, id: \.self) { key(panel.key[$0]) }
+            ForEach(panel.key.indices, id: \.self) { key(panel.key[$0], spacing: inside) }
         }
     }
 
-    private func key(_ key: DiskContent.Key) -> some View {
-        HStack(spacing: Space.three.points) {
+    private func key(_ key: DiskContent.Key, spacing: Double) -> some View {
+        HStack(spacing: spacing) {
             swatch(key.kind)
                 .frame(width: 10, height: 10)
             Text(key.title).foregroundStyle(Color(ColourToken.textSecondary))

@@ -17,9 +17,14 @@ struct DiskPlaces: View {
             hasNotAllowed: content.hasNotAllowed, isScanning: content.isScanning)
     }
 
+    private var narrowShares: [Double]? {
+        DiskColumns.narrowPlaces(
+            hasNotAllowed: content.hasNotAllowed, isScanning: content.isScanning)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ShareHeader(shares: shares, titles: content.columnTitles)
+            ShareHeader(shares: shares, narrow: narrowShares, titles: content.columnTitles)
             ForEach(content.places, id: \.place) { row in
                 view(of: row)
                     .id(DiskStop.place(row.place))
@@ -46,7 +51,7 @@ struct DiskPlaces: View {
             isHovered: pointed == row.place, isFocused: isRinged, hasChart: row.offersSettings,
             isFlush: true
         ) {
-            ShareColumns(shares: shares) {
+            ShareColumns(shares: shares, narrow: narrowShares) {
                 name(row).cell(.leading)
                 Text(row.size)
                     .fontWeight(row.isOld ? .semibold : nil)
