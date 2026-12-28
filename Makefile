@@ -36,7 +36,7 @@ engine:
 
 # What the engine costs, held against its limits: it runs by itself for 20 minutes, with a record of its own that is gone
 # afterwards. Then the CPU, the memory and what gave way for them. It is red above a limit. `make cost MINUTES=2` is a
-# trial.
+# trial, and dearer by the minute: the start costs the most.
 cost:
 	swift run -c release cost $(MINUTES)
 

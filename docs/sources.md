@@ -84,6 +84,9 @@ build. The files are in `Sources/LanternKit/`.
 - **A failed start has no time.** macOS gives a count of runs, and the engine compares it with that of a minute before.
   When it has grown and the last run ended with an error, all that ended since count as failed starts of that minute.
   Apple's services are not printed: there a new process number after a failed exit is one failed start.
+- **One of Apple's cannot be told to crash-loop while the services are read each 5 minutes**, on battery or when the
+  schedule gives way so far: two readings in ten minutes see two failed starts at the most. A count of runs shows them
+  all.
 - What a count shows after a sleep, after a start of the engine or after more than ten minutes without a print is not put
   into ten minutes. The ten minutes go on only while the Mac is awake.
 - **Signal 15 is no failure either:** with it launchd asks a service to stop.
@@ -167,6 +170,36 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
 - **Crashes.** macOS moves a report into `Retired`, a folder below. A crash is `"bug_type":"309"`; a report of a hang is
   left out.
 
+## What the engine costs
+
+| value | state | read with | reader | GitHub's Mac, this code | the operator's Mac, the probe |
+|---|---|---|---|---|---|
+| the CPU time of the process, and that of the tools it has started | read in code | `getrusage`, for itself and for its children | `OwnCostReader`, `OwnCost.swift` | | yes: `ps` with 33 ms, `launchctl` with 6 |
+| its memory as Activity Monitor shows it, now and at its highest | read in code | `task_info`, `phys_footprint` | the same | | 6 to 9 MB |
+
+- **A tool counts once it has ended and the runner has asked for its end**, also `ps`, which runs as root. The helper that
+  `system_profiler` starts counts when the tool has waited for it.
+- **What others do for the engine is in no figure:** launchd, for one, which answers each `launchctl print`.
+- The engine looks at its cost with each row. When the average over a day is above 1% of one core, the services are read
+  each 2 minutes, then each 5, then the processes each 20 seconds at most, then once a minute: one step, and ten minutes
+  to see what it did. Below half the limit it goes a step back, an hour after the last. The steps are in `Limits.swift`.
+  They are not kept over a restart.
+- The average is taken over the time awake. Before there is a day of it, the rest of the day is taken to go on as the
+  time without a screen: a short look at the window right after the start changes nothing.
+
+**How large the record gets.** Measured on 2026-12-28 on Linux, in a release build: the engine itself ran through 30
+pretend days on mains, with SQLite's pages of 4 KB as on a Mac.
+
+| in 30 days | the file |
+|---|---|
+| 43 200 rows of 15 processes, out of 400 names that stay and 60 new ones a day; 971 services that never change; 30 days of health | 16.8 MB, of which the processes 15.2 and the rows 1.3 |
+| the same, with 10 changes of services a minute | 6.2 MB more |
+
+- **A change of a service takes about 15 bytes.** How often Apple's services go from idle to running and back on a real
+  Mac is not known: `make cost` counts it, and says what it comes to in 30 days.
+- After 30 days the file grows no more. On battery there is a fifth of the rows.
+- With the month in it, the CPU time of all processes over 7 days takes 0.15 s, and over a day 0.03 s.
+
 ## The runner
 
 `SystemToolRunner` starts a tool by its full path, without a shell, and stops it after 2 seconds with all that it
@@ -199,7 +232,8 @@ written, and read much as those do now.
 30 of them, the hottest at 53.5; `Te…` are 3, the hottest at 56.4. The sensors of `IOHIDEventSystemClient` sit on the
 power unit: `PMU tdie` read 38. `PMU tcal` is a fixed 51.9 and no temperature, so the reader leaves it out.
 
-**What the schedule costs**, measured over ten minutes with the record written to SQLite:
+**What the schedule costs**, measured over ten minutes with the record written to SQLite. This is the probe's figure; the
+engine's own comes from `make cost`:
 
 | schedule | of one core | memory |
 |---|---|---|

@@ -18,6 +18,7 @@ the machine and shows its load, its resource hogs, its disk and its health. This
 | `Sources/LanternPretend/` | the pretend Mac: the same readers, as a test fills them. The app never links it |
 | `Sources/readings/` | `make readings`: every value read from this Mac and printed, with its source and the time it took. No part of the app |
 | `Sources/engine/` | `make engine`: the engine by itself, with a line for each minute that it records. The engine and its record are in `LanternKit`: `Engine` answers what a screen asks |
+| `Sources/engine/`, `Sources/cost/` | `make engine`: the engine by itself, with what it records. `make cost`: what it costs in 20 minutes, red above the limit; `MINUTES=2` for a trial |
 | `Tests/` | a test target per part |
 | `.claude/skills/` | the harness: `/build <NN>` builds one iteration, `/build-all` builds them all in order, `/cloud-trial` tells what a cloud session can do, `/mac-pass` runs on the MacBook what the cloud could not |
 
