@@ -733,9 +733,6 @@ extension OnScreen {
             }
             nonisolated(unsafe) let down = try event(.leftMouseDown)
             nonisolated(unsafe) let up = try event(.leftMouseUp)
-            let under = window.contentView?.superview?.hitTest(point)
-            print(
-                "LOOK click at \(point), under it \(String(describing: under)), control \(control)")
             inOwnLoop(for: 0.5) {
                 NSApplication.shared.postEvent(up, atStart: false)
                 window.sendEvent(down)
