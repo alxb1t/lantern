@@ -3,7 +3,7 @@
 # come first, the slowest last.
 CHECKS := format build tests
 
-.PHONY: check app trial readings services disk engine cost peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
+.PHONY: check app trial readings services health disk engine cost peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
 .NOTPARALLEL:
 
 check: $(CHECKS)
@@ -100,6 +100,10 @@ readings:
 # took: some half a minute.
 services:
 	swift run -c release services $(if $(APPLE),--apple)
+
+# The five values of the health of this Mac, each read once, with its state and its line. It writes nothing.
+health:
+	swift run -c release health
 
 # The known places that macOS does not guard, ~/.cache, ~/.npm, ~/go/pkg/mod and ~/.ollama/models, scanned at the
 # lowest priority: the size of each, when it was last used, and what the scan cost. Then, not beside it, `du -sk` reads

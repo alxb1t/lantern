@@ -52,6 +52,10 @@ public struct CrashCount: Codable, Equatable, Sendable {
         self.count = count
         self.newest = newest
     }
+
+    init(_ crashes: Crashes) {
+        self.init(count: crashes.reports.count, newest: crashes.reports.first)
+    }
 }
 
 /// The values that are read with the health, in the order of the view. The disk has a view of its own. The names stand

@@ -55,7 +55,7 @@ struct DailyHealth {
             }
             try keep(use, in: \.memory, as: .memory, at: moment)
         case .crashes(let new):
-            let count = new.map { CrashCount(count: $0.reports.count, newest: $0.reports.first) }
+            let count = new.map(CrashCount.init)
             try keep(count, in: \.crashes, as: .crashes, at: moment)
             if let new { try keepReports(of: new, at: moment) }
         case .disk(let new): try keep(new, in: \.disk, as: .disk, at: moment)
