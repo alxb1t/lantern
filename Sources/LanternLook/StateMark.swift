@@ -8,7 +8,7 @@ struct StateMark: View {
     var body: some View {
         if let symbol {
             Image(systemName: symbol)
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(Color(status.colour))
                 .frame(width: 12, height: 12)
         }

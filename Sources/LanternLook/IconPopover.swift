@@ -30,9 +30,10 @@ final class IconPopover: NSObject, NSPopoverDelegate {
         self.quit = quit
         super.init()
         popover.behavior = .applicationDefined
-        // Its own ground also lies under the arrow.
+        // Its own ground also lies under the arrow. So the size is that with the room for one, at each side.
         popover.hasFullSizeContent = true
-        popover.contentSize = PopoverView.size
+        popover.contentSize = PopoverView.size.with(
+            NSEdgeInsets(top: 13, left: 13, bottom: 13, right: 13))
         popover.delegate = self
     }
 
@@ -89,6 +90,9 @@ final class IconPopover: NSObject, NSPopoverDelegate {
         // The keys go to the window in front, and that is one of the app that is active.
         NSApplication.shared.activate()
         popover.show(relativeTo: icon.bounds, of: icon, preferredEdge: .minY)
+        // Another macOS may have an arrow of another size.
+        let size = PopoverView.size.with(keys.safeAreaInsets)
+        if popover.contentSize != size { popover.contentSize = size }
         (icon as? NSButton)?.highlight(true)
         if let window {
             window.makeKey()
@@ -114,5 +118,12 @@ final class IconPopover: NSObject, NSPopoverDelegate {
         guard let icon, let window = icon.window else { return false }
         return window.convertToScreen(icon.convert(icon.bounds, to: nil))
             .contains(NSEvent.mouseLocation)
+    }
+}
+
+extension CGSize {
+    fileprivate func with(_ insets: NSEdgeInsets) -> CGSize {
+        CGSize(
+            width: width + insets.left + insets.right, height: height + insets.top + insets.bottom)
     }
 }

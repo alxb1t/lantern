@@ -85,44 +85,52 @@ struct IconPopoverTests {
 
     /// Test 5 of the design's section 14, for the popover: its own ground, in place of the material of the system.
     @Test(.timeLimit(.minutes(1)))
-    func itHasItsOwnGround() async throws {
+    func itHasItsOwnGroundUpToItsEdge() async throws {
         let icon = try Icon()
         defer { icon.window.close() }
         let window = try await icon.open()
         defer { icon.popover.close() }
         let content = try #require(window.contentView)
-        let screen = try #require(
-            icon.popover.window?.contentViewController?.view ?? window.contentView)
         window.layoutIfNeeded()
 
-        print("LOOK screens \(NSScreen.screens.map(\.frame)), scale \(window.backingScaleFactor)")
-        print(
-            "LOOK window \(type(of: window)) \(window.frame), key \(window.isKeyWindow), active \(NSApplication.shared.isActive)"
-        )
-        print(
-            "LOOK content \(type(of: content)) \(content.frame), insets \(content.safeAreaInsets)")
-        print("LOOK screen \(type(of: screen)) \(screen.frame), insets \(screen.safeAreaInsets)")
-        print("LOOK appearance \(window.effectiveAppearance.name.rawValue)")
-        var view: NSView? = screen
-        while let next = view {
-            print("LOOK in \(type(of: next)) \(next.frame), insets \(next.safeAreaInsets)")
-            view = next.superview
+        // The room round it is for the arrow, wherever that is. What the design draws has its whole size inside.
+        #expect(content.frame.size == window.frame.size)
+        #expect(content.safeAreaRect.size == PopoverView.size)
+
+        let picture = try #require(content.bitmapImageRepForCachingDisplay(in: content.bounds))
+        content.cacheDisplay(in: content.bounds, to: picture)
+        var expected = ColourToken.groundPopoverTop.light
+        if window.effectiveAppearance.name == .darkAqua {
+            expected = ColourToken.groundPopoverTop.dark
         }
-        let whole = content.superview ?? content
-        let picture = try #require(whole.bitmapImageRepForCachingDisplay(in: whole.bounds))
-        whole.cacheDisplay(in: whole.bounds, to: picture)
-        let width = picture.pixelsWide
-        for y in stride(from: 0, to: picture.pixelsHigh, by: 6) {
-            let row = [0, 4, width / 4, width / 2, width - 5, width - 1].map { x in
-                picture.colorAt(x: x, y: y)?.usingColorSpace(.sRGB).map {
-                    String(
-                        format: "%02X%02X%02X.%02X", Int($0.redComponent * 255 + 0.5),
-                        Int($0.greenComponent * 255 + 0.5), Int($0.blueComponent * 255 + 0.5),
-                        Int($0.alphaComponent * 255 + 0.5))
-                } ?? "none"
+        for (x, y) in [(0, 0), (picture.pixelsWide / 2, 2), (picture.pixelsWide - 1, 0)] {
+            let colour = try #require(picture.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+            let parts = [colour.redComponent, colour.greenComponent, colour.blueComponent]
+            for (part, shift) in zip(parts, [UInt32(16), 8, 0]) {
+                #expect(abs(part * 255 - CGFloat((expected >> shift) & 0xFF)) < 3)
             }
-            print("LOOK y \(y): \(row.joined(separator: " "))")
         }
+
+        print("LOOK window \(window.frame), content \(content.frame), safe \(content.safeAreaRect)")
+        print(
+            "LOOK can be key \(window.canBecomeKey), can be main \(window.canBecomeMain), mask \(window.styleMask.rawValue)"
+        )
+        for _ in 0..<20 where !window.isKeyWindow { try await Task.sleep(for: .milliseconds(100)) }
+        print(
+            "LOOK key \(window.isKeyWindow), active \(NSApplication.shared.isActive), open \(icon.popover.isOpen)"
+        )
+        let plain = NSPopover()
+        plain.contentViewController = NSViewController()
+        plain.contentViewController?.view = NSView(
+            frame: CGRect(x: 0, y: 0, width: 320, height: 247))
+        plain.contentSize = CGSize(width: 320, height: 247)
+        plain.animates = false
+        plain.show(relativeTo: icon.button.bounds, of: icon.button, preferredEdge: .minY)
+        let other = plain.contentViewController?.view.window
+        print(
+            "LOOK plain \(String(describing: other?.frame)), its content \(String(describing: plain.contentViewController?.view.frame))"
+        )
+        plain.close()
     }
 }
 

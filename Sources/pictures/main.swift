@@ -15,6 +15,12 @@ let screens: [Picture] =
             PopoverView(PopoverContent(scene.overview, clock: PopoverScene.clock))
         }
     }
+    // The ring of the keyboard, which the design shows in `component-panels`.
+    + Picture.inBoth("popover-focused", width: 320, height: 247) { _ in
+        PopoverView(
+            PopoverContent(PopoverScene.normal.overview, clock: PopoverScene.clock),
+            stop: .row(.hogs))
+    }
 
 guard let folder = CommandLine.arguments.dropFirst().first else {
     print("Into which folder?")

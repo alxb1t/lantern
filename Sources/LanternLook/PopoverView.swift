@@ -96,7 +96,7 @@ public struct PopoverView: View {
                 press(.settings)
             } label: {
                 Image(systemName: "gearshape")
-                    .font(.system(size: 12))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Color(ColourToken.textSecondary))
                     .frame(width: 24, height: 24)
                     .contentShape(Rectangle())

@@ -13,5 +13,7 @@ struct HourChart: View {
             }
         }
         .frame(width: HourChartDrawing.width, height: HourChartDrawing.height)
+        // The disc of now ends at the edge of the chart, as in the frames.
+        .clipped()
     }
 }
