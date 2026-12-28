@@ -90,6 +90,10 @@ public enum Limits {
 
     // The record.
 
+    /// macOS sets its clock by the time of a server. When that puts it back by no more than this, no row makes room for
+    /// the next one.
+    static let clockIsPutRight = Duration.seconds(5)
+
     /// The processes of a row: those with the most CPU time.
     static let processesOfAMinute = 15
     /// How long a row is kept, with its processes, and a sleep.

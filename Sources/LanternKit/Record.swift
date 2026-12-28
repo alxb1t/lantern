@@ -149,11 +149,12 @@ final class Record {
     }
 
     /// Makes room for what is known of this time now. Somebody who sets the clock back lives through a time twice:
-    /// the later one counts. The row before may end a second after the start, for each is rounded by itself.
+    /// the later one counts. The row before may end a little after the start: each is rounded by itself, and macOS puts
+    /// its clock right.
     private func forgetRows(since start: Int, until end: Int) throws {
         let old = try database.rows(
             "SELECT ends FROM minute WHERE ends = ?1 OR ends > ?2 AND ends - seconds < ?1",
-            .int(end), .int(start + 1)
+            .int(end), .int(start + Int(Limits.clockIsPutRight / .seconds(1)))
         ) { $0.int(0) }
         for ends in old {
             try database.run("DELETE FROM process WHERE minute = ?", .int(ends))

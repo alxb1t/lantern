@@ -188,6 +188,20 @@ extension EngineTrial {
     #expect(try await trial.silence(660...1_200) == nil)
 }
 
+/// macOS sets its clock right by the time of a server now and then. A few seconds are no time that comes twice.
+@Test func aClockThatIsPutBackByAFewSecondsTakesNoRowAway() async throws {
+    let trial = try trial(asleep: [])
+    await trial.run(for: .seconds(630))
+
+    for _ in 0..<2 {
+        trial.time.setClock(by: -4)
+        await trial.run(for: .seconds(300))
+    }
+
+    #expect(try await trial.minutes().count == 20)
+    #expect(try await trial.engine.cpuTime(over: .day).map(\.cores) == [0.5])
+}
+
 /// Then a time comes twice, and the later one counts, also where its minutes lie across the first ones.
 @Test func aClockThatIsSetBackLeavesNoTimeTwice() async throws {
     let trial = try trial(asleep: [], load: { $0 > .seconds(1_800) ? 4 : 3 })
