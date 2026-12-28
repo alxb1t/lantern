@@ -45,6 +45,7 @@ public actor Engine {
     private var dailyHealth: DailyHealth
     /// The newest changes that could not be written yet.
     private var unwritten: [ServiceID: ServiceChange] = [:]
+    private var unwrittenTallies: [ServiceID: ServiceTally] = [:]
 
     /// Opens the record in this folder, and makes the folder when it is not there. It throws a `RecordError` when
     /// the record is not one that it can go on with.
@@ -68,7 +69,8 @@ public actor Engine {
         healthAskers = HealthAskers(mac, patience: patience ?? Limits.patienceWithHealth)
         ownCost = Asker(mac.cost, patience: patience ?? Limits.patience)
         knownServices = KnownServices(
-            changes: try record.newestChanges(), lastSeen: try record.lastMinute()?.end)
+            changes: try record.newestChanges(), tallies: try record.tallies(),
+            lastSeen: try record.lastMinute()?.end)
         let start = time.now
         dailyHealth = try DailyHealth(record: record, timeZone: timeZone, now: start.date)
         schedule = Schedule(start: start.elapsed)
@@ -280,13 +282,15 @@ public actor Engine {
         }
         // One with a sleep in the middle is of no one time.
         guard time.now.asleep(since: moment) <= Limits.noSleep else { return }
-        let (changes, toTell) = knownServices.take(list, at: moment)
+        let (changes, tallies, toTell) = knownServices.take(list, at: moment)
         areServicesRead = true
         areServicesAsked = true
         for change in changes { unwritten[change.id] = change }
+        unwrittenTallies.merge(tallies) { $1 }
         tryToWrite {
-            try record.add(unwritten.values)
+            try record.add(unwritten.values, tallies: unwrittenTallies)
             unwritten = [:]
+            unwrittenTallies = [:]
         }
         if let toTell { tell(.services(toTell)) }
     }
