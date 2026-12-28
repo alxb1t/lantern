@@ -17,6 +17,7 @@ the machine and shows its load, its resource hogs, its disk and its health. This
 | `Sources/LanternKit/` | all that has no looks: what is read from the Mac, what is kept of it, the rules. `Mac` holds a reader for each value |
 | `Sources/LanternPretend/` | the pretend Mac: the same readers, as a test fills them. The app never links it |
 | `Sources/readings/` | `make readings`: every value read from this Mac and printed, with its source and the time it took. No part of the app |
+| `Sources/engine/` | `make engine`: the engine by itself, with a line for each minute that it records. The engine and its record are in `LanternKit`: `Engine` answers what a screen asks |
 | `Tests/` | a test target per part |
 | `.claude/skills/` | the harness: `/build <NN>` builds one iteration, `/build-all` builds them all in order, `/cloud-trial` tells what a cloud session can do, `/mac-pass` runs on the MacBook what the cloud could not |
 
@@ -34,10 +35,10 @@ the machine and shows its load, its resource hogs, its disk and its health. This
   reads the real Mac has `Live` in its name, only reads, and holds for any Mac: it checks the shape of a reading,
   never a figure. Where a reading needs what GitHub's Mac lacks, a battery or a screen, the test says so and is
   skipped while `CI` is set.
-- **A session and a test keep to their own.** The data folder is the test's own, given as `LANTERN_FOLDER`. A trial
-  of the app has a bundle identifier of its own, opens its windows where nobody sees them, and stops only what it
-  started, by its number. Installing into Applications, registering at login and answering a permission prompt of
-  macOS are the operator's to do.
+- **A session and a test keep to their own.** The data folder is the test's own, given as `LANTERN_FOLDER`, a
+  full path; without it `make engine` writes into the app's. A trial of the app has a bundle identifier of its own,
+  opens its windows where nobody sees them, and stops only what it started, by its number. Installing into
+  Applications, registering at login and answering a permission prompt of macOS are the operator's to do.
 - **One heavy thing at a time.** The operator's Mac has 16 GB: one build or one run of the tests, then the next.
 - **What wins:** an iteration's plan, then `docs/design/SPEC.md`, then `tokens.json`, then the HTML frames.
 - **`make frame NAME=load-now.dark`** draws a frame of the design as a picture, in `.build/frames/`. Where the design

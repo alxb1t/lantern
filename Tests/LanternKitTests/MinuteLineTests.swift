@@ -1,0 +1,37 @@
+import Foundation
+import LanternKit
+import Testing
+
+private let end = Date(timeIntervalSince1970: 1_798_714_862)
+
+private func use(_ name: String, _ app: String?, percent: Double) -> ProcessUse {
+    ProcessUse(
+        name: name, app: app, cpuTime: .milliseconds(percent * 600), over: .seconds(60),
+        residentBytes: 1_024)
+}
+
+@Test func aRowIsOneLine() {
+    let minute = Minute(start: end - 60, end: end, load: 11.254, cores: 10)
+    let processes = [
+        use("weaver", "Loom Studio", percent: 112.4), use("shuttled", "macOS", percent: 29),
+        use("loomd", nil, percent: 0.4),
+    ]
+
+    #expect(
+        minute.line(processes, timeZone: .gmt)
+            == "11:01:02  60 s   load 11.25 overloaded  weaver 112% (Loom Studio), shuttled 29% (macOS), "
+            + "loomd 0%")
+}
+
+@Test func aLongListIsCutShort() {
+    let minute = Minute(start: end - 300, end: end, load: 1, cores: 10)
+    let processes = (1...7).map { use("loom\($0)", nil, percent: 5) }
+
+    #expect(
+        minute.line(processes, timeZone: .gmt)
+            == "11:01:02  300 s  load 1.00 calm         loom1 5%, loom2 5%, loom3 5%, loom4 5%, "
+            + "loom5 5%")
+    #expect(
+        minute.line([], timeZone: .gmt)
+            == "11:01:02  300 s  load 1.00 calm         no process was measured")
+}
