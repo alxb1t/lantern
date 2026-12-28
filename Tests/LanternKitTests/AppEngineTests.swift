@@ -17,7 +17,7 @@ private final class Screen {
 
 @MainActor
 @Test func theIconFollowsTheEngine() async throws {
-    let trial = try EngineTrial(load: { _ in 12 })
+    let trial = try await EngineTrial(load: { _ in 12 })
     let screen = Screen()
 
     // The pretend time comes to its end, and with it the engine.
@@ -31,7 +31,7 @@ private final class Screen {
 
 @MainActor
 @Test func aRowThatCannotBeWrittenIsSaid() async throws {
-    let trial = try EngineTrial(processes: { manyNames(at: $0) }, mostPages: 20)
+    let trial = try await EngineTrial(processes: { manyNames(at: $0) }, mostPages: 20)
     let screen = Screen()
 
     trial.time.give(.seconds(3_600))
@@ -121,7 +121,7 @@ private func openWindow(_ app: AppEngine) async throws -> OpenScreen<WindowConte
 @Test(.timeLimit(.minutes(2)))
 func anOpenPopoverFollowsTheEngine() async throws {
     let times = Times()
-    let trial = try EngineTrial(load: { time in
+    let trial = try await EngineTrial(load: { time in
         times.add(time)
         return time < .seconds(20) ? 2 : 12
     })
@@ -144,7 +144,7 @@ func anOpenPopoverFollowsTheEngine() async throws {
 @MainActor
 @Test(.timeLimit(.minutes(2)))
 func aPopoverThatOpensLateSaysAtOnceWhatWasReadLast() async throws {
-    let trial = try EngineTrial(load: { _ in 7 })
+    let trial = try await EngineTrial(load: { _ in 7 })
     await trial.run(for: .seconds(660))
 
     let popover = try await openPopover(AppEngine { trial.engine })
@@ -168,7 +168,7 @@ func withoutAnEngineThePopoverHasNoData() async throws {
 @Test(.timeLimit(.minutes(2)))
 func thePopoverAndTheWindowTogetherAreScreensUntilBothAreClosed() async throws {
     let times = Times()
-    let trial = try EngineTrial(load: { time in
+    let trial = try await EngineTrial(load: { time in
         times.add(time)
         return 2
     })

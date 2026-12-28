@@ -12,14 +12,14 @@ private let programs = [
 ]
 
 @Test func beforeTheFirstReadingThereIsNothingNow() async throws {
-    let trial = try EngineTrial()
+    let trial = try await EngineTrial()
 
     #expect(await trial.engine.now == nil)
     #expect(try await trial.minutes() == [])
 }
 
 @Test func nowIsWhatWasReadLast() async throws {
-    let trial = try EngineTrial(
+    let trial = try await EngineTrial(
         load: { $0 < .seconds(60) ? 2 : 8.5 }, onMains: { _ in false },
         processes: { programs.running(at: $0) })
     await trial.run(for: .seconds(301))
@@ -47,7 +47,7 @@ func theLevelOfTheLoadFollowsTheCores(load: Double, level: LoadLevel) {
 
 /// A day and an hour on battery, for its fewer rows.
 private func dayAndHour() async throws -> EngineTrial {
-    let trial = try EngineTrial(
+    let trial = try await EngineTrial(
         load: { $0 / .seconds(100_000) }, onMains: { _ in false },
         processes: { programs.running(at: $0) })
     await trial.run(for: .seconds(90_000))
@@ -100,7 +100,7 @@ private func dayAndHour() async throws -> EngineTrial {
 }
 
 @Test func eachChangeIsToldToWhoListens() async throws {
-    let trial = try EngineTrial(processes: { programs.running(at: $0) })
+    let trial = try await EngineTrial(processes: { programs.running(at: $0) })
     let changes = await trial.engine.changes()
 
     await trial.run(for: .seconds(60))

@@ -16,9 +16,9 @@ private struct PricedTrial {
         time: PretendTime = PretendTime(), aReadingOfServices: Duration = .zero,
         ofProcesses: Duration = .zero, load: @escaping @Sendable (Duration) -> Double = { _ in 1 },
         other: @escaping @Sendable (Duration) -> Duration = { _ in .zero }
-    ) throws {
+    ) async throws {
         let (readServices, readProcesses) = (Counter(), Counter())
-        trial = try EngineTrial(
+        trial = try await EngineTrial(
             time: time,
             load: { [loads] time in
                 loads.add(time)
@@ -76,7 +76,7 @@ private let aDay = 24 * 60
 
 /// 0.3 s of the services and 0.2 s of the processes a minute are 0.83% of one core.
 @Test func aCostUnderTheLimitChangesNothing() async throws {
-    let priced = try PricedTrial(
+    let priced = try await PricedTrial(
         aReadingOfServices: .milliseconds(300), ofProcesses: .milliseconds(200))
 
     let rests = await priced.run(minutes: aDay)
@@ -86,7 +86,7 @@ private let aDay = 24 * 60
 
 /// First the services, then the processes: a step each ten minutes, as long as the last one was not enough.
 @Test func aCostAboveTheLimitMakesTheServicesRarerThenTheProcessesAndNeverTheLoad() async throws {
-    let priced = try PricedTrial(
+    let priced = try await PricedTrial(
         aReadingOfServices: .seconds(9), ofProcesses: .seconds(3), load: { _ in 8 })
 
     #expect(await priced.run(minutes: 10) == ([60], [10], [10]))
@@ -99,7 +99,7 @@ private let aDay = 24 * 60
 
 /// 1.7% of one core, and 0.9% when the services are read each two minutes.
 @Test func theScheduleGivesWayNoFurtherThanItHasTo() async throws {
-    let priced = try PricedTrial(
+    let priced = try await PricedTrial(
         aReadingOfServices: .milliseconds(900), ofProcesses: .milliseconds(100))
 
     #expect(await priced.run(minutes: 10) == ([60], [60], [60]))
@@ -109,7 +109,7 @@ private let aDay = 24 * 60
 
 /// A look of ten minutes costs 1.8% while it lasts, and next to nothing over a day.
 @Test func aShortLookAtTheScreenChangesNothing() async throws {
-    let priced = try PricedTrial(
+    let priced = try await PricedTrial(
         aReadingOfServices: .milliseconds(200), ofProcesses: .milliseconds(150))
     await priced.run(minutes: 5)
 
@@ -122,7 +122,7 @@ private let aDay = 24 * 60
 
 /// Here a day is above the limit: the processes give way too, and the load does not.
 @Test func aScreenThatStaysOpenAllDayMakesTheScheduleGiveWay() async throws {
-    let priced = try PricedTrial(
+    let priced = try await PricedTrial(
         aReadingOfServices: .milliseconds(200), ofProcesses: .milliseconds(150))
     await priced.trial.engine.setScreenOpen(true)
 
@@ -133,7 +133,7 @@ private let aDay = 24 * 60
 
 /// A build of three hours, at 1.8% of one core. A calm hour is at 0.6% or less.
 @Test func whenThereIsRoomAgainTheScheduleComesBackAStepAtATime() async throws {
-    let priced = try PricedTrial(
+    let priced = try await PricedTrial(
         aReadingOfServices: .milliseconds(200), ofProcesses: .milliseconds(150),
         load: { $0 < .seconds(3 * 3_600) ? 8 : 1 })
 
@@ -147,7 +147,7 @@ private let aDay = 24 * 60
 /// Half an hour at 2%, and next to nothing after it. The average is low enough after 140 minutes: each step back then
 /// has an hour to show what it costs.
 @Test func theWayBackTakesAnHourAStep() async throws {
-    let priced = try PricedTrial(
+    let priced = try await PricedTrial(
         aReadingOfServices: .milliseconds(200), other: { min($0, .seconds(1_800)) * 0.02 })
     let ways = Limits.givingWay
 
@@ -159,7 +159,7 @@ private let aDay = 24 * 60
 
 /// Two days of builds, and then a day without.
 @Test func whatWasUsedMoreThanADayAgoDoesNotCount() async throws {
-    let priced = try PricedTrial(other: { min($0, .seconds(2 * 86_400)) * 0.02 })
+    let priced = try await PricedTrial(other: { min($0, .seconds(2 * 86_400)) * 0.02 })
     #expect(await priced.steps(in: 2 * aDay).last == Limits.givingWay.last)
 
     #expect(await priced.steps(in: aDay + 4 * 60).last == .some(nil))
@@ -167,7 +167,7 @@ private let aDay = 24 * 60
 
 /// Builds that come and go: an hour each, and an hour of rest.
 @Test func theScheduleDoesNotSwingToAndFro() async throws {
-    let priced = try PricedTrial(
+    let priced = try await PricedTrial(
         aReadingOfServices: .milliseconds(200), ofProcesses: .milliseconds(150),
         load: { Int($0 / .seconds(3_600)).isMultiple(of: 2) ? 8 : 1 })
 
@@ -175,7 +175,7 @@ private let aDay = 24 * 60
 }
 
 @Test func theEngineSaysWhatItCostsAndWhatGivesWay() async throws {
-    let priced = try PricedTrial(aReadingOfServices: .milliseconds(900))
+    let priced = try await PricedTrial(aReadingOfServices: .milliseconds(900))
     #expect(await priced.trial.engine.cost == nil)
     let early = await priced.trial.told(in: .seconds(540))
     #expect(await priced.trial.engine.cost == nil)
@@ -192,13 +192,13 @@ private let aDay = 24 * 60
 /// The night is no time in which it cost little.
 @Test func aSleepDoesNotMakeTheCostLower() async throws {
     let time = PretendTime(asleep: [.seconds(301) ..< .seconds(40_000)])
-    let priced = try PricedTrial(time: time, aReadingOfServices: .milliseconds(900))
+    let priced = try await PricedTrial(time: time, aReadingOfServices: .milliseconds(900))
 
     #expect(await priced.steps(in: 13 * 60).count == 2)
 }
 
 @Test func aCostThatIsNotKnownChangesNothing() async throws {
-    let trial = try EngineTrial(changing: { $0.cost = PretendReader(nil) })
+    let trial = try await EngineTrial(changing: { $0.cost = PretendReader(nil) })
     await trial.run(for: .seconds(7_200))
 
     #expect(await trial.engine.cost == nil)
@@ -207,7 +207,7 @@ private let aDay = 24 * 60
 
 /// A row is worth as much as before: the processes are read at its end, whatever gives way.
 @Test func aRowStillHasTheProcessesOfItsWholeMinute() async throws {
-    let priced = try PricedTrial(ofProcesses: .seconds(3), load: { _ in 8 })
+    let priced = try await PricedTrial(ofProcesses: .seconds(3), load: { _ in 8 })
     await priced.run(minutes: 60)
     #expect(await priced.trial.engine.cost?.givesWay == Limits.givingWay.last)
 

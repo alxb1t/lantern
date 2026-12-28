@@ -9,9 +9,9 @@ import Testing
 private func trial(
     asleep: [Range<Double>], load: @escaping @Sendable (Duration) -> Double? = { _ in 2 },
     onMains: Bool = true
-) throws -> EngineTrial {
+) async throws -> EngineTrial {
     let program = PretendProgram(id: 20, path: "/opt/acme/bin/loom", cores: 0.5)
-    return try EngineTrial(
+    return try await EngineTrial(
         time: PretendTime(
             asleep: asleep.map { .seconds($0.lowerBound) ..< .seconds($0.upperBound) }),
         load: load, onMains: { _ in onMains }, processes: { [program].running(at: $0) })
@@ -31,7 +31,7 @@ extension EngineTrial {
 }
 
 @Test func aNightAsleepIsAGapInTheRecord() async throws {
-    let trial = try trial(asleep: [630..<29_430])
+    let trial = try await trial(asleep: [630..<29_430])
 
     await trial.run(for: .seconds(29_550))
 
@@ -52,7 +52,7 @@ extension EngineTrial {
 
 /// What a process used while the Mac slept, or just before, belongs to no minute.
 @Test func theCPUTimeOfANightIsNotPutIntoAMinute() async throws {
-    let trial = try trial(asleep: [630..<29_430])
+    let trial = try await trial(asleep: [630..<29_430])
 
     await trial.run(for: .seconds(29_430))
     #expect(await trial.engine.now?.processes == [])
@@ -66,7 +66,7 @@ extension EngineTrial {
 
 @Test func aSleepOfAFewMinutesHasNoRowEither() async throws {
     // The first is over before the next reading is due.
-    let trial = try trial(asleep: [130..<150, 310..<490])
+    let trial = try await trial(asleep: [130..<150, 310..<490])
 
     await trial.run(for: .seconds(610))
 
@@ -78,7 +78,7 @@ extension EngineTrial {
 }
 
 @Test func onBatteryASleepBetweenTwoReadingsHasNoRow() async throws {
-    let trial = try trial(asleep: [400..<520], onMains: false)
+    let trial = try await trial(asleep: [400..<520], onMains: false)
 
     await trial.run(for: .seconds(1_200))
 
@@ -88,7 +88,7 @@ extension EngineTrial {
 
 /// The two clocks are not read in the same instant.
 @Test func aFewSecondsBetweenTheClocksAreNoSleep() async throws {
-    let trial = try trial(asleep: [70..<75])
+    let trial = try await trial(asleep: [70..<75])
 
     await trial.run(for: .seconds(180))
 
@@ -97,7 +97,7 @@ extension EngineTrial {
 
 @Test func whatWasReadBeforeTheSleepIsKept() async throws {
     // A busy load is read each ten seconds.
-    let trial = try trial(asleep: [94..<4_000], load: { $0 < .seconds(1_000) ? 7 : 2 })
+    let trial = try await trial(asleep: [94..<4_000], load: { $0 < .seconds(1_000) ? 7 : 2 })
 
     await trial.run(for: .seconds(4_060))
 
@@ -106,7 +106,7 @@ extension EngineTrial {
 }
 
 @Test func aPeakGoesOnOverAShortSleepAndNotOverALongOne() async throws {
-    let trial = try trial(
+    let trial = try await trial(
         asleep: [1_005..<1_200, 2_005..<9_000],
         load: { (.seconds(600)..<(.seconds(9_300))).contains($0) ? 19 : 2 })
 
@@ -122,7 +122,7 @@ extension EngineTrial {
     let folder: TemporaryFolder
     let start: Date
     do {
-        let trial = try trial(asleep: night)
+        let trial = try await trial(asleep: night)
         folder = trial.folder
         start = trial.time.now.date
         await trial.run(for: .seconds(30_000))
@@ -133,12 +133,13 @@ extension EngineTrial {
             #expect(try await trial.silence(start...(start + 10)) == .asleep)
         }
     }
+    try await folder.engineIsGone()
     let kept = try Record(folder: folder.url).asleep(in: DateInterval(start: start, duration: 1e6))
     #expect(kept == [DateInterval(start: start + 600, end: start + 29_360)])
 }
 
 @Test func aSleepIsToldWhenItIsOver() async throws {
-    let trial = try trial(asleep: [600..<1_500])
+    let trial = try await trial(asleep: [600..<1_500])
     await trial.run(for: .seconds(599))
 
     let told = await trial.told(in: .seconds(901))
@@ -148,7 +149,7 @@ extension EngineTrial {
 }
 
 @Test func aWakeThatIsLongEnoughForARowIsNoSleep() async throws {
-    let trial = try trial(asleep: [600..<1_500, 1_630..<2_500])
+    let trial = try await trial(asleep: [600..<1_500, 1_630..<2_500])
 
     await trial.run(for: .seconds(2_500))
 
@@ -163,18 +164,18 @@ extension EngineTrial {
     let folder = try TemporaryFolder()
     let time = PretendTime()
     do {
-        let first = try EngineTrial(in: folder, time: time)
+        let first = try await EngineTrial(in: folder, time: time)
         await first.run(for: .seconds(600))
     }
     time.pass(.seconds(3_600))
-    let second = try EngineTrial(in: folder, time: time)
+    let second = try await EngineTrial(in: folder, time: time)
     await second.run(for: .seconds(600))
 
     #expect(try await second.silence(1_200...1_800) == .noRecord)
 }
 
 @Test func aClockThatIsSetForwardLeavesATimeWithoutARecord() async throws {
-    let trial = try trial(asleep: [])
+    let trial = try await trial(asleep: [])
     await trial.run(for: .seconds(630))
 
     trial.time.setClock(by: 3_600)
@@ -190,7 +191,7 @@ extension EngineTrial {
 
 /// macOS sets its clock right by the time of a server now and then. A few seconds are no time that comes twice.
 @Test func aClockThatIsPutBackByAFewSecondsTakesNoRowAway() async throws {
-    let trial = try trial(asleep: [])
+    let trial = try await trial(asleep: [])
     await trial.run(for: .seconds(630))
 
     for _ in 0..<2 {
@@ -204,7 +205,7 @@ extension EngineTrial {
 
 /// Then a time comes twice, and the later one counts, also where its minutes lie across the first ones.
 @Test func aClockThatIsSetBackLeavesNoTimeTwice() async throws {
-    let trial = try trial(asleep: [], load: { $0 > .seconds(1_800) ? 4 : 3 })
+    let trial = try await trial(asleep: [], load: { $0 > .seconds(1_800) ? 4 : 3 })
     await trial.run(for: .seconds(1_800))
 
     trial.time.setClock(by: -1_217)

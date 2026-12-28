@@ -16,7 +16,7 @@ private func loads(_ steps: (from: Double, load: Double)...) -> @Sendable (Durat
 }
 
 @Test func aLevelBeganWithItsFirstReading() async throws {
-    let trial = try EngineTrial(load: loads((0, 2), (100, 7), (190, 12)))
+    let trial = try await EngineTrial(load: loads((0, 2), (100, 7), (190, 12)))
 
     await trial.run(for: .seconds(60))
     #expect(try await levelBegan(in: trial) == 0)
@@ -31,7 +31,7 @@ private func loads(_ steps: (from: Double, load: Double)...) -> @Sendable (Durat
 }
 
 @Test func aLevelThatWasLeftForOneReadingBeginsAnew() async throws {
-    let trial = try EngineTrial(load: loads((0, 12), (300, 9), (310, 12)))
+    let trial = try await EngineTrial(load: loads((0, 12), (300, 9), (310, 12)))
 
     await trial.run(for: .seconds(400))
 
@@ -39,7 +39,7 @@ private func loads(_ steps: (from: Double, load: Double)...) -> @Sendable (Durat
 }
 
 @Test func afterASleepALevelBeginsAnew() async throws {
-    let trial = try EngineTrial(
+    let trial = try await EngineTrial(
         time: PretendTime(asleep: [.seconds(605) ..< .seconds(4_000)]), load: { _ in 12 })
 
     await trial.run(for: .seconds(4_100))
@@ -48,7 +48,7 @@ private func loads(_ steps: (from: Double, load: Double)...) -> @Sendable (Durat
 }
 
 @Test func afterMissedReadingsALevelBeginsAnew() async throws {
-    let trial = try EngineTrial(load: {
+    let trial = try await EngineTrial(load: {
         (.seconds(300)..<(.seconds(420))).contains($0) ? nil : 12
     })
 
@@ -59,7 +59,7 @@ private func loads(_ steps: (from: Double, load: Double)...) -> @Sendable (Durat
 
 /// The time on the wall is what the user reads: when somebody sets it, the moment is told by the new one.
 @Test func aClockThatIsSetMovesTheTimeOfALevelToo() async throws {
-    let trial = try EngineTrial(load: { _ in 7 })
+    let trial = try await EngineTrial(load: { _ in 7 })
     await trial.run(for: .seconds(600))
 
     trial.time.setClock(by: 3_600)
@@ -76,11 +76,11 @@ private func levelBeganAfterAStart(
     let folder = try TemporaryFolder()
     let time = PretendTime(asleep: asleep)
     do {
-        let trial = try EngineTrial(in: folder, time: time, load: first)
+        let trial = try await EngineTrial(in: folder, time: time, load: first)
         await trial.run(for: .seconds(600))
     }
     time.pass(.seconds(pause))
-    let trial = try EngineTrial(in: folder, time: time, load: { _ in second })
+    let trial = try await EngineTrial(in: folder, time: time, load: { _ in second })
     await trial.run(for: .seconds(1))
     return try await levelBegan(in: trial)
 }

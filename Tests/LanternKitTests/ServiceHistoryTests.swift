@@ -14,8 +14,8 @@ private func service(_ label: String, id: Int32? = nil, lastExit: LastExit = .co
 private func trial(
     in folder: TemporaryFolder? = nil, time: PretendTime = PretendTime(),
     services: @escaping @Sendable (Double) -> [Service]
-) throws -> EngineTrial {
-    try EngineTrial(
+) async throws -> EngineTrial {
+    try await EngineTrial(
         in: folder, time: time, onMains: { _ in false },
         changing: { mac in
             mac.userServices = PretendReader(nil)
@@ -46,13 +46,13 @@ extension EngineTrial {
         ]
     }
     do {
-        let first = try trial(in: folder, time: time, services: services)
+        let first = try await trial(in: folder, time: time, services: services)
         await first.run(for: .seconds(600))
         #expect(try await first.since("com.apple.shuttled") == 0)
     }
     time.pass(.seconds(10_000))
 
-    let second = try trial(in: folder, time: time, services: services)
+    let second = try await trial(in: folder, time: time, services: services)
     await second.run(for: .seconds(301))
 
     #expect(try await second.since("com.acme.loomd") == 0)
@@ -66,7 +66,7 @@ extension EngineTrial {
     let folder = try TemporaryFolder()
     let time = PretendTime()
     do {
-        let trial = try trial(in: folder, time: time) { time in
+        let trial = try await trial(in: folder, time: time) { time in
             [
                 service("com.acme.loomd"),
                 // Another process each time, and one state.
@@ -77,6 +77,7 @@ extension EngineTrial {
         await trial.run(for: .seconds(9_000))
     }
 
+    try await folder.engineIsGone()
     let rows = try Database(file: folder.url.appending(path: "lantern.db")).rows(
         """
         SELECT domain || '/' || label || ' ' || state || ' ' || (starts - (SELECT MIN(starts) FROM service_state))
@@ -102,8 +103,8 @@ func aCrashLoopGoesOnAfterAShortRestart(
     let folder = try TemporaryFolder()
     let time = PretendTime()
     let runs: @Sendable (Double) -> Int = { min(Int($0 / 60), 20) }
-    func trial(lastExit: LastExit) throws -> EngineTrial {
-        try EngineTrial(
+    func trial(lastExit: LastExit) async throws -> EngineTrial {
+        try await EngineTrial(
             in: folder, time: time,
             changing: { mac in
                 mac.userServices = PretendReader(nil)
@@ -116,13 +117,13 @@ func aCrashLoopGoesOnAfterAShortRestart(
             })
     }
     do {
-        let first = try trial(lastExit: .code(1))
+        let first = try await trial(lastExit: .code(1))
         await first.run(for: .seconds(1_200))
         #expect(await first.engine.services?.map(\.state) == [.crashLooping])
     }
     time.pass(.seconds(pause))
 
-    let second = try trial(lastExit: lastExit)
+    let second = try await trial(lastExit: lastExit)
     await second.run(for: .seconds(1))
     #expect(await second.engine.services?.map(\.state) == [state])
     #expect(
@@ -140,14 +141,14 @@ func aCrashLoopGoesOnAfterAShortRestart(
         [service("com.apple.shuttled", id: (300..<900).contains($0) ? 77 : nil)]
     }
     do {
-        let first = try trial(in: folder, time: time, services: services)
+        let first = try await trial(in: folder, time: time, services: services)
         await first.run(for: .seconds(601))
         time.setClock(by: -86_400)
         await first.run(for: .seconds(301))
         #expect(await first.engine.services?.map(\.state) == [.idle])
     }
 
-    let second = try trial(in: folder, time: time, services: services)
+    let second = try await trial(in: folder, time: time, services: services)
     await second.run(for: .seconds(301))
     #expect(await second.engine.services?.map(\.state) == [.idle])
     #expect(try await second.since("com.apple.shuttled") == 900)
@@ -164,7 +165,7 @@ func aCrashLoopGoesOnAfterAShortRestart(
         ] + (time < 1_000 ? [service("com.acme.gone")] : [])
     }
     do {
-        let trial = try trial(in: folder, time: time) { services(min($0, 6_300)) }
+        let trial = try await trial(in: folder, time: time) { services(min($0, 6_300)) }
         await trial.run(for: .seconds(9_000))
         time.pass(.seconds(29 * day))
         await trial.run(for: .seconds(1_000))
@@ -174,6 +175,7 @@ func aCrashLoopGoesOnAfterAShortRestart(
         #expect(try await trial.since("com.apple.shuttled") == 6_000)
     }
 
+    try await folder.engineIsGone()
     let database = try Database(file: folder.url.appending(path: "lantern.db"))
     #expect(
         try database.rows(
@@ -194,7 +196,7 @@ extension EngineTrial {
 
 /// A screen hears of what is new, and of the services that are in another state.
 @Test func aNewStateIsTold() async throws {
-    let trial = try trial { time in
+    let trial = try await trial { time in
         [
             service("com.apple.shuttled", id: 77),
             service("com.acme.loomd", id: time < 900 ? 400 : nil, lastExit: .code(1)),
@@ -220,12 +222,12 @@ extension EngineTrial {
         ]
     }
     do {
-        let first = try trial(in: folder, time: time, services: services)
+        let first = try await trial(in: folder, time: time, services: services)
         #expect(await first.toldServices(in: 301) == [["com.acme.loomd failing"]])
     }
     time.pass(.seconds(899))
 
-    let second = try trial(in: folder, time: time, services: services)
+    let second = try await trial(in: folder, time: time, services: services)
     #expect(await second.toldServices(in: 1) == [["com.acme.loomd failing"]])
     #expect(try await second.since("com.acme.loomd") == 0)
     #expect(await second.toldServices(in: 300) == [["com.apple.shuttled idle"]])
@@ -269,7 +271,7 @@ func aPrintThatHangsHoldsUpNoOther() async throws {
     let folder = try TemporaryFolder()
     let time = PretendTime()
     do {
-        let trial = try EngineTrial(
+        let trial = try await EngineTrial(
             in: folder, time: time, processes: { manyNames(at: $0) }, mostPages: 25,
             changing: { mac in
                 mac.userServices = PretendReader([])
@@ -290,6 +292,7 @@ func aPrintThatHangsHoldsUpNoOther() async throws {
         }
     }
 
+    try await folder.engineIsGone()
     let record = try Record(folder: folder.url)
     let changes = try record.newestChanges().filter { $0.id.label.contains("spindled") }
     #expect(changes.count == 300)

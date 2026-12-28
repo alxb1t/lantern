@@ -8,12 +8,12 @@ import Testing
 // What the engine answers for the popover.
 
 @Test func beforeTheFirstReadingNothingIsKnown() async throws {
-    let trial = try EngineTrial()
+    let trial = try await EngineTrial()
     #expect(await trial.engine.overview == Overview())
 }
 
 @Test func theOverviewIsWhatWasReadLast() async throws {
-    let trial = try EngineTrial(load: { _ in 12 })
+    let trial = try await EngineTrial(load: { _ in 12 })
     await trial.run(for: .seconds(60))
 
     let overview = await trial.engine.overview
@@ -28,7 +28,7 @@ import Testing
 }
 
 @Test func whatTheMacDoesNotGiveIsNotAvailable() async throws {
-    let trial = try EngineTrial(changing: {
+    let trial = try await EngineTrial(changing: {
         $0.disk = PretendReader(nil)
         $0.battery = PretendReader(nil)
         $0.drive = PretendReader(nil)
@@ -49,7 +49,7 @@ import Testing
 }
 
 @Test func unwellServicesAreCountedByKind() async throws {
-    let trial = try EngineTrial(changing: {
+    let trial = try await EngineTrial(changing: {
         $0.systemServices = PretendReader(
             [("a", 1), ("b", 1), ("c", 0)].map { name, code in
                 Service(
@@ -93,7 +93,7 @@ func theHealthWaitsForItsLastValueUnlessOneIsNotWell(heat: HeatState, isTold: Bo
 }
 
 @Test func thereIsNoHistoryUntilTenMinutesAreRecorded() async throws {
-    let trial = try EngineTrial()
+    let trial = try await EngineTrial()
 
     await trial.run(for: .seconds(599))
     #expect(await trial.engine.overview.lastHour == nil)
@@ -108,7 +108,7 @@ func theHealthWaitsForItsLastValueUnlessOneIsNotWell(heat: HeatState, isTold: Bo
 
 /// After a night the last hour is almost empty, and still the record has a history.
 @Test func aMacThatHasJustWokenHasAHistory() async throws {
-    let trial = try EngineTrial(
+    let trial = try await EngineTrial(
         time: PretendTime(asleep: [.seconds(700) ..< .seconds(30_000)]))
 
     await trial.run(for: .seconds(30_001))

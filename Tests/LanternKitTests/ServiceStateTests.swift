@@ -33,9 +33,9 @@ private struct Services {
 
     func trial(
         in folder: TemporaryFolder? = nil, time: PretendTime = PretendTime(), onMains: Bool = true
-    ) throws -> EngineTrial {
+    ) async throws -> EngineTrial {
         let minute: @Sendable () -> Int = { Int(time.now.elapsed / .seconds(60)) }
-        return try EngineTrial(
+        return try await EngineTrial(
             in: folder, time: time, onMains: { _ in onMains },
             changing: { mac in
                 mac.userServices = PretendReader { user(minute()) }
@@ -63,7 +63,7 @@ extension EngineTrial {
 
 @Test func aServiceThatFailsOnEachRunIsFailing() async throws {
     // It runs once an hour, and fails.
-    let trial = try Services(
+    let trial = try await Services(
         user: { _ in [service("com.acme.loom", lastExit: .code(1))] },
         detail: { minute, _, _ in detail(runs: 3 + minute / 60, lastExit: .code(1)) }
     ).trial()
@@ -81,7 +81,7 @@ extension EngineTrial {
 
 @Test func fiveFailedStartsInTenMinutesAreACrashLoop() async throws {
     // One failed start each two minutes, for a quarter of an hour. Then it starts no more.
-    let trial = try Services(
+    let trial = try await Services(
         user: { _ in [service("com.acme.loom", lastExit: .code(1))] },
         detail: { minute, _, _ in detail(runs: 7 + min(minute, 15) / 2, lastExit: .code(1)) }
     ).trial()
@@ -95,7 +95,7 @@ extension EngineTrial {
 }
 
 @Test func fourFailedStartsInTenMinutesAreNoCrashLoop() async throws {
-    let trial = try Services(
+    let trial = try await Services(
         user: { _ in [service("com.acme.loom", lastExit: .code(1))] },
         detail: { minute, _, _ in detail(runs: minute / 60 * 4, lastExit: .code(1)) }
     ).trial()
@@ -105,7 +105,7 @@ extension EngineTrial {
 
 /// It is seen running at each reading, for launchd starts it again at once.
 @Test func aCrashLoopIsOneWhileTheServiceRunsToo() async throws {
-    let trial = try Services(
+    let trial = try await Services(
         system: { [service("com.acme.loomd", .system, id: Int32(400 + $0), lastExit: .code(1))] },
         detail: { minute, _, _ in
             detail(runs: 9 + minute * 6, isRunning: true, lastExit: .code(1))
@@ -118,7 +118,7 @@ extension EngineTrial {
 
 /// It failed once, long ago. What counts now are the runs that end, and those end well.
 @Test func aServiceThatStartsAndEndsWellOftenIsNoCrashLoop() async throws {
-    let trial = try Services(
+    let trial = try await Services(
         user: { _ in [service("com.acme.loom", lastExit: .code(0))] },
         detail: { minute, _, _ in detail(runs: 100 + minute * 6) }
     ).trial()
@@ -128,7 +128,7 @@ extension EngineTrial {
 
 /// The run that goes on is a start, and nobody can say yet how it ends.
 @Test func aRunThatGoesOnIsNoFailedStart() async throws {
-    let trial = try Services(
+    let trial = try await Services(
         user: { [service("com.acme.loom", id: $0 < 5 ? nil : 412, lastExit: .code(1))] },
         detail: { minute, _, _ in
             detail(
@@ -144,7 +144,7 @@ extension EngineTrial {
 
 /// The count of a print begins anew when the service is taken away and put back.
 @Test func aCountThatBeginsAnewIsNoFailedStart() async throws {
-    let trial = try Services(
+    let trial = try await Services(
         user: { _ in [service("com.acme.loom", lastExit: .code(1))] },
         detail: { minute, _, _ in detail(runs: minute < 3 ? 50 : 7, lastExit: .code(1)) }
     ).trial()
@@ -154,7 +154,7 @@ extension EngineTrial {
 }
 
 @Test func anIdleServiceOfApplesThatSignal9EndedIsIdle() async throws {
-    let trial = try Services(system: { _ in
+    let trial = try await Services(system: { _ in
         [
             service("com.apple.shuttled", .system, lastExit: .signal(9)),
             service("com.apple.spindled", .system, id: 77, lastExit: .signal(9)),
@@ -172,7 +172,7 @@ extension EngineTrial {
 /// Its run count is not read. A new process number after a failed exit is a failed start.
 @Test func aServiceOfApplesThatStartsAnewFiveTimesAfterAFailedExitIsCrashLooping() async throws {
     let asked = Counter()
-    let trial = try Services(
+    let trial = try await Services(
         system: { minute in
             [
                 service(
@@ -201,7 +201,7 @@ extension EngineTrial {
 /// What says who made a service is the place of the file that defines it. It is asked for once.
 @Test func aServiceDefinedByTheSystemIsApplesWhateverItsName() async throws {
     let asked = Counter()
-    let trial = try Services(
+    let trial = try await Services(
         user: { _ in [service("com.openssh.ssh-agent"), service("com.acme.loom")] },
         detail: { _, label, _ in
             guard label == "com.openssh.ssh-agent" else { return detail(runs: 1) }
@@ -221,7 +221,7 @@ extension EngineTrial {
 
 /// It is printed once, so its run count is not known: a new process number after a failed exit tells here too.
 @Test func aServiceOfApplesWithAnotherLabelCanBeCrashLooping() async throws {
-    let trial = try Services(
+    let trial = try await Services(
         user: { minute in
             [
                 service(
@@ -245,7 +245,7 @@ extension EngineTrial {
 
 /// The dictionaries say exit code 0 also of a service whose first run has not ended.
 @Test func aServiceThatNeverEndedSaysSo() async throws {
-    let trial = try Services(
+    let trial = try await Services(
         user: { _ in [service("com.acme.loom", id: 412)] },
         detail: { _, _, _ in detail(runs: 1, isRunning: true, lastExit: .never) }
     ).trial()
@@ -256,7 +256,7 @@ extension EngineTrial {
 }
 
 @Test func oneLabelInTwoDomainsIsTwoServices() async throws {
-    let trial = try Services(
+    let trial = try await Services(
         user: { _ in
             [
                 service("com.acme.loom", .user(501), lastExit: .code(1)),
@@ -279,7 +279,7 @@ extension EngineTrial {
 
 /// Nobody can say how the ten minutes lie in a time that nobody saw.
 @Test func whatFailedInASleepIsNoCrashLoop() async throws {
-    let trial = try Services(
+    let trial = try await Services(
         user: { _ in [service("com.acme.loom", lastExit: .code(1))] },
         // Awake it starts no more: all its starts lie in the sleep.
         detail: { minute, _, _ in detail(runs: minute < 5 ? 1 : 40, lastExit: .code(1)) }
@@ -290,7 +290,7 @@ extension EngineTrial {
 
 /// The print at the wake fails. The next one shows the runs of the sleep all the same.
 @Test func whatFailedInASleepIsNoCrashLoopWhenTheFirstPrintFailsToo() async throws {
-    let trial = try Services(
+    let trial = try await Services(
         user: { _ in [service("com.acme.loom", lastExit: .code(1))] },
         detail: { minute, _, _ in
             minute == 62 ? nil : detail(runs: minute < 62 ? 10 : 18, lastExit: .code(1))
@@ -305,7 +305,7 @@ extension EngineTrial {
 
 @Test func onBatteryTheServicesAreReadEachFiveMinutes() async throws {
     let asked = Counter()
-    let trial = try Services(user: { _ in
+    let trial = try await Services(user: { _ in
         asked.add()
         return []
     }).trial(onMains: false)
@@ -316,7 +316,7 @@ extension EngineTrial {
 }
 
 @Test func aServiceComesAndGoes() async throws {
-    let trial = try Services(
+    let trial = try await Services(
         user: { minute in
             [service("com.acme.loom")]
                 + ((2..<5).contains(minute) || minute > 7 ? [service("com.acme.weaver")] : [])
@@ -332,7 +332,7 @@ extension EngineTrial {
 
 /// A list that macOS does not give is no list without services.
 @Test func aListThatIsNotGivenTakesNoServiceAway() async throws {
-    let trial = try Services(
+    let trial = try await Services(
         user: { $0 == 2 ? nil : [service("com.acme.loom")] },
         system: { $0 < 2 ? nil : [service("com.acme.loomd", .system)] }
     ).trial()
@@ -343,7 +343,7 @@ extension EngineTrial {
 }
 
 @Test func withoutAnyListTheServicesAreNotKnown() async throws {
-    let trial = try Services(user: { _ in nil }, system: { _ in nil }).trial()
+    let trial = try await Services(user: { _ in nil }, system: { _ in nil }).trial()
 
     await trial.run(for: .seconds(120))
 
@@ -353,7 +353,7 @@ extension EngineTrial {
 
 /// The runs that the next print shows are then those of more than ten minutes, and nobody knows of which.
 @Test func aPrintThatFailsSpoilsNothing() async throws {
-    let trial = try Services(
+    let trial = try await Services(
         user: { minute in
             [
                 service("com.acme.loom", id: Int32(400 + minute), lastExit: .code(1)),
@@ -378,7 +378,7 @@ extension EngineTrial {
 /// The Mac falls asleep between two prints. What they say together is of no one time.
 @Test func aReadingWithASleepInTheMiddleCountsForNothing() async throws {
     let time = PretendTime(asleep: [.seconds(130) ..< .seconds(400)])
-    let trial = try Services(
+    let trial = try await Services(
         user: { _ in [service("com.acme.loom", lastExit: .code(1))] },
         detail: { minute, _, _ in
             guard minute == 2 else { return detail(runs: minute < 2 ? 1 : 40, lastExit: .code(1)) }

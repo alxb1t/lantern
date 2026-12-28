@@ -1,10 +1,14 @@
 import Foundation
 
-/// A folder of a test's own. It is gone, with all that is in it, when the test lets go of it.
-final class TemporaryFolder {
+@testable import LanternKit
+
+/// A folder of a test's own. It is gone, with all that is in it, when the test lets go of it. A test has it in one place at a time.
+final class TemporaryFolder: @unchecked Sendable {
     let url = FileManager.default.temporaryDirectory
         .appending(path: "lantern-test-\(UUID().uuidString)")
     private var closed: [URL] = []
+    /// The engine that a trial opened on this folder last, for as long as it is there.
+    weak var engine: Engine?
 
     init() throws {
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
@@ -16,6 +20,30 @@ final class TemporaryFolder {
                 [.posixPermissions: 0o700], ofItemAtPath: url.path)
         }
         try? FileManager.default.removeItem(at: url)
+    }
+
+    /// Waits until that engine is gone and has closed its record: only then can the next one have the folder. The test lets
+    /// go of it at the end of its scope, but what the engine was doing may hold it for a moment longer, on another thread.
+    func engineIsGone() async throws {
+        // A limit, so that an engine that stays for good fails its test and does not hang it.
+        let end = ContinuousClock.now + .seconds(60)
+        while engine != nil || isRecordHeld {
+            guard ContinuousClock.now < end else { throw EngineStays() }
+            try await Task.sleep(for: .milliseconds(1))
+        }
+    }
+
+    struct EngineStays: Error {}
+
+    /// The record closes a moment after its engine is gone. Without a record nobody holds one.
+    private var isRecordHeld: Bool {
+        do {
+            _ = try Database(file: url.appending(path: Record.fileName))
+                .rows("SELECT count(*) FROM minute") { _ in }
+            return false
+        } catch {
+            return (error as? SQLError)?.isBusy == true
+        }
     }
 
     /// Writes a file somewhere below this folder, and makes the folders on the way to it.

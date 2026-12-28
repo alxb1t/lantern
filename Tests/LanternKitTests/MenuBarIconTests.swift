@@ -9,7 +9,7 @@ import Testing
 /// that there is no data. Nothing is a reading that was missed.
 private func looks(after readings: [Double?]) async throws -> [IconLook] {
     let left = Mutex(readings[...])
-    let trial = try EngineTrial(load: { _ in left.withLock { $0.popFirst() ?? nil } })
+    let trial = try await EngineTrial(load: { _ in left.withLock { $0.popFirst() ?? nil } })
     var rule = IconRule()
     var looks: [IconLook] = []
     while left.withLock({ !$0.isEmpty }) {
@@ -50,7 +50,7 @@ func theFirstReadingGivesTheLookAtOnce(load: Double, look: IconLook) async throw
 
 /// The look follows the readings: to be told twice of one is not two of them.
 @Test func oneReadingCountsOnce() async throws {
-    let trial = try EngineTrial(load: { $0 < .seconds(60) ? 2 : 12 })
+    let trial = try await EngineTrial(load: { $0 < .seconds(60) ? 2 : 12 })
     var rule = IconRule()
     for change in await trial.told(in: .seconds(59)) { await rule.follow(change, of: trial.engine) }
     _ = await trial.told(in: .seconds(1))
@@ -65,7 +65,7 @@ func theFirstReadingGivesTheLookAtOnce(load: Double, look: IconLook) async throw
 private func icon(
     load: Double? = 2, changing: @escaping (inout Mac) -> Void
 ) async throws -> MenuBarIcon {
-    let trial = try EngineTrial(load: { _ in load }, changing: changing)
+    let trial = try await EngineTrial(load: { _ in load }, changing: changing)
     var rule = IconRule()
     for change in await trial.told(in: .seconds(60)) {
         await rule.follow(change, of: trial.engine)
@@ -89,7 +89,7 @@ private func icon(
 
 @Test func watchAloneGivesNoMark() async throws {
     // Three views at once: the load, the disk and the battery.
-    let trial = try EngineTrial(
+    let trial = try await EngineTrial(
         load: { _ in 12 },
         changing: {
             $0.disk = PretendReader(Disk(bytes: 100_000, freeBytes: 8_000))
@@ -109,7 +109,7 @@ private func icon(
 
 @Test func theMarkGoesWhenTheWarningIsOver() async throws {
     let free = Mutex(0)
-    let trial = try EngineTrial(changing: {
+    let trial = try await EngineTrial(changing: {
         $0.disk = PretendReader { Disk(bytes: 100_000, freeBytes: free.withLock(\.self)) }
     })
     var rule = IconRule()

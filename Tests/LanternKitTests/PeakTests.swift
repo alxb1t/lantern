@@ -107,7 +107,7 @@ private func compilers(
         compilers("spooler", from: 600, to: 1_560, life: 3, atOnce: 4, cores: 0.75, ids: 10_000)
         + compilers("weaver", from: 600, to: 1_560, life: 4, atOnce: 8, cores: 1, ids: 20_000)
         + compilers("knotter", from: 1_200, to: 1_560, life: 7, atOnce: 1, cores: 1, ids: 30_000)
-    let trial = try EngineTrial(
+    let trial = try await EngineTrial(
         load: load(of: 19, 600..<1_560), processes: { (quiet + build).running(at: $0) })
 
     await trial.run(for: .seconds(3_600))
@@ -130,7 +130,7 @@ private func compilers(
 
 /// Two rows are above the cores, and the load was so for 90 seconds only.
 @Test func aPeakIsAsLongAsTheReadingsSay() async throws {
-    let trial = try EngineTrial(load: load(of: 19, 60..<150, 1_200..<1_330))
+    let trial = try await EngineTrial(load: load(of: 19, 60..<150, 1_200..<1_330))
 
     await trial.run(for: .seconds(1_800))
 
@@ -140,7 +140,7 @@ private func compilers(
 
 /// A row stands for five minutes there, and a peak does not for that.
 @Test func onBatteryAPeakIsNotLongerThanTheLoadWasAbove() async throws {
-    let trial = try EngineTrial(
+    let trial = try await EngineTrial(
         load: load(of: 19, 300..<340, 1_500..<1_730, 3_000..<4_000), onMains: { _ in false })
 
     await trial.run(for: .seconds(6_000))
@@ -150,7 +150,7 @@ private func compilers(
 }
 
 @Test func aPeakIsToldWhileItGoesOn() async throws {
-    let trial = try EngineTrial(load: load(of: 19, 600..<1_000))
+    let trial = try await EngineTrial(load: load(of: 19, 600..<1_000))
 
     await trial.run(for: .seconds(660))
     #expect(try await trial.engine.peaks(over: .day) == [])
@@ -165,7 +165,7 @@ private func compilers(
 }
 
 @Test func thePeaksOfASpanAreWholeAlsoWhenTheyBeganBeforeIt() async throws {
-    let trial = try EngineTrial(load: load(of: 19, 600..<1_200, 3_000..<4_200, 6_000..<6_600))
+    let trial = try await EngineTrial(load: load(of: 19, 600..<1_200, 3_000..<4_200, 6_000..<6_600))
 
     await trial.run(for: .seconds(7_200))
 
