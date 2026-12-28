@@ -11,7 +11,10 @@ extension DrawnPart {
         case .line(let width, let dash):
             context.setLineWidth(width)
             context.setLineCap(.round)
-            context.setLineDash(phase: 0, lengths: dash.map { CGFloat($0) })
+            // In the frames a broken line ends with a dot where the next dash would begin just at its end. Core
+            // Graphics draws that dot only when the dash has a length, so each gap is a hair shorter here.
+            let lengths = dash.enumerated().map { CGFloat($1) - ($0.isMultiple(of: 2) ? 0 : 0.01) }
+            context.setLineDash(phase: 0, lengths: lengths)
             context.strokePath()
         }
     }

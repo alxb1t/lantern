@@ -41,7 +41,8 @@ import Testing
 @MainActor
 @Test(arguments: [
     (NSEvent.EventType.leftMouseUp, NSEvent.ModifierFlags(), false),
-    (.leftMouseUp, .control, true), (.leftMouseUp, .command, false), (.rightMouseUp, [], true),
+    (.leftMouseUp, .control, true), (.leftMouseUp, .command, false),
+    (.rightMouseUp, NSEvent.ModifierFlags(), true),
 ])
 func aRightClickAsksForTheMenu(
     type: NSEvent.EventType, keys: NSEvent.ModifierFlags, asks: Bool

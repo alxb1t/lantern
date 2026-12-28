@@ -52,6 +52,14 @@ func theIconIsATemplateOfItsSize(look: IconLook, isMarked: Bool) {
     #expect(try ink(image, 9, 17.2) == 0)
 }
 
+/// As in the frame: the last dash of a post begins where the post ends.
+@Test func aPostWithoutDataEndsWithADot() throws {
+    let image = NSImage.lantern(MenuBarIcon(look: .noData))
+
+    #expect(
+        try [7.0, 9, 10.5, 12.5, 13.8].map { try ink(image, 5.4, $0).rounded() } == [1, 0, 1, 0, 1])
+}
+
 @Test(arguments: IconLook.allCases)
 func theMarkStandsClearOfTheLantern(look: IconLook) throws {
     let plain = NSImage.lantern(MenuBarIcon(look: look))
