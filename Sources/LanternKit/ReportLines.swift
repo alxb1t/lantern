@@ -36,6 +36,15 @@ struct Line {
             ? "under 1 ms" : "\(Int(timed.took / .milliseconds(1))) ms"
         self.details = details
     }
+
+    /// The words and the details, each made of the value when there is one.
+    init<Value>(
+        _ name: String, _ timed: Timed<Value>, _ words: (Value) -> String,
+        details: (Value) -> [String] = { _ in [] }
+    ) {
+        self.init(
+            name, timed, value: timed.value.map(words), details: timed.value.map(details) ?? [])
+    }
 }
 
 func text(of lines: [Line]) -> String {

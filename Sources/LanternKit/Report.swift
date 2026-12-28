@@ -8,7 +8,8 @@ extension Mac {
     public func report(
         folder: String, timedBy clock: some Clock<Duration> = ContinuousClock()
     ) -> String {
-        let load = Timed(self.load, by: clock)
+        // First, before the tools and the walk through the folder raise it.
+        let load = Line("load", Timed(self.load, by: clock), words)
         let processes = Timed(self.processes, by: clock)
         let userServices = Timed(self.userServices, by: clock)
         let systemServices = Timed(self.systemServices, by: clock)
@@ -18,47 +19,35 @@ extension Mac {
             sample.map { serviceDetail.read($0.label, in: $0.domain) }
                 ?? Reading(nil, how: "no service to ask for")
         }
-        let disk = Timed(self.disk, by: clock)
         let folderSize = Timed(by: clock) { self.folderSize.read(folder) }
-        let power = Timed(self.power, by: clock)
-        let battery = Timed(self.battery, by: clock)
-        let drive = Timed(self.drive, by: clock)
-        let heat = Timed(self.heat, by: clock)
-        let temperatures = Timed(self.temperatures, by: clock)
-        let memory = Timed(self.memory, by: clock)
-        let crashes = Timed(self.crashes, by: clock)
         let ranked = processes.value?.sorted { ($1.cpuTime, $0.id) < ($0.cpuTime, $1.id) }
 
         let lines = [
-            Line("load", load, value: load.value.map(words)),
+            load,
             Line(
                 "processes", processes, value: ranked.map(words),
                 details: ranked.map(heaviest) ?? []
             ),
-            Line("user services", userServices, value: userServices.value.map(words)),
-            Line("system services", systemServices, value: systemServices.value.map(words)),
+            Line("user services", userServices, words),
+            Line("system services", systemServices, words),
             Line(
                 "one service", detail,
                 value: sample.flatMap { sample in detail.value.map { words($0, of: sample) } },
                 details: detail.value.map(more) ?? []),
-            Line("disk", disk, value: disk.value.map(words)),
+            Line("disk", Timed(disk, by: clock), words),
             Line(
                 "one folder", folderSize,
                 value: folderSize.value.map { "\(folder): \(words($0))" },
                 details: folderSize.value.map(more) ?? [folder]),
-            Line("power", power, value: power.value.map(words)),
-            Line("battery", battery, value: battery.value.map(words)),
-            Line(
-                "SSD", drive, value: drive.value.map(words),
-                details: drive.value?.log.map(more) ?? []),
-            Line("heat", heat, value: heat.value.map { "thermal state \($0)" }),
-            Line(
-                "degrees", temperatures, value: temperatures.value.map(words),
-                details: temperatures.value?.families.map(words) ?? []),
-            Line("memory", memory, value: memory.value.map(words)),
-            Line(
-                "crashes", crashes, value: crashes.value.map(words),
-                details: crashes.value?.unreadable.map { "not readable: \($0)" } ?? []),
+            Line("power", Timed(power, by: clock), words),
+            Line("battery", Timed(battery, by: clock), words),
+            Line("SSD", Timed(drive, by: clock), words, details: more),
+            Line("heat", Timed(heat, by: clock), { "thermal state \($0)" }),
+            Line("degrees", Timed(temperatures, by: clock), words) { $0.families.map(words) },
+            Line("memory", Timed(memory, by: clock), words),
+            Line("crashes", Timed(crashes, by: clock), words) {
+                $0.unreadable.map { "not readable: \($0)" }
+            },
         ]
         return [
             ranked.map(everyProcess),
@@ -182,20 +171,16 @@ extension Mac {
         return "self-test: \(drive.selfTest ?? "not available"), wear: \(wear ?? "not available")"
     }
 
-    private func more(on log: DriveLog) -> [String] {
-        log.criticalWarning == 0
-            ? [] : ["the drive warns, by the bits \(String(log.criticalWarning, radix: 2))"]
+    private func more(on drive: Drive) -> [String] {
+        guard let warning = drive.log?.criticalWarning, warning != 0 else { return [] }
+        return ["the drive warns, by the bits \(String(warning, radix: 2))"]
     }
 
     private func words(_ temperatures: Temperatures) -> String {
         if let core = temperatures.hottestCore {
             return "hottest of the cores \(celsius(core.degrees))"
         }
-        let place =
-            switch temperatures.source {
-            case .controller: ""
-            case .powerUnit: " on the power unit"
-            }
+        let place = temperatures.source == .powerUnit ? " on the power unit" : ""
         let hottest = temperatures.sensors.map(\.degrees).max() ?? 0
         return "hottest\(place) \(celsius(hottest)), no core among them"
     }

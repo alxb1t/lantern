@@ -2,10 +2,6 @@ import Foundation
 import LanternKit
 import Testing
 
-private let sources = URL(filePath: #filePath)
-    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    .appending(path: "Sources")
-
 /// The one file that may start a process.
 private let runnersFile = "LanternKit/SystemToolRunner.swift"
 
@@ -40,7 +36,9 @@ func eachToolIsRunWithFixedArguments(tool: SystemTool, command: String) {
 
 @Test func nothingButTheRunnerCanStartAProcess() throws {
     let files = try #require(
-        FileManager.default.enumerator(at: sources, includingPropertiesForKeys: [.isRegularFileKey])
+        FileManager.default.enumerator(
+            at: packageFolder.appending(path: "Sources"),
+            includingPropertiesForKeys: [.isRegularFileKey])
     )
     var read: Set<String> = []
     for case let file as URL in files {

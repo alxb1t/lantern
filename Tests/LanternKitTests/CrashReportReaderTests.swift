@@ -23,9 +23,7 @@ private struct ReportFolders {
 
     /// Writes a report with this first line, changed a day before noon unless a test says when.
     func write(_ firstLine: String, to file: URL, changed: Date = noon - day) throws {
-        try FileManager.default.createDirectory(
-            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data("\(firstLine)\n{\n  \"bug_type\" : \"309\"\n}\n".utf8).write(to: file)
+        try root.write(Data("\(firstLine)\n{\n  \"bug_type\" : \"309\"\n}\n".utf8), to: file)
         try FileManager.default.setAttributes([.modificationDate: changed], ofItemAtPath: file.path)
     }
 

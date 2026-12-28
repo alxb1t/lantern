@@ -18,6 +18,13 @@ final class TemporaryFolder {
         try? FileManager.default.removeItem(at: url)
     }
 
+    /// Writes a file somewhere below this folder, and makes the folders on the way to it.
+    func write(_ data: Data, to file: URL) throws {
+        try FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: file)
+    }
+
     /// Lets nobody read this folder or this file in it.
     func close(_ url: URL) throws {
         try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)

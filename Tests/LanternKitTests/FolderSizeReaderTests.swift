@@ -13,9 +13,7 @@ private struct Tree {
 
     func write(_ count: Int, bytesTo name: String) throws {
         let file = folder.url.appending(path: name)
-        try FileManager.default.createDirectory(
-            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data().write(to: file)
+        try folder.write(Data(), to: file)
         let handle = try FileHandle(forWritingTo: file)
         try handle.write(contentsOf: Data(repeating: 7, count: count))
         // Before it is on the disk, a file may take no blocks yet.
