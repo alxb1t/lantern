@@ -29,7 +29,8 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
         self.engine = engine
         oneCopy = copy
         self.say = say
-        memory = WindowMemory(folder: folder, say: say)
+        let memory = WindowMemory(folder: folder, say: say)
+        self.memory = memory
         window = LanternWindow(engine: engine, memory: memory, isUnseen: isWindowUnseen, say: say)
     }
 

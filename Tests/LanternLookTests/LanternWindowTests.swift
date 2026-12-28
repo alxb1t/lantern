@@ -42,7 +42,7 @@ private final class Trial {
         return try #require(window.window)
     }
 
-    func wait(until isSo: () async -> Bool) async throws {
+    func wait(until isSo: @MainActor () async -> Bool) async throws {
         while await !isSo() { try await Task.sleep(for: .milliseconds(10)) }
     }
 

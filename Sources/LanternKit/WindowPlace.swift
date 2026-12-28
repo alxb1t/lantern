@@ -1,5 +1,9 @@
 import Foundation
 
+#if canImport(CoreGraphics)
+    import CoreGraphics
+#endif
+
 /// What is remembered of the window from one start of the app to the next.
 public struct WindowPlace: Codable, Equatable, Sendable {
     /// Its size and where it stood, in the points of all screens together, which count from the bottom. Nothing before

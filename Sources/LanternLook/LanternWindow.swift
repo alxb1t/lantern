@@ -54,7 +54,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
 
     private func follow() {
         guard following == nil else { return }
-        following = Task { [engine] in await engine.followWindow { [weak self] in self?.show($0) } }
+        following = Task { [weak self, engine] in await engine.followWindow { self?.show($0) } }
     }
 
     private func rest() {

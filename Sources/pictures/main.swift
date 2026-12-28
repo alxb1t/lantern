@@ -6,6 +6,18 @@ import LanternPretend
 // Draws each screen that is built into a folder, `pictures <folder>`: each under the name of its frame in
 // `docs/design/html/`, for a reviewer who lays the two side by side. No window appears on the screen.
 
+/// The window with an empty view: the content of a view comes with its own iteration.
+let windows: [Picture] = [
+    ("load-now", PopoverScene.normal), ("load-on-battery", .onBattery), ("load-no-data", .noData),
+].flatMap { name, scene in
+    let content = WindowContent(scene.overview, clock: PopoverScene.clock)
+    return Picture.ofWindow(name, WindowView(content, view: .load))
+}
+
+let parts: [Picture] =
+    Picture.inBoth("sidebar-item", width: 740, height: 200) { _ in SidebarItems() }
+    + Picture.inBoth("trial-system-list", width: 156, height: 520) { _ in SystemList() }
+
 /// All that is built so far: a new screen is added here.
 let screens: [Picture] =
     Picture.inBoth("icon-looks", width: 760, height: 250) { IconLooks(isDark: $0) }
@@ -21,17 +33,7 @@ let screens: [Picture] =
             PopoverContent(PopoverScene.normal.overview, clock: PopoverScene.clock),
             stop: .row(.hogs))
     }
-    // The window with an empty view: the content of a view comes with its own iteration.
-    + [
-        ("load-now", PopoverScene.normal), ("load-on-battery", .onBattery),
-        ("load-no-data", .noData),
-    ]
-    .flatMap { name, scene in
-        Picture.ofWindow(
-            name, WindowView(WindowContent(scene.overview, clock: PopoverScene.clock), view: .load))
-    }
-    + Picture.inBoth("sidebar-item", width: 740, height: 200) { _ in SidebarItems() }
-    + Picture.inBoth("trial-system-list", width: 156, height: 520) { _ in SystemList() }
+    + windows + parts
 
 guard let folder = CommandLine.arguments.dropFirst().first else {
     print("Into which folder?")

@@ -37,7 +37,8 @@ struct Picture {
 
     /// Hosts the view in a window that is never shown, and gives what it draws there, with two pixels a point, as a PNG.
     func draw() throws -> Data {
-        let window = isWindow ? SharpMainWindow(view) : SharpWindow(view, size: size)
+        let window: NSWindow =
+            isWindow ? SharpMainWindow(view) : SharpWindow(view, size: size)
         window.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
         // The buttons stand beside the content, in the frame that macOS has round it.
         guard let content = isWindow ? window.contentView?.superview : window.contentView else {

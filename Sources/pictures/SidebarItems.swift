@@ -25,13 +25,13 @@ struct SidebarItems: View {
                     SidebarItem(.view(.health), mark: mark)
                         .frame(width: 156)
                         .background(
-                            Color(.groundSidebar), in: RoundedRectangle(cornerRadius: 7))
+                            Color(ColourToken.groundSidebar), in: RoundedRectangle(cornerRadius: 7))
                 }
             }
         }
         .padding(.leading, 28)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color(.groundSkyBottom))
+        .background(Color(ColourToken.groundSkyBottom))
     }
 }
 
@@ -48,6 +48,6 @@ struct SystemList: View {
         }
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
-        .background(Color(.groundSidebar))
+        .background(Color(ColourToken.groundSidebar))
     }
 }

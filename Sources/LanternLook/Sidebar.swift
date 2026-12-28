@@ -7,13 +7,17 @@ import SwiftUI
 ///
 /// It is no list of the system: that one draws the chosen item in its own colour, and shows neither the pointer nor a press.
 struct Sidebar: View {
-    let model: WindowModel
+    private let model: WindowModel
     @FocusState private var focus: Part?
     /// The ring shows where the keyboard is, once it is used.
     @State private var isKeyboardUsed = false
 
     /// What Tab goes to. In the views the arrows go on.
     private enum Part: Hashable { case views, settings }
+
+    init(_ model: WindowModel) {
+        self.model = model
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -23,7 +27,7 @@ struct Sidebar: View {
             VStack(spacing: Space.one.points) {
                 ForEach(Topic.allCases, id: \.self) { view in
                     SidebarButton(
-                        place: .view(view), mark: model.content.mark(of: view),
+                        .view(view), mark: model.content.mark(of: view),
                         isSelected: model.view == view,
                         isFocused: hasRing(.views) && model.view == view
                     ) {
@@ -45,7 +49,7 @@ struct Sidebar: View {
                 return true
             }
             Spacer(minLength: 0)
-            SidebarButton(place: .settings, isFocused: hasRing(.settings)) {
+            SidebarButton(.settings, isFocused: hasRing(.settings)) {
                 model.pressSettings()
             }
             .accessibilityLabel(SidebarPlace.settings.name)

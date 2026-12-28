@@ -3,6 +3,10 @@ import Testing
 
 @testable import LanternKit
 
+#if canImport(CoreGraphics)
+    import CoreGraphics
+#endif
+
 /// The screen of a small Mac without its menu bar, and one at its right.
 private let screens = [
     CGRect(x: 0, y: 0, width: 1_512, height: 944),

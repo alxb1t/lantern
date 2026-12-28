@@ -17,7 +17,7 @@ public struct WindowView: View {
 
     public var body: some View {
         HStack(spacing: 0) {
-            Sidebar(model: model)
+            Sidebar(model)
             VStack(spacing: 0) {
                 header
                 ViewContent(view: model.view)

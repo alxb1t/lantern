@@ -52,12 +52,23 @@ public struct SidebarItem: View {
 
 /// An item that can be pressed.
 struct SidebarButton: View {
-    let place: SidebarPlace
-    var mark: Status?
-    var isSelected = false
-    let isFocused: Bool
-    let press: () -> Void
+    private let place: SidebarPlace
+    private let mark: Status?
+    private let isSelected: Bool
+    private let isFocused: Bool
+    private let press: () -> Void
     @State private var isHovered = false
+
+    init(
+        _ place: SidebarPlace, mark: Status? = nil, isSelected: Bool = false, isFocused: Bool,
+        press: @escaping () -> Void
+    ) {
+        self.place = place
+        self.mark = mark
+        self.isSelected = isSelected
+        self.isFocused = isFocused
+        self.press = press
+    }
 
     var body: some View {
         Button(place.name, action: press)
