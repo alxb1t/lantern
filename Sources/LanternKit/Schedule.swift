@@ -5,6 +5,7 @@ enum Errand: CaseIterable {
     /// Writes a row, with a reading of the load and of the processes at its end.
     case record
     case services
+    case health
 }
 
 /// When each errand is due, by the time that goes on while the Mac sleeps.
@@ -23,9 +24,11 @@ struct Schedule {
         begin(at: start)
     }
 
-    /// Begins anew: the readings are due at once, and the first row a minute later.
+    /// Begins anew: the readings are due at once, and the first row a minute later. The health keeps its time: what it
+    /// tells of holds for longer than a gap.
     mutating func begin(at start: Duration) {
-        last = [.record: start]
+        last = last.filter { $0.key == .health }
+        last[.record] = start
     }
 
     func interval(of errand: Errand) -> Duration {
@@ -34,6 +37,7 @@ struct Schedule {
         case .record: return minute
         case .services:
             return isOnMains ? Limits.servicesOnMains : Limits.servicesOnBattery
+        case .health: return isOnMains ? Limits.healthOnMains : Limits.healthOnBattery
         case .load, .processes: break
         }
         // On battery a screen shows what was read last: section 8 gives it no more.

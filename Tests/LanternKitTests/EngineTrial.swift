@@ -33,7 +33,7 @@ struct EngineTrial {
         self.folder = try folder ?? TemporaryFolder()
         // A minute is for a slow machine: no answer is missed for its lateness here.
         engine = try Engine(
-            mac: mac, folder: self.folder.url, time: time, patience: .seconds(60))
+            mac: mac, folder: self.folder.url, time: time, patience: .seconds(60), timeZone: .gmt)
         // The services and the health are read beside the rest. The pretend time stands still for them.
         time.beforeEachWait { [weak engine] in await engine?.settle() }
     }

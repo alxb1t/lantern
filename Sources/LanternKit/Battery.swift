@@ -1,7 +1,7 @@
 import Foundation
 
 /// The health of the battery, as System Information shows it.
-public struct Battery: Equatable, Sendable {
+public struct Battery: Codable, Equatable, Sendable {
     /// How often it was used up and charged again.
     public let cycles: Int
     /// What it holds when it is full, in percent of what it was made to hold.

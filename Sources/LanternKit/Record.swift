@@ -104,7 +104,7 @@ final class Record {
             """,
             // The stretches in which the Mac slept. A time that is neither here nor in a row has no record.
             "CREATE TABLE asleep (starts INTEGER PRIMARY KEY, ends INTEGER NOT NULL)",
-        ] + serviceTables
+        ] + serviceTables + healthTables
 
     // MARK: Writing
 

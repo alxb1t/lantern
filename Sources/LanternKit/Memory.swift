@@ -1,7 +1,7 @@
 import Darwin
 
 /// The memory of the Mac, and the swap: the part of it that macOS keeps on the disk for want of room.
-public struct Memory: Equatable, Sendable {
+public struct Memory: Codable, Equatable, Sendable {
     public let bytes: Int
     /// The room that macOS has made for swap by now. It makes more when it needs it, and may have made none.
     public let swapBytes: Int

@@ -60,5 +60,5 @@ public enum Span: Sendable {
 
 /// What a view shows.
 public enum Topic: CaseIterable, Sendable {
-    case load, hogs
+    case load, hogs, disk, health
 }

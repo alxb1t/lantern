@@ -1,8 +1,8 @@
 import Foundation
 
 /// One crash of a program, by the report that macOS wrote of it.
-public struct CrashReport: Equatable, Sendable {
-    public enum Origin: Equatable, Sendable {
+public struct CrashReport: Codable, Equatable, Sendable {
+    public enum Origin: String, Codable, Sendable {
         /// A program that ran as the user.
         case user
         case system

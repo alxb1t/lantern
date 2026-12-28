@@ -13,6 +13,8 @@ public actor Engine {
         /// The services were read, and something of them is new. With those that are in another state than before, or
         /// that are there for the first time.
         case services([KnownService])
+        /// The health was read: all of it that is due and that answers.
+        case health
         /// A row was added to the record.
         case minute(Minute)
         /// The Mac slept in this stretch. One that begins where an earlier one began takes its place.
@@ -29,6 +31,7 @@ public actor Engine {
     private let processes: Asker<[RunningProcess]>
     private let power: Asker<Power>
     private let serviceList: Asker<ServiceList>
+    private let healthAskers: HealthAskers
 
     private var schedule: Schedule
     private var meter = CPUMeter()
@@ -51,6 +54,7 @@ public actor Engine {
     private var beside: [Errand: Task<Void, Never>] = [:]
     private var knownServices: KnownServices
     private var areServicesRead = false
+    private var dailyHealth: DailyHealth
     /// The newest changes that could not be written yet.
     private var unwritten: [ServiceID: ServiceChange] = [:]
 
@@ -60,9 +64,11 @@ public actor Engine {
         try self.init(mac: mac, folder: folder, time: time, patience: nil)
     }
 
-    /// For the tests: with another limit for a reading, and one for the size of the record.
+    /// For the tests: with another limit for a reading, one for the size of the record, and another place for the days
+    /// of the health.
     init(
-        mac: Mac, folder: URL, time: any EngineTime, patience: Duration?, mostPages: Int? = nil
+        mac: Mac, folder: URL, time: any EngineTime, patience: Duration?, mostPages: Int? = nil,
+        timeZone: TimeZone = .autoupdatingCurrent
     ) throws {
         self.time = time
         self.patience = patience
@@ -71,9 +77,11 @@ public actor Engine {
         processes = Asker(mac.processes)
         power = Asker(mac.power)
         serviceList = Asker(ServiceListReader(mac))
+        healthAskers = HealthAskers(mac)
         knownServices = KnownServices(
             changes: try record.newestChanges(), lastSeen: try record.lastMinute()?.end)
         let start = time.now
+        dailyHealth = try DailyHealth(record: record, timeZone: timeZone, now: start.date)
         schedule = Schedule(start: start.elapsed)
         stretch = Stretch(start: start)
         lastTick = start
@@ -130,6 +138,9 @@ public actor Engine {
         let due = schedule.take(at: moment.elapsed)
         if due.contains(.services) {
             goBeside(.services) { await $0.readServices(at: moment) }
+        }
+        if due.contains(.health) {
+            goBeside(.health) { await $0.readHealth(at: moment) }
         }
         if due.contains(.load) { await read(due, at: moment) }
         if due.contains(.record), !Task.isCancelled { closeMinute(at: moment) }
@@ -262,6 +273,36 @@ public actor Engine {
         }
     }
 
+    private func readHealth(at moment: Moment) async {
+        let values = HealthValue.allCases.filter { mayAsk(for: $0, at: moment) }
+        await healthAskers.ask(for: values, patience: patience ?? Limits.patienceWithHealth) {
+            await self.keep($0, at: moment)
+        }
+        if !Task.isCancelled { tell(.health) }
+    }
+
+    /// The battery and the SSD are asked through a slow tool: once a day (plan 00, D3).
+    private func mayAsk(for value: HealthValue, at moment: Moment) -> Bool {
+        guard value == .battery || value == .drive else { return true }
+        do {
+            return try dailyHealth.askOnceADay(for: value, at: moment)
+        } catch {
+            tell(.notRecorded("\(error)"))
+            return false
+        }
+    }
+
+    private func keep(_ answer: HealthAnswer, at moment: Moment) {
+        // A run that was ended in the middle has no answer.
+        guard !Task.isCancelled else { return }
+        do {
+            try dailyHealth.keep(
+                answer, at: moment, interval: schedule.interval(of: .health))
+        } catch {
+            tell(.notRecorded("\(error)"))
+        }
+    }
+
     /// Writes the row of the stretch that ends now, and begins the next.
     private func closeMinute(at moment: Moment) {
         let closed = stretch
@@ -370,11 +411,22 @@ public actor Engine {
         areServicesRead ? knownServices.all : nil
     }
 
+    /// Each value of the health, and the free space of the disk, as it was last read. Those of earlier this day are there
+    /// from the start.
+    public var health: Health { dailyHealth.latest }
+
+    /// The health of the last days, today among them, the oldest first. A day of which nothing is known is left out.
+    public func healthTrend(days: Int) throws -> [HealthDay] {
+        try dailyHealth.trend(days: days, until: time.now.date)
+    }
+
     /// The state of a view: the worst that is in it. Nothing when nothing is known of it.
     public func status(of view: Topic) -> Status? {
         switch view {
         case .load: now?.load.level.status
         case .hogs: services?.map(\.state.status).max()
+        case .disk: health.status(of: .disk)
+        case .health: health.worst.flatMap(health.status)
         }
     }
 

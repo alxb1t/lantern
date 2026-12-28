@@ -39,6 +39,9 @@ public enum Limits {
     /// The services, with the run counts of those that are not Apple's.
     static let servicesOnMains = Duration.seconds(60)
     static let servicesOnBattery = Duration.seconds(300)
+    /// The health. The battery and the SSD are asked at the first of these readings of a day, and no other.
+    static let healthOnMains = Duration.seconds(3_600)
+    static let healthOnBattery = Duration.seconds(6 * 3_600)
     /// How much later than its time a reading may come, as a part of the time between two: macOS then wakes the
     /// processor once for many.
     static let lateness = 0.1
@@ -50,6 +53,8 @@ public enum Limits {
     static let patience = Duration.seconds(3)
     /// The same for the services, which are some thirty tools, one after the other. Nothing else waits for them.
     static let patienceWithServices = Duration.seconds(120)
+    /// The same for each value of the health.
+    static let patienceWithHealth = Duration.seconds(30)
 
     // Sleep.
 

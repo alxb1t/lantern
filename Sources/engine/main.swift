@@ -24,7 +24,7 @@ do {
             case .asleep(let stretch): say(stretch.sleepLine())
             case .noData: say("No reading of the load any more")
             case .notRecorded(let reason): say("A row could not be written: \(reason)")
-            case .load, .processes: break
+            case .load, .processes, .health: break
             }
         }
     }
