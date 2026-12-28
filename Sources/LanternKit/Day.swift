@@ -28,6 +28,12 @@ public struct Day: Hashable, Comparable, Sendable {
         Day(start(in: .gmt) + Double(days) * 86_400, in: .gmt)
     }
 
+    /// How many days of the calendar lie from this one to the other: below zero when the other is earlier.
+    func days(to other: Day) -> Int {
+        // In Greenwich each day has 24 hours.
+        Int((other.start(in: .gmt).timeIntervalSince(start(in: .gmt)) / 86_400).rounded())
+    }
+
     public static func < (one: Day, other: Day) -> Bool { one.number < other.number }
 
     private static func calendar(in timeZone: TimeZone) -> Calendar {

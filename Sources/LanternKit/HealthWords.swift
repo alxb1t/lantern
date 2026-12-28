@@ -39,7 +39,7 @@ private struct Words {
 }
 
 extension HealthValue {
-    fileprivate var name: String {
+    var name: String {
         switch self {
         case .battery: "Battery"
         case .drive: "SSD"

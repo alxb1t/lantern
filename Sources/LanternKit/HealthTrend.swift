@@ -88,14 +88,12 @@ public struct HealthTrend: Equatable, Sendable {
             }
             let ends = [points.first, points.last].compactMap(\.self).map { "\(Int($0.value))%" }
             self.init(
-                marks: .line(points, limit: 80), age: age, meaning: "line at 80%",
-                name: "Battery",
+                marks: .line(points, limit: 80), age: age, meaning: "line at 80%", of: value,
                 saying: points.count > 1 ? "from \(ends[0]) to \(ends[1])" : ends[0])
         case .drive:
+            // Whether each self-test that was read is well.
             let read = Self.read(days) { day in
-                day.health.drive?.value.selfTest.map { _ in
-                    day.health.drive?.value.hasFailed == false
-                }
+                day.health.drive.flatMap { $0.value.selfTest == nil ? nil : !$0.value.hasFailed }
             }
             guard let first = read.map(\.ago).max() else { return nil }
             let weeks = Self.byWeek(read).reversed()
@@ -108,7 +106,7 @@ public struct HealthTrend: Equatable, Sendable {
                 : "self-test \(passed == 0 ? "not " : "")verified"
             self.init(
                 marks: .ticks(ticks), age: Self.age(first: first, today: today, clock: clock),
-                meaning: "self-test, weekly", name: "SSD", saying: saying)
+                meaning: "self-test, weekly", of: value, saying: saying)
         case .heat, .memory:
             let read = Self.read(days) { day in
                 value == .heat
@@ -121,7 +119,7 @@ public struct HealthTrend: Equatable, Sendable {
             }
             self.init(
                 marks: .hours(hours), age: Self.age(first: first, today: today, clock: clock),
-                meaning: "hours above normal", name: value == .heat ? "Heat" : "Memory",
+                meaning: "hours above normal", of: value,
                 saying: Self.words(hours: hours.compactMap(\.self).reduce(0, +)))
         case .crashes:
             let read = Self.read(days) { $0.crashReports }
@@ -131,7 +129,7 @@ public struct HealthTrend: Equatable, Sendable {
             self.init(
                 marks: .reports(reports),
                 age: Self.age(first: first, today: today, clock: clock), meaning: "per week",
-                name: "Crashes",
+                of: value,
                 saying: sum == 0 ? "no reports" : sum == 1 ? "1 report" : "\(sum) reports")
         case .disk:
             return nil
@@ -139,14 +137,15 @@ public struct HealthTrend: Equatable, Sendable {
     }
 
     /// With the sentence for VoiceOver, such as `Crashes, since 26 Nov: 8 reports.`
-    private init(marks: Marks, age: Age, meaning: String, name: String, saying: String) {
+    private init(marks: Marks, age: Age, meaning: String, of value: HealthValue, saying: String) {
         let span =
             switch age {
             case .firstDay: "today"
             case .firstWeeks(_, let first): "since \(first)"
             case .months: "last 12 months"
             }
-        self.init(marks: marks, age: age, meaning: meaning, label: "\(name), \(span): \(saying).")
+        self.init(
+            marks: marks, age: age, meaning: meaning, label: "\(value.name), \(span): \(saying).")
     }
 
     /// The days that have a value, the oldest first, each with how many days back it lies.
@@ -171,10 +170,9 @@ public struct HealthTrend: Equatable, Sendable {
             let start = today.adding(days: -ago).start(in: clock.timeZone)
             return .firstWeeks(days: ago + 1, first: clock.dayWords(for: start))
         }
-        // The first of this month, a year ago: the words of that day, without its number.
+        // The first of this month, a year ago.
         let start = Day(number: (today.number / 100 - 100) * 100 + 1).start(in: clock.timeZone)
-        let month = clock.dayWords(for: start).dropFirst(2)
-        return .months(left: "\(month) \(today.number / 10_000 - 1)")
+        return .months(left: "\(clock.monthWords(for: start)) \(today.number / 10_000 - 1)")
     }
 
     private static func words(hours: Double) -> String {
@@ -182,13 +180,5 @@ public struct HealthTrend: Equatable, Sendable {
         if hours < 1 { return "less than 1 hour above normal" }
         let whole = Int(hours.rounded())
         return "\(whole) \(whole == 1 ? "hour" : "hours") above normal"
-    }
-}
-
-extension Day {
-    /// How many days of the calendar lie from this one to the other: below zero when the other is earlier.
-    fileprivate func days(to other: Day) -> Int {
-        // In Greenwich each day has 24 hours.
-        Int((other.start(in: .gmt).timeIntervalSince(start(in: .gmt)) / 86_400).rounded())
     }
 }

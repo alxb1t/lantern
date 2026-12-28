@@ -121,7 +121,6 @@ struct TrendDrawing {
             }
         let places = points.map { CGPoint(last - Double($0.ago) * step, height($0.value)) }
 
-        if let end = places.last { addDisc(end) }
         // On a full point and a half, as in the frames.
         parts.append(line(at: height(limit).rounded() + 0.5, dash: [1, 3]))
         if places.count > 1, let first = places.first {
@@ -133,6 +132,7 @@ struct TrendDrawing {
                     colour: .chartInk))
         }
         if let end = places.last {
+            addDisc(end)
             parts.append(
                 ColouredPart(part: DrawnPart(.disc(end, radius: 2.75)), colour: .textPrimary))
         }

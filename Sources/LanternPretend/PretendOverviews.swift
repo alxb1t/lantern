@@ -72,16 +72,18 @@ public enum PopoverScene: String, CaseIterable, Sendable {
     ) -> Answer<Health> {
         let battery = Battery(cycles: 244, capacityPercent: percent, condition: condition)
         let memory = pressure.map {
-            MemoryUse(
-                pressure: $0,
-                memory: Memory(
-                    bytes: 16 << 30, swapBytes: 8 << 30,
-                    swapUsedBytes: Int(6.8 * Double(1 << 30))))
+            MemoryUse(pressure: $0, memory: Self.memory(swap: 6.8, of: 8))
         }
         return .read(
             Health(
                 battery: Dated(battery, date: date((9, 0, 0))),
                 memory: memory.map { Dated($0, date: date((9, 0, 0))) }))
+    }
+
+    /// A Mac of 16 GB with so many gigabytes of its swap in use.
+    static func memory(swap used: Double, of gigabytes: Int) -> Memory {
+        Memory(
+            bytes: 16 << 30, swapBytes: gigabytes << 30, swapUsedBytes: Int(used * Double(1 << 30)))
     }
 
     /// Rows of two minutes, one for each bar of the chart but the last, which is now.

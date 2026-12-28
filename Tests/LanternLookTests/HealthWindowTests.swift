@@ -10,7 +10,7 @@ import Testing
 private let content: HealthContent = {
     let trend = HealthTrend(
         marks: .reports([1]), age: .firstDay, meaning: "per week", label: "Crashes: 1 report.")
-    let rows = HealthValue.allCases.filter { $0 != .disk }.map { value in
+    let rows = HealthValue.inView.map { value in
         HealthRow(
             value: value, name: value.rawValue, status: .ok, figure: .value("80%"),
             unit: "of design capacity", line: "244 of 1000 cycles. Condition: Normal.",

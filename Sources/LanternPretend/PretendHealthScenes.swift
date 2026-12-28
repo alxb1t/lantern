@@ -96,9 +96,7 @@ public enum HealthScene: String, CaseIterable, Sendable {
         let pressure: MemoryPressure = isWell ? .normal : .warning
         let memory = MemoryUse(
             pressure: pressure,
-            memory: Memory(
-                bytes: 16 << 30, swapBytes: (isWell ? 2 : 8) << 30,
-                swapUsedBytes: Int((isWell ? 1.2 : 6.8) * Double(1 << 30))),
+            memory: PopoverScene.memory(swap: isWell ? 1.2 : 6.8, of: isWell ? 2 : 8),
             secondsAboveNormal: isLast ? hoursOfPressure(week: week) * 3_600 : 0)
         return Health(
             battery: Self.dated(battery(week: week), on: date),

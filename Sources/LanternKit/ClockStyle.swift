@@ -37,11 +37,15 @@ public struct ClockStyle: Equatable, Sendable {
 
     /// A day, such as `15 Aug`.
     func dayWords(for date: Date) -> String {
+        "\(calendar.component(.day, from: date)) \(monthWords(for: date))"
+    }
+
+    /// The month of a day, such as `Aug`.
+    func monthWords(for date: Date) -> String {
         let months = [
             "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
         ]
-        let parts = calendar.dateComponents([.month, .day], from: date)
-        return "\(parts.day ?? 0) \(months[(parts.month ?? 1) - 1])"
+        return months[calendar.component(.month, from: date) - 1]
     }
 
     /// A day, with its year when that is another than the year of `now`: `21 Nov 2025`.
