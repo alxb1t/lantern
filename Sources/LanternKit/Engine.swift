@@ -457,6 +457,11 @@ public actor Engine {
         thrift.overADay.map { EngineCost(overADay: $0, givesWay: thrift.givesWay) }
     }
 
+    /// How much there is in the record.
+    var recordSize: RecordSize {
+        get throws { try record.size() }
+    }
+
     private func interval(of span: Span) -> DateInterval {
         let now = time.now.date
         return DateInterval(start: now - span.seconds, end: now)

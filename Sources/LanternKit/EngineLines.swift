@@ -39,7 +39,9 @@ extension GivingWay {
 
 extension Double {
     /// A part of one core, such as `0.29% of one core`.
-    var ofOneCore: String { String(format: "%.2f%% of one core", self * 100) }
+    var ofOneCore: String { "\(percent) of one core" }
+
+    var percent: String { String(format: "%.2f%%", self * 100) }
 }
 
 extension Duration {

@@ -188,6 +188,21 @@ final class Record {
 
     // MARK: Reading
 
+    /// The pages in use, also those that are not in the main file yet.
+    func size() throws -> RecordSize {
+        func number(_ sql: String) throws -> Int {
+            try database.rows(sql) { $0.int(0) }.first ?? 0
+        }
+        return RecordSize(
+            bytes: try number("PRAGMA page_count") * number("PRAGMA page_size"),
+            rows: try number("SELECT count(*) FROM minute"),
+            serviceChanges: try number(
+                """
+                SELECT count(*) FROM service_state
+                WHERE starts > (SELECT MIN(starts) FROM service_state)
+                """))
+    }
+
     /// The rows that lie in a stretch, or partly in it: the two marks are its start and its end.
     private static let inStretch = "ends > ? AND ends - seconds < ?"
 

@@ -3,20 +3,30 @@ import Testing
 
 @testable import LanternKit
 
+extension SystemToolRunner {
+    /// A slow Mac is no failure of a test: a tool has a minute.
+    static let patient = SystemToolRunner(toolsUnder: "", limit: .seconds(60))
+}
+
+extension Mac {
+    /// This Mac, with a minute for each tool.
+    static var realWithPatience: Mac {
+        var mac = Mac.real
+        mac.processes = PsProcessReader(tools: SystemToolRunner.patient)
+        mac.serviceDetail = LaunchctlServiceReader(tools: SystemToolRunner.patient)
+        mac.battery = ProfilerBatteryReader(tools: SystemToolRunner.patient)
+        mac.drive = DriveReader(tools: SystemToolRunner.patient, log: DrivePlugIn())
+        return mac
+    }
+}
+
 /// The whole engine on the Mac that the tests run on, by its own time, with a folder of the test's own.
 struct LiveEngine {
     @Test(.timeLimit(.minutes(5)))
     func readsThisMac() async throws {
         let folder = try TemporaryFolder()
-        // A slow Mac is no failure here: the tools and the readings have a minute.
-        var mac = Mac.real
-        let tools = SystemToolRunner(toolsUnder: "", limit: .seconds(60))
-        mac.processes = PsProcessReader(tools: tools)
-        mac.serviceDetail = LaunchctlServiceReader(tools: tools)
-        mac.battery = ProfilerBatteryReader(tools: tools)
-        mac.drive = DriveReader(tools: tools, log: DrivePlugIn())
         let engine = try Engine(
-            mac: mac, folder: folder.url, time: SystemTime(), patience: .seconds(60))
+            mac: .realWithPatience, folder: folder.url, time: SystemTime(), patience: .seconds(60))
         // With a screen open there is a reading each five seconds. Soon a program of the system uses the CPU.
         await engine.setScreenOpen(true)
         let changes = await engine.changes()

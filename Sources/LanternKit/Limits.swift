@@ -60,6 +60,8 @@ public enum Limits {
 
     /// The CPU, as a part of one core, on average over a day.
     static let cost = 0.01
+    /// The memory, as Activity Monitor shows it: 60 MB. No schedule makes it less, so it is measured alone.
+    static let memoryBytes = 60 * 1_024 * 1_024
     /// The time of that average, while the Mac is awake.
     static let costDay = Duration.seconds(86_400)
     /// What it costs is known after so much time without a screen, or after so much in all. It is also the least time
