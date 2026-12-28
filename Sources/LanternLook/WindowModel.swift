@@ -12,6 +12,8 @@ final class WindowModel {
     var hogs: HogsContent?
     /// What the Disk view says. Nothing until it is seen.
     var disk: DiskContent?
+    /// What the Health view says. Nothing until it is seen.
+    var health: HealthContent?
     /// The known place under the pointer, in the bar or in the list.
     var pointed: KnownPlace?
     /// How often the window has come up again after it was closed, or was opened on another view. The sidebar takes the

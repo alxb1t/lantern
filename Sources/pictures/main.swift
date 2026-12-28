@@ -83,6 +83,21 @@ let narrowScan: [Picture] = Picture.ofWindow(
         WindowContent(DiskScene.scanning.overview, clock: PopoverScene.clock), view: .disk,
         disk: DiskScene.crowdedScanning))
 
+/// The window with the Health view.
+let health: [Picture] = HealthScene.allCases.flatMap { scene in
+    let content = WindowContent(scene.overview, clock: PopoverScene.clock)
+    return Picture.ofWindow(
+        scene.frame, height: 520,
+        WindowView(content, view: .health, health: scene.content))
+}
+
+/// The Health view in the narrowest window, with the longest words, as high as they need. No frame.
+let narrowHealth: [Picture] = Picture.ofWindow(
+    "health-narrow", width: Dimension.windowMinimumWidth.points, height: 620,
+    WindowView(
+        WindowContent(HealthScene.warnAndNotAvailable.overview, clock: PopoverScene.clock),
+        view: .health, health: HealthScene.crowded))
+
 /// The smallest window, with a peak chosen and the clock of 12 hours: the longest line that a choice has. No frame.
 let twelveHours = ClockStyle(has24Hours: false, timeZone: PopoverScene.clock.timeZone)
 let smallest: [Picture] = Picture.ofWindow(
@@ -112,6 +127,7 @@ let screens: [Picture] =
     + serviceStates
     + disk
     + narrowDisk + narrowScan
+    + health + narrowHealth
     + smallest
     // The parts that the later views are made of.
     + Picture.inBoth("component-row", width: 740, height: 644) { _ in ComponentRows() }

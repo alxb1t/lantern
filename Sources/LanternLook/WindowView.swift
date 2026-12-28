@@ -13,13 +13,14 @@ public struct WindowView: View {
     /// The window as it stands at one moment.
     public init(
         _ content: WindowContent, view: Topic, load: LoadContent? = nil, hogs: HogsContent? = nil,
-        disk: DiskContent? = nil, pointed: KnownPlace? = nil
+        disk: DiskContent? = nil, pointed: KnownPlace? = nil, health: HealthContent? = nil
     ) {
         let model = WindowModel(content, view: view)
         model.load = load
         model.hogs = hogs
         model.disk = disk
         model.pointed = pointed
+        model.health = health
         self.init(model)
     }
 
