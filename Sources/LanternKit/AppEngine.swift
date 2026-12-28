@@ -1,0 +1,46 @@
+import Foundation
+
+/// The engine as the app keeps it: one, at work from the app's start to its end.
+public struct AppEngine: Sendable {
+    private let opened: Result<Engine, any Error>
+
+    /// Nothing when it was refused, such as for a record that cannot be opened. The app goes on without data then.
+    public var engine: Engine? { try? opened.get() }
+
+    public init(_ open: () throws -> Engine) {
+        opened = Result(catching: open)
+    }
+
+    /// Runs until its task is cancelled, and is over when the engine has put all in order. Meanwhile it shows the icon each
+    /// time that it changes, and says what goes wrong.
+    @MainActor
+    public func run(
+        show: @escaping @MainActor (MenuBarIcon) -> Void,
+        say: @escaping @MainActor (String) -> Void
+    ) async {
+        var rule = IconRule()
+        show(rule.icon)
+        let engine: Engine
+        do {
+            engine = try opened.get()
+        } catch {
+            say("The engine does not run: \(error)")
+            while !Task.isCancelled { try? await Task.sleep(for: .seconds(86_400)) }
+            return
+        }
+        let changes = await engine.changes()
+        let follower = Task {
+            for await change in changes {
+                if case .notRecorded(let reason) = change {
+                    say("A row could not be written: \(reason)")
+                }
+                let before = rule.icon
+                await rule.follow(change, of: engine)
+                if rule.icon != before { show(rule.icon) }
+            }
+        }
+        await engine.run()
+        follower.cancel()
+        await follower.value
+    }
+}
