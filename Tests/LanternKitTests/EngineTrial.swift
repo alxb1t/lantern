@@ -39,6 +39,16 @@ struct EngineTrial {
         await engine.run()
     }
 
+    /// The same, and gives what the engine told of in that time: the last 64 changes of it.
+    func told(in duration: Duration) async -> [Engine.Change] {
+        let changes = await engine.changes()
+        await run(for: duration)
+        // One that is cancelled still gets what was told before.
+        let listener = Task { await changes.reduce(into: []) { $0.append($1) } }
+        listener.cancel()
+        return await listener.value
+    }
+
     /// All that is in the record.
     func minutes() async throws -> [Minute] {
         try await engine.minutes(in: everything)

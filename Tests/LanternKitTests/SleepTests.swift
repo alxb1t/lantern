@@ -137,19 +137,14 @@ extension EngineTrial {
     #expect(kept == [DateInterval(start: start + 600, end: start + 29_360)])
 }
 
-@Test(.timeLimit(.minutes(2)))
-func aSleepIsToldWhenItIsOver() async throws {
+@Test func aSleepIsToldWhenItIsOver() async throws {
     let trial = try trial(asleep: [600..<1_500])
     await trial.run(for: .seconds(599))
-    let changes = await trial.engine.changes()
 
-    await trial.run(for: .seconds(901))
+    let told = await trial.told(in: .seconds(901))
 
-    for await change in changes {
-        guard case .asleep(let stretch) = change else { continue }
-        #expect(trial.seconds(of: stretch) == 600...1_500)
-        break
-    }
+    let start = trial.time.now.date - 900
+    #expect(told == [.asleep(DateInterval(start: start, duration: 900)), .load])
 }
 
 @Test func aWakeThatIsLongEnoughForARowIsNoSleep() async throws {

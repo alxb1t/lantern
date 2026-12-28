@@ -7,6 +7,8 @@ public actor Engine {
     /// What has changed, for who shows it: the new value is asked for.
     public enum Change: Equatable, Sendable {
         case load
+        /// Three readings of the load were missed. The next `load` ends it.
+        case noData
         case processes
         /// A row was added to the record.
         case minute(Minute)
@@ -33,6 +35,8 @@ public actor Engine {
     private var listeners: [UUID: AsyncStream<Change>.Continuation] = [:]
 
     private var lastLoad: (date: Date, load: Load)?
+    /// Until when that is good enough to show, by `Moment.awake`. Nothing when it is not any more.
+    private var dataEnds: Duration?
     /// What used the CPU between the last two readings of the processes.
     private var heaviest: [ProcessUse] = []
 
@@ -62,7 +66,7 @@ public actor Engine {
     public func run() async {
         while !Task.isCancelled {
             await tick()
-            let next = schedule.next
+            let next = nextTick
             let tolerance = schedule.interval(of: .load) * Limits.lateness
             let pause = Task { [time] in try await time.wait(until: next, tolerance: tolerance) }
             self.pause = pause
@@ -78,8 +82,15 @@ public actor Engine {
 
     /// Whether the popover or the window is open: then the Mac is read more often, and at once.
     public func setScreenOpen(_ isOpen: Bool) {
-        schedule.isScreenOpen = isOpen
+        change { $0.isScreenOpen = isOpen }
         pause?.cancel()
+    }
+
+    /// When there is something to do again: an errand, or to say that there is no data any more.
+    private var nextTick: Duration {
+        guard let dataEnds else { return schedule.next }
+        let now = time.now
+        return min(schedule.next, now.elapsed + (dataEnds - now.awake))
     }
 
     private func tick() async {
@@ -87,8 +98,15 @@ public actor Engine {
         noticeGap(until: moment)
         lastTick = moment
         let due = schedule.take(at: moment.elapsed)
-        guard !due.isEmpty else { return }
+        if !due.isEmpty { await read(due, at: moment) }
+        if due.contains(.record), !Task.isCancelled { closeMinute(at: moment) }
+        if let end = dataEnds, end <= time.now.awake {
+            dataEnds = nil
+            tell(.noData)
+        }
+    }
 
+    private func read(_ due: Set<Errand>, at moment: Moment) async {
         // All at the same time, so that one that hangs keeps no other waiting.
         await withDiscardingTaskGroup { group in
             group.addTask { await self.readPower() }
@@ -97,7 +115,6 @@ public actor Engine {
                 group.addTask { await self.readProcesses(at: moment) }
             }
         }
-        if due.contains(.record), !Task.isCancelled { closeMinute(at: moment) }
     }
 
     /// Sees whether nobody was there since the last tick, for the Mac slept or the engine was held up. Then nobody can
@@ -139,12 +156,32 @@ public actor Engine {
 
     private func readPower() async {
         guard let power = await power.ask(patience: patience) else { return }
-        schedule.isOnMains = power.isOnMains
+        change { $0.isOnMains = power.isOnMains }
+    }
+
+    /// Changes the schedule, and with it the time after which there is no data. When the load is now to be read more
+    /// often, three readings may be missed from here on: what was good enough until now is so still. A change never
+    /// brings back what is too old: only a reading does.
+    private func change(_ change: (inout Schedule) -> Void) {
+        let before = threeReadings
+        change(&schedule)
+        let now = time.now.awake
+        guard let end = dataEnds, end > now else { return }
+        dataEnds =
+            threeReadings < before ? min(end, now + threeReadings) : end + threeReadings - before
+    }
+
+    /// The time in which three readings of the load are missed. It is counted while the Mac is awake: a sleep misses
+    /// none. So after a sleep there is still what was read before it, for the moment until the reading that is due at
+    /// once.
+    private var threeReadings: Duration {
+        schedule.interval(of: .load) * Limits.missedReadings
     }
 
     private func readLoad(at moment: Moment) async {
         guard let load = await load.ask(patience: patience) else { return }
-        schedule.isBusy = load.level >= .busy
+        change { $0.isBusy = load.level >= .busy }
+        dataEnds = moment.awake + threeReadings
         stretch.add(load, at: moment)
         lastLoad = (moment.date, load)
         tell(.load)
@@ -183,11 +220,13 @@ public actor Engine {
 
     // MARK: The questions of a screen
 
-    /// What was read last. Nothing before the first reading of the load.
+    /// What was read last. Nothing when there is no data: before the first reading of the load, and after three
+    /// readings in a row were missed on the schedule in force, until the next one.
     public var now: Now? {
-        lastLoad.map { date, load in
-            Now(date: date, load: load, isOnMains: schedule.isOnMains, processes: heaviest)
-        }
+        guard let lastLoad, let dataEnds, time.now.awake < dataEnds else { return nil }
+        return Now(
+            date: lastLoad.date, load: lastLoad.load, isOnMains: schedule.isOnMains,
+            processes: heaviest)
     }
 
     /// Says each change as it comes, from now on.
