@@ -10,15 +10,15 @@ private let clock = ClockStyle(has24Hours: true, timeZone: .gmt)
 private func hog(
     _ name: String, app: String? = "Loom", minutes: Double = 101, bytes: Int = 1_288_490_189,
     byStretch: [Int] = []
-) -> HogsDay.Process {
-    HogsDay.Process(
+) -> HogsDay.Hog {
+    HogsDay.Hog(
         name: name, app: app, cpuTime: .seconds(minutes * 60), residentBytes: bytes,
         byStretch: byStretch.map { .seconds($0) })
 }
 
 private func processes(
     _ period: HogsPeriod = .day, began: TimeInterval? = 30 * 86_400, hasRows: [Bool]? = nil,
-    _ hogs: [HogsDay.Process] = [], isLit: Bool = true
+    _ hogs: [HogsDay.Hog] = [], isLit: Bool = true
 ) -> HogsContent.Processes? {
     let day = HogsDay(
         period: period, end: end, historyBegan: began.map { end - $0 }, hasRows: hasRows,

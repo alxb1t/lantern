@@ -142,9 +142,13 @@ func theWeekIsAskedForEveryFifthRowAndTheDayForEach() async throws {
 @MainActor
 @Test(.timeLimit(.minutes(2)))
 func whileTheServicesAreChosenTheRecordIsNotAsked() async throws {
-    let trial = try await Trial()
+    let trial = try await Trial(load: { $0 < .seconds(600) ? 1 : nil })
     trial.session.choose(HogsList.services)
-    await trial.engine.run(for: .seconds(180))
+    await trial.engine.run(for: .seconds(900))
+    // Told last that there is no data any more: all the rows before it have been seen then.
+    try await trial.shown.wait { $0.processes?.isLit == false }
+    await trial.session.settled()
+    #expect(trial.questions.all == [.day])
 
     trial.session.choose(HogsList.processes)
     try await trial.wait(questions: 2)

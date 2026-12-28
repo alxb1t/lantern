@@ -10,10 +10,10 @@ public struct HogsDay: Equatable, Sendable {
     /// Whether there is any row in each stretch, the oldest first: an hour of the day, or eight hours of the week.
     public let hasRows: [Bool]
     /// Those with the most CPU time, the most first.
-    public let processes: [Process]
+    public let processes: [Hog]
 
     /// The processes of one name.
-    public struct Process: Equatable, Sendable {
+    public struct Hog: Equatable, Sendable {
         public let name: String
         /// That of the most of its CPU time. Nothing when it is not known.
         public let app: String?
@@ -39,7 +39,7 @@ public struct HogsDay: Equatable, Sendable {
 
     public init(
         period: HogsPeriod, end: Date, historyBegan: Date? = nil, hasRows: [Bool]? = nil,
-        processes: [Process] = []
+        processes: [Hog] = []
     ) {
         self.period = period
         self.end = end

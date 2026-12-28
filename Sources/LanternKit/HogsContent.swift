@@ -77,7 +77,7 @@ public struct HogsContent: Equatable, Sendable {
             isLit: isLit)
     }
 
-    private static func row(_ process: HogsDay.Process, _ day: HogsDay) -> Row {
+    private static func row(_ process: HogsDay.Hog, _ day: HogsDay) -> Row {
         let busiest = process.byStretch.max() ?? .zero
         return Row(
             name: process.name, app: process.app ?? "",

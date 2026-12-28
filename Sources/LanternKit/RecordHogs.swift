@@ -56,7 +56,7 @@ extension Record {
             let app = process.sum.apps.max {
                 ($0.value, $1.key ?? 0) < ($1.value, $0.key ?? 0)
             }?.key
-            return HogsDay.Process(
+            return HogsDay.Hog(
                 name: process.name, app: try app.flatMap(\.self).map { try text(ofName: $0) },
                 cpuTime: .milliseconds(process.cpu),
                 residentBytes: process.sum.kilobytes * 1_024,
