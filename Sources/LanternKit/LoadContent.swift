@@ -67,9 +67,11 @@ public struct LoadContent: Equatable, Sendable {
         public let memory: String
     }
 
+    /// `seen` is the load that the chart showed for the choice when it was made: that of the last bar has the load
+    /// then in it, which may stand in no row.
     public init(
         _ day: LoadDay, _ now: Now?, clock: ClockStyle = .system, choice: LoadChoice? = nil,
-        answer: LoadAnswer? = nil
+        answer: LoadAnswer? = nil, seen: Double? = nil
     ) {
         figure = now.map { now in
             let level = now.load.level
@@ -81,7 +83,7 @@ public struct LoadContent: Equatable, Sendable {
         }
         chart = DayChart(day, clock: clock, choice: choice)
         rows = Self.rows(now?.processes ?? [], day)
-        selection = choice.map { Self.selection($0, answer, day, clock: clock) }
+        selection = choice.map { Self.selection($0, answer, seen, day, clock: clock) }
         cpuOfDayTitle = "CPU, " + Self.words(forSpan: day)
     }
 
@@ -97,15 +99,18 @@ public struct LoadContent: Equatable, Sendable {
             }
     }
 
-    /// The answer may still be that of the choice before: its list stays until the new one is there, but what it says
-    /// of a time without a row is shown only where this choice has no bar either.
+    /// The load is never read from the chart of this day, whose bars have moved on: it is what was seen at the choice,
+    /// or more when its rows say so. The answer may still be that of the choice before: its list stays until the new one
+    /// is there, but what it says of a time without a row is shown only where this choice has no load either.
     private static func selection(
-        _ choice: LoadChoice, _ answer: LoadAnswer?, _ day: LoadDay, clock: ClockStyle
+        _ choice: LoadChoice, _ answer: LoadAnswer?, _ seen: Double?, _ day: LoadDay,
+        clock: ClockStyle
     ) -> Selection {
         let times =
             "\(clock.words(for: choice.stretch.start)) to \(clock.words(for: choice.stretch.end))"
         let peak = choice.isPeak ? day.peak(of: choice) : nil
-        let load = day.bars(of: choice).flatMap { day.loads[$0.lowerBound] }
+        let own = answer?.choice == choice ? answer : nil
+        let load = [seen, own?.load].compactMap(\.self).max()
         let silence = choice.isPeak || load != nil ? nil : answer?.silence
 
         var detail = load.map { "load " + DayChart.words(forLoad: $0) } ?? ""
@@ -120,7 +125,7 @@ public struct LoadContent: Equatable, Sendable {
         }
         if let silence { detail = silence == .asleep ? asleep : noRecord }
         // Without a bar and before its answer nobody knows whether there is anything to list.
-        let isUnknown = !choice.isPeak && load == nil && answer?.choice != choice
+        let isUnknown = !choice.isPeak && load == nil && own == nil
         return Selection(
             title: choice.isPeak ? "Peak, \(times)" : times, detail: detail,
             isOverloaded: choice.isPeak,

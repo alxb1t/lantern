@@ -16,6 +16,8 @@ public final class LoadSession {
     private var now: Now?
     private var choice: LoadChoice?
     private var answer: LoadAnswer?
+    /// The load that the chart showed for the choice when it was made.
+    private var seen: Double?
     /// The number of the last question. An answer to one before it is too late.
     private var asked = 0
     private var asking: [Int: Task<Void, Never>] = [:]
@@ -84,6 +86,7 @@ public final class LoadSession {
         let next = day.choice(after: step, from: choice)
         guard next != choice else { return }
         choice = next
+        seen = next.flatMap { day.load(of: $0) }
         askAgain()
         tell()
     }
@@ -126,7 +129,8 @@ public final class LoadSession {
 
     private func tell() {
         guard let day else { return }
-        let content = LoadContent(day, now, clock: clock(), choice: choice, answer: answer)
+        let content = LoadContent(
+            day, now, clock: clock(), choice: choice, answer: answer, seen: seen)
         guard content != shown else { return }
         shown = content
         show(content)

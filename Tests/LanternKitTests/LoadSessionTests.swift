@@ -101,6 +101,14 @@ private final class Trial {
         await following?.value
     }
 
+    /// Lets so many seconds pass, and waits until the view has its bars.
+    func run(for seconds: Double) async throws {
+        let start = try #require(shown.all.last?.chart.start)
+        await engine.run(for: .seconds(seconds))
+        try await shown.wait { $0.chart.start >= start + seconds }
+        await session.settled()
+    }
+
     /// Takes the step, and waits for the answer of the engine.
     @discardableResult
     func take(_ step: LoadStep) async -> LoadContent.Selection? {
@@ -256,6 +264,78 @@ func aPeakThatGoesOnIsChosenWithItsNewEnd() async throws {
     await trial.engine.run(for: .seconds(120))
     try await trial.shown.wait { $0.selection?.title == "Peak, 14:32 to 14:39" }
     await trial.rest()
+}
+
+/// The heading tells of the time that was chosen, not of the bar that lies most over it now.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func theHeadingKeepsTheLoadOfItsOwnTimeWhenTheChartHasMovedOn() async throws {
+    let trial = try await Trial(load: { $0 <= .seconds(600) ? 2.4 : 18 }, keepsDay: false)
+    try await trial.run(for: 600)
+    let chosen = try #require(await trial.take(.bar(143)))
+    #expect(chosen.title == "14:32 to 14:42")
+    #expect(chosen.detail == "load 2.4")
+
+    try await trial.run(for: 120)
+
+    #expect(trial.shown.selection?.title == "14:32 to 14:42")
+    #expect(trial.shown.selection?.detail == "load 2.4")
+    await trial.rest()
+}
+
+/// The history begins where the chosen ten minutes end: they stay without a record.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func aTimeBeforeTheHistoryStaysSoWhenTheChartHasMovedOn() async throws {
+    let trial = try await Trial(keepsDay: false)
+    try await trial.run(for: 600)
+    let chosen = try #require(await trial.take(.bar(142)))
+    #expect(chosen.title == "14:22 to 14:32")
+    #expect(chosen.detail == "No record for this time.")
+
+    try await trial.run(for: 60)
+
+    #expect(trial.shown.selection?.title == "14:22 to 14:32")
+    #expect(trial.shown.selection?.detail == "No record for this time.")
+    #expect(trial.shown.selection?.rows == nil)
+    await trial.rest()
+}
+
+/// The load now is higher than what stands in any row. The heading says what the bar shows, before the answer of the
+/// engine and after it.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func theLastBarIsNamedWithTheLoadNowThatItShows() async throws {
+    let trial = try await Trial(load: { $0 <= .seconds(60) ? 2.4 : 9 }, keepsDay: false)
+    await trial.rest()
+    // As with a window open: the load is read every 5 seconds.
+    await trial.engine.engine.setScreenOpen(true)
+    await trial.engine.run(for: .seconds(90))
+    let told = trial.shown.all.count
+    trial.follow()
+    try await trial.shown.wait { _ in trial.shown.all.count > told }
+    #expect(trial.shown.all.last?.chart.loads[143] == 9)
+
+    trial.session.take(.bar(143))
+    #expect(trial.shown.selection?.detail == "load 9.0")
+    await trial.session.settled()
+    #expect(trial.shown.selection?.detail == "load 9.0")
+    await trial.rest()
+}
+
+/// The load of a choice is the highest of the rows of its stretch.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func theAnswerOfTheEngineHasTheHighestLoadOfItsStretch() async throws {
+    let engine = try await EngineTrial(time: PretendTime(date: today))
+    try await engine.engine.keepTheDayOfTheFrames()
+
+    let answer = await engine.engine.answer(
+        to: LoadChoice(stretch: DateInterval(start: at(10, 32), end: at(10, 42)), isPeak: false))
+    #expect(answer.load == 12)
+    let asleep = await engine.engine.answer(
+        to: LoadChoice(stretch: DateInterval(start: at(4, 42), end: at(4, 52)), isPeak: false))
+    #expect(asleep.load == nil)
 }
 
 /// Answers that the test gives when and in which order it likes.

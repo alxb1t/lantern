@@ -56,7 +56,12 @@ extension LoadDay {
         peak(step, from: choice) != nil
     }
 
-    /// The same choice on this day, which is a later one than that on which it was made. A peak has its new end.
+    /// The load that the chart of this day shows for a choice: that of its bar, and of the first one for a peak.
+    public func load(of choice: LoadChoice) -> Double? {
+        bars(of: choice).flatMap { loads[$0.lowerBound] }
+    }
+
+    /// The same choice on this day, which is mostly a later one than that on which it was made. A peak has its new end.
     /// Nothing when it has left the chart.
     public func kept(_ choice: LoadChoice) -> LoadChoice? {
         guard choice.stretch.end > start else { return nil }
@@ -133,10 +138,16 @@ public struct LoadAnswer: Equatable, Sendable {
     public let silence: Silence?
     /// What used the CPU in it, each process at its highest, the heaviest first.
     public let processes: [ProcessUse]
+    /// The highest load of its rows. Nothing without a row.
+    public let load: Double?
 
-    public init(choice: LoadChoice, silence: Silence? = nil, processes: [ProcessUse] = []) {
+    public init(
+        choice: LoadChoice, silence: Silence? = nil, processes: [ProcessUse] = [],
+        load: Double? = nil
+    ) {
         self.choice = choice
         self.silence = silence
+        self.load = load
         self.processes = processes
     }
 }
@@ -146,6 +157,7 @@ extension Engine {
     public func answer(to choice: LoadChoice) -> LoadAnswer {
         LoadAnswer(
             choice: choice, silence: (try? silence(in: choice.stretch)) ?? nil,
-            processes: (try? processes(in: choice.stretch)) ?? [])
+            processes: (try? processes(in: choice.stretch)) ?? [],
+            load: (try? minutes(in: choice.stretch))?.map(\.load).max())
     }
 }

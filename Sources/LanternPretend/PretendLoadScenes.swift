@@ -25,11 +25,14 @@ public enum LoadScene: String, CaseIterable, Sendable {
         }
     }
 
-    public var content: LoadContent {
+    public var content: LoadContent { content(clock: PopoverScene.clock) }
+
+    /// The same with the times as another clock writes them.
+    public func content(clock: ClockStyle) -> LoadContent {
         let choice = bar.flatMap { day.choice(after: .bar($0), from: nil) }
         return LoadContent(
-            day, current, clock: PopoverScene.clock, choice: choice,
-            answer: choice.map(answer))
+            day, current, clock: clock, choice: choice, answer: choice.map(answer),
+            seen: choice.flatMap { day.load(of: $0) })
     }
 
     /// The bar on which the frame's choice was made.
