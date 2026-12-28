@@ -114,6 +114,8 @@ private func rows(of database: Database) throws -> [String] {
         try database.run("PRAGMA cache_size = 1")
         try database.run("BEGIN IMMEDIATE")
         for statement in Record.countTables { try database.run(statement) }
+        // As a step that changes what is there would.
+        try database.run("UPDATE minute SET load = 99")
         try database.run(
             """
             WITH RECURSIVE more(n) AS (SELECT 10 UNION ALL SELECT n + 1 FROM more WHERE n < 2000)
