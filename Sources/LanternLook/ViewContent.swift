@@ -159,8 +159,8 @@ private struct RescanButton: View {
     }
 }
 
-/// A switch in the header, or beside a heading, as one stop of the keyboard: there Left and Right change it. The ring shows where the
-/// keyboard is, once it is used.
+/// A switch in the header, or beside a heading, as one stop of the keyboard: there Left and Right change it. The ring
+/// shows where the keyboard is, once it is used.
 struct HeaderSwitch<Choice: Hashable & Sendable>: View {
     let label: String
     let choices: [Choice]
