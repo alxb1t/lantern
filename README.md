@@ -10,7 +10,7 @@ what goes on under the hood.
 
 It only reads and shows. It changes nothing on the Mac, opens no network connection and needs no password.
 
-**Work in progress: there is no app yet.** [The brief](.factory/brief.md) says what the first version is and in what
+**Work in progress: so far there is the lantern in the menu bar, which shows the load.** [The brief](.factory/brief.md) says what the first version is and in what
 order it is built, [the design](docs/design/) what it will look like.
 
 ## Building it
@@ -22,6 +22,12 @@ make check
 ```
 
 runs the format check, the build and the tests.
+
+```
+make app
+```
+
+puts `Lantern.app` together in `.build/`. It is signed for this Mac alone, and nothing is installed.
 
 ## How it is built
 

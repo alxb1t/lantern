@@ -3,7 +3,7 @@
 # come first, the slowest last.
 CHECKS := format build tests
 
-.PHONY: check readings engine cost frame pictures-in-log pictures-from-log $(CHECKS)
+.PHONY: check app trial readings engine cost frame pictures pictures-in-log pictures-from-log $(CHECKS)
 .NOTPARALLEL:
 
 check: $(CHECKS)
@@ -13,8 +13,11 @@ check: $(CHECKS)
 format:
 	swift format lint --strict --recursive Package.swift Sources Tests
 
+# Whoever builds after it with the same words uses what is there.
+STRICT := -Xswiftc -warnings-as-errors
+
 build:
-	swift build --build-tests -Xswiftc -warnings-as-errors
+	swift build --build-tests $(STRICT)
 
 # Swift takes it for a success when something quits the tests half way, so their last line has to be there.
 TESTS_SAID := $(CURDIR)/.build/tests.txt
@@ -22,6 +25,55 @@ TESTS_SAID := $(CURDIR)/.build/tests.txt
 tests:
 	set -o pipefail; swift test --skip-build | tee $(TESTS_SAID)
 	@grep -q "Test run with" $(TESTS_SAID) || { echo "The tests have ended before their end"; exit 1; }
+
+# Lantern.app, put together in .build/ and signed for this Mac alone. Nothing here installs it. A trial has an
+# identifier and a place of its own, so that macOS never takes it for the app of the operator.
+BUNDLE_ID := io.github.alxb1t.lantern
+IN := .build
+BUNDLE := $(IN)/Lantern.app
+APP_ICON := docs/design/icons/app-icon-alone-1024.png
+
+app:
+	swift build -c release --product app
+	rm -rf "$(BUNDLE)"
+	mkdir -p "$(BUNDLE)/Contents/MacOS" "$(BUNDLE)/Contents/Resources"
+	cp "$$(swift build -c release --show-bin-path)/app" "$(BUNDLE)/Contents/MacOS/Lantern"
+	cp Sources/app/Info.plist "$(BUNDLE)/Contents/Info.plist"
+	plutil -replace CFBundleIdentifier -string "$(BUNDLE_ID)" "$(BUNDLE)/Contents/Info.plist"
+	plutil -lint "$(BUNDLE)/Contents/Info.plist"
+	@set -e; folder=$$(mktemp -d "$(CURDIR)/.build/icon.XXXXXX"); trap 'rm -rf "$$folder"' EXIT; \
+	mkdir "$$folder/Lantern.iconset"; \
+	for points in 16 32 128 256 512; do \
+		sips -z $$points $$points "$(APP_ICON)" \
+			--out "$$folder/Lantern.iconset/icon_$${points}x$${points}.png" >/dev/null; \
+		sips -z $$((points * 2)) $$((points * 2)) "$(APP_ICON)" \
+			--out "$$folder/Lantern.iconset/icon_$${points}x$${points}@2x.png" >/dev/null; \
+	done; \
+	iconutil --convert icns --output "$(BUNDLE)/Contents/Resources/Lantern.icns" "$$folder/Lantern.iconset"
+	codesign --force --sign - "$(BUNDLE)"
+	codesign --verify --strict --verbose=2 "$(BUNDLE)"
+	@echo "$(CURDIR)/$(BUNDLE)"
+
+# Starts the app from the build folder, with a record of its own, waits until its icon shows the load of this Mac, and
+# ends it as macOS would. For a few seconds a second lantern stands in the menu bar.
+trial:
+	@$(MAKE) app BUNDLE_ID=$(BUNDLE_ID).trial IN=.build/trial
+	@folder=$$(mktemp -d "$(CURDIR)/.build/trial/record.XXXXXX"); said="$$folder/said.txt"; \
+	LANTERN_FOLDER="$$folder" ".build/trial/Lantern.app/Contents/MacOS/Lantern" 2> "$$said" & lantern=$$!; \
+	trap 'kill -9 $$lantern 2>/dev/null; rm -rf "$$folder"' EXIT; \
+	shows() { grep -q -e "load calm" -e "load busy" -e "overloaded" "$$said"; }; \
+	tenths=0; until shows || [ $$tenths -ge 600 ]; do sleep 0.1; tenths=$$((tenths + 1)); done; \
+	cat "$$said"; \
+	shows || { echo "The icon shows no load after a minute"; exit 1; }; \
+	echo "The load was there after about $$((tenths / 10)) seconds"; \
+	kill -TERM $$lantern; \
+	tenths=0; while kill -0 $$lantern 2>/dev/null; do \
+		[ $$tenths -lt 300 ] || { echo "The app does not end"; exit 1; }; \
+		sleep 0.1; tenths=$$((tenths + 1)); \
+	done; \
+	wait $$lantern || { echo "The app has ended with an error: $$?"; exit 1; }; \
+	test -s "$$folder/lantern.db" || { echo "The app has kept no record"; exit 1; }; \
+	echo "The app has ended in order"
 
 # Every value the app will show, read from this Mac and printed: what it is, how it was read, how long it took.
 # Of the folders it shows the size of one, .build here: `make readings FOLDER=~/.npm` asks for another.
@@ -62,7 +114,15 @@ frame:
 # A cloud session has no Mac to draw a picture on, and cannot fetch a file from GitHub's: there the pictures are printed
 # into the log of the run, as text. `make pictures-from-log LOG=job.log` turns such a log into pictures again, in
 # .build/pictures/.
+#
+# `make pictures` draws them: each screen that is built, at twice its size and under the name of its frame. No window
+# appears. It is no part of `make check`: a person or an agent compares them with the frames.
 PICTURES := $(CURDIR)/.build/pictures
+
+pictures:
+	@mkdir -p $(PICTURES)
+	@rm -f $(PICTURES)/*.png
+	swift run $(STRICT) pictures "$(PICTURES)"
 
 pictures-in-log: pictures
 	@for picture in $(PICTURES)/*.png; do \

@@ -65,20 +65,24 @@ private func everything(in folder: URL) throws -> [String: [String]] {
     #expect(files.keys.allSatisfy { $0.hasPrefix(own + "/lantern.db") })
 }
 
-/// What a file of the engine's part does on purpose, though the scan looks for it.
+/// What a file of the app's parts does on purpose, though the scan looks for it.
 private let writers = [
-    "DataFolder.swift": ["createDirectory", "createFile"],
-    "Database.swift": ["sqlite3_open_v2"],
+    "LanternKit/DataFolder.swift": ["createDirectory", "createFile"],
+    "LanternKit/Database.swift": ["sqlite3_open_v2"],
     // What a tool says of its errors goes nowhere.
-    "SystemToolRunner.swift": ["O_WRONLY"],
+    "LanternKit/SystemToolRunner.swift": ["O_WRONLY"],
+    // What it says goes to the standard error.
+    "app/main.swift": [".write("],
 ]
 
 /// The test above sees one run of the engine. This one sees all of the code, for the names of the usual ways to
 /// write: a net against a slip, and no proof against a call that is hidden on purpose.
 @Test func nothingButTheRecordWrites() throws {
-    let sources = packageFolder.appending(path: "Sources/LanternKit")
-    let names = try FileManager.default.contentsOfDirectory(atPath: sources.path)
-        .filter { $0.hasSuffix(".swift") }
+    let sources = packageFolder.appending(path: "Sources")
+    let names = try ["LanternKit", "LanternLook", "app"].flatMap { part in
+        try FileManager.default.contentsOfDirectory(atPath: sources.appending(path: part).path)
+            .filter { $0.hasSuffix(".swift") }.map { "\(part)/\($0)" }
+    }
     #expect(Set(names).isSuperset(of: writers.keys))
     for name in names {
         let text = try String(contentsOf: sources.appending(path: name), encoding: .utf8)
@@ -88,7 +92,7 @@ private let writers = [
     let opened = try names.filter {
         try String(contentsOf: sources.appending(path: $0), encoding: .utf8).contains("Database(")
     }
-    #expect(opened == ["Record.swift"])
+    #expect(opened == ["LanternKit/Record.swift"])
 }
 
 @Test(arguments: [
