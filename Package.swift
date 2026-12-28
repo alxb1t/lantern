@@ -18,6 +18,8 @@ let package = Package(
         .executableTarget(name: "readings", dependencies: ["LanternKit"]),
         // `make services`: the services of this Mac by group, and those that fail. It is no part of the app.
         .executableTarget(name: "services", dependencies: ["LanternKit"]),
+        // `make health`: the five values of the health of this Mac with their states. It is no part of the app.
+        .executableTarget(name: "health", dependencies: ["LanternKit"]),
         // `make disk`: the places of this Mac that fill up, those that macOS does not guard, set against `du`.
         .executableTarget(name: "disk", dependencies: ["LanternKit"]),
         // `make engine`: the engine by itself. In the app it runs inside the app's own process.

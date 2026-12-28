@@ -66,3 +66,7 @@ list come to the screen with iterations 3 to 7.
 | With VoiceOver on, go through Disk | The bar is one sentence; each row is one sentence, with `Show in Finder` and `Copy path` as its actions. With the arrows and with Tab, VoiceOver goes along, also after `Show … more` |
 | In Disk, press `Rescan`, look at Load and come back while it runs; then close the window and open it again | The view shows the scan further on, or done: it never stopped. |
 | Press `Open System Settings`, allow the folder there and come back to Lantern, also after first coming back without allowing it (needs a place that a real scan was refused: iteration 8) | The row loses its lock and gets its size, without `Rescan` |
+| Open Health with the window as small as it goes; Tab from the sidebar on, and use Up, Down, Page Up and Page Down | The ring is round the view, only for the keyboard, and the view scrolls to both ends; in a wider window nothing moves |
+| Widen and narrow the window on Health | A unit goes under its figure only where the two do not fit beside each other; no words stand over each other, and no panel is cut |
+| Look at the edges of a panel at *watch* and at *warn* in dark and in light | Both are told from the plain edge, and the mark and the word stand on the panel as well |
+| With VoiceOver on, go through Health | Each row is one element, with name, state, value and line; its trend is the next, read as one sentence; the crashes have no state |

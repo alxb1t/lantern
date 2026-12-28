@@ -2,10 +2,20 @@ import LanternKit
 import LanternPretend
 import Testing
 
-/// The battery, when `system_profiler` writes this.
-private func battery(from outcome: ToolOutcome) -> Reading<Battery> {
-    ProfilerBatteryReader(tools: PretendToolRunner([.systemProfiler(.battery): outcome])).read()
+/// The battery, when `system_profiler` writes this and the registry gives that.
+private func battery(from outcome: ToolOutcome, designCycles: Int? = nil) -> Reading<Battery> {
+    ProfilerBatteryReader(
+        tools: PretendToolRunner([.systemProfiler(.battery): outcome]),
+        registry: PretendBatteryRegistry(designCycles: designCycles)
+    ).read()
 }
+
+/// What the tool writes of a battery, but for all that is not read.
+private let healthy = """
+    { "SPPowerDataType" : [ { "sppower_battery_health_info" : {
+        "sppower_battery_cycle_count" : 312, "sppower_battery_health" : "Good",
+        "sppower_battery_health_maximum_capacity" : "91%" } } ] }
+    """
 
 @Test func systemInformationGivesTheHealthOfTheBattery() {
     let output = """
@@ -38,6 +48,22 @@ private func battery(from outcome: ToolOutcome) -> Reading<Battery> {
 
     #expect(reading.value == Battery(cycles: 312, capacityPercent: 91, condition: "Good"))
     #expect(reading.how == "/usr/sbin/system_profiler SPPowerDataType")
+}
+
+/// The tool does not say them.
+@Test func theRegistryGivesTheCyclesThatTheBatteryIsMadeFor() {
+    let reading = battery(from: .output(healthy), designCycles: 1_000)
+
+    #expect(
+        reading.value
+            == Battery(cycles: 312, capacityPercent: 91, condition: "Good", designCycles: 1_000))
+}
+
+@Test(arguments: [nil, 0, -1])
+func withoutThemInTheRegistryTheBatteryReadsAsBefore(designCycles: Int?) {
+    let reading = battery(from: .output(healthy), designCycles: designCycles)
+
+    #expect(reading.value == Battery(cycles: 312, capacityPercent: 91, condition: "Good"))
 }
 
 /// A Mac that stands on a desk has the settings of its power there, and no battery.

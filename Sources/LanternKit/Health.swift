@@ -32,10 +32,14 @@ public struct MemoryUse: Codable, Equatable, Sendable {
     public let pressure: MemoryPressure?
     /// With the swap.
     public let memory: Memory?
+    /// How long the pressure was above normal that day until then, counted as for the heat. Nothing for a day on which
+    /// nobody counted.
+    public let secondsAboveNormal: Double?
 
-    public init(pressure: MemoryPressure?, memory: Memory?) {
+    public init(pressure: MemoryPressure?, memory: Memory?, secondsAboveNormal: Double? = nil) {
         self.pressure = pressure
         self.memory = memory
+        self.secondsAboveNormal = secondsAboveNormal
     }
 }
 
@@ -48,12 +52,19 @@ public struct CrashCount: Codable, Equatable, Sendable {
         self.count = count
         self.newest = newest
     }
+
+    init(_ crashes: Crashes) {
+        self.init(count: crashes.reports.count, newest: crashes.reports.first)
+    }
 }
 
 /// The values that are read with the health, in the order of the view. The disk has a view of its own. The names stand
 /// in the record: they never change.
 public enum HealthValue: String, CaseIterable, Sendable {
     case battery, drive, heat, memory, crashes, disk
+
+    /// Those of the Health view, from the top to the bottom: the disk has a view of its own.
+    static let inView = allCases.filter { $0 != .disk }
 }
 
 /// The health of the Mac. What is not available is nothing.
@@ -93,7 +104,7 @@ public struct Health: Equatable, Sendable {
     /// The value of the Health view with the worst state, and the first of them on a tie. Nothing when none has one.
     public var worst: HealthValue? {
         var worst: (value: HealthValue, status: Status)?
-        for value in HealthValue.allCases where value != .disk {
+        for value in HealthValue.inView {
             guard let status = status(of: value) else { continue }
             if worst.map({ status > $0.status }) ?? true { worst = (value, status) }
         }

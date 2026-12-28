@@ -21,7 +21,7 @@ public enum PopoverScene: String, CaseIterable, Sendable {
             Overview(
                 now: Self.now(load: 4.3), lastHour: Self.hour(Self.atWork),
                 disk: Self.disk(free: 86), services: .read(UnwellServices(failing: 1)),
-                health: Self.battery(80))
+                health: Self.battery(80, memory: .warning))
         case .warnings:
             Overview(
                 now: Self.now(load: 18.9), lastHour: Self.hour(Self.building),
@@ -30,7 +30,8 @@ public enum PopoverScene: String, CaseIterable, Sendable {
         case .firstDay:
             Overview(
                 now: Self.now(load: 4.1, at: (13, 44, 10)), disk: Self.disk(free: 86),
-                services: .read(UnwellServices(failing: 1)), health: Self.battery(80))
+                services: .read(UnwellServices(failing: 1)),
+                health: Self.battery(80, memory: .warning))
         case .allIsWell:
             Overview(
                 now: Self.now(load: 2.7), lastHour: Self.hour(Self.quiet),
@@ -40,7 +41,8 @@ public enum PopoverScene: String, CaseIterable, Sendable {
             Overview(
                 now: Self.now(load: 2.7, at: (14, 27, 0), isOnMains: false),
                 lastHour: Self.hour(Self.quiet, until: (14, 26, 0)), disk: Self.disk(free: 86),
-                services: .read(UnwellServices(failing: 1)), health: Self.battery(80))
+                services: .read(UnwellServices(failing: 1)),
+                health: Self.battery(80, memory: .warning))
         case .noData: Overview()
         }
     }
@@ -64,9 +66,24 @@ public enum PopoverScene: String, CaseIterable, Sendable {
         .read(Disk(bytes: 460_000_000_000, freeBytes: free * 1_000_000_000))
     }
 
-    private static func battery(_ percent: Int, _ condition: String = "Normal") -> Answer<Health> {
+    /// With the pressure of the memory beside it, where that is what the health has to show: the swap of the frames.
+    private static func battery(
+        _ percent: Int, _ condition: String = "Normal", memory pressure: MemoryPressure? = nil
+    ) -> Answer<Health> {
         let battery = Battery(cycles: 244, capacityPercent: percent, condition: condition)
-        return .read(Health(battery: Dated(battery, date: date((9, 0, 0)))))
+        let memory = pressure.map {
+            MemoryUse(pressure: $0, memory: Self.memory(swap: 6.8, of: 8))
+        }
+        return .read(
+            Health(
+                battery: Dated(battery, date: date((9, 0, 0))),
+                memory: memory.map { Dated($0, date: date((9, 0, 0))) }))
+    }
+
+    /// A Mac of 16 GB with so many gigabytes of its swap in use.
+    static func memory(swap used: Double, of gigabytes: Int) -> Memory {
+        Memory(
+            bytes: 16 << 30, swapBytes: gigabytes << 30, swapUsedBytes: Int(used * Double(1 << 30)))
     }
 
     /// Rows of two minutes, one for each bar of the chart but the last, which is now.

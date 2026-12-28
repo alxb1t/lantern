@@ -47,6 +47,15 @@ final class LanternWindow: NSObject, NSWindowDelegate {
             self?.diskContent = $0
             self?.model?.disk = $0
         })
+    /// What the Health view said last.
+    private(set) var healthContent: HealthContent?
+    /// The same one for the life of the app.
+    private(set) lazy var healthSession = HealthSession(
+        self.engine,
+        show: { [weak self] in
+            self?.healthContent = $0
+            self?.model?.health = $0
+        })
     /// From the call that opens it until it is closed.
     private(set) var isOpen = false
     /// It comes to the front when there is something to show.
@@ -72,6 +81,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     var isFollowingLoad: Bool { followingViews[.load] != nil }
     var isFollowingHogs: Bool { followingViews[.hogs] != nil }
     var isFollowingDisk: Bool { followingViews[.disk] != nil }
+    var isFollowingHealth: Bool { followingViews[.health] != nil }
     /// The known place under the pointer in the Disk view.
     var pointed: KnownPlace? { model?.pointed }
     /// Whether it takes the keys when the popover is put away: it is open and not in the Dock. One that is still awaited
@@ -114,6 +124,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         follow(.load, forget: forgetLoad) { [loadSession] in await loadSession.follow() }
         follow(.hogs, forget: forgetHogs) { [hogsSession] in await hogsSession.follow() }
         follow(.disk, forget: forgetDisk) { [diskSession] in await diskSession.follow() }
+        follow(.health, forget: forgetHealth) { [healthSession] in await healthSession.follow() }
     }
 
     /// A view reads the record only while the window is seen and it is the view that is chosen. Once it is left, it is
@@ -152,6 +163,12 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         model?.pointed = nil
     }
 
+    private func forgetHealth() {
+        healthSession.leave()
+        healthContent = nil
+        model?.health = nil
+    }
+
     private func show(_ content: WindowContent) {
         if let model {
             model.content = content
@@ -180,6 +197,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         model.load = loadContent
         model.hogs = hogsContent
         model.disk = diskContent
+        model.health = healthContent
         self.model = model
         let window = MainWindow(WindowView(model))
         window.center()
@@ -237,6 +255,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         forgetLoad()
         forgetHogs()
         forgetDisk()
+        forgetHealth()
         rest()
         memory.finish()
     }

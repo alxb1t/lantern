@@ -85,7 +85,7 @@ public struct Mac: Sendable {
             disk: StatfsDiskReader(),
             folderSize: FtsFolderSizeReader(), folders: FtsFolderScanner(),
             power: PowerReader(sources: IOKitPowerSources()),
-            battery: ProfilerBatteryReader(tools: tools),
+            battery: ProfilerBatteryReader(tools: tools, registry: IOKitBatteryRegistry()),
             drive: DriveReader(tools: tools, log: DrivePlugIn()), heat: ThermalStateReader(),
             temperatures: TemperatureReader(
                 controller: ControllerSensors(), powerUnit: PowerUnitSensors()),

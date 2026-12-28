@@ -16,13 +16,13 @@ func theDiskGoesByThePartThatIsFree(free: Int, status: Status) {
     #expect(Disk(bytes: 500, freeBytes: free).status == status)
 }
 
-/// System Information says `Normal` where the tool's JSON says `Good`.
+/// System Information says `Normal` where the tool's JSON says `Good`. What the battery still holds is no state
+/// (plan 06, D1): it has no *watch*.
 @Test(arguments: [
-    (81, "Good", Status.ok), (81, "Normal", .ok), (80, "Good", .watch), (12, "Normal", .watch),
+    (81, "Good", Status.ok), (80, "Good", .ok), (79, "Normal", .ok), (12, "Normal", .ok),
     (99, "Service Recommended", .warn), (60, "Fair", .warn),
 ])
-func theBatteryGoesByItsConditionThenByWhatItHolds(percent: Int, condition: String, status: Status)
-{
+func theBatteryGoesByItsCondition(percent: Int, condition: String, status: Status) {
     let battery = Battery(cycles: 900, capacityPercent: percent, condition: condition)
     #expect(battery.status == status)
 }

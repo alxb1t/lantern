@@ -97,13 +97,15 @@ struct LiveReadings {
     /// A Mac on a desk, and GitHub's, has no battery: then neither reader finds one.
     @Test func battery() throws {
         let power = try #require(PowerReader(sources: IOKitPowerSources()).read().value)
-        let battery = ProfilerBatteryReader(tools: patientTools).read().value
+        let battery = ProfilerBatteryReader(tools: patientTools, registry: IOKitBatteryRegistry())
+            .read().value
 
         #expect((battery != nil) == (power.charge != nil))
         if let charge = power.charge { #expect((0...100).contains(charge)) }
         if let battery {
             #expect(battery.cycles >= 0 && battery.capacityPercent > 0)
             #expect(!battery.condition.isEmpty)
+            if let designCycles = battery.designCycles { #expect(designCycles > 0) }
         }
     }
 
@@ -187,6 +189,18 @@ struct LiveReadings {
     ])
     func tools(tool: SystemTool) {
         #expect(patientTools.run(tool).output?.isEmpty == false)
+    }
+
+    /// The whole of `make health`. On GitHub it is printed too.
+    @Test func healthReport() {
+        let report = Mac.real.healthReport(clock: .system)
+        let lines = report.split(separator: "\n")
+
+        #expect(lines.count == 5)
+        for (line, name) in zip(lines, ["Battery", "SSD", "Heat", "Memory", "Crashes"]) {
+            #expect(line.hasPrefix("\(name) "), "No line for \(name)")
+        }
+        if isGitHubs { print(report) }
     }
 
     /// The whole of `make readings`. On GitHub it is printed too: the log of a run shows what that Mac gives.

@@ -18,8 +18,6 @@ public enum Limits {
     /// The free part of the disk: below this.
     static let watchFreeDisk = 0.1
     static let warnFreeDisk = 0.05
-    /// What the battery still holds of its design: at this, or below it.
-    static let watchBatteryPercent = 80
     /// The wear of the SSD: from here on.
     static let watchWearPercent = 80
     static let warnWearPercent = 100
@@ -92,6 +90,11 @@ public enum Limits {
     static let noSleep = Duration.seconds(5)
     /// At night macOS wakes up now and then, for less than this. That is no end of the sleep.
     static let shortWake = Duration.seconds(60)
+
+    // The trends of the health.
+
+    /// Where the dotted line stands in the battery's trend, in percent of its design. It is no state (plan 06, D1).
+    static let batteryTrendLine = 80
 
     // The disk.
 

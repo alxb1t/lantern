@@ -621,6 +621,27 @@ extension OnScreen {
             try await expectForgotten()
         }
 
+        @Test(.timeLimit(.minutes(1)))
+        func theHealthViewIsFollowedOnlyWhileItIsSeenAndForgottenWhenItIsLeft() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            let window = try await trial.open(.health)
+            try await trial.wait { trial.window.healthContent != nil }
+            #expect(trial.window.isFollowingHealth)
+
+            _ = try await trial.open(.disk)
+            #expect(!trial.window.isFollowingHealth)
+            #expect(trial.window.healthContent == nil)
+            _ = try await trial.open(.health)
+            try await trial.wait { trial.window.healthContent != nil }
+
+            window.performClose(nil)
+            #expect(!trial.window.isFollowingHealth)
+            #expect(trial.window.healthContent == nil)
+            _ = try await trial.open()
+            try await trial.wait { trial.window.healthContent != nil }
+        }
+
         /// Plan 05, D14: also when the window is closed by then.
         @Test(.timeLimit(.minutes(1)))
         func afterOpenSystemSettingsTheRefusedPlacesAreReadOnceMore() async throws {

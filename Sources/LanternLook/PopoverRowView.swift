@@ -24,6 +24,10 @@ struct PopoverRowView: View {
                 HStack(spacing: Space.three.points) {
                     ForEach(row.value.indices, id: \.self) { WordsView(words: row.value[$0]) }
                 }
+                // The longest, `memory pressure warning`, is a little wider than its room: it is drawn a little closer,
+                // and smaller, before it is cut.
+                .allowsTightening(true)
+                .minimumScaleFactor(0.9)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 side
             }

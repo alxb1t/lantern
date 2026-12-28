@@ -88,13 +88,12 @@ private func icon(
 }
 
 @Test func watchAloneGivesNoMark() async throws {
-    // Three views at once: the load, the disk and the battery.
+    // Three views at once: the load, the disk and the memory.
     let trial = try await EngineTrial(
         load: { _ in 12 },
         changing: {
             $0.disk = PretendReader(Disk(bytes: 100_000, freeBytes: 8_000))
-            $0.battery = PretendReader(
-                Battery(cycles: 244, capacityPercent: 80, condition: "Normal"))
+            $0.pressure = PretendReader(.warning)
         })
     var rule = IconRule()
     for change in await trial.told(in: .seconds(60)) {
