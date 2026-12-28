@@ -31,6 +31,8 @@ public struct HogsContent: Equatable, Sendable {
     public let period: HogsPeriod
     /// Nothing before the first answer of the record. It may still be that of the period before.
     public let processes: Processes?
+    /// Nothing unless that list is chosen, and before the first reading of the services.
+    public let services: Services?
 
     public static let appTitle = LoadContent.appTitle
     public static let cpuTimeTitle = "CPU time"
@@ -62,10 +64,11 @@ public struct HogsContent: Equatable, Sendable {
 
     public init(
         list: HogsList = .processes, period: HogsPeriod = .day, day: HogsDay? = nil,
-        isLit: Bool = false, clock: ClockStyle = .system
+        isLit: Bool = false, services: Services? = nil, clock: ClockStyle = .system
     ) {
         self.list = list
         self.period = period
+        self.services = list == .services ? services : nil
         processes = day.map { Self.processes($0, isLit: isLit, clock: clock) }
     }
 
