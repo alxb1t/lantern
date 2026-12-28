@@ -84,7 +84,9 @@ struct DailyHealth {
             }
             return nil
         }
-        let dated = Dated(new, date: moment.date.wholeSecond)
+        // Never rounded up: that could make it one of the next day.
+        let second = moment.date.timeIntervalSince1970.rounded(.down)
+        let dated = Dated(new, date: Date(timeIntervalSince1970: second))
         latest[keyPath: place] = dated
         return dated
     }

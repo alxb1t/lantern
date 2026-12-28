@@ -502,3 +502,15 @@ extension Engine {
     #expect(health.heat.map { Day($0.date, in: .gmt) } == Day(time.now.date, in: .gmt))
     #expect(health.memory.map { Day($0.date, in: .gmt) } == Day(time.now.date, in: .gmt))
 }
+
+@Test func aReadingInTheLastHalfSecondOfADayIsOfThatDay() async throws {
+    // At noon and each hour from there, less 0.4 seconds: the thirteenth is the last of the day.
+    let time = PretendTime(date: Date(timeIntervalSince1970: 1_798_714_800 + hour - 0.4))
+    let trial = try await trial(time: time, changing: alwaysAboveNormal)
+
+    await trial.run(for: .seconds(14 * hour + 1))
+
+    let days = try await trial.engine.healthTrend(days: 2)
+    #expect(days.map { $0.health.heat?.value.secondsAboveNominal } == [12 * hour, 2 * hour])
+    #expect(days.map { $0.health.memory?.value.secondsAboveNormal } == [12 * hour, 2 * hour])
+}
