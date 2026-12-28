@@ -16,6 +16,10 @@ extension Engine {
         case services([KnownService])
         /// The health was read: all of it that is due and that answers.
         case health
+        /// The free space was read, and is another than before.
+        case disk
+        /// A scan of the disk has begun, has read a place or is over; or a place was read once more.
+        case scan
         /// A row was added to the record.
         case minute(Minute)
         /// The Mac slept in this stretch. One that begins where an earlier one began takes its place.

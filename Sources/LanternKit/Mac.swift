@@ -21,6 +21,8 @@ public struct Mac: Sendable {
     public var disk: any Reader<Disk>
     /// The size of one folder at a time.
     public var folderSize: any FolderSizeReader
+    /// The folders of a scan of the disk.
+    public var folders: any FolderScanner
     /// Whether the Mac is on mains, and the charge: at once, and as often as one likes.
     public var power: any Reader<Power>
     /// The health of the battery: this starts a tool.
@@ -40,7 +42,7 @@ public struct Mac: Sendable {
         userServices: any Reader<[Service]>, systemServices: any Reader<[Service]>,
         serviceDetail: any ServiceDetailReader, signature: any SignatureReader,
         definitions: any ServiceDefinitionReader, disk: any Reader<Disk>,
-        folderSize: any FolderSizeReader, power: any Reader<Power>,
+        folderSize: any FolderSizeReader, folders: any FolderScanner, power: any Reader<Power>,
         battery: any Reader<Battery>, drive: any Reader<Drive>, heat: any Reader<HeatState>,
         temperatures: any Reader<Temperatures>, memory: any Reader<Memory>,
         pressure: any Reader<MemoryPressure>, crashes: any Reader<Crashes>,
@@ -57,6 +59,7 @@ public struct Mac: Sendable {
         self.definitions = definitions
         self.disk = disk
         self.folderSize = folderSize
+        self.folders = folders
         self.power = power
         self.battery = battery
         self.drive = drive
@@ -80,7 +83,8 @@ public struct Mac: Sendable {
             serviceDetail: LaunchctlServiceReader(tools: tools),
             signature: SecuritySignatureReader(), definitions: PlistDefinitionReader(),
             disk: StatfsDiskReader(),
-            folderSize: FtsFolderSizeReader(), power: PowerReader(sources: IOKitPowerSources()),
+            folderSize: FtsFolderSizeReader(), folders: FtsFolderScanner(),
+            power: PowerReader(sources: IOKitPowerSources()),
             battery: ProfilerBatteryReader(tools: tools),
             drive: DriveReader(tools: tools, log: DrivePlugIn()), heat: ThermalStateReader(),
             temperatures: TemperatureReader(

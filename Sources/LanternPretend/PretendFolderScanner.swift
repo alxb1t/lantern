@@ -1,0 +1,27 @@
+import LanternKit
+
+/// Gives each folder, by its path, what a test fills in. The others are not there.
+public struct PretendFolderScanner: FolderScanner {
+    private let folders: [String: FolderAnswer]
+    private let projects: [String: [DependencyProject]]
+
+    /// `projects` are those of each code folder, by its path.
+    public init(
+        _ folders: [String: FolderAnswer] = [:], projects: [String: [DependencyProject]] = [:]
+    ) {
+        self.folders = folders
+        self.projects = projects
+    }
+
+    public func measure(_ path: String, goesOn: () -> Bool) -> FolderAnswer? {
+        goesOn() ? folders[path] ?? .notFound : nil
+    }
+
+    public func projects(in codeFolder: String, goesOn: () -> Bool) -> [DependencyProject]? {
+        goesOn() ? projects[codeFolder] ?? [] : nil
+    }
+
+    public func isFolder(_ path: String) -> Bool {
+        projects[path] != nil || folders[path] != nil
+    }
+}

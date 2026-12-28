@@ -87,8 +87,8 @@ extension Engine.Change {
     /// Whether a screen may say something else of the four views after it.
     fileprivate var isInOverview: Bool {
         switch self {
-        case .load, .noData, .power, .services, .health, .minute: true
-        case .processes, .asleep, .notRecorded, .givesWay: false
+        case .load, .noData, .power, .services, .health, .disk, .minute: true
+        case .processes, .scan, .asleep, .notRecorded, .givesWay: false
         }
     }
 }
