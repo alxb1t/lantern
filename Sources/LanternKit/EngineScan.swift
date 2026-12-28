@@ -10,6 +10,8 @@ struct ScanState {
     var progress: ScanProgress?
     /// The scan that is at work.
     var task: Task<Void, Never>?
+    /// When the last daily scan of this engine began, by `Moment.elapsed`.
+    var lastDaily: Duration?
 }
 
 /// The scan of the disk. None of it holds up the round.
@@ -38,6 +40,24 @@ extension Engine {
             await follow(steps, from: start)
             scanState.task = nil
         }
+    }
+
+    /// Starts the daily scan, when it is due: a day after the start of the last full one, by the clock on the wall, or
+    /// when that start lies in the future, for somebody set the clock. Without a scan before, none is due: the first
+    /// waits for a click.
+    func scanIfDue(at moment: Moment) {
+        guard scanState.task == nil, let last = scanState.last else { return }
+        let age = moment.date.timeIntervalSince(last.start)
+        let isInFuture = age < -(Limits.clockIsPutRight / .seconds(1))
+        guard isInFuture || age >= Limits.betweenDailyScans / .seconds(1) else { return }
+        // One engine never starts two in a day, whatever the clock says, and also when the result was not written.
+        if let before = scanState.lastDaily,
+            moment.elapsed - before < Limits.betweenDailyScans
+        {
+            return
+        }
+        scanState.lastDaily = moment.elapsed
+        scan()
     }
 
     /// Takes in each step of a scan. One that ends without its projects was cut off: it leaves the last one.

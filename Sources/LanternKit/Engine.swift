@@ -176,6 +176,8 @@ public actor Engine {
         await read(due, at: moment)
         if due.contains(.record), !Task.isCancelled {
             closeMinute(at: moment)
+            // On battery it waits. A scan that runs when the plug goes out is finished.
+            if schedule.isOnMains { scanIfDue(at: moment) }
             await weigh(at: moment)
         }
         if let end = dataEnds, end <= time.now.awake {
