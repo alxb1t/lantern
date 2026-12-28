@@ -13,7 +13,7 @@ import Testing
         PretendProgram(id: 22, path: "/opt/acme/bin/loom", cores: 0.25, residentBytes: 2_048),
         PretendProgram(id: 23, path: "/opt/acme/bin/spindle", cores: 0),
     ]
-    let trial = try EngineTrial(
+    let trial = try await EngineTrial(
         load: { $0 / .seconds(20) }, processes: { programs.running(at: $0) })
 
     await trial.run(for: .seconds(60))
@@ -35,7 +35,7 @@ import Testing
 }
 
 @Test func theLoadOfARowIsTheHighestThatWasRead() async throws {
-    let trial = try EngineTrial(load: { $0 == .seconds(80) ? 19 : 7 })
+    let trial = try await EngineTrial(load: { $0 == .seconds(80) ? 19 : 7 })
 
     await trial.run(for: .seconds(180))
 

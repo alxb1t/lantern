@@ -99,6 +99,9 @@ public struct Health: Equatable, Sendable {
         }
         return worst?.value
     }
+
+    /// The state of that value.
+    var worstStatus: Status? { worst.flatMap(status) }
 }
 
 /// What the record has of one day: each value as it was read last on it.

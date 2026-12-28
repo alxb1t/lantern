@@ -12,8 +12,8 @@ private let midnight = 13 * hour
 private func trial(
     in folder: TemporaryFolder? = nil, time: PretendTime = PretendTime(), onMains: Bool = true,
     changing: (inout Mac) -> Void = { _ in }
-) throws -> EngineTrial {
-    try EngineTrial(in: folder, time: time, onMains: { _ in onMains }, changing: changing)
+) async throws -> EngineTrial {
+    try await EngineTrial(in: folder, time: time, onMains: { _ in onMains }, changing: changing)
 }
 
 private func crashes(_ dates: [Date]) -> Crashes {
@@ -23,7 +23,7 @@ private func crashes(_ dates: [Date]) -> Crashes {
 }
 
 @Test func theHealthIsWhatWasReadLast() async throws {
-    let trial = try trial { mac in
+    let trial = try await trial { mac in
         mac.heat = PretendReader(.serious)
         mac.pressure = PretendReader(.warning)
         mac.drive = PretendReader(nil)
@@ -60,7 +60,7 @@ private func crashes(_ dates: [Date]) -> Crashes {
 @Test func aSwapOf8GBWithNormalPressureIsOK() async throws {
     let memory = Memory(
         bytes: 17_179_869_184, swapBytes: 9_663_676_416, swapUsedBytes: 8_589_934_592)
-    let trial = try trial { $0.memory = PretendReader(memory) }
+    let trial = try await trial { $0.memory = PretendReader(memory) }
 
     await trial.run(for: .seconds(1))
 
@@ -72,7 +72,7 @@ private func crashes(_ dates: [Date]) -> Crashes {
 
 /// The swap is shown all the same.
 @Test func withoutThePressureTheMemoryHasNoState() async throws {
-    let trial = try trial { $0.pressure = PretendReader(nil) }
+    let trial = try await trial { $0.pressure = PretendReader(nil) }
 
     await trial.run(for: .seconds(1))
 
@@ -83,7 +83,7 @@ private func crashes(_ dates: [Date]) -> Crashes {
 @Test func fortyFourCrashReportsHaveNoStateAndHealthIsOK() async throws {
     let time = PretendTime()
     let start = time.now.date
-    let trial = try trial(time: time) {
+    let trial = try await trial(time: time) {
         $0.crashes = PretendReader(crashes((0..<44).map { start - Double($0) * 50_000 }))
     }
 
@@ -99,7 +99,7 @@ private func crashes(_ dates: [Date]) -> Crashes {
 }
 
 @Test func whatIsNotAvailableHasNoState() async throws {
-    let trial = try trial { mac in
+    let trial = try await trial { mac in
         mac.battery = PretendReader(nil)
         mac.drive = PretendReader(nil)
         mac.heat = PretendReader(nil)
@@ -121,7 +121,7 @@ private func crashes(_ dates: [Date]) -> Crashes {
 @Test(arguments: [true, false])
 func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws {
     let (heat, battery, drive) = (Counter(), Counter(), Counter())
-    let trial = try trial(onMains: onMains) { mac in
+    let trial = try await trial(onMains: onMains) { mac in
         mac.heat = PretendReader {
             heat.add()
             return .nominal
@@ -161,11 +161,11 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
         mac.disk = PretendReader(nil)
     }
     do {
-        let first = try trial(in: folder, time: time, changing: change)
+        let first = try await trial(in: folder, time: time, changing: change)
         await first.run(for: .seconds(hour))
     }
 
-    let second = try trial(in: folder, time: time, changing: change)
+    let second = try await trial(in: folder, time: time, changing: change)
     // What was read that day is there at once.
     #expect(await second.engine.health.drive == Dated(.pretend, date: time.now.date - hour))
     #expect(await second.engine.health.battery == nil)
@@ -182,12 +182,12 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
     let folder = try TemporaryFolder()
     let time = PretendTime()
     do {
-        let first = try trial(in: folder, time: time)
+        let first = try await trial(in: folder, time: time)
         await first.run(for: .seconds(1))
     }
     time.pass(.seconds(day))
 
-    let second = try trial(in: folder, time: time)
+    let second = try await trial(in: folder, time: time)
     #expect(await second.engine.health == Health())
 }
 
@@ -195,7 +195,7 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
 /// it is not available.
 @Test func aValueHoldsForItsDay() async throws {
     let time = PretendTime()
-    let trial = try trial(time: time) { mac in
+    let trial = try await trial(time: time) { mac in
         mac.disk = PretendReader { time.now.elapsed < .seconds(hour) ? .pretend : nil }
     }
 
@@ -211,7 +211,7 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
 
 @Test func theRecordKeepsTheLastReadingOfEachDay() async throws {
     let time = PretendTime()
-    let trial = try trial(time: time) { mac in
+    let trial = try await trial(time: time) { mac in
         mac.crashes = PretendReader(nil)
         mac.disk = PretendReader {
             Disk(bytes: 1_000_000, freeBytes: 500_000 - Int(time.now.elapsed / .seconds(hour)))
@@ -239,14 +239,14 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
         }
     }
     do {
-        let first = try trial(in: folder, time: time, changing: change)
+        let first = try await trial(in: folder, time: time, changing: change)
         // Nobody knows how long the first had been so.
         await first.run(for: .seconds(hour))
         #expect(await first.engine.health.heat?.value.secondsAboveNominal == 0)
         await first.run(for: .seconds(2.5 * hour))
         #expect(await first.engine.health.heat?.value.secondsAboveNominal == 2 * hour)
     }
-    let second = try trial(in: folder, time: time, changing: change)
+    let second = try await trial(in: folder, time: time, changing: change)
     // It reads at 3.5 and at 4.5 hours, and at 5.5.
     await second.run(for: .seconds(2 * hour))
     #expect(await second.engine.health.heat?.value.secondsAboveNominal == 3 * hour)
@@ -259,7 +259,7 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
 
 @Test func theTimeAsleepIsNotAboveNominal() async throws {
     // It falls asleep ten minutes after a reading, and wakes hours later: the next reading is due at once.
-    let trial = try trial(
+    let trial = try await trial(
         time: PretendTime(asleep: [.seconds(hour + 600) ..< .seconds(7 * hour)])
     ) { $0.heat = PretendReader(.fair) }
 
@@ -271,7 +271,7 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
 /// The readings between that and the last gave nothing: nobody knows how it was.
 @Test func aReadingStandsForNoMoreThanOneInterval() async throws {
     let time = PretendTime()
-    let trial = try trial(time: time) { mac in
+    let trial = try await trial(time: time) { mac in
         mac.heat = PretendReader {
             (.seconds(1)..<(.seconds(5 * hour))).contains(time.now.elapsed) ? nil : .fair
         }
@@ -287,7 +287,7 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
 @Test func theCrashesAreCountedByTheirDay() async throws {
     let time = PretendTime()
     let start = time.now.date
-    let trial = try trial(time: time) { mac in
+    let trial = try await trial(time: time) { mac in
         mac.crashes = PretendReader {
             time.now.elapsed < .seconds(hour)
                 ? crashes([start - 600, start - 1_200, start - 5 * day])
@@ -308,7 +308,7 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
 }
 
 @Test func afterThirtyOneDaysTheMinuteRowsAreGoneAndTheHealthRowsAreNot() async throws {
-    let trial = try trial(onMains: false)
+    let trial = try await trial(onMains: false)
     await trial.run(for: .seconds(hour))
     let first = DateInterval(start: trial.time.now.date - hour, duration: hour)
     #expect(try await trial.engine.minutes(in: first).count == 12)
@@ -360,7 +360,7 @@ func aBatteryThatHangsHoldsUpNoOther() async throws {
     do {
         let time = PretendTime()
         let start = time.now.date
-        let trial = try trial(in: folder, time: time) { mac in
+        let trial = try await trial(in: folder, time: time) { mac in
             mac.crashes = PretendReader(crashes([start]))
             mac.pressure = PretendReader(.warning)
             mac.heat = PretendReader(.fair)
@@ -368,6 +368,7 @@ func aBatteryThatHangsHoldsUpNoOther() async throws {
         await trial.run(for: .seconds(1))
     }
 
+    try await folder.engineIsGone()
     let database = try Database(file: folder.url.appending(path: "lantern.db"))
     let rows = try database.rows(
         "SELECT day || ' ' || what || ' ' || read || ' ' || value FROM health ORDER BY what"
@@ -384,7 +385,7 @@ func aBatteryThatHangsHoldsUpNoOther() async throws {
 }
 
 @Test func theHealthIsToldOnceAReading() async throws {
-    let trial = try trial()
+    let trial = try await trial()
 
     #expect(await trial.told(in: .seconds(1)).count { $0 == .health } == 1)
     await trial.run(for: .seconds(hour - 60))

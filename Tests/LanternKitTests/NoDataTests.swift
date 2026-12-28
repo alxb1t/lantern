@@ -24,7 +24,7 @@ extension EngineTrial {
 }
 
 @Test func threeMissedReadingsAreNoDataAndTheNextEndsIt() async throws {
-    let trial = try EngineTrial(load: load(2, missing: 190..<410))
+    let trial = try await EngineTrial(load: load(2, missing: 190..<410))
 
     // Those of 240, 300 and 360 are missed. The one of 420 comes.
     #expect(await trial.withoutData(in: 600) == Array(360..<420))
@@ -36,20 +36,20 @@ extension EngineTrial {
 }
 
 @Test func twoMissedReadingsAreStillData() async throws {
-    let trial = try EngineTrial(load: load(2, missing: 190..<350))
+    let trial = try await EngineTrial(load: load(2, missing: 190..<350))
 
     #expect(await trial.withoutData(in: 600) == [])
 }
 
 @Test func aBusyLoadIsMissedSooner() async throws {
-    let trial = try EngineTrial(load: load(7, missing: 101..<150))
+    let trial = try await EngineTrial(load: load(7, missing: 101..<150))
 
     #expect(await trial.withoutData(in: 200) == Array(130..<150))
 }
 
 @Test func onBatteryThereIsDataBetweenTwoReadingsAlsoWhenTheyComeLate() async throws {
     // As late as macOS may bring them: a tenth of the time between two.
-    let trial = try EngineTrial(
+    let trial = try await EngineTrial(
         time: PretendTime(late: .seconds(30)), onMains: { _ in false })
 
     let told = await trial.told(in: .seconds(6_000))
@@ -59,13 +59,13 @@ extension EngineTrial {
 }
 
 @Test func onBatteryThreeReadingsAreFifteenMinutes() async throws {
-    let trial = try EngineTrial(load: load(2, missing: 700..<1_600), onMains: { _ in false })
+    let trial = try await EngineTrial(load: load(2, missing: 700..<1_600), onMains: { _ in false })
 
     #expect(await trial.withoutData(in: 2_000) == Array(1_500..<1_800))
 }
 
 @Test func withAScreenOpenThreeReadingsAreFifteenSeconds() async throws {
-    let trial = try EngineTrial(load: load(2, missing: 100..<200))
+    let trial = try await EngineTrial(load: load(2, missing: 100..<200))
     #expect(await trial.withoutData(in: 58) == [])
 
     // What was read 58 seconds ago was good enough until now, and the new schedule counts from here.
@@ -77,7 +77,7 @@ extension EngineTrial {
 }
 
 @Test func aScreenThatOpensDoesNotBringTheDataBack() async throws {
-    let trial = try EngineTrial(load: load(2, missing: 1..<1_000))
+    let trial = try await EngineTrial(load: load(2, missing: 1..<1_000))
     #expect(await trial.withoutData(in: 200) == Array(180...200))
 
     await trial.engine.setScreenOpen(true)
@@ -88,7 +88,7 @@ extension EngineTrial {
 
 /// On battery the last reading may be five minutes old when the plug goes in.
 @Test func pullingAndPuttingThePlugIsNoLossOfData() async throws {
-    let trial = try EngineTrial(
+    let trial = try await EngineTrial(
         load: load(2, missing: 600..<700), onMains: { $0 > .seconds(400) })
 
     #expect(await trial.withoutData(in: 1_200) == [])
@@ -96,7 +96,7 @@ extension EngineTrial {
 
 /// What was read before the sleep is the last there is, until the reading that is due at once.
 @Test func aSleepIsNoMissedReading() async throws {
-    let trial = try EngineTrial(
+    let trial = try await EngineTrial(
         time: PretendTime(asleep: [.seconds(130) ..< .seconds(30_000)]),
         load: load(2, missing: 30_000..<30_100))
 
@@ -108,7 +108,7 @@ extension EngineTrial {
 @Test func noDataIsToldWhenItBegins() async throws {
     // The end of a busy time is read at 80. Then the readings of 120, 180 and 240 are missed, and at 260 it is three
     // minutes: that is between two readings.
-    let trial = try EngineTrial(load: { time in
+    let trial = try await EngineTrial(load: { time in
         switch time / .seconds(1) {
         case 60..<75: 7
         case 90..<310: nil
@@ -123,7 +123,7 @@ extension EngineTrial {
 }
 
 @Test func beforeTheFirstReadingNothingIsToldOfNoData() async throws {
-    let trial = try EngineTrial(load: { _ in nil })
+    let trial = try await EngineTrial(load: { _ in nil })
 
     #expect(await !trial.told(in: .seconds(600)).contains(.noData))
     #expect(await trial.engine.now == nil)

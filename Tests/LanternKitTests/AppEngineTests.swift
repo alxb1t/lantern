@@ -1,0 +1,192 @@
+import Foundation
+import LanternPretend
+import Testing
+
+@testable import LanternKit
+
+/// What an app was given to show and to say.
+@MainActor
+private final class Screen {
+    var icons: [MenuBarIcon] = []
+    var words: [String] = []
+
+    func run(_ app: AppEngine) async {
+        await app.run(show: { self.icons.append($0) }, say: { self.words.append($0) })
+    }
+}
+
+@MainActor
+@Test func theIconFollowsTheEngine() async throws {
+    let trial = try await EngineTrial(load: { _ in 12 })
+    let screen = Screen()
+
+    // The pretend time comes to its end, and with it the engine.
+    trial.time.give(.seconds(600))
+    await screen.run(AppEngine { trial.engine })
+
+    // Each time that it changes, and no more often.
+    #expect(screen.icons == [MenuBarIcon(), MenuBarIcon(look: .overloaded)])
+    #expect(screen.words == [])
+}
+
+@MainActor
+@Test func aRowThatCannotBeWrittenIsSaid() async throws {
+    let trial = try await EngineTrial(processes: { manyNames(at: $0) }, mostPages: 20)
+    let screen = Screen()
+
+    trial.time.give(.seconds(3_600))
+    await screen.run(AppEngine { trial.engine })
+
+    #expect(screen.words.first?.hasPrefix("A row could not be written: ") == true)
+    #expect(screen.icons.last?.look == .calm)
+}
+
+@MainActor
+@Test func anEngineThatIsRefusedLeavesTheAppWithoutData() async throws {
+    let folder = try TemporaryFolder()
+    try folder.write(Data("no folder".utf8), to: folder.url.appending(path: "taken"))
+    let app = AppEngine {
+        try Engine(mac: .pretend(), folder: folder.url.appending(path: "taken"))
+    }
+    let screen = Screen()
+
+    let run = Task { await screen.run(app) }
+    while screen.words.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+
+    #expect(app.engine == nil)
+    #expect(screen.icons == [MenuBarIcon()])
+    #expect(screen.words.count == 1)
+    #expect(screen.words.first?.hasPrefix("The engine does not run: ") == true)
+
+    // The app goes on all the same: it ends when it is told to, and not before.
+    var isOver = false
+    let end = Task {
+        await run.value
+        isOver = true
+    }
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(!isOver)
+    run.cancel()
+    await end.value
+}
+
+/// By the time of this Mac: the engine is told to end in the middle of its wait for the next reading.
+@MainActor
+@Test func whenTheAppEndsSoDoesTheEngine() async throws {
+    let folder = try TemporaryFolder()
+    let app = AppEngine { try Engine(mac: .pretend(), folder: folder.url) }
+    let screen = Screen()
+
+    let run = Task { await screen.run(app) }
+    while screen.icons.last?.look != .calm { try await Task.sleep(for: .milliseconds(5)) }
+    run.cancel()
+    await run.value
+
+    #expect(screen.words == [])
+}
+
+/// A screen that is open, and all that it was given to show.
+@MainActor
+private final class OpenScreen<Content: Sendable> {
+    typealias Show = @MainActor (Content) -> Void
+    private(set) var shown: [Content] = []
+    private var following: Task<Void, Never>?
+
+    init(_ follow: @escaping @MainActor (@escaping Show) async -> Void) async throws {
+        following = Task { await follow { self.shown.append($0) } }
+        try await wait { !$0.isEmpty }
+    }
+
+    func wait(until isDone: ([Content]) -> Bool) async throws {
+        while !isDone(shown) { try await Task.sleep(for: .milliseconds(5)) }
+    }
+
+    func close() async {
+        following?.cancel()
+        await following?.value
+    }
+}
+
+@MainActor
+private func openPopover(_ app: AppEngine) async throws -> OpenScreen<PopoverContent> {
+    try await OpenScreen { await app.followPopover(clock: { PopoverScene.clock }, show: $0) }
+}
+
+@MainActor
+private func openWindow(_ app: AppEngine) async throws -> OpenScreen<WindowContent> {
+    try await OpenScreen { await app.followWindow(clock: { PopoverScene.clock }, show: $0) }
+}
+
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func anOpenPopoverFollowsTheEngine() async throws {
+    let times = Times()
+    let trial = try await EngineTrial(load: { time in
+        times.add(time)
+        return time < .seconds(20) ? 2 : 12
+    })
+    let popover = try await openPopover(AppEngine { trial.engine })
+
+    await trial.run(for: .seconds(30))
+    try await popover.wait { $0.last?.line == "Overloaded since 11:00." }
+    await popover.close()
+
+    #expect(popover.shown.first?.line == "No reading yet.")
+    // Each is something new.
+    #expect(!zip(popover.shown, popover.shown.dropFirst()).contains { $0 == $1 })
+    #expect(times.take() == [0, 5, 10, 15, 20, 25, 30])
+
+    // Closed, it costs nothing: the load is read again as without a screen, in a busy time each ten seconds.
+    await trial.run(for: .seconds(30))
+    #expect(times.take() == [40, 50, 60])
+}
+
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func aPopoverThatOpensLateSaysAtOnceWhatWasReadLast() async throws {
+    let trial = try await EngineTrial(load: { _ in 7 })
+    await trial.run(for: .seconds(660))
+
+    let popover = try await openPopover(AppEngine { trial.engine })
+    await popover.close()
+
+    #expect(popover.shown.map(\.line) == ["Busy since 11:00."])
+    #expect(popover.shown.first?.readTime == "Read 11:11:00")
+}
+
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func withoutAnEngineThePopoverHasNoData() async throws {
+    struct Refused: Error {}
+    let popover = try await openPopover(AppEngine { throw Refused() })
+    await popover.close()
+
+    #expect(popover.shown.map(\.line) == ["No reading yet."])
+}
+
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func thePopoverAndTheWindowTogetherAreScreensUntilBothAreClosed() async throws {
+    let times = Times()
+    let trial = try await EngineTrial(load: { time in
+        times.add(time)
+        return 2
+    })
+    let app = AppEngine { trial.engine }
+    let popover = try await openPopover(app)
+    let window = try await openWindow(app)
+
+    await trial.run(for: .seconds(10))
+    try await window.wait { $0.last?.readTime == "Read 11:00:10" }
+    #expect(window.shown.first?.readTime == "No reading yet")
+    #expect(times.take() == [0, 5, 10])
+
+    await popover.close()
+    await trial.run(for: .seconds(10))
+    try await window.wait { $0.last?.readTime == "Read 11:00:20" }
+    #expect(times.take() == [15, 20])
+
+    await window.close()
+    await trial.run(for: .seconds(60))
+    #expect(times.take() == [60])
+}

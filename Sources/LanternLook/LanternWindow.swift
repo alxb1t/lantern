@@ -1,0 +1,152 @@
+import AppKit
+import LanternKit
+
+/// The one window of the app: when it opens, where it stands, and what it asks of the engine.
+///
+/// While nobody can see it, for it is closed, in the Dock, on another space or wholly under other windows, it draws nothing and
+/// asks for nothing, and the engine reads as without a screen.
+@MainActor
+final class LanternWindow: NSObject, NSWindowDelegate {
+    private let engine: AppEngine
+    private let memory: WindowMemory
+    private let isUnseen: Bool
+    private let say: @MainActor (String) -> Void
+
+    private var model: WindowModel?
+    /// The same one from the first time that it is opened to the end of the app.
+    private(set) var window: MainWindow?
+    /// Follows the engine, while the window is seen.
+    private var following: Task<Void, Never>?
+    /// From the call that opens it until it is closed.
+    private(set) var isOpen = false
+    /// It comes to the front when there is something to show.
+    private var isAwaited = false
+    /// From when it goes to fill the screen until it is back. Its sizes are none of the user's then.
+    private var isFullScreen = false
+
+    /// For a trial it can be `isUnseen`: it opens, but nobody sees it, and it takes neither the pointer nor the keyboard.
+    init(
+        engine: AppEngine, memory: WindowMemory, isUnseen: Bool = false,
+        say: @escaping @MainActor (String) -> Void = { _ in }
+    ) {
+        self.engine = engine
+        self.memory = memory
+        self.isUnseen = isUnseen
+        self.say = say
+    }
+
+    var isFollowing: Bool { following != nil }
+    /// Whether it takes the keys when the popover is put away: it is open and not in the Dock. One that is still awaited
+    /// counts, for it comes to the front.
+    var takesKeys: Bool { isOpen && (isAwaited || window?.isMiniaturized == false) }
+
+    /// Opens it on this view, or else on the one that it showed last. When it is open already, it comes to the front.
+    func open(_ view: Topic? = nil) {
+        if let view {
+            memory.remember { $0.view = view }
+            model?.view = view
+        }
+        guard !isOpen else {
+            if !isAwaited { bringToFront() }
+            return
+        }
+        isOpen = true
+        isAwaited = true
+        follow()
+    }
+
+    private func follow() {
+        guard following == nil else { return }
+        following = Task { [weak self, engine] in await engine.followWindow { self?.show($0) } }
+    }
+
+    private func rest() {
+        following?.cancel()
+        following = nil
+    }
+
+    private func show(_ content: WindowContent) {
+        if let model {
+            model.content = content
+        } else {
+            make(content)
+        }
+        guard isAwaited else { return }
+        isAwaited = false
+        bringToFront()
+    }
+
+    private func make(_ content: WindowContent) {
+        let model = WindowModel(
+            content, view: memory.place.view,
+            viewChanged: { [memory] view in memory.remember { $0.view = view } },
+            // The settings are a sheet over the window: iteration 7 opens it here.
+            openSettings: {})
+        self.model = model
+        let window = MainWindow(WindowView(model))
+        window.center()
+        window.delegate = self
+        self.window = window
+    }
+
+    private func bringToFront() {
+        guard let window, let model else { return }
+        // While it was closed a screen may have gone.
+        if !window.isVisible, !window.isMiniaturized,
+            let frame = memory.place.frame(
+                on: NSScreen.screens.map(\.visibleFrame), least: MainWindow.least)
+        {
+            window.setFrame(frame, display: false)
+        }
+        if isUnseen {
+            window.alphaValue = 0
+            window.ignoresMouseEvents = true
+            window.orderBack(nil)
+        } else {
+            // The popover may have hidden the app, to give the keyboard back.
+            NSApplication.shared.unhideWithoutActivation()
+            NSApplication.shared.activate()
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
+            // Also when macOS leaves another app the active one, as after a second start.
+            window.orderFrontRegardless()
+        }
+        say("The window shows \(model.view.name)")
+    }
+
+    // What macOS tells of it.
+
+    func windowDidMiniaturize(_ notification: Notification) { rest() }
+    func windowDidDeminiaturize(_ notification: Notification) { follow() }
+
+    /// Whether any part of it can be seen has changed.
+    func windowDidChangeOcclusionState(_ notification: Notification) {
+        // macOS tells of it a little late: of a close maybe only after the next opening. While the window is waited for, the
+        // following that brings it up goes on.
+        guard isOpen, !isAwaited, let window, !window.isMiniaturized else { return }
+        if window.occlusionState.contains(.visible) { follow() } else { rest() }
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        isOpen = false
+        isAwaited = false
+        isFullScreen = false
+        rest()
+        memory.finish()
+    }
+
+    func windowDidMove(_ notification: Notification) { rememberFrame() }
+    func windowDidResize(_ notification: Notification) { rememberFrame() }
+
+    func windowWillEnterFullScreen(_ notification: Notification) { isFullScreen = true }
+    func windowDidFailToEnterFullScreen(_ window: NSWindow) { isFullScreen = false }
+    func windowDidExitFullScreen(_ notification: Notification) {
+        isFullScreen = false
+        rememberFrame()
+    }
+
+    private func rememberFrame() {
+        guard isOpen, !isFullScreen, let window, !window.isMiniaturized else { return }
+        memory.remember { $0.frame = window.frame }
+    }
+}

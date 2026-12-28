@@ -31,10 +31,13 @@ extension Battery {
 }
 
 extension Drive {
+    /// Whether its own test says so.
+    var hasFailed: Bool { selfTest.map { $0 != "Verified" } ?? false }
+
     /// Without the self-test there is none, but for a wear that is too high.
     public var status: Status? {
         let wear = log?.percentageUsed ?? 0
-        if let selfTest, selfTest != "Verified" { return .warn }
+        if hasFailed { return .warn }
         if wear >= Limits.warnWearPercent { return .warn }
         if wear >= Limits.watchWearPercent { return .watch }
         return selfTest == nil ? nil : .ok

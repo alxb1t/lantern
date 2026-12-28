@@ -16,3 +16,10 @@ jobs:
           persist-credentials: false
       - run: sudo xcode-select --switch /Applications/Xcode_27.3.app
       - run: make check
+      # The look, on a branch that is built: each screen as a picture. A cloud session cannot fetch a file that a run
+      # keeps, but it can read the log, so the pictures stand in it.
+      - if: ${{ !cancelled() && github.ref != 'refs/heads/main' }}
+        run: make pictures-in-log
+      # The app itself: put together, signed, started for a moment and ended.
+      - if: ${{ !cancelled() && github.ref != 'refs/heads/main' }}
+        run: make app trial

@@ -1,0 +1,47 @@
+# The look
+
+**The four questions of the look that the design left untested (`docs/design/SPEC.md`, section 14, tests 5 to 8), and
+what only a real screen shows.** What the probe and the tests saw: `docs/sources.md`, *The look*.
+
+*Picture* means `make pictures`: a view drawn in a window that is never shown. *Test on GitHub's Mac* means a test on
+a window of a Mac that nobody looks at. *Not seen* means that neither can tell.
+
+## Tests 5 to 8
+
+| test | answer | how it was tried, and where |
+|---|---|---|
+| **5**, an own ground for the popover | **Yes.** With `hasFullSizeContent` the ground fills the window, also under the arrow. The arrow is the system's and stays | Test on GitHub's Mac: `itHasItsOwnGroundUpToItsEdge` reads the colour back at the top edge |
+| **5**, the outline round the popover | **Not known** | Not seen. Where macOS draws none, the design asks for a 1 pt line in `panel.edge` |
+| **5**, an own ground for the sidebar | **Not with the system's list.** It takes the ground, but draws the chosen item in a colour of its own, black in the picture, and stands the items further apart. So the app draws the sidebar, as section 10 says | Test on GitHub's Mac, and its picture. The sidebar that is built: `theGroundsAreThoseOfTheDesign`, and the `load-*` pictures |
+| **5**, the settings sheet | **Answered in iteration 7**, which builds the sheet | — |
+| **6**, the segmented control on the blue ground | **Not known.** It is the system's, without an AppKit wrapper | Picture `component-controls`, where it is drawn as in a window that is not in front. Not seen on a screen |
+| **7**, `control.fill` on the switch and the prominent button | **Not known.** The code asks for the tint (`ControlLook.tint`); whether macOS takes it, with a white knob and label, no picture tells: both come out grey. A switch that keeps the accent of the system is left so | Probe and picture `component-controls`. Not seen on a screen |
+| **8**, the three buttons on a window without a title bar | **Yes.** They stay 18 pt from the top and the left, on the sidebar, after a resize, a move and a new layout, because the app places them again after each layout | Test: `theThreeButtonsStandOnTheSidebar18PointsFromTheTop`, on GitHub's Mac; `make check` on the operator's Mac runs it too. Over the whole screen and back: not seen |
+
+## Only a real screen shows
+
+Iteration 8 goes through this list with the operator. A switch, a segmented control, a prominent button and a row of a
+list come to the screen with iterations 3 to 7.
+
+| do | see |
+|---|---|
+| Click the icon, then click the desktop or another app | The popover opens under the icon, which is lit by the system's highlight, and closes |
+| Open the popover, and use the arrows, Tab, Return and Escape | It has the keyboard: the ring moves, Return opens the view, Escape closes |
+| Look at the popover's edge in dark and in light | Arrow, outline and shadow; one ground up to the edge |
+| Right-click the icon; choose `Quit Lantern`. Start again, press Command-Q with the popover or the window open | The menu has two entries; both ways end the app |
+| Log out while the app runs | macOS does not wait for it |
+| Open the window from a row, from the icon's menu and by a second start | It comes in front each time |
+| Point at the window's three buttons; fill the screen and come back | Their colours and signs; they stand on the sidebar again |
+| Close the window | Which app has the keyboard then |
+| Type in another app, click the lantern, then press Escape or click the lantern again; do the same by a right-click and close the menu; type on | The keys reach the other app again, with no click there |
+| Type in another app, click the lantern, then click another icon in the menu bar, or open Spotlight; put that away and type on | Whether the keys reach the other app: the popover closes as for a click in another app, and Lantern does not give the keyboard back |
+| With the window open behind another app, click the lantern | Whether the window comes in front too: macOS may bring it with the popover |
+| The same, then press Escape; do it also with the window on another space | Where the keys go: Lantern keeps them for a window that is open and not in the Dock, also one that is not in front. To hide the app then would take that window away until the next click on the lantern |
+| Minimise the window, type in another app, click the lantern, press Escape; then click the window in the Dock | The keys reach the other app again; the window is still in the Dock, and comes back from there |
+| Point at, press and Tab to the sidebar, the popover's rows and its footer | Hover, press and the focus ring |
+| Turn VoiceOver on, open the popover and the window | The line of words is read first; each row, item and symbol button has its words |
+| Turn *Reduce motion* on, then unplug the Mac | The lantern dims at once; without it, over 1.2 s |
+| Change between light and dark, and turn *Increase contrast* on | All follows; the hairlines grow stronger |
+| Cover the window wholly, and watch the app's CPU | It falls to what it is with the window closed |
+| Measure the CPU with nothing open, with the popover and with the window | The app's cost, also that of keeping App Nap away |
+| Where a switch, a segmented control or a prominent button stands | Tests 6 and 7: the fill, the white knob and label, and the control on the blue |

@@ -10,8 +10,8 @@ private let day = 86_400.0
 /// of the day in its name.
 private func trial(
     in folder: TemporaryFolder? = nil, time: PretendTime = PretendTime()
-) throws -> EngineTrial {
-    try EngineTrial(
+) async throws -> EngineTrial {
+    try await EngineTrial(
         in: folder, time: time, onMains: { _ in false },
         processes: { time in
             let day = Int(time / .seconds(day))
@@ -23,7 +23,7 @@ private func trial(
 }
 
 @Test func theRowsAreKeptForThirtyDays() async throws {
-    let trial = try trial(time: PretendTime(asleep: [.seconds(10_810) ..< .seconds(14_400)]))
+    let trial = try await trial(time: PretendTime(asleep: [.seconds(10_810) ..< .seconds(14_400)]))
     await trial.run(for: .seconds(day))
     #expect(try await trial.minutes().count == 276)
 
@@ -48,7 +48,7 @@ private func trial(
     let folder = try TemporaryFolder()
     let time = PretendTime()
     for number in 0..<40 {
-        let trial = try trial(in: folder, time: time)
+        let trial = try await trial(in: folder, time: time)
         await trial.run(for: .seconds(7_200))
         let now = time.now.date
         let began = try #require(try await trial.engine.historyBegan())
@@ -68,7 +68,7 @@ func aDateThatIsSetFarOffForAWhileTakesNoRowAway(days: Double) async throws {
     let time = PretendTime()
     /// Lantern starts, and is at work for an hour. Gives all rows of the record.
     func anHour() async throws -> [Minute] {
-        let trial = try trial(in: folder, time: time)
+        let trial = try await trial(in: folder, time: time)
         await trial.run(for: .seconds(3_600))
         return try await trial.minutes()
     }
@@ -92,17 +92,18 @@ func aDateThatIsSetFarOffForAWhileTakesNoRowAway(days: Double) async throws {
     let time = PretendTime()
     let start = time.now.date
     do {
-        let trial = try trial(in: folder, time: time)
+        let trial = try await trial(in: folder, time: time)
         await trial.run(for: .seconds(day / 2))
     }
     time.pass(.seconds(60 * day))
 
     // Lantern starts anew with the Mac.
     for hours in [1.0, 22, 2] {
-        let trial = try trial(in: folder, time: time)
+        let trial = try await trial(in: folder, time: time)
         await trial.run(for: .seconds(hours * 3_600))
     }
 
+    try await folder.engineIsGone()
     let began = try #require(try Record(folder: folder.url).firstMinute()).start
     #expect(began == start + 60.5 * day)
 }
@@ -115,9 +116,10 @@ func aDateThatIsSetFarOffForAWhileTakesNoRowAway(days: Double) async throws {
     var sizes: [Int] = []
     for _ in 0..<6 {
         do {
-            let trial = try trial(in: folder, time: time)
+            let trial = try await trial(in: folder, time: time)
             await trial.run(for: .seconds(day))
         }
+        try await folder.engineIsGone()
         sizes.append(try Data(contentsOf: file).count)
         time.pass(.seconds(31 * day))
     }
@@ -130,8 +132,22 @@ func aDateThatIsSetFarOffForAWhileTakesNoRowAway(days: Double) async throws {
     #expect(try database.rows("SELECT count(*) FROM name") { $0.int(0) } == [2 * 30])
 }
 
+/// What the engine was doing may hold it for a moment after its test has let go of it. Here it is held on purpose.
+@Test func theNextEngineIsOpenedOnceTheOneBeforeItIsGone() async throws {
+    let folder = try TemporaryFolder()
+    do {
+        let first = try await trial(in: folder)
+        let engine = first.engine
+        Task {
+            try? await Task.sleep(for: .milliseconds(200))
+            withExtendedLifetime(engine) {}
+        }
+    }
+    _ = try await trial(in: folder)
+}
+
 @Test func theHistoryBeganWithItsFirstRow() async throws {
-    let trial = try trial()
+    let trial = try await trial()
     #expect(try await trial.engine.historyBegan() == nil)
     let start = trial.time.now.date
 
@@ -148,7 +164,7 @@ func aDateThatIsSetFarOffForAWhileTakesNoRowAway(days: Double) async throws {
     let time = PretendTime()
     let rows: [Minute]
     do {
-        let trial = try EngineTrial(
+        let trial = try await EngineTrial(
             in: folder, time: time, processes: { manyNames(at: $0) }, mostPages: 20)
         await trial.run(for: .seconds(3_600))
         rows = try await trial.minutes()
@@ -162,7 +178,7 @@ func aDateThatIsSetFarOffForAWhileTakesNoRowAway(days: Double) async throws {
     }
 
     // With room again it goes on, and what was there is whole.
-    let next = try EngineTrial(in: folder, time: time)
+    let next = try await EngineTrial(in: folder, time: time)
     await next.run(for: .seconds(60))
     #expect(try await next.minutes().dropLast() == rows[...])
 }

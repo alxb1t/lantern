@@ -8,7 +8,7 @@ private func cpuTimes(
     load: Double = 1, minutes: Int = 1,
     of processes: @escaping @Sendable (Duration) -> [RunningProcess]?
 ) async throws -> [String: Duration] {
-    let trial = try EngineTrial(load: { _ in load }, processes: processes)
+    let trial = try await EngineTrial(load: { _ in load }, processes: processes)
     await trial.run(for: .seconds(60 * minutes))
     return Dictionary(
         uniqueKeysWithValues: try await trial.engine.cpuTime(over: .hour).map {
@@ -73,7 +73,7 @@ private func compilers(at time: Duration) -> [RunningProcess] {
 }
 
 @Test func aRowHasTheFifteenHeaviest() async throws {
-    let trial = try EngineTrial(processes: { time in
+    let trial = try await EngineTrial(processes: { time in
         (1...20).map { process($0, "loom\($0)", time * Double($0) / 100) }
     })
     await trial.run(for: .seconds(60))
@@ -92,7 +92,7 @@ private func compilers(at time: Duration) -> [RunningProcess] {
             id: 21, path: "/opt/acme/bin/loom", cores: 1, residentBytes: 4_096,
             life: .seconds(15) ..< .seconds(45)),
     ]
-    let trial = try EngineTrial(load: { _ in 7 }, processes: { programs.running(at: $0) })
+    let trial = try await EngineTrial(load: { _ in 7 }, processes: { programs.running(at: $0) })
     await trial.run(for: .seconds(60))
 
     #expect(try await trial.processes().map(\.residentBytes) == [5_120])
@@ -100,7 +100,7 @@ private func compilers(at time: Duration) -> [RunningProcess] {
 
 /// The CPU of the next reading was gained over two minutes, and its row says so: it does not look like twice as much.
 @Test func aMissedReadingOfTheProcessesMakesNoPeak() async throws {
-    let trial = try EngineTrial(processes: { time in
+    let trial = try await EngineTrial(processes: { time in
         time == .seconds(60) ? nil : [process(20, "loom", time / 2)]
     })
     await trial.run(for: .seconds(180))
@@ -143,7 +143,7 @@ private struct AppCase: Sendable, CustomTestStringConvertible {
     AppCase(path: "/opt/acme/loom.app", app: nil),
 ])
 private func aProcessBelongsToAnApp(example: AppCase) async throws {
-    let trial = try EngineTrial(processes: { time in
+    let trial = try await EngineTrial(processes: { time in
         ([example.path] + example.parents).enumerated().map { place, path in
             // The last has a parent that is not there any more.
             RunningProcess(
@@ -161,7 +161,7 @@ private func aProcessBelongsToAnApp(example: AppCase) async throws {
 /// Numbers that are used again can make a ring of parents.
 @Test(.timeLimit(.minutes(1)))
 func parentsInARingLeadToNoApp() async throws {
-    let trial = try EngineTrial(processes: { time in
+    let trial = try await EngineTrial(processes: { time in
         [(20, 21), (21, 20)].map { id, parent in
             RunningProcess(
                 id: id, parent: parent, user: 501, residentBytes: 1_024, cpuTime: time,
@@ -174,7 +174,7 @@ func parentsInARingLeadToNoApp() async throws {
 }
 
 @Test func aNameOfMoreAppsBelongsToTheOneThatUsedTheMost() async throws {
-    let trial = try EngineTrial(processes: { time in
+    let trial = try await EngineTrial(processes: { time in
         [("Loom", 0.2), ("Shuttle", 0.3), ("Loom", 0.2)].enumerated().map { place, part in
             RunningProcess(
                 id: Int32(20 + place), parent: 1, user: 501, residentBytes: 1_024,

@@ -13,8 +13,8 @@ private struct ScheduleTrial {
         time: PretendTime = PretendTime(),
         load: @escaping @Sendable (Duration) -> Double = { _ in 1 },
         onMains: @escaping @Sendable (Duration) -> Bool = { _ in true }
-    ) throws {
-        trial = try EngineTrial(
+    ) async throws {
+        trial = try await EngineTrial(
             time: time,
             load: { [loads] time in
                 loads.add(time)
@@ -40,7 +40,7 @@ private struct ScheduleTrial {
 }
 
 @Test func onMainsTheMacIsReadEachMinute() async throws {
-    let schedule = try ScheduleTrial()
+    let schedule = try await ScheduleTrial()
 
     #expect(await schedule.readings(in: .seconds(200)) == [0, 60, 120, 180])
     #expect(try await schedule.rows() == [0...60, 60...120, 120...180])
@@ -50,27 +50,29 @@ private struct ScheduleTrial {
 @Test func allThatIsDueInAMinuteIsDoneAtOnce() async throws {
     let time = PretendTime()
     time.pass(.milliseconds(250))
-    let schedule = try ScheduleTrial(time: time)
+    let schedule = try await ScheduleTrial(time: time)
 
     #expect(await schedule.readings(in: .seconds(200)) == [0.25, 60.25, 120.25, 180.25])
 }
 
 /// macOS wakes the engine a little later than it asked for. The next reading is not later for that.
 @Test func aLateReadingDoesNotMoveTheNextOnes() async throws {
-    let schedule = try ScheduleTrial(time: PretendTime(late: .seconds(4)))
+    let schedule = try await ScheduleTrial(time: PretendTime(late: .seconds(4)))
 
     #expect(await schedule.readings(in: .seconds(200)) == [0, 64, 124, 184])
 }
 
 @Test func onBatteryItIsReadEachFiveMinutes() async throws {
-    let schedule = try ScheduleTrial(onMains: { _ in false })
+    let schedule = try await ScheduleTrial(onMains: { _ in false })
 
     #expect(await schedule.readings(in: .seconds(900)) == [0, 300, 600, 900])
     #expect(try await schedule.rows() == [0...300, 300...600, 600...900])
 }
 
 @Test func pullingThePlugChangesTheScheduleAtTheNextReading() async throws {
-    let schedule = try ScheduleTrial(onMains: { !(.seconds(100)..<(.seconds(500))).contains($0) })
+    let schedule = try await ScheduleTrial(onMains: {
+        !(.seconds(100)..<(.seconds(500))).contains($0)
+    })
 
     #expect(
         await schedule.readings(in: .seconds(840)) == [0, 60, 120, 420, 720, 780, 840])
@@ -82,7 +84,7 @@ private struct ScheduleTrial {
 
 /// On 10 cores the load is busy from 6.
 @Test func whileTheLoadIsBusyTheMacIsReadEachTenSeconds() async throws {
-    let schedule = try ScheduleTrial(load: {
+    let schedule = try await ScheduleTrial(load: {
         (.seconds(60)..<(.seconds(85))).contains($0) ? 6 : 5.99
     })
 
@@ -93,7 +95,7 @@ private struct ScheduleTrial {
 }
 
 @Test func aBusyLoadIsFollowedOnBatteryToo() async throws {
-    let schedule = try ScheduleTrial(
+    let schedule = try await ScheduleTrial(
         load: { $0 < .seconds(20) ? 9 : 1 }, onMains: { _ in false })
 
     #expect(await schedule.readings(in: .seconds(600)) == [0, 10, 20, 300, 600])
@@ -101,7 +103,7 @@ private struct ScheduleTrial {
 }
 
 @Test func anOpenScreenIsGivenAReadingAtOnceAndThenEachFiveSeconds() async throws {
-    let schedule = try ScheduleTrial()
+    let schedule = try await ScheduleTrial()
     #expect(await schedule.readings(in: .seconds(47)) == [0])
 
     await schedule.trial.engine.setScreenOpen(true)
@@ -112,8 +114,23 @@ private struct ScheduleTrial {
     #expect(try await schedule.rows() == [0...60, 60...120])
 }
 
+/// The popover and the window can be open at the same time, and close in any order.
+@Test func theReadingsStayCloseUntilTheLastScreenIsClosed() async throws {
+    let schedule = try await ScheduleTrial()
+    let engine = schedule.trial.engine
+    _ = await schedule.readings(in: .seconds(41))
+
+    await engine.setScreenOpen(true)
+    await engine.setScreenOpen(true)
+    await engine.setScreenOpen(false)
+    #expect(await schedule.readings(in: .seconds(6)) == [41, 46])
+
+    await engine.setScreenOpen(false)
+    #expect(await schedule.readings(in: .seconds(14)) == [60])
+}
+
 @Test func onBatteryAnOpenScreenShowsWhatWasReadLast() async throws {
-    let schedule = try ScheduleTrial(onMains: { _ in false })
+    let schedule = try await ScheduleTrial(onMains: { _ in false })
     _ = await schedule.readings(in: .seconds(1))
 
     await schedule.trial.engine.setScreenOpen(true)
@@ -123,7 +140,7 @@ private struct ScheduleTrial {
 
 /// On battery the load is read each five minutes, and a screen may open long before the next one.
 @Test func aScreenThatOpensSeesThatThePlugIsIn() async throws {
-    let schedule = try ScheduleTrial(onMains: { $0 >= .seconds(330) })
+    let schedule = try await ScheduleTrial(onMains: { $0 >= .seconds(330) })
     #expect(await schedule.readings(in: .seconds(340)) == [0, 300])
 
     await schedule.trial.engine.setScreenOpen(true)
@@ -133,7 +150,9 @@ private struct ScheduleTrial {
 }
 
 @Test func anOpenScreenSeesThePlugGoInAndOut() async throws {
-    let schedule = try ScheduleTrial(onMains: { (.seconds(133)..<(.seconds(146))).contains($0) })
+    let schedule = try await ScheduleTrial(onMains: {
+        (.seconds(133)..<(.seconds(146))).contains($0)
+    })
     #expect(await schedule.readings(in: .seconds(100)) == [0])
     await schedule.trial.engine.setScreenOpen(true)
 
@@ -146,7 +165,7 @@ private struct ScheduleTrial {
 }
 
 /// A time that stands still, and a wait that ends only when it is cut short.
-private final class StandingTime: EngineTime {
+final class StandingTime: EngineTime {
     let (waits, wait) = AsyncStream.makeStream(of: Duration.self)
     let now = Moment(date: .now, elapsed: .seconds(100), awake: .seconds(100))
 
@@ -174,7 +193,7 @@ func aScreenThatOpensCutsTheWaitShort() async throws {
 
 /// Time in which nobody read, as when the engine was held up: no row can stand for it.
 @Test func aLongTimeWithoutAReadingLeavesNoRow() async throws {
-    let trial = try EngineTrial(processes: { time in
+    let trial = try await EngineTrial(processes: { time in
         [PretendProgram(id: 20, path: "/opt/acme/bin/loom", cores: 0.5)].running(at: time)
     })
     await trial.run(for: .seconds(60))

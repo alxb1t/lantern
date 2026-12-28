@@ -12,14 +12,15 @@ struct EngineTrial {
 
     /// The load, the processes and the power are asked for with the time since the trial began, and `changing` puts
     /// other readers in the place of the rest. The record may have `mostPages`: then it is as on a full disk. Without a folder and a time it begins anew; with those of another trial
-    /// it goes on after it.
+    /// it goes on after it: it waits until the engine that was there is gone.
     init(
         in folder: TemporaryFolder? = nil, time: PretendTime = PretendTime(),
         load: @escaping @Sendable (Duration) -> Double? = { _ in 1 },
         onMains: @escaping @Sendable (Duration) -> Bool = { _ in true },
         processes: @escaping @Sendable (Duration) -> [RunningProcess]? = { _ in nil },
         mostPages: Int? = nil, changing: (inout Mac) -> Void = { _ in }
-    ) throws {
+    ) async throws {
+        try await folder?.engineIsGone()
         var mac = Mac.pretend()
         mac.load = PretendReader {
             load(time.now.elapsed).map {
@@ -35,6 +36,7 @@ struct EngineTrial {
         engine = try Engine(
             mac: mac, folder: self.folder.url, time: time, patience: .seconds(60),
             mostPages: mostPages, timeZone: .gmt)
+        self.folder.engine = engine
         // The services and the health are read beside the rest. The pretend time stands still for them.
         time.beforeEachWait { [weak engine] in await engine?.settle() }
     }
