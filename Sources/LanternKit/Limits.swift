@@ -80,6 +80,11 @@ public enum Limits {
     static let costWithRoom = 0.5
     static let wayBack = Duration.seconds(3_600)
 
+    // The screens.
+
+    /// Before so much is recorded, a chart of the last hour says that there is no history yet.
+    static let shortestHistory = Duration.seconds(600)
+
     // Sleep.
 
     /// macOS has a clock that goes on while the Mac sleeps and one that stands still. They are read one after the

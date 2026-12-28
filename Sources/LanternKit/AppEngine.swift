@@ -43,4 +43,35 @@ public struct AppEngine: Sendable {
         follower.cancel()
         await follower.value
     }
+
+    /// Lasts for as long as the popover is open, until its task is cancelled. It shows at once what was read last, and then
+    /// each thing that is new, and meanwhile the engine reads as often as for a screen.
+    @MainActor
+    public func followPopover(
+        clock: @escaping @MainActor () -> ClockStyle = { .system },
+        show: @escaping @MainActor (PopoverContent) -> Void
+    ) async {
+        guard let engine else { return show(PopoverContent(Overview(), clock: clock())) }
+        let changes = await engine.changes()
+        await engine.setScreenOpen(true)
+        var last = PopoverContent(await engine.overview, clock: clock())
+        if !Task.isCancelled { show(last) }
+        for await change in changes where change.isInPopover {
+            let content = PopoverContent(await engine.overview, clock: clock())
+            guard content != last, !Task.isCancelled else { continue }
+            last = content
+            show(content)
+        }
+        await engine.setScreenOpen(false)
+    }
+}
+
+extension Engine.Change {
+    /// Whether the popover may say something else after it.
+    fileprivate var isInPopover: Bool {
+        switch self {
+        case .load, .noData, .power, .services, .health, .minute: true
+        case .processes, .asleep, .notRecorded, .givesWay: false
+        }
+    }
 }

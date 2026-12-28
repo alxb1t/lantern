@@ -84,3 +84,74 @@ private final class Screen {
 
     #expect(screen.words == [])
 }
+
+/// A popover that is open, and all that it was given to show.
+@MainActor
+private final class OpenPopover {
+    private(set) var shown: [PopoverContent] = []
+    private var following: Task<Void, Never>?
+
+    init(_ app: AppEngine) async throws {
+        following = Task {
+            await app.followPopover(
+                clock: { PopoverScene.clock }, show: { self.shown.append($0) })
+        }
+        try await wait { !$0.isEmpty }
+    }
+
+    func wait(until isDone: ([PopoverContent]) -> Bool) async throws {
+        while !isDone(shown) { try await Task.sleep(for: .milliseconds(5)) }
+    }
+
+    func close() async {
+        following?.cancel()
+        await following?.value
+    }
+}
+
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func anOpenPopoverFollowsTheEngine() async throws {
+    let times = Times()
+    let trial = try EngineTrial(load: { time in
+        times.add(time)
+        return time < .seconds(20) ? 2 : 12
+    })
+    let popover = try await OpenPopover(AppEngine { trial.engine })
+
+    await trial.run(for: .seconds(30))
+    try await popover.wait { $0.last?.line == "Overloaded since 11:00." }
+    await popover.close()
+
+    #expect(popover.shown.first?.line == "No reading yet.")
+    // Each is something new.
+    #expect(!zip(popover.shown, popover.shown.dropFirst()).contains { $0 == $1 })
+    #expect(times.take() == [0, 5, 10, 15, 20, 25, 30])
+
+    // Closed, it costs nothing: the load is read again as without a screen, in a busy time each ten seconds.
+    await trial.run(for: .seconds(30))
+    #expect(times.take() == [40, 50, 60])
+}
+
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func aPopoverThatOpensLateSaysAtOnceWhatWasReadLast() async throws {
+    let trial = try EngineTrial(load: { _ in 7 })
+    await trial.run(for: .seconds(660))
+
+    let popover = try await OpenPopover(AppEngine { trial.engine })
+    await popover.close()
+
+    #expect(popover.shown.map(\.line) == ["Busy since 11:00."])
+    #expect(popover.shown.first?.readTime == "Read 11:11:00")
+}
+
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func withoutAnEngineThePopoverHasNoData() async throws {
+    struct Refused: Error {}
+    let popover = try await OpenPopover(AppEngine { throw Refused() })
+    await popover.close()
+
+    #expect(popover.shown.map(\.line) == ["No reading yet."])
+}
