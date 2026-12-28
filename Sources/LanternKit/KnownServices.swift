@@ -13,12 +13,31 @@ public struct KnownService: Equatable, Identifiable, Sendable {
     public let runs: Int?
     /// What Lantern has counted of its runs. Nothing for Apple's, and until a print has given its count.
     public let counts: ServiceCounts?
-    public let isApples: Bool
+    public let owner: ServiceOwner
     public let program: String?
     /// The program's arguments, the first of which is its own name.
     public let arguments: [String]
     /// The file that defines it. Nothing for most of Apple's.
     public let definition: String?
+
+    public var isApples: Bool { owner == .apple }
+
+    public init(
+        id: ServiceID, state: ServiceState, since: Date, lastExit: LastExit, runs: Int? = nil,
+        counts: ServiceCounts? = nil, owner: ServiceOwner, program: String? = nil,
+        arguments: [String] = [], definition: String? = nil
+    ) {
+        self.id = id
+        self.state = state
+        self.since = since
+        self.lastExit = lastExit
+        self.runs = runs
+        self.counts = counts
+        self.owner = owner
+        self.program = program
+        self.arguments = arguments
+        self.definition = definition
+    }
 }
 
 /// A service that is in another state since this time, or gone.
@@ -213,13 +232,15 @@ extension KnownService {
     ) {
         let service = entry.service
         let hasNeverEnded = entry.detail?.lastExit == .never && service.lastExit == .code(0)
+        let lastExit: LastExit = hasNeverEnded ? .never : service.lastExit
+        // Of Apple's nothing is counted.
+        let runs: Int? = entry.isApples ? nil : entry.detail?.runs ?? before?.runs
+        let counted: ServiceCounts? = entry.isApples ? nil : counts
+        let program: String? = service.program ?? entry.detail?.program
+        let definition: String? = entry.detail?.definition ?? before?.definition
         self.init(
-            id: service.id, state: state, since: since,
-            lastExit: hasNeverEnded ? .never : service.lastExit,
-            runs: entry.isApples ? nil : entry.detail?.runs ?? before?.runs,
-            counts: entry.isApples ? nil : counts, isApples: entry.isApples,
-            program: service.program ?? entry.detail?.program,
-            arguments: service.arguments,
-            definition: entry.detail?.definition ?? before?.definition)
+            id: service.id, state: state, since: since, lastExit: lastExit, runs: runs,
+            counts: counted, owner: entry.owner, program: program, arguments: service.arguments,
+            definition: definition)
     }
 }
