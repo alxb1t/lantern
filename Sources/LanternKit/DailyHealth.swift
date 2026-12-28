@@ -39,18 +39,18 @@ struct DailyHealth {
         case .battery(let new): try keep(new, in: \.battery, as: .battery, at: moment)
         case .drive(let new): try keep(new, in: \.drive, as: .drive, at: moment)
         case .heat(let state, let degrees):
-            let heat = try state.map {
+            let heat = state.map {
                 Heat(
                     state: $0, degrees: degrees,
-                    secondsAboveNominal: try secondsAboveNominal(
+                    secondsAboveNominal: secondsAboveNominal(
                         with: $0, at: moment, interval: interval))
             }
             try keep(heat, in: \.heat, as: .heat, at: moment)
         case .memory(let new):
-            let use = try new.map {
+            let use = new.map {
                 MemoryUse(
                     pressure: $0.pressure, memory: $0.memory,
-                    secondsAboveNormal: try secondsAboveNormal(
+                    secondsAboveNormal: secondsAboveNormal(
                         with: $0.pressure, at: moment, interval: interval))
             }
             try keep(use, in: \.memory, as: .memory, at: moment)
@@ -92,17 +92,17 @@ struct DailyHealth {
     /// Those of the day until now, above nominal.
     private mutating func secondsAboveNominal(
         with state: HeatState, at moment: Moment, interval: Duration
-    ) throws -> Double {
+    ) -> Double {
         let time = Self.time(since: &lastHeat, at: moment, interval: interval)
-        let before = try today(of: moment)?.heat?.value
-        return (before?.secondsAboveNominal ?? 0) + (state > .nominal ? time : 0)
+        let before = total(of: moment, in: \.heat) { $0.secondsAboveNominal }
+        return (before ?? 0) + (state > .nominal ? time : 0)
     }
 
     /// The same above normal. Without a pressure nothing is counted, and what was counted earlier that day stays.
     private mutating func secondsAboveNormal(
         with pressure: MemoryPressure?, at moment: Moment, interval: Duration
-    ) throws -> Double? {
-        let before = try today(of: moment)?.memory?.value.secondsAboveNormal
+    ) -> Double? {
+        let before = total(of: moment, in: \.memory) { $0.secondsAboveNormal }
         guard let pressure else { return before }
         let time = Self.time(since: &lastPressure, at: moment, interval: interval)
         return (before ?? 0) + (pressure != .normal ? time : 0)
@@ -118,8 +118,18 @@ struct DailyHealth {
         return time / .seconds(1)
     }
 
-    private func today(of moment: Moment) throws -> Health? {
-        try record.health(from: day(of: moment), to: day(of: moment)).first?.health
+    /// The total of a day so far: that of what was read last, when that was on this day. So it goes on also when the
+    /// record does not take it. Else it is what the record has of the day, as after the clock was set back; a record
+    /// that cannot be read holds up no reading.
+    private func total<Value: Equatable & Sendable>(
+        of moment: Moment, in place: KeyPath<Health, Dated<Value>?>, _ total: (Value) -> Double?
+    ) -> Double? {
+        let today = day(of: moment)
+        if let last = latest[keyPath: place], Day(last.date, in: timeZone) == today {
+            return total(last.value)
+        }
+        let kept = try? record.health(from: today, to: today).first?.health
+        return kept?[keyPath: place].flatMap { total($0.value) }
     }
 
     /// Keeps how many crashes there were on each of the last days.

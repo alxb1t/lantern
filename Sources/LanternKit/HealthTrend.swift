@@ -88,7 +88,9 @@ public struct HealthTrend: Equatable, Sendable {
             }
             let ends = [points.first, points.last].compactMap(\.self).map { "\(Int($0.value))%" }
             self.init(
-                marks: .line(points, limit: 80), age: age, meaning: "line at 80%", of: value,
+                marks: .line(points, limit: Double(Limits.batteryTrendLine)), age: age,
+                meaning: "line at \(Limits.batteryTrendLine)%", of: value, since: first,
+                now: now, clock: clock,
                 saying: points.count > 1 ? "from \(ends[0]) to \(ends[1])" : ends[0])
         case .drive:
             // Whether each self-test that was read is well.
@@ -106,7 +108,8 @@ public struct HealthTrend: Equatable, Sendable {
                 : "self-test \(passed == 0 ? "not " : "")verified"
             self.init(
                 marks: .ticks(ticks), age: Self.age(first: first, today: today, clock: clock),
-                meaning: "self-test, weekly", of: value, saying: saying)
+                meaning: "self-test, weekly", of: value, since: first, now: now, clock: clock,
+                saying: saying)
         case .heat, .memory:
             let read = Self.read(days) { day in
                 value == .heat
@@ -119,7 +122,7 @@ public struct HealthTrend: Equatable, Sendable {
             }
             self.init(
                 marks: .hours(hours), age: Self.age(first: first, today: today, clock: clock),
-                meaning: "hours above normal", of: value,
+                meaning: "hours above normal", of: value, since: first, now: now, clock: clock,
                 saying: Self.words(hours: hours.compactMap(\.self).reduce(0, +)))
         case .crashes:
             let read = Self.read(days) { $0.crashReports }
@@ -129,21 +132,28 @@ public struct HealthTrend: Equatable, Sendable {
             self.init(
                 marks: .reports(reports),
                 age: Self.age(first: first, today: today, clock: clock), meaning: "per week",
-                of: value,
+                of: value, since: first, now: now, clock: clock,
                 saying: sum == 0 ? "no reports" : sum == 1 ? "1 report" : "\(sum) reports")
         case .disk:
             return nil
         }
     }
 
-    /// With the sentence for VoiceOver, such as `Crashes, since 26 Nov: 8 reports.`
-    private init(marks: Marks, age: Age, meaning: String, of value: HealthValue, saying: String) {
-        let span =
-            switch age {
-            case .firstDay: "today"
-            case .firstWeeks(_, let first): "since \(first)"
-            case .months: "last 12 months"
-            }
+    /// With the sentence for VoiceOver, such as `Crashes, since 26 Nov: 8 reports.` `since` says how many days back
+    /// the first reading lies. The 12 months are named only when it stands in the oldest week of the scale.
+    private init(
+        marks: Marks, age: Age, meaning: String, of value: HealthValue, since ago: Int, now: Date,
+        clock: ClockStyle, saying: String
+    ) {
+        let span: String
+        if ago == 0 {
+            span = "today"
+        } else if ago / 7 == Self.weeks - 1 {
+            span = "last 12 months"
+        } else {
+            let first = Day(now, in: clock.timeZone).adding(days: -ago).start(in: clock.timeZone)
+            span = "since \(clock.dayWords(for: first, seenFrom: now))"
+        }
         self.init(
             marks: marks, age: age, meaning: meaning, label: "\(value.name), \(span): \(saying).")
     }

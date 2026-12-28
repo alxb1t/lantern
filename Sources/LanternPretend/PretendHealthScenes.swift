@@ -16,8 +16,8 @@ public enum HealthScene: String, CaseIterable, Sendable {
     public var overview: Overview {
         var overview =
             switch self {
-            case .now, .warnAndNotAvailable: PopoverScene.normal.overview
-            case .firstDay: PopoverScene.firstDay.overview
+            // The popover's first day is of another time of day than the frames of this view.
+            case .now, .firstDay, .warnAndNotAvailable: PopoverScene.normal.overview
             case .allIsWell: PopoverScene.allIsWell.overview
             }
         overview.health = .read(history.health)

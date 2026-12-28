@@ -261,6 +261,22 @@ func theHighestBarIs30Points(marks: HealthTrend.Marks, heights: [Double]) {
     #expect(bars.map { $0.places[3] } == heights)
 }
 
+/// However little it is beside the highest: a last week of an hour beside one of 100, say.
+@Test(
+    arguments: [
+        (HealthTrend.Marks.hours([100, 1]), [30.0, 2]), (.hours([168, 0.25]), [30, 2]),
+        (.reports([44, 1]), [30, 2]), (.hours([1, 168]), [2, 30]),
+    ])
+func aBarAboveZeroCanBeSeen(marks: HealthTrend.Marks, heights: [Double]) {
+    let made = drawing(marks)
+    let bars = strokes(of: made, .chartInk) + strokes(of: made, .textPrimary)
+    #expect(zip(bars, heights).allSatisfy { abs($0.places[3] - $1) < 1e-9 })
+    #expect(bars.count == 2)
+    // It stands on the baseline, with the disc of now at its head.
+    #expect(bars.map { $0.places[1] + $0.places[3] } == [38, 38])
+    #expect(strokes(of: made, .chartNow).map { $0.places[1] } == [38 - heights[1]])
+}
+
 /// The first day stands under the start of the short line, and ends no further right than 166.
 @Test(arguments: [(2, 136.0), (7, 123.5), (55, 123.5)])
 func theFirstDayStandsUnderTheStartOfTheLine(days: Int, left: Double) throws {

@@ -451,3 +451,54 @@ func aBatteryThatHangsHoldsUpNoOther() async throws {
     #expect(await trial.told(in: .seconds(58)).count { $0 == .health } == 0)
     #expect(await trial.told(in: .seconds(1)).count { $0 == .health } == 1)
 }
+
+/// Warm and short of memory at each reading.
+private func alwaysAboveNormal(_ mac: inout Mac) {
+    mac.heat = PretendReader(.fair)
+    mac.pressure = PretendReader(.warning)
+}
+
+extension Engine {
+    /// No row of the health is taken any more, as on a full disk. What was kept is still read.
+    fileprivate func refuseTheRowsOfTheHealth() throws {
+        try record.database.run(
+            "CREATE TRIGGER full BEFORE INSERT ON health BEGIN SELECT RAISE(ABORT, 'full'); END")
+    }
+
+    fileprivate func loseTheTableOfTheHealth() throws {
+        try record.database.run("DROP TABLE health")
+    }
+}
+
+@Test func theHoursGoOnWhenTheRecordCannotBeWritten() async throws {
+    let trial = try await trial(changing: alwaysAboveNormal)
+    await trial.run(for: .seconds(hour))
+    try await trial.engine.refuseTheRowsOfTheHealth()
+
+    await trial.run(for: .seconds(3 * hour))
+
+    let health = await trial.engine.health
+    #expect(health.heat?.value.secondsAboveNominal == 4 * hour)
+    #expect(health.memory?.value.secondsAboveNormal == 4 * hour)
+}
+
+@Test func heatAndPressureAreStillFollowedWhenTheRecordCannotBeRead() async throws {
+    let time = PretendTime()
+    let trial = try await trial(time: time) { mac in
+        mac.heat = PretendReader { time.now.elapsed < .seconds(hour / 2) ? .nominal : .serious }
+        mac.pressure = PretendReader {
+            time.now.elapsed < .seconds(hour / 2) ? .normal : .critical
+        }
+    }
+    await trial.run(for: .seconds(1))
+    try await trial.engine.loseTheTableOfTheHealth()
+
+    // Into the next day, of which nothing was read yet.
+    await trial.run(for: .seconds(midnight + hour))
+
+    let health = await trial.engine.health
+    #expect(health.heat?.value.state == .serious)
+    #expect(health.memory?.value.pressure == .critical)
+    #expect(health.heat.map { Day($0.date, in: .gmt) } == Day(time.now.date, in: .gmt))
+    #expect(health.memory.map { Day($0.date, in: .gmt) } == Day(time.now.date, in: .gmt))
+}

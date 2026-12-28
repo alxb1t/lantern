@@ -123,7 +123,7 @@ private struct HealthPanel: View {
                 Text(line)
                     .font(.token(.row))
                     .foregroundStyle(Color(ColourToken.textSecondary))
-                    .lineLimit(2)
+                    .lineLimit(3)
                     .truncationMode(.middle)
                     .fixedSize(horizontal: false, vertical: true)
                     // The lines of SF Pro are a point lower than those of the frames.
@@ -134,6 +134,9 @@ private struct HealthPanel: View {
                 Color.clear.frame(height: 0)
             }
         }
+        // In the frames the column is half a point higher than its lines here. It shows where the trend is not higher:
+        // beside a line of two, and without a trend.
+        .padding(.bottom, 0.5)
     }
 
     @ViewBuilder private var figure: some View {

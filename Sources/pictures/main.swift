@@ -107,6 +107,14 @@ let smallest: [Picture] = Picture.ofWindow(
         WindowContent(LoadScene.peakSelected.overview, clock: twelveHours), view: .load,
         load: LoadScene.peakSelected.content(clock: twelveHours)))
 
+/// The popover with the memory at *warn*, which no frame shows: its words are among the longest of a row.
+var short = PopoverScene.normal.overview
+if case .read(let read) = short.health, let memory = read.memory {
+    let critical = MemoryUse(pressure: .critical, memory: memory.value.memory)
+    short.health = .read(
+        Health(battery: read.battery, memory: Dated(critical, date: memory.date)))
+}
+
 /// All that is built so far: a new screen is added here.
 let screens: [Picture] =
     Picture.inBoth("icon-looks", width: 760, height: 250) { IconLooks(isDark: $0) }
@@ -121,6 +129,9 @@ let screens: [Picture] =
         PopoverView(
             PopoverContent(PopoverScene.normal.overview, clock: PopoverScene.clock),
             stop: .row(.hogs))
+    }
+    + Picture.inBoth("popover-memory-critical", width: 320, height: 247) { _ in
+        PopoverView(PopoverContent(short, clock: PopoverScene.clock))
     }
     + windows
     + hogs

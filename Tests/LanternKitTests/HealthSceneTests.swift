@@ -82,3 +82,11 @@ private func reports(_ scene: HealthScene, weeks: Int) -> [Int] {
     #expect(drive.figure == .missing("not available"))
     #expect(drive.unit == nil && drive.line == nil && drive.status == nil && drive.trend == nil)
 }
+
+/// Each frame of the view has the same moment of reading, and so has its picture.
+@Test(arguments: HealthScene.allCases)
+func theWindowRoundAPretendSceneWasReadWhenItsFrameSays(scene: HealthScene) {
+    let window = WindowContent(scene.overview, clock: PopoverScene.clock)
+    #expect(window.readTime == "Read 14:32:05")
+    #expect(window.mark(of: .hogs) == (scene == .allIsWell ? nil : .watch))
+}

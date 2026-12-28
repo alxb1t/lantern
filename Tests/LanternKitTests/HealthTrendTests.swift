@@ -204,3 +204,23 @@ func theMeaningOfTheMarksIsSaid(value: HealthValue, meaning: String) {
     #expect(trend(.drive, failed)?.label == "SSD, today: self-test not verified.")
     #expect(trend(.heat, failed)?.label == "Heat, today: 1 hour above normal.")
 }
+
+/// A year is named only when the first reading stands in the oldest week of the scale.
+@Test(
+    arguments: [
+        (55, "since 1 Nov"), (359 - 7, "since 8 Jan"), (356, "since 4 Jan"),
+        (357, "last 12 months"),
+    ])
+func voiceOverHearsSinceWhenUntilTheScaleIsFull(ago: Int, span: String) {
+    let days = [day(ago, Health(battery: battery(80))), day(0, Health(battery: battery(80)))]
+    #expect(trend(.battery, days)?.label == "Battery, \(span): from 80% to 80%.")
+}
+
+/// Seen from January, the first day lies in the year before.
+@Test(arguments: [(30, "since 11 Dec 2026"), (100, "since 2 Oct 2026"), (9, "since 1 Jan")])
+func theFirstDayIsSaidWithItsYearWhenThatIsAnother(ago: Int, span: String) {
+    let moment = noon(20_270_110)
+    let first = Day(number: 20_270_110).adding(days: -ago)
+    let days = [HealthDay(day: first, health: Health(), crashReports: 1)]
+    #expect(trend(.crashes, days, at: moment)?.label == "Crashes, \(span): 1 report.")
+}

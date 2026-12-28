@@ -59,6 +59,7 @@ struct TrendDrawing {
     private static let pointsPerHour = 6.0
     private static let pointsPerReport = 8.0
     private static let highestBar = 30.0
+    private static let leastBar = 2.0
 
     private let width: Double
     /// From one week to the next.
@@ -171,7 +172,8 @@ struct TrendDrawing {
             guard let value else { continue }
             let isNow = place == values.count - 1
             let x = barLeft(place, of: values.count)
-            let height = value * unit
+            // However little it is, it is seen: else it would look like less than the dot of an empty week.
+            let height = value > 0 ? max(value * unit, Self.leastBar) : 0
             if isNow {
                 // An empty week of now is a small dot, so that it is seen that there is a record of it.
                 let dot = CGPoint(x + barWidth / 2, Self.base - 2.5)
