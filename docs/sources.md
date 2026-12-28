@@ -257,6 +257,16 @@ From the probe `look`:
 - The window's three buttons stand 9 pt from the top with a hidden title bar, and 19 pt with an empty unified
   toolbar. Moved by hand to 18 pt, they are back at 9 after a resize: the place must be set again at each layout.
 
+From the tests of the popover, which open it on the screen of GitHub's runner (2026-12-28):
+
+- The popover of the system can hold the ground of the design. With `hasFullSizeContent` the view fills its window from
+  edge to edge, also under the arrow, and none of the system's material shows through in the picture that the view draws
+  of itself. How it looks on a real screen, with its edge and its shadow, is not seen yet.
+- The room for the arrow is 13 pt, and it lies on all four sides, not on that of the arrow alone. So the size to ask for
+  is 26 pt more each way than what the design draws; without it the content had 294 × 221 pt in place of 320 × 247.
+- Its window can take the keys, and they reach the view when they are sent to it. In a test no click makes the app the
+  active one, and then the window is not in front: that a click does it is still to be seen.
+
 ## GitHub's runner
 
 A run may find no Mac: on 2026-12-27 two of seven jobs were cancelled after 15 minutes without one, and later that day

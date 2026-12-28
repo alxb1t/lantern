@@ -51,8 +51,9 @@ struct IconPopoverTests {
         let icon = try Icon()
         defer { icon.window.close() }
 
-        _ = try await icon.open()
+        let window = try await icon.open()
         #expect(icon.popover.isOpen)
+        #expect(window.canBecomeKey, "Its keys would not reach it")
         icon.popover.toggle(under: icon.button)
         #expect(!icon.popover.isOpen)
         try await icon.isGone()
@@ -110,27 +111,6 @@ struct IconPopoverTests {
                 #expect(abs(part * 255 - CGFloat((expected >> shift) & 0xFF)) < 3)
             }
         }
-
-        print("LOOK window \(window.frame), content \(content.frame), safe \(content.safeAreaRect)")
-        print(
-            "LOOK can be key \(window.canBecomeKey), can be main \(window.canBecomeMain), mask \(window.styleMask.rawValue)"
-        )
-        for _ in 0..<20 where !window.isKeyWindow { try await Task.sleep(for: .milliseconds(100)) }
-        print(
-            "LOOK key \(window.isKeyWindow), active \(NSApplication.shared.isActive), open \(icon.popover.isOpen)"
-        )
-        let plain = NSPopover()
-        plain.contentViewController = NSViewController()
-        plain.contentViewController?.view = NSView(
-            frame: CGRect(x: 0, y: 0, width: 320, height: 247))
-        plain.contentSize = CGSize(width: 320, height: 247)
-        plain.animates = false
-        plain.show(relativeTo: icon.button.bounds, of: icon.button, preferredEdge: .minY)
-        let other = plain.contentViewController?.view.window
-        print(
-            "LOOK plain \(String(describing: other?.frame)), its content \(String(describing: plain.contentViewController?.view.frame))"
-        )
-        plain.close()
     }
 }
 
