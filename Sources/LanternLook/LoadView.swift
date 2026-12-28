@@ -5,8 +5,8 @@ import SwiftUI
 /// The Load view, under the header: the load now, the last 24 hours, what ran at the chosen time, and what uses the CPU
 /// now. It scrolls under the header. `docs/design/SPEC.md`, section 5.1.
 ///
-/// Tab goes to the chart, where Left and Right choose, and then to the three buttons of a choice. Escape clears from
-/// anywhere.
+/// Tab goes to the chart, where Left and Right choose, and then to the three
+/// buttons of a choice. Escape clears from anywhere.
 struct LoadView: View {
     let content: LoadContent
     var take: (LoadStep) -> Void = { _ in }
@@ -85,26 +85,16 @@ struct LoadView: View {
 
     private func hasRing(_ part: Part) -> Bool { isKeyboardUsed && focus == part }
 
-    /// The line of a choice: its time, what there is to say of it, and `‹`, `›` and `Clear`.
+    /// The line of a choice: its time, what there is to say of it, and `‹`, `›` and `Clear`. Where the words do not
+    /// fit, as in the smallest window, the word of a peak goes and its mark stays.
     private func line(_ selection: LoadContent.Selection) -> some View {
         HStack(spacing: Space.five.points) {
-            Text(selection.title)
-                .font(.token(.body))
-                .fontWeight(.semibold)
-            Text(selection.detail)
-                .font(.token(.body))
-                .foregroundStyle(Color(ColourToken.textSecondary))
-            if selection.isOverloaded {
-                HStack(spacing: Space.two.points) {
-                    StateMark(status: .watch)
-                    Text(LoadContent.Selection.overloaded)
-                        .font(.token(.body))
-                        .fontWeight(.semibold)
-                        .foregroundStyle(Color(ColourToken.stateWatch))
-                }
-                .accessibilityElement(children: .combine)
+            ViewThatFits(in: .horizontal) {
+                words(selection, spacing: Space.five.points, namesOverload: true)
+                words(selection, spacing: Space.three.points, namesOverload: false)
             }
-            Spacer(minLength: 0)
+            // It has all the room that the buttons leave.
+            .frame(maxWidth: .infinity, alignment: .leading)
             peakButton(.previousPeak, .previousPeak, .previous, isEnabled: selection.hasPrevious)
             peakButton(.nextPeak, .nextPeak, .next, isEnabled: selection.hasNext)
             PushButton(LoadContent.clearTitle) { take(.clear) }
@@ -116,6 +106,35 @@ struct LoadView: View {
         }
         .lineLimit(1)
         .frame(height: ControlLook.symbolSide)
+    }
+
+    private func words(
+        _ selection: LoadContent.Selection, spacing: Double, namesOverload: Bool
+    ) -> some View {
+        HStack(spacing: spacing) {
+            Text(selection.title)
+                .font(.token(.body))
+                .fontWeight(.semibold)
+            Text(selection.detail)
+                .font(.token(.body))
+                .foregroundStyle(Color(ColourToken.textSecondary))
+            if selection.isOverloaded {
+                if namesOverload {
+                    HStack(spacing: Space.two.points) {
+                        StateMark(status: .watch)
+                        Text(LoadContent.Selection.overloaded)
+                            .font(.token(.body))
+                            .fontWeight(.semibold)
+                            .foregroundStyle(Color(ColourToken.stateWatch))
+                    }
+                    .accessibilityElement(children: .combine)
+                } else {
+                    StateMark(status: .watch)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(LoadContent.Selection.overloaded)
+                }
+            }
+        }
     }
 
     private func peakButton(

@@ -27,9 +27,11 @@ struct Picture {
         }
     }
 
-    /// The window of the app, in both. It is as wide as it opens, and as high as its frame.
-    static func ofWindow(_ name: String, height: Double, _ view: WindowView) -> [Picture] {
-        inBoth(name, width: 760, height: height) { _ in view }.map { picture in
+    /// The window of the app, in both. It is as wide as it opens if no other width is given, and as high as its frame.
+    static func ofWindow(
+        _ name: String, width: Double = 760, height: Double, _ view: WindowView
+    ) -> [Picture] {
+        inBoth(name, width: width, height: height) { _ in view }.map { picture in
             var picture = picture
             picture.isWindow = true
             return picture

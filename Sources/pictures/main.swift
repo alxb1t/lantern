@@ -20,6 +20,15 @@ let windows: [Picture] = LoadScene.allCases.flatMap { scene in
         scene.frame, height: height, WindowView(content, view: .load, load: scene.content))
 }
 
+/// The smallest window, with a peak chosen and the clock of 12 hours: the longest line that a choice has. No frame.
+let twelveHours = ClockStyle(has24Hours: false, timeZone: PopoverScene.clock.timeZone)
+let smallest: [Picture] = Picture.ofWindow(
+    "load-peak-selected-smallest", width: Dimension.windowMinimumWidth.points,
+    height: Dimension.windowMinimumHeight.points,
+    WindowView(
+        WindowContent(LoadScene.peakSelected.overview, clock: twelveHours), view: .load,
+        load: LoadScene.peakSelected.content(clock: twelveHours)))
+
 /// All that is built so far: a new screen is added here.
 let screens: [Picture] =
     Picture.inBoth("icon-looks", width: 760, height: 250) { IconLooks(isDark: $0) }
@@ -36,6 +45,7 @@ let screens: [Picture] =
             stop: .row(.hogs))
     }
     + windows
+    + smallest
     // The parts that the later views are made of.
     + Picture.inBoth("component-row", width: 740, height: 644) { _ in ComponentRows() }
     + Picture.inBoth("component-controls", width: 740, height: 880) { _ in ComponentControls() }
