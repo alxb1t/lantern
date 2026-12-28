@@ -20,6 +20,37 @@ let windows: [Picture] = LoadScene.allCases.flatMap { scene in
         scene.frame, height: height, WindowView(content, view: .load, load: scene.content))
 }
 
+/// The window with the Hogs view.
+let hogs: [Picture] = HogsScene.allCases.flatMap { scene in
+    let content = WindowContent(scene.overview, clock: PopoverScene.clock)
+    return Picture.ofWindow(
+        scene.frame, height: scene == .services ? 640 : 520,
+        WindowView(content, view: .hogs, hogs: scene.content))
+}
+
+/// What no frame shows of the list of services: *Apple* unfolded, and a service in a crash loop, whose word is the
+/// widest. Both in the smallest window.
+var appleUnfolded = HogsScene.listing
+appleUnfolded.opened = nil
+appleUnfolded.unfolded = [.otherSoftware: false, .apple: true]
+var looping = HogsScene.listing
+let twelveMinutesAgo = looping.now - 12 * 60
+looping.services?.insert(
+    KnownService(
+        id: ServiceID(label: "com.acme.loom-watcher", domain: .system), state: .crashLooping,
+        since: twelveMinutesAgo, lastExit: .signal(6), runs: 40,
+        owner: .otherSoftware), at: 0)
+let serviceStates: [Picture] = [
+    ("hogs-services-apple", appleUnfolded), ("hogs-services-looping", looping),
+].flatMap { name, listing in
+    Picture.ofWindow(
+        name, width: Dimension.windowMinimumWidth.points,
+        height: Dimension.windowDefaultHeight.points,
+        WindowView(
+            WindowContent(HogsScene.services.overview, clock: PopoverScene.clock), view: .hogs,
+            hogs: HogsScene.content(of: listing)))
+}
+
 /// The smallest window, with a peak chosen and the clock of 12 hours: the longest line that a choice has. No frame.
 let twelveHours = ClockStyle(has24Hours: false, timeZone: PopoverScene.clock.timeZone)
 let smallest: [Picture] = Picture.ofWindow(
@@ -45,6 +76,8 @@ let screens: [Picture] =
             stop: .row(.hogs))
     }
     + windows
+    + hogs
+    + serviceStates
     + smallest
     // The parts that the later views are made of.
     + Picture.inBoth("component-row", width: 740, height: 644) { _ in ComponentRows() }

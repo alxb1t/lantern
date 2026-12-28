@@ -1,3 +1,4 @@
+import AppKit
 import LanternKit
 import SwiftUI
 
@@ -17,35 +18,158 @@ struct ViewContent: View {
             } else {
                 Color.clear
             }
-        case .hogs, .disk, .health: Color.clear
+        case .hogs:
+            if let hogs = model.hogs {
+                HogsView(content: hogs, take: model.takeService)
+            } else {
+                Color.clear
+            }
+        case .disk, .health: Color.clear
         }
+    }
+}
+
+extension View {
+    /// The paddings of the window round what stands under the header.
+    func viewPadding() -> some View {
+        padding(.horizontal, Dimension.contentPaddingSide.points)
+            .padding(.bottom, Dimension.contentPaddingBottom.points)
+    }
+
+    /// For a scroll view that the keyboard scrolls: keeps where it stands.
+    func keyScrolled(_ position: Binding<ScrollPosition>, _ place: Binding<ScrollPlace>)
+        -> some View
+    {
+        scrollBounceBehavior(.basedOnSize)
+            .scrollPosition(position)
+            .onScrollGeometryChange(for: ScrollPlace.self) { geometry in
+                ScrollPlace(
+                    offset: geometry.contentOffset.y, seen: geometry.containerSize.height,
+                    content: geometry.contentSize.height)
+            } action: { _, new in
+                place.wrappedValue = new
+            }
+    }
+}
+
+extension ScrollPosition {
+    /// Scrolls as this key says. Says whether it is a key that scrolls.
+    mutating func used(_ key: KeyEquivalent, at place: ScrollPlace) -> Bool {
+        let step: ScrollStep
+        switch key {
+        case .upArrow: step = .up
+        case .downArrow: step = .down
+        case .pageUp: step = .pageUp
+        case .pageDown: step = .pageDown
+        default: return false
+        }
+        scrollTo(y: place.offset(after: step))
+        return true
     }
 }
 
 /// What stands in the header beside the name of the view, such as the list switch of Hogs.
 struct ViewHeaderLeft: View {
-    let view: Topic
+    let model: WindowModel
 
     var body: some View {
-        switch view {
-        case .load, .hogs, .disk, .health: EmptyView()
+        switch model.view {
+        case .hogs:
+            if let hogs = model.hogs {
+                HeaderSwitch(
+                    label: "List", choices: HogsList.allCases, chosen: hogs.list, name: \.name,
+                    choose: model.takeList)
+            }
+        case .load, .disk, .health: EmptyView()
         }
     }
 }
 
 /// What stands at the right of the header, after the lantern sign: a read time, a switch, a count, a button.
 struct ViewHeaderRight: View {
-    let view: Topic
-    let readTime: String
+    let model: WindowModel
 
     var body: some View {
-        switch view {
+        switch model.view {
         case .load, .health:
-            Text(readTime)
-                .font(.token(.caption))
-                .foregroundStyle(Color(ColourToken.textSecondary))
-                .allowsHitTesting(false)
-        case .hogs, .disk: EmptyView()
+            HeaderNote(words: model.content.readTime)
+        case .hogs:
+            if let hogs = model.hogs, hogs.list == .processes {
+                HeaderSwitch(
+                    label: "Period", choices: HogsPeriod.allCases, chosen: hogs.period,
+                    name: \.name, choose: model.takePeriod)
+            } else if let services = model.hogs?.services {
+                HeaderNote(words: services.headline)
+            }
+        case .disk: EmptyView()
         }
+    }
+}
+
+/// Words in the header that take no click, such as a read time or a count.
+private struct HeaderNote: View {
+    let words: String
+
+    var body: some View {
+        Text(words)
+            .font(.token(.caption))
+            .foregroundStyle(Color(ColourToken.textSecondary))
+            .allowsHitTesting(false)
+    }
+}
+
+/// A switch in the header as one stop of the keyboard: there Left and Right change it. The ring shows where the
+/// keyboard is, once it is used.
+private struct HeaderSwitch<Choice: Hashable & Sendable>: View {
+    let label: String
+    let choices: [Choice]
+    let chosen: Choice
+    let name: (Choice) -> String
+    let choose: (Choice) -> Void
+    @FocusState private var focus: Part?
+    @State private var isKeyboardUsed = false
+
+    private enum Part: Hashable { case choices }
+
+    var body: some View {
+        SegmentedSwitch(
+            label, choices: choices, selection: Binding(get: { chosen }, set: { click($0) }),
+            name: name
+        )
+        .focusable(false)
+        .focusRing(isKeyboardUsed && focus != nil, radius: .radiusControl)
+        // The stop stands behind the control: the view of AppKit that draws it takes no keyboard, and as a stop it was
+        // passed by.
+        .background {
+            Color.clear.part(.choices, $focus) { key in
+                switch key {
+                case .leftArrow: step(-1)
+                case .rightArrow: step(1)
+                default: return false
+                }
+                isKeyboardUsed = true
+                return true
+            }
+            // With the keyboard at it, VoiceOver is at it too: it says what the control says.
+            .accessibilityElement()
+            .accessibilityLabel(label)
+            .accessibilityValue(name(chosen))
+        }
+        .noteKeyboard(focus, in: $isKeyboardUsed)
+    }
+
+    /// A click takes the keyboard along, without a ring: the stop that had it may go with the choice, as the period
+    /// switch does, and Tab would then begin nowhere.
+    private func click(_ choice: Choice) {
+        isKeyboardUsed = false
+        focus = .choices
+        choose(choice)
+    }
+
+    /// At the first and at the last it stays.
+    private func step(_ by: Int) {
+        guard let place = choices.firstIndex(of: chosen) else { return }
+        let next = min(max(place + by, 0), choices.count - 1)
+        if next != place { choose(choices[next]) }
     }
 }

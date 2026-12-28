@@ -67,13 +67,17 @@ extension ListRow where Controls == EmptyView {
     }
 }
 
-/// A row that can be pressed. The keyboard is that of its list, which says where it is.
+/// A row that can be pressed. The keyboard is that of its list, which says where it is. A flush one has no slot: its
+/// words stand at the edges of the list, and its ground reaches a little further out, so that they do not touch the
+/// edge of a fill.
 public struct ListRowButton<Columns: View, Controls: View>: View {
     private let isSelected: Bool
     private let isFocused: Bool
     private let hasChart: Bool
     private let keepsControls: Bool
     private let line: String?
+    private let isFlush: Bool
+    private let height: Double?
     private let press: () -> Void
     private let columns: Columns
     private let controls: Controls
@@ -81,9 +85,12 @@ public struct ListRowButton<Columns: View, Controls: View>: View {
 
     public init(
         isSelected: Bool = false, isFocused: Bool = false, hasChart: Bool = false,
-        keepsControls: Bool = false, line: String? = nil, press: @escaping () -> Void,
+        keepsControls: Bool = false, line: String? = nil, isFlush: Bool = false,
+        height: Double? = nil, press: @escaping () -> Void,
         @ViewBuilder columns: () -> Columns, @ViewBuilder controls: () -> Controls
     ) {
+        self.isFlush = isFlush
+        self.height = height
         self.isSelected = isSelected
         self.isFocused = isFocused
         self.hasChart = hasChart
@@ -101,17 +108,20 @@ public struct ListRowButton<Columns: View, Controls: View>: View {
         .buttonStyle(
             RowStyle(
                 isSelected: isSelected, isHovered: isHovered, isFocused: isFocused,
-                hasChart: hasChart, line: line)
+                hasChart: hasChart, line: line, isFlush: isFlush, height: height)
         )
         .focusable(false)
         // They lie over the button and are none of its own, so that each takes its own press.
         .overlay(alignment: .topTrailing) {
-            RowSlot(
-                isSelected: isSelected, isHovered: isHovered, isPressed: false,
-                isFocused: isFocused, hasChart: hasChart, keepsControls: keepsControls,
-                controls: controls)
+            if !isFlush {
+                RowSlot(
+                    isSelected: isSelected, isHovered: isHovered, isPressed: false,
+                    isFocused: isFocused, hasChart: hasChart, keepsControls: keepsControls,
+                    controls: controls)
+            }
         }
         .onHover { isHovered = $0 }
+        .padding(.horizontal, isFlush ? -RowLook.reach : 0)
     }
 
     private struct RowStyle: ButtonStyle {
@@ -120,11 +130,14 @@ public struct ListRowButton<Columns: View, Controls: View>: View {
         let isFocused: Bool
         let hasChart: Bool
         let line: String?
+        let isFlush: Bool
+        let height: Double?
 
         func makeBody(configuration: Configuration) -> some View {
             RowFace(
                 isSelected: isSelected, isHovered: isHovered, isPressed: configuration.isPressed,
-                isFocused: isFocused, hasChart: hasChart, line: line
+                isFocused: isFocused, hasChart: hasChart, line: line, isFlush: isFlush,
+                height: height, reach: isFlush ? RowLook.reach : 0
             ) {
                 configuration.label
             }
@@ -135,11 +148,13 @@ public struct ListRowButton<Columns: View, Controls: View>: View {
 extension ListRowButton where Controls == EmptyView {
     public init(
         isSelected: Bool = false, isFocused: Bool = false, hasChart: Bool = false,
-        line: String? = nil, press: @escaping () -> Void, @ViewBuilder columns: () -> Columns
+        line: String? = nil, isFlush: Bool = false, height: Double? = nil,
+        press: @escaping () -> Void, @ViewBuilder columns: () -> Columns
     ) {
         self.init(
             isSelected: isSelected, isFocused: isFocused, hasChart: hasChart, line: line,
-            press: press, columns: columns, controls: { EmptyView() })
+            isFlush: isFlush, height: height, press: press, columns: columns,
+            controls: { EmptyView() })
     }
 }
 
@@ -152,6 +167,10 @@ private struct RowFace<Content: View>: View {
     let hasChart: Bool
     let line: String?
     var isFlush = false
+    /// With the hairline, when it is another than that of a row.
+    var height: Double?
+    /// How far the ground reaches out at each side of the words.
+    var reach = 0.0
     @ViewBuilder let content: Content
     @Environment(\.isEnabled) var isEnabled
 
@@ -170,7 +189,7 @@ private struct RowFace<Content: View>: View {
                 }
             }
             // The hairline is the last point of the row.
-            .frame(height: RowLook.height(hasChart: hasChart) - 1)
+            .frame(height: (height ?? RowLook.height(hasChart: hasChart)) - 1)
             if let line {
                 Text(line)
                     .font(.token(.caption))
@@ -182,13 +201,13 @@ private struct RowFace<Content: View>: View {
         .font(.token(.row))
         .foregroundStyle(Color(look.text))
         .lineLimit(1)
-        .padding(.horizontal, isFlush ? 0 : Space.three.points)
+        .padding(.horizontal, isFlush ? reach : Space.three.points)
         .padding(.bottom, 1)
         .background {
             if let fill = look.fill { Color(fill) }
         }
         .overlay(alignment: .bottom) {
-            Color(ColourToken.lineHair).frame(height: 1)
+            Color(ColourToken.lineHair).frame(height: 1).padding(.horizontal, reach)
         }
         // Inside the edge of the row.
         .overlay {
@@ -229,5 +248,23 @@ private struct RowSlot<Controls: View>: View {
         // In the middle of the first line of the row.
         .frame(height: RowLook.height(hasChart: hasChart) - 1)
         .padding(.trailing, Space.three.points)
+    }
+}
+
+extension View {
+    /// Makes this the headers over the columns of a list: small soft words over a hairline, said as one.
+    func columnHeader() -> some View {
+        font(.token(.caption))
+            .fontWeight(.medium)
+            .foregroundStyle(Color(ColourToken.textSecondary))
+            .lineLimit(1)
+            // The hairline is the last point of the header.
+            .frame(height: 26)
+            .padding(.bottom, 1)
+            .overlay(alignment: .bottom) {
+                Color(ColourToken.lineHair).frame(height: 1)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
     }
 }

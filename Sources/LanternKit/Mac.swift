@@ -5,6 +5,8 @@ import Foundation
 public struct Mac: Sendable {
     /// The id of the user who asks.
     public var user: UInt32
+    /// That user's home folder, as a path that ends in no `/`.
+    public var home: String
     public var load: any Reader<Load>
     public var processes: any Reader<[RunningProcess]>
     /// The services of the user's session.
@@ -12,6 +14,10 @@ public struct Mac: Sendable {
     public var systemServices: any Reader<[Service]>
     /// One service at a time, in detail.
     public var serviceDetail: any ServiceDetailReader
+    /// Who signed one program at a time.
+    public var signature: any SignatureReader
+    /// The file that defines one service at a time.
+    public var definitions: any ServiceDefinitionReader
     public var disk: any Reader<Disk>
     /// The size of one folder at a time.
     public var folderSize: any FolderSizeReader
@@ -30,9 +36,10 @@ public struct Mac: Sendable {
     public var cost: any Reader<Cost>
 
     public init(
-        user: UInt32, load: any Reader<Load>, processes: any Reader<[RunningProcess]>,
+        user: UInt32, home: String, load: any Reader<Load>, processes: any Reader<[RunningProcess]>,
         userServices: any Reader<[Service]>, systemServices: any Reader<[Service]>,
-        serviceDetail: any ServiceDetailReader, disk: any Reader<Disk>,
+        serviceDetail: any ServiceDetailReader, signature: any SignatureReader,
+        definitions: any ServiceDefinitionReader, disk: any Reader<Disk>,
         folderSize: any FolderSizeReader, power: any Reader<Power>,
         battery: any Reader<Battery>, drive: any Reader<Drive>, heat: any Reader<HeatState>,
         temperatures: any Reader<Temperatures>, memory: any Reader<Memory>,
@@ -40,11 +47,14 @@ public struct Mac: Sendable {
         cost: any Reader<Cost>
     ) {
         self.user = user
+        self.home = home
         self.load = load
         self.processes = processes
         self.userServices = userServices
         self.systemServices = systemServices
         self.serviceDetail = serviceDetail
+        self.signature = signature
+        self.definitions = definitions
         self.disk = disk
         self.folderSize = folderSize
         self.power = power
@@ -63,10 +73,13 @@ public struct Mac: Sendable {
         let tools = SystemToolRunner()
         let jobs = LaunchdJobs()
         return Mac(
-            user: getuid(), load: SystemLoadReader(), processes: PsProcessReader(tools: tools),
+            user: getuid(), home: NSHomeDirectory(), load: SystemLoadReader(),
+            processes: PsProcessReader(tools: tools),
             userServices: JobServiceReader(domain: .user(getuid()), source: jobs),
             systemServices: JobServiceReader(domain: .system, source: jobs),
-            serviceDetail: LaunchctlServiceReader(tools: tools), disk: StatfsDiskReader(),
+            serviceDetail: LaunchctlServiceReader(tools: tools),
+            signature: SecuritySignatureReader(), definitions: PlistDefinitionReader(),
+            disk: StatfsDiskReader(),
             folderSize: FtsFolderSizeReader(), power: PowerReader(sources: IOKitPowerSources()),
             battery: ProfilerBatteryReader(tools: tools),
             drive: DriveReader(tools: tools, log: DrivePlugIn()), heat: ThermalStateReader(),

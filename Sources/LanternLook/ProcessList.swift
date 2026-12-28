@@ -27,18 +27,7 @@ struct ProcessList: View {
             name: Text(title), app: Text(LoadContent.appTitle), cpu: Text(LoadContent.cpuTitle),
             cpuOfDay: Text(cpuOfDayTitle), memory: Text(LoadContent.memoryTitle)
         )
-        .font(.token(.caption))
-        .fontWeight(.medium)
-        .foregroundStyle(Color(ColourToken.textSecondary))
-        .lineLimit(1)
-        // The hairline is the last point of the header.
-        .frame(height: 26)
-        .padding(.bottom, 1)
-        .overlay(alignment: .bottom) {
-            Color(ColourToken.lineHair).frame(height: 1)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
+        .columnHeader()
     }
 
     private func row(_ row: LoadContent.Row) -> some View {

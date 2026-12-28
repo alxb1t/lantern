@@ -15,9 +15,27 @@ extension Record {
         """,
     ]
 
-    /// Adds the changes of one reading: all of them, or none.
-    func add(_ changes: some Collection<ServiceChange>) throws {
-        guard !changes.isEmpty else { return }
+    /// Version 2: the counts of each service that is not Apple's. `reported` and `ended` are what macOS said when they
+    /// were last taken. Of the last run: `code` or `signal` says how it ended, and neither while it goes on; signal 0
+    /// is a run that has not ended.
+    static let countTables = [
+        """
+        CREATE TABLE service_count (
+            service INTEGER PRIMARY KEY, runs INTEGER NOT NULL, seen INTEGER NOT NULL,
+            failed INTEGER NOT NULL, first_seen INTEGER NOT NULL, reported INTEGER NOT NULL,
+            ended INTEGER NOT NULL, last_run INTEGER, code INTEGER, signal INTEGER)
+        """
+    ]
+
+    /// Adds the changes and the counts of one reading: all of them, or none. The counts of a service come with its
+    /// first change or after it.
+    func add(
+        _ changes: some Collection<ServiceChange>,
+        tallies: some Collection<(key: ServiceID, value: ServiceTally)> = [
+            ServiceID: ServiceTally
+        ]()
+    ) throws {
+        guard !changes.isEmpty || !tallies.isEmpty else { return }
         try database.transaction {
             for change in changes {
                 let domain = SQLValue.text(change.id.domain.target)
@@ -37,7 +55,58 @@ extension Record {
                     """, .int(change.since.second), change.state.map { .int($0.rawValue) } ?? .null,
                     domain, label)
             }
+            for (id, tally) in tallies { try write(tally, of: id) }
         }
+    }
+
+    private func write(_ tally: ServiceTally, of id: ServiceID) throws {
+        let counts = tally.counts
+        var code = SQLValue.null
+        var signal = SQLValue.null
+        switch counts.lastRun?.result {
+        case .code(let number): code = .int(Int(number))
+        case .signal(let number): signal = .int(Int(number))
+        case .never: signal = .int(0)
+        case nil: break
+        }
+        try database.run(
+            """
+            INSERT OR REPLACE INTO service_count
+            SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM service WHERE domain = ? AND label = ?
+            """, .int(counts.runs), .int(counts.seenRuns), .int(counts.failedRuns),
+            .int(counts.firstSeen.second), .int(tally.reported), .int(tally.reportedEnded),
+            counts.lastRun.map { .int($0.at.second) } ?? .null, code, signal,
+            .text(id.domain.target), .text(id.label))
+    }
+
+    /// The counts of each service.
+    func tallies() throws -> [ServiceID: ServiceTally] {
+        let rows = try database.rows(
+            """
+            SELECT domain, label, runs, seen, failed, first_seen, reported, ended, last_run, code, signal
+            FROM service_count JOIN service ON service.id = service
+            """
+        ) { row -> (ServiceID, ServiceTally)? in
+            guard let domain = row.text(0).flatMap(ServiceDomain.init(target:)),
+                let label = row.text(1)
+            else { return nil }
+            var result: LastExit?
+            if !row.isNull(9) {
+                result = .code(Int32(row.int(9)))
+            } else if !row.isNull(10) {
+                result = row.int(10) == 0 ? .never : .signal(Int32(row.int(10)))
+            }
+            let counts = ServiceCounts(
+                runs: row.int(2), seenRuns: row.int(3), failedRuns: row.int(4),
+                firstSeen: Date(second: row.int(5)),
+                lastRun: row.isNull(8)
+                    ? nil : ServiceRun(at: Date(second: row.int(8)), result: result))
+            return (
+                ServiceID(label: label, domain: domain),
+                ServiceTally(counts: counts, reported: row.int(6), reportedEnded: row.int(7))
+            )
+        }
+        return Dictionary(rows.compactMap(\.self)) { $1 }
     }
 
     /// The newest change of each service.
@@ -70,5 +139,6 @@ extension Record {
             """, end)
         try database.run(
             "DELETE FROM service WHERE id NOT IN (SELECT service FROM service_state)")
+        try database.run("DELETE FROM service_count WHERE service NOT IN (SELECT id FROM service)")
     }
 }

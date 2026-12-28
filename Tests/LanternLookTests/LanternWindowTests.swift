@@ -5,6 +5,29 @@ import Testing
 @testable import LanternKit
 @testable import LanternLook
 
+private nonisolated(unsafe) var isGuarded = false
+private nonisolated(unsafe) var restarts = 0
+
+/// AppKit may stop the loop of the main thread. The program that runs the tests is Swift's: it ends then, as with a
+/// success and without a word, and the tests after that moment never run. So it goes on with the loop here. The end of the
+/// tests comes from `Testing`, and is left alone.
+private func keepTheTestsGoing() {
+    guard !isGuarded else { return }
+    isGuarded = true
+    atexit {
+        let stack = Thread.callStackSymbols
+        guard let exit = stack.firstIndex(where: { $0.contains(" exit + ") }),
+            stack.indices.contains(exit + 1), stack[exit + 1].contains("libswift_Concurrency")
+        else { return }
+        while restarts < 1_000 {
+            restarts += 1
+            print("The loop of the tests was stopped, and goes on (\(restarts))")
+            fflush(stdout)
+            CFRunLoopRun()
+        }
+    }
+}
+
 /// A window of the app with a folder of its own, on a pretend Mac.
 @MainActor
 private final class Trial {
@@ -12,19 +35,29 @@ private final class Trial {
     let engine: Engine
     let window: LanternWindow
     let memory: WindowMemory
+    /// The clipboard and the Finder of the trial: no test reaches the real ones.
+    let actions = PretendFileActions()
+    private var reading: Task<Void, Never>?
     private let words = Words()
     @MainActor private final class Words { var all: [String] = [] }
 
     /// As after a new start it can go on with the place that another has kept.
-    init(after other: Trial? = nil) throws {
+    init(after other: Trial? = nil, mac: Mac = .pretend()) throws {
+        keepTheTestsGoing()
         NSApplication.shared.setActivationPolicy(.accessory)
         folder = FileManager.default.temporaryDirectory.appending(
             path: "lantern-test-\(UUID().uuidString)")
-        let engine = try Engine(mac: .pretend(), folder: folder)
+        let engine = try Engine(mac: mac, folder: folder)
         self.engine = engine
         memory = WindowMemory(folder: other?.folder ?? folder)
         window = LanternWindow(
-            engine: AppEngine { engine }, memory: memory, say: { [words] in words.all.append($0) })
+            engine: AppEngine { engine }, memory: memory, actions: actions,
+            say: { [words] in words.all.append($0) })
+    }
+
+    /// Has the engine read the Mac, as the app does.
+    func read() {
+        reading = Task { [engine] in await engine.run() }
     }
 
     var wordsSaid: [String] { words.all }
@@ -42,10 +75,13 @@ private final class Trial {
         while await !isSo() { try await Task.sleep(for: .milliseconds(10)) }
     }
 
-    /// Waits until the engine reads as often as for a screen, or no longer.
-    func wait(isFollowing: Bool, _ after: String) async throws {
+    /// Waits until the engine reads as often as for a screen, or no longer, and the window says the same. What is waited
+    /// for is asked anew in each round: what macOS says may change meanwhile.
+    func wait(isFollowing: @autoclosure @MainActor () -> Bool, _ after: String) async throws {
         let end = ContinuousClock.now + .seconds(20)
-        while await engine.openScreens != (isFollowing ? 1 : 0) {
+        while await engine.openScreens != (isFollowing() ? 1 : 0)
+            || window.isFollowing != isFollowing()
+        {
             guard ContinuousClock.now < end else {
                 let window = try #require(self.window.window)
                 Issue.record(
@@ -54,7 +90,6 @@ private final class Trial {
             }
             try await Task.sleep(for: .milliseconds(10))
         }
-        #expect(window.isFollowing == isFollowing)
     }
 
     /// Does this again and again until it has had its effect, and says which one had none.
@@ -68,7 +103,8 @@ private final class Trial {
                 Issue.record(
                     """
                     \(name) does nothing. Chosen: \(chosen ?? "nothing"), key: \(window?.isKeyWindow ?? false), app \
-                    active: \(NSApplication.shared.isActive), keyboard: \(String(describing: window?.firstResponder))
+                    active: \(NSApplication.shared.isActive), keyboard: \(String(describing: window?.firstResponder)) at \
+                    \(String(describing: keyboardBox))
                     """)
                 return
             }
@@ -77,9 +113,69 @@ private final class Trial {
         }
     }
 
+    /// Where the stop that has the keyboard stands in the window, counted from its bottom left.
+    var keyboardBox: CGRect? {
+        let view = window.window?.firstResponder as? NSView
+        return view.map { $0.convert($0.bounds, to: nil) }
+    }
+
     func end() {
+        reading?.cancel()
         window.window?.close()
         try? FileManager.default.removeItem(at: folder)
+    }
+}
+
+extension Trial {
+    private var items: [HogsContent.ServiceItem] {
+        window.hogsContent?.services?.items ?? []
+    }
+
+    /// The detail of the opened service.
+    var opened: HogsContent.OpenedService? { window.hogsContent?.services?.opened }
+
+    /// How many rows of Apple's are listed.
+    var apples: Int {
+        items.count { if case .service(let row) = $0 { row.owner == .apple } else { false } }
+    }
+
+    func isFolded(_ owner: ServiceOwner) -> Bool {
+        items.contains {
+            if case .group(let group) = $0 {
+                group.owner == owner && !group.isUnfolded
+            } else {
+                false
+            }
+        }
+    }
+}
+
+extension Mac {
+    fileprivate static let failing = ServiceID(
+        label: "com.acme.loom", domain: .user(Mac.pretendUser))
+    fileprivate static let failingFile = "/Library/LaunchAgents/com.acme.loom.plist"
+
+    /// A service that is not Apple's and whose last run failed, and so many of Apple's that are well.
+    fileprivate static func withAFailingService(apples: Int) -> Mac {
+        .pretend(
+            userServices: [
+                Service(
+                    label: failing.label, domain: failing.domain, processID: nil,
+                    lastExit: .code(1), program: "/opt/acme/bin/loom",
+                    arguments: ["loom"], startsOnDemand: true)
+            ],
+            systemServices: (0..<apples).map {
+                Service(
+                    label: "com.apple.\(10 + $0)", domain: .system, processID: nil,
+                    lastExit: .code(0), program: "/usr/libexec/shuttled", arguments: [],
+                    startsOnDemand: true)
+            },
+            serviceDetails: [
+                failing.label: ServiceDetail(
+                    definition: failingFile, state: "not running", program: "/opt/acme/bin/loom",
+                    runs: 3, lastExit: .code(1))
+            ],
+            definitions: [failingFile: ServiceDefinition(runsAtLoad: true)])
     }
 }
 
@@ -310,6 +406,360 @@ extension OnScreen {
             #expect(trial.window.loadContent == nil)
         }
 
+        @Test(.timeLimit(.minutes(1)))
+        func aClickChangesTheSwitchesOfHogs() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            let window = try await trial.open(.hogs)
+            try await trial.wait { segments("List", in: window) != nil }
+
+            // The right half of each switch, then the left half of the first. On GitHub's Mac each click also brings the
+            // window to the front.
+            try await trial.send(
+                "a click on Services", until: { trial.window.hogsContent?.list == .services },
+                by: {
+                    let control = try #require(segments("List", in: window))
+                    try click(control, across: 0.75)
+                })
+            try await trial.wait { segments("Period", in: window) == nil }
+            try await trial.send(
+                "a click on Processes", until: { trial.window.hogsContent?.list == .processes },
+                by: {
+                    let control = try #require(segments("List", in: window))
+                    try click(control, across: 0.25)
+                })
+            try await trial.wait { segments("Period", in: window) != nil }
+            try await trial.send(
+                "a click on 7 days", until: { trial.window.hogsContent?.period == .week },
+                by: {
+                    let control = try #require(segments("Period", in: window))
+                    try click(control, across: 0.75)
+                })
+        }
+
+        /// Tab goes from the sidebar to the list switch, to the period switch and to the list, and Shift-Tab back. Where the
+        /// keyboard is shows in what Left and Right change.
+        @Test(.timeLimit(.minutes(1)))
+        func tabReachesTheSwitchesOfHogsAndGoesBack() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            let window = try await trial.open(.hogs)
+            window.makeKey()
+            try await trial.wait {
+                segments("Period", in: window) != nil && window.firstResponder !== window
+            }
+            func tab(_ name: String, back: Bool = false) async throws {
+                let before = window.firstResponder
+                try await trial.send(
+                    name, until: { window.firstResponder !== before },
+                    by: {
+                        try press(window, back ? "\u{19}" : "\t", code: 48, back ? .shift : [])
+                    })
+            }
+            func arrow(_ name: String, right: Bool, until isDone: @MainActor () -> Bool)
+                async throws
+            {
+                try await trial.send(
+                    name, until: isDone,
+                    by: {
+                        try press(window, right ? "\u{F703}" : "\u{F702}", code: right ? 124 : 123)
+                    })
+            }
+
+            try await tab("Tab from the views")
+            try await tab("Tab from the settings")
+            try await arrow("Right on the list switch", right: true) {
+                trial.window.hogsContent?.list == .services
+            }
+            try await arrow("Left on the list switch", right: false) {
+                trial.window.hogsContent?.list == .processes
+            }
+            try await trial.wait { segments("Period", in: window) != nil }
+            try await tab("Tab from the list switch")
+            try await arrow("Right on the period switch", right: true) {
+                trial.window.hogsContent?.period == .week
+            }
+            try await tab("Tab from the period switch")
+
+            try await tab("Shift-Tab from the list", back: true)
+            try await arrow("Left on the period switch again", right: false) {
+                trial.window.hogsContent?.period == .day
+            }
+            try await tab("Shift-Tab from the period switch", back: true)
+            try await arrow("Right on the list switch again", right: true) {
+                trial.window.hogsContent?.list == .services
+            }
+            try await tab("Shift-Tab from the list switch", back: true)
+            try await tab("Shift-Tab from the settings", back: true)
+            try await trial.send(
+                "Down in the sidebar", until: { trial.memory.place.view != .hogs },
+                by: { try press(window, "\u{F701}", code: 125) })
+        }
+
+        /// What is chosen stays when the view is left and when the window is closed. What the view said does not.
+        @Test(.timeLimit(.minutes(1)))
+        func whatIsChosenInHogsStays() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            let window = try await trial.open(.hogs)
+            try await trial.wait { trial.window.hogsContent != nil }
+            #expect(trial.window.isFollowingHogs)
+            trial.window.hogsSession.choose(HogsPeriod.week)
+            trial.window.hogsSession.choose(HogsList.services)
+
+            _ = try await trial.open(.disk)
+            #expect(!trial.window.isFollowingHogs)
+            #expect(trial.window.hogsContent == nil)
+            _ = try await trial.open(.hogs)
+            try await trial.wait { trial.window.hogsContent != nil }
+            #expect(trial.window.hogsContent?.list == .services)
+            #expect(trial.window.hogsContent?.period == .week)
+
+            window.performClose(nil)
+            #expect(!trial.window.isFollowingHogs)
+            #expect(trial.window.hogsContent == nil)
+            _ = try await trial.open()
+            try await trial.wait { trial.window.hogsContent != nil }
+            #expect(trial.window.hogsContent?.list == .services)
+        }
+
+        /// The window with the list of services of a Mac on which one service fails: its row is the first, with the groups
+        /// *Mine*, *Other software* and *Apple* under it.
+        private func services(apples: Int = 1) async throws -> (Trial, MainWindow) {
+            let trial = try Trial(mac: .withAFailingService(apples: apples))
+            trial.read()
+            let window = try await trial.open(.hogs)
+            window.makeKey()
+            trial.window.hogsSession.choose(HogsList.services)
+            try await trial.wait { trial.window.hogsContent?.services != nil }
+            return (trial, window)
+        }
+
+        /// The places from the top of the window: the header, the column headers, the row, and 16 points before each group.
+        @Test(.timeLimit(.minutes(1)))
+        func aClickOpensAServiceAndASecondFoldsIt() async throws {
+            let (trial, window) = try await services()
+            defer { trial.end() }
+
+            try await trial.send(
+                "a click on the row", until: { trial.opened != nil },
+                by: { try click(window, x: 320, y: 89) })
+            try await trial.wait { trial.opened?.starts == "at login" }
+            try await trial.send(
+                "a second click on the row", until: { trial.opened == nil },
+                by: { try click(window, x: 320, y: 89) })
+        }
+
+        /// The panel stands 6 points under the row, and its buttons at its foot.
+        @Test(.timeLimit(.minutes(1)))
+        func theTwoButtonsCopyThePathAndShowTheFile() async throws {
+            let (trial, window) = try await services()
+            defer { trial.end() }
+            trial.window.hogsSession.take(.press(.service(Mac.failing)))
+            try await trial.wait { trial.opened?.starts == "at login" }
+
+            try await trial.send(
+                "a click on Copy path", until: { trial.actions.clipboard != nil },
+                by: { try click(window, x: 370, y: 241) })
+            #expect(trial.actions.clipboard == Mac.failingFile)
+            #expect(trial.opened?.copyTitle == "Copied")
+            #expect(trial.actions.shown.isEmpty)
+            try await trial.send(
+                "a click on Show in Finder", until: { !trial.actions.shown.isEmpty },
+                by: { try click(window, x: 250, y: 241) })
+            #expect(trial.actions.shown.first == Mac.failingFile)
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func aClickUnfoldsAppleAndShowMoreShowsTheRest() async throws {
+            let (trial, window) = try await services(apples: 8)
+            defer { trial.end() }
+            #expect(trial.apples == 0)
+
+            try await trial.send(
+                "a click on Apple", until: { trial.apples > 0 },
+                by: { try click(window, x: 320, y: 226) })
+            #expect(trial.apples == 5)
+            try await trial.send(
+                "a click on Show 3 more", until: { trial.apples == 8 },
+                by: { try click(window, x: 215, y: 395) })
+        }
+
+        /// Tab goes from the sidebar to the list switch and into the list, where the keyboard begins at the first row.
+        @Test(.timeLimit(.minutes(1)))
+        func tabReachesTheServicesAndTheKeysOpenFoldAndUnfold() async throws {
+            let (trial, window) = try await services()
+            defer { trial.end() }
+            try await trial.wait {
+                segments("List", in: window) != nil && window.firstResponder !== window
+            }
+            for name in ["Tab from the views", "Tab from the settings", "Tab from the list switch"]
+            {
+                let before = window.firstResponder
+                try await trial.send(
+                    name, until: { window.firstResponder !== before },
+                    by: { try press(window, "\t", code: 48) })
+            }
+
+            try await trial.send(
+                "Return on the first row", until: { trial.opened != nil },
+                by: { try press(window, "\r", code: 36) })
+            try await trial.send(
+                "Escape", until: { trial.opened == nil },
+                by: { try press(window, "\u{1B}", code: 53) })
+            // Past *Mine* and *Other software* to *Apple*, and Return there.
+            for _ in 0..<3 { try press(window, "\u{F701}", code: 125) }
+            try await trial.send(
+                "Return on Apple", until: { trial.apples > 0 },
+                by: { try press(window, "\r", code: 36) })
+            // Up to *Other software*, which folds.
+            try press(window, "\u{F700}", code: 126)
+            try await trial.send(
+                "Space on Other software", until: { trial.isFolded(.otherSoftware) },
+                by: { try press(window, " ", code: 49) })
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func whatWasUnfoldedIsFoldedAgainAfterTheViewWasLeftOrTheWindowClosed() async throws {
+            let (trial, window) = try await services()
+            defer { trial.end() }
+            func unfold() {
+                trial.window.hogsSession.take(.press(.service(Mac.failing)))
+                trial.window.hogsSession.take(.press(.group(.apple)))
+                #expect(trial.opened != nil)
+                #expect(trial.apples == 1)
+            }
+            func expectFolded() async throws {
+                try await trial.wait { trial.window.hogsContent?.services != nil }
+                #expect(trial.opened == nil)
+                #expect(trial.apples == 0)
+            }
+
+            unfold()
+            _ = try await trial.open(.disk)
+            _ = try await trial.open(.hogs)
+            try await expectFolded()
+
+            unfold()
+            window.performClose(nil)
+            _ = try await trial.open()
+            try await expectFolded()
+        }
+
+        /// The period switch goes with a click on `Services`: the keyboard goes along to the list switch, and Tab goes
+        /// from there into the list.
+        @Test(.timeLimit(.minutes(1)))
+        func tabGoesIntoTheServicesAfterAClickOnTheirSwitch() async throws {
+            let trial = try Trial(mac: .withAFailingService(apples: 1))
+            defer { trial.end() }
+            trial.read()
+            let window = try await trial.open(.hogs)
+            window.makeKey()
+            try await trial.wait {
+                segments("Period", in: window) != nil && window.firstResponder !== window
+            }
+            func tab(_ name: String) async throws {
+                let before = window.firstResponder
+                try await trial.send(
+                    name, until: { window.firstResponder !== before },
+                    by: { try press(window, "\t", code: 48) })
+            }
+            for name in ["Tab from the views", "Tab from the settings", "Tab from the list switch"]
+            {
+                try await tab(name)
+            }
+
+            try await trial.send(
+                "a click on Services", until: { trial.window.hogsContent?.list == .services },
+                by: {
+                    let control = try #require(segments("List", in: window))
+                    try click(control, across: 0.75)
+                })
+            try await trial.wait {
+                segments("Period", in: window) == nil && trial.window.hogsContent?.services != nil
+            }
+            try await tab("Tab after the click")
+            try await trial.send(
+                "Return in the list", until: { trial.opened != nil },
+                by: { try press(window, "\r", code: 36) })
+        }
+
+        /// The chart has the keyboard, and the window is opened on another view, as by a row of the popover: the chart
+        /// goes, and the arrows go from view to view again.
+        @Test(.timeLimit(.minutes(1)))
+        func openedOnAnotherViewTheSidebarHasTheKeyboard() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            let window = try await trial.open(.load)
+            window.makeKey()
+            try await trial.wait { trial.window.loadContent != nil }
+            try await trial.send(
+                "a click on the chart", until: { trial.chosen != nil },
+                by: { try click(window, x: 400, y: 180) })
+
+            _ = try await trial.open(.disk)
+            try await trial.send(
+                "Down on the other view", until: { trial.memory.place.view != .disk },
+                by: { try press(window, "\u{F701}", code: 125) })
+        }
+
+        /// The switch of this name, as it stands in the window.
+        private func segments(_ label: String, in window: NSWindow) -> SegmentsControl? {
+            func search(_ view: NSView) -> SegmentsControl? {
+                if let control = view as? SegmentsControl, control.accessibilityLabel() == label {
+                    return control
+                }
+                for below in view.subviews {
+                    if let control = search(below) { return control }
+                }
+                return nil
+            }
+            guard let content = window.contentView else { return nil }
+            return search(content)
+        }
+
+        /// A click on a control, so far across it. It follows the pointer from the press to the release, which has to be
+        /// waiting for it then: else the press never ends.
+        private func click(_ control: NSView, across share: Double) throws {
+            let window = try #require(control.window)
+            let box = control.convert(control.bounds, to: nil)
+            let point = CGPoint(x: box.minX + box.width * share, y: box.midY)
+            func event(_ type: NSEvent.EventType) throws -> NSEvent {
+                try #require(
+                    NSEvent.mouseEvent(
+                        with: type, location: point, modifierFlags: [],
+                        timestamp: ProcessInfo.processInfo.systemUptime,
+                        windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                        clickCount: 1,
+                        pressure: type == .leftMouseUp ? 0 : 1))
+            }
+            nonisolated(unsafe) let down = try event(.leftMouseDown)
+            nonisolated(unsafe) let up = try event(.leftMouseUp)
+            inOwnLoop(for: 0.5) {
+                NSApplication.shared.postEvent(up, atStart: false)
+                window.sendEvent(down)
+                // Where nothing waited for it, it is sent as any other.
+                if let left = NSApplication.shared.nextEvent(
+                    matching: .leftMouseUp, until: nil, inMode: .default, dequeue: true)
+                {
+                    window.sendEvent(left)
+                }
+            }
+        }
+
+        /// Does this in a loop of its own, and lets that run on for a while. While AppKit waits for the release of a click
+        /// it stops the loop of the main thread, and what it does late for a click or a key may do so too. So that of the
+        /// tests is not the one that is stopped.
+        private func inOwnLoop(for seconds: Double, _ work: @escaping @MainActor () -> Void) {
+            RunLoop.main.perform(inModes: [.default]) {
+                MainActor.assumeIsolated(work)
+            }
+            let end = Date(timeIntervalSinceNow: seconds)
+            repeat {
+                RunLoop.main.run(mode: .default, before: end)
+            } while Date() < end
+        }
+
         /// A click of the pointer here, counted from the top left of the window.
         private func click(_ window: NSWindow, x: Double, y: Double) throws {
             for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
@@ -338,7 +788,8 @@ extension OnScreen {
             _ window: NSWindow, _ characters: String, code: UInt16,
             _ held: NSEvent.ModifierFlags = []
         ) throws {
-            window.sendEvent(try key(window, characters, code: code, held))
+            nonisolated(unsafe) let event = try key(window, characters, code: code, held)
+            inOwnLoop(for: 0.2) { window.sendEvent(event) }
         }
 
         /// In the Dock nobody looks at it, and the keys do not go to it.
@@ -360,8 +811,8 @@ extension OnScreen {
             #expect(!window.isMiniaturized)
         }
 
-        /// Nor does anybody under another window. What macOS says of that on GitHub's Mac, where no window counts as seen, it does
-        /// not say by itself.
+        /// Nor does anybody under another window. A test cannot put one there, so it tells the window what macOS says anew.
+        /// On GitHub's Mac that is mostly that the window is not seen, but not in every run, and it can change meanwhile.
         @Test(.timeLimit(.minutes(1)))
         func itAsksForNothingWhileMacOSSaysThatNobodySeesIt() async throws {
             let trial = try Trial()

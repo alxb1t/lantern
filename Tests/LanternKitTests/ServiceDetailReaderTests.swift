@@ -62,6 +62,21 @@ private func detail(from outcome: ToolOutcome) -> Reading<ServiceDetail> {
     #expect(detail(from: .output(output)).value?.program == "/opt/acme/bin/loom studio")
 }
 
+/// Of a job that a program has submitted, launchd writes who did in the place of the file.
+@Test func whatIsNoPathIsNoDefinition() {
+    let output = """
+        gui/501/com.acme.loom = {
+        \tpath = (submitted by smd.392)
+        \tstate = running
+        }
+        """
+
+    let detail = detail(from: .output(output)).value
+
+    #expect(detail?.state == "running")
+    #expect(detail?.definition == nil)
+}
+
 @Test func onlyTheServicesOwnLinesCount() {
     let output = """
         gui/501/com.acme.loom = {

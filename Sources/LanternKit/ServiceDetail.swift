@@ -70,7 +70,9 @@ extension ServiceDetail {
         // What launchd writes in place of a service names no state.
         guard let state = fields["state"] else { return nil }
         self.init(
-            definition: fields["path"].map(String.init), state: String(state),
+            // Of a job that a program has submitted it is no path: `(submitted by smd.392)`.
+            definition: fields["path"].flatMap { $0.hasPrefix("/") ? String($0) : nil },
+            state: String(state),
             program: (fields["program"] ?? firstArgument).map(String.init),
             runs: fields["runs"].flatMap { Int($0) },
             lastExit: LastExit(

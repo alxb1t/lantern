@@ -50,9 +50,9 @@ build. The files are in `Sources/LanternKit/`.
 | the same for the system | read in code | the same | the same | 424 in 7 to 15 ms | 434 rows, by `launchctl print system` |
 | one service: the file that defines it, its state, its program, its runs, how the last one ended | read by a tool | `launchctl print` | `LaunchctlServiceReader`, `ServiceDetail.swift` | yes, 10 to 29 ms | 71 ms, 6 of them CPU |
 | the state of a service: running, idle, failing, crash-looping | read in code, and by a tool | the two above, compared from one reading to the next | `KnownServices`, `KnownServices.swift`; the rule in `Status.swift` | | |
-| whether a program is signed by a developer | no code yet: iteration 4 | `SecStaticCodeCreateWithPath`, `SecCodeCopySigningInformation` | | | a team for a developer's app, none for Apple's, "not signed" for a script |
-| when a service starts | no code yet: iteration 4 | the file that defines it | | | not looked at |
-| since when a service is in its state; its runs before the last login | not available | | | | macOS keeps neither. Lantern's own record has the changes of state from its first day on, and no count of runs yet (plan 04, D1) |
+| whether a program is signed by a developer | read in code | `SecStaticCodeCreateWithPath`, `SecCodeCopySigningInformation`: the team that the signature names | `SecuritySignatureReader`, `SecuritySignatureReader.swift`; the rule in `ServiceOwner.swift` | Mac pass | a team for a developer's app, none for Apple's, "not signed" for a script |
+| when a service starts | read in code | the file that defines it, as a property list | `PlistDefinitionReader`, `ServiceDefinitionReader.swift`; the words in `ServiceStarts.swift` | Mac pass | not looked at |
+| since when a service is in its state; its runs before the last login, and how many failed | not available | | | | macOS keeps neither. Lantern's own record has the changes of state and the counts from its first day on (plan 04, D1) |
 
 **The dictionaries**
 
@@ -75,7 +75,36 @@ build. The files are in `Sources/LanternKit/`.
 - A print of the whole of `gui/<uid>` lists that one domain: 482 rows on the operator's Mac, 17 of them running apps and
   15 services whose label is not Apple's. `launchctl list` showed 29 of these: the rest are most likely in `user/<uid>`.
 - `runs` counts from the login; for the system's, from the start of the Mac.
+- For a job that a program has submitted, the line `path` names no file, such as `(submitted by smd.392)`. By
+  launchd's wording; not yet seen by this code.
 - About a third have no `program` line: the program is then the first of `arguments`.
+
+**Who installed a service** (plan 04, D5)
+
+- *Apple's* are those above. *Mine* are defined in `~/Library/LaunchAgents`, and what they run lies in the home folder
+  and names no team in its signature; what Swift or Go builds on the Mac has a signature without one. All others are
+  *other software*.
+- For an interpreter (the shells, `env`, `python`, `node`, `ruby`, `perl`, `osascript` and the like) what it runs is the
+  script, its first argument that is a path, or the command handed to it before that, when the command names a path in
+  the home folder; `java` takes none. With neither, as with `-m`, the interpreter itself is what it runs. A script is
+  not signed, and its file is not opened. One run by itself is known by the ending of its name.
+- A signature is read once for each program, and only when it decides. A file that is there and gave no answer is
+  read again at the next reading, and until then the service is *other software*. A file that is not there has no
+  signature and counts as not signed; it is looked for again, for an updater may only be replacing it. A file without
+  a signature is read all the same, and names no team.
+- **No file in a folder that macOS guards is
+  opened**, neither a program nor a definition, for macOS would ask: such a program counts as not signed.
+
+**The counts** (plan 04, D3)
+
+- The record keeps, for each service that is not Apple's: all its runs, the runs that Lantern saw end and those of them
+  that failed, and the last run. They begin with macOS's own count at the first sight.
+- A run is seen when the reading before is at most ten minutes of waking time old; after a new start of the engine, the
+  time since the last row of the record counts. What ran otherwise is in the count of runs alone, and the last run is
+  then not known. Of the runs between two readings all count as failed when the last one did: macOS gives only that one.
+- A lower count than before is that of a new login, and is added whole. A login that leaves the count as high as it was
+  is not seen.
+- **Apple's run counts are not read each minute.** A screen asks for one service at a time.
 
 **How a state is told**
 

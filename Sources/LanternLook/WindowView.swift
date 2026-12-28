@@ -11,19 +11,27 @@ public struct WindowView: View {
     }
 
     /// The window as it stands at one moment.
-    public init(_ content: WindowContent, view: Topic, load: LoadContent? = nil) {
+    public init(
+        _ content: WindowContent, view: Topic, load: LoadContent? = nil, hogs: HogsContent? = nil
+    ) {
         let model = WindowModel(content, view: view)
         model.load = load
+        model.hogs = hogs
         self.init(model)
     }
 
     public var body: some View {
         HStack(spacing: 0) {
+            // Each of the three is a section of its own, so that Tab goes through the sidebar, then the header, then the view:
+            // without them it went by the rows of the window, from the sidebar into the view and only then to the header.
             Sidebar(model)
+                .focusSection()
             VStack(spacing: 0) {
                 header
+                    .focusSection()
                 ViewContent(model: model)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .focusSection()
             }
             .background {
                 LinearGradient(
@@ -42,12 +50,12 @@ public struct WindowView: View {
                 .accessibilityAddTraits(.isHeader)
                 // It leaves a drag to the area behind it, and so does the sign.
                 .allowsHitTesting(false)
-            ViewHeaderLeft(view: model.view)
+            ViewHeaderLeft(model: model)
             Spacer(minLength: 0)
             HStack(spacing: Space.three.points) {
                 LanternSign(look: model.content.sign, side: SignDrawing.sideInWindow)
                     .allowsHitTesting(false)
-                ViewHeaderRight(view: model.view, readTime: model.content.readTime)
+                ViewHeaderRight(model: model)
             }
         }
         .lineLimit(1)

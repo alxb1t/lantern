@@ -3,7 +3,7 @@
 # come first, the slowest last.
 CHECKS := format build tests
 
-.PHONY: check app trial readings engine cost peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
+.PHONY: check app trial readings services engine cost peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
 .NOTPARALLEL:
 
 check: $(CHECKS)
@@ -19,12 +19,15 @@ STRICT := -Xswiftc -warnings-as-errors
 build:
 	swift build --build-tests $(STRICT)
 
-# Swift takes it for a success when something quits the tests half way, so their last line has to be there.
+# Swift takes it for a success when something quits the tests half way. Each of the two test targets runs by itself, so
+# there have to be as many last lines as first ones.
 TESTS_SAID := $(CURDIR)/.build/tests.txt
 
 tests:
 	set -o pipefail; swift test --skip-build | tee $(TESTS_SAID)
-	@grep -q "Test run with" $(TESTS_SAID) || { echo "The tests have ended before their end"; exit 1; }
+	@began=$$(grep -c "Test run started" $(TESTS_SAID)); ended=$$(grep -c "Test run with" $(TESTS_SAID)); \
+	[ "$$ended" -gt 0 ] && [ "$$began" = "$$ended" ] || \
+		{ echo "error: the tests have ended before their end: $$began began, $$ended ended"; exit 1; }
 
 # Lantern.app, put together in .build/ and signed for this Mac alone. Nothing here installs it. A trial has an
 # identifier and a place of its own, so that macOS never takes it for the app of the operator.
@@ -91,6 +94,12 @@ trial:
 # Of the folders it shows the size of one, .build here: `make readings FOLDER=~/.npm` asks for another.
 readings:
 	swift run -c release readings $(if $(FOLDER),"$(FOLDER)")
+
+# The services of this Mac, read once: how many, the groups with their counts, and each that fails. It writes nothing.
+# `make services APPLE=1` also reads the run counts of all of Apple's, one after the other, and says how long that
+# took: some half a minute.
+services:
+	swift run -c release services $(if $(APPLE),--apple)
 
 # The engine by itself, with a line for each minute that it records, for each service that begins to fail, for each
 # reading of the health, and when its schedule gives way. Ctrl-C ends it, and it goes on with the same

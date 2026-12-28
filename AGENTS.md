@@ -21,6 +21,7 @@ the machine and shows its load, its resource hogs, its disk and its health. This
 | `Sources/pictures/` | `make pictures`: each screen drawn into `.build/pictures/`, under the name of its frame. No window appears |
 | `Sources/LanternPretend/` | the pretend Mac: the same readers, as a test fills them. The app never links it |
 | `Sources/readings/` | `make readings`: every value read from this Mac and printed, with its source and the time it took. No part of the app |
+| `Sources/services/` | `make services`: how many services there are, the groups with their counts, and those that fail, read once from this Mac; it writes nothing. No part of the app |
 | `Sources/engine/` | `make engine`: the engine by itself, with a line for each minute that it records. The engine and its record are in `LanternKit`: `Engine` answers what a screen asks |
 | `Sources/peak/` | `make peak`: busy loops, copies of itself, make a real peak, and it is printed with its processes; about 10 minutes. No part of the app, and never of `make check` |
 | `Sources/cost/` | `make cost`: what the engine costs in 20 minutes, red above the limit; `MINUTES=2` for a trial |
@@ -33,7 +34,9 @@ the machine and shows its load, its resource hogs, its disk and its health. This
   Mac that is not the operator's.
 - **Test first.** A test fails for the right reason before the code that makes it pass.
 - **The app only reads.** It writes inside its own data folder and nowhere else, opens no network connection, and
-  has no control that quits, stops, deletes or cleans.
+  has no control that quits, stops, deletes or cleans. Two buttons on the detail of a
+  service are the only things in it that act outside it, and neither changes a file: `Show in Finder` opens a Finder
+  window on the file that defines the service, and `Copy path` puts its path on the clipboard.
 - **A reading comes from the system's own interfaces.** Where they refuse without a password, the app runs one of
   three system tools, read-only: `ps`, `launchctl print`, `system_profiler`. One runner starts them, by full path,
   with fixed arguments and without a shell. Nothing else in the package starts a process, but for `make peak`, no part of
