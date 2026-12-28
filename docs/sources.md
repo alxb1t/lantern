@@ -115,7 +115,7 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
 | the degrees of the cores | read in code | the System Management Controller, `AppleSMC` | `TemperatureReader`, `Temperatures.swift`; `ControllerSensors.swift`, `AppleSMC.swift` | no controller | 53.5 and 56.4 at the hottest |
 | degrees, when the controller gives none | read in code | `IOHIDEventSystemClient` | the same; `PowerUnitSensors.swift` | no sensor | 63 answer, none of them on a core |
 | the memory; the swap and what is used of it | read in code | `sysctlbyname`: `hw.memsize`, `vm.swapusage` | `SysctlMemoryReader`, `Memory.swift` | 7 GB, no swap, under 1 ms | 8.6 of 9 GB of swap |
-| the memory pressure | no code yet: iteration 1 | `sysctlbyname`: `kern.memorystatus_vm_pressure_level` | | | 1, normal; an hour before 2, warning. 4 is critical |
+| the memory pressure | read in code | `sysctlbyname`: `kern.memorystatus_vm_pressure_level` | `SysctlPressureReader`, `Memory.swift` | | 1, normal; an hour before 2, warning. 4 is critical |
 | the crashes of 30 days, and the newest | read in code | the first line of each `.ips` file in the `DiagnosticReports` folders of the user and of the system, and in the folders below them | `CrashReportReader`, `CrashReports.swift` | 6, 3 of them the system's, in 2 to 29 ms | 44, 7 of them the system's, all readable |
 
 - **Battery.** The percentage is the system's own figure, as System Information shows it. No interface was found that

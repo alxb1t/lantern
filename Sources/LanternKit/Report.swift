@@ -45,6 +45,7 @@ extension Mac {
             Line("heat", Timed(heat, by: clock), { "thermal state \($0)" }),
             Line("degrees", Timed(temperatures, by: clock), words) { $0.families.map(words) },
             Line("memory", Timed(memory, by: clock), words),
+            Line("pressure", Timed(pressure, by: clock), { "\($0)" }),
             Line("crashes", Timed(crashes, by: clock), words) {
                 $0.unreadable.map { "not readable: \($0)" }
             },

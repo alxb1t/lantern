@@ -24,6 +24,7 @@ public struct Mac: Sendable {
     public var heat: any Reader<HeatState>
     public var temperatures: any Reader<Temperatures>
     public var memory: any Reader<Memory>
+    public var pressure: any Reader<MemoryPressure>
     public var crashes: any Reader<Crashes>
 
     public init(
@@ -33,7 +34,7 @@ public struct Mac: Sendable {
         folderSize: any FolderSizeReader, power: any Reader<Power>,
         battery: any Reader<Battery>, drive: any Reader<Drive>, heat: any Reader<HeatState>,
         temperatures: any Reader<Temperatures>, memory: any Reader<Memory>,
-        crashes: any Reader<Crashes>
+        pressure: any Reader<MemoryPressure>, crashes: any Reader<Crashes>
     ) {
         self.user = user
         self.load = load
@@ -49,6 +50,7 @@ public struct Mac: Sendable {
         self.heat = heat
         self.temperatures = temperatures
         self.memory = memory
+        self.pressure = pressure
         self.crashes = crashes
     }
 
@@ -66,7 +68,7 @@ public struct Mac: Sendable {
             drive: DriveReader(tools: tools, log: DrivePlugIn()), heat: ThermalStateReader(),
             temperatures: TemperatureReader(
                 controller: ControllerSensors(), powerUnit: PowerUnitSensors()),
-            memory: SysctlMemoryReader(),
+            memory: SysctlMemoryReader(), pressure: SysctlPressureReader(),
             crashes: CrashReportReader())
     }
 }

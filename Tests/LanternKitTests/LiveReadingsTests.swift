@@ -168,6 +168,10 @@ struct LiveReadings {
         #expect((0...memory.swapBytes).contains(memory.swapUsedBytes))
     }
 
+    @Test func pressure() {
+        #expect(SysctlPressureReader().read().value != nil)
+    }
+
     /// There may be none, and a folder may be closed to who runs the tests.
     @Test func crashes() {
         let crashes = CrashReportReader().read().value
@@ -192,7 +196,8 @@ struct LiveReadings {
 
         for name in [
             "load", "processes", "user services", "system services", "one service", "disk",
-            "one folder", "power", "battery", "SSD", "heat", "degrees", "memory", "crashes",
+            "one folder", "power", "battery", "SSD", "heat", "degrees", "memory", "pressure",
+            "crashes",
         ] {
             #expect(
                 lines.contains { $0.hasPrefix("\(name) ") && $0.hasSuffix(" ms") },

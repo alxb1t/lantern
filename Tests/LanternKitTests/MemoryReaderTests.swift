@@ -30,3 +30,18 @@ private func swap() -> xsw_usage {
     #expect(withoutSwap.value == nil)
     #expect(withoutSwap.how == "sysctl hw.memsize, vm.swapusage")
 }
+
+@Test(arguments: [
+    (UInt32(1), MemoryPressure.normal), (2, .warning), (4, .critical),
+])
+func thePressureIsOneOfThree(level: UInt32, pressure: MemoryPressure) {
+    #expect(SysctlPressureReader(level: { level }).read().value == pressure)
+}
+
+@Test(arguments: [nil, UInt32(0), 3, 5])
+func anotherPressureIsNotAvailable(level: UInt32?) {
+    let reading = SysctlPressureReader(level: { level }).read()
+
+    #expect(reading.value == nil)
+    #expect(reading.how == "sysctl kern.memorystatus_vm_pressure_level")
+}

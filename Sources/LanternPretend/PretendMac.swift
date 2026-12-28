@@ -14,7 +14,8 @@ extension Mac {
         power: Power? = .pretend, battery: Battery? = .pretend,
         drive: Drive? = .pretend, heat: HeatState? = .nominal,
         temperatures: Temperatures? = .pretend,
-        memory: Memory? = .pretend, crashes: Crashes? = .pretend
+        memory: Memory? = .pretend, pressure: MemoryPressure? = .normal,
+        crashes: Crashes? = .pretend
     ) -> Mac {
         Mac(
             user: pretendUser, load: PretendReader(load), processes: PretendReader(processes),
@@ -25,7 +26,7 @@ extension Mac {
             power: PretendReader(power), battery: PretendReader(battery),
             drive: PretendReader(drive), heat: PretendReader(heat),
             temperatures: PretendReader(temperatures),
-            memory: PretendReader(memory),
+            memory: PretendReader(memory), pressure: PretendReader(pressure),
             crashes: PretendReader(crashes))
     }
 }

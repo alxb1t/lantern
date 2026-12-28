@@ -42,6 +42,33 @@ public struct SysctlMemoryReader: Reader {
     }
 }
 
+/// How short of memory macOS says it is. The numbers are those of `dispatch/source.h`.
+public enum MemoryPressure: UInt32, Codable, Sendable {
+    case normal = 1
+    case warning = 2
+    case critical = 4
+}
+
+/// The memory pressure, by the value that the system keeps under a name.
+public struct SysctlPressureReader: Reader {
+    private static let name = "kern.memorystatus_vm_pressure_level"
+    private let level: @Sendable () -> UInt32?
+
+    /// Asks this Mac.
+    public init() {
+        self.init { systemValue(Self.name, in: UInt32()) }
+    }
+
+    /// Takes the level, as the system keeps it, from here.
+    init(level: @escaping @Sendable () -> UInt32?) {
+        self.level = level
+    }
+
+    public func read() -> Reading<MemoryPressure> {
+        Reading(level().flatMap(MemoryPressure.init), how: "sysctl \(Self.name)")
+    }
+}
+
 /// The value that the system keeps under this name, in the form of the empty one that is given. Nothing when
 /// it has none, or one of another size.
 private func systemValue<Value: BitwiseCopyable>(_ name: String, in empty: Value) -> Value? {
