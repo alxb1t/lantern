@@ -191,6 +191,18 @@ struct LiveReadings {
         #expect(patientTools.run(tool).output?.isEmpty == false)
     }
 
+    /// The whole of `make health`. On GitHub it is printed too.
+    @Test func healthReport() {
+        let report = Mac.real.healthReport(clock: .system)
+        let lines = report.split(separator: "\n")
+
+        #expect(lines.count == 5)
+        for (line, name) in zip(lines, ["Battery", "SSD", "Heat", "Memory", "Crashes"]) {
+            #expect(line.hasPrefix("\(name) "), "No line for \(name)")
+        }
+        if isGitHubs { print(report) }
+    }
+
     /// The whole of `make readings`. On GitHub it is printed too: the log of a run shows what that Mac gives.
     @Test func report() {
         let report = Mac.real.report(folder: packageFolder.appending(path: ".build").path)

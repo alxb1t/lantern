@@ -157,7 +157,7 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
 | on mains or on battery | read in code | `IOPSCopyPowerSourcesInfo` | `PowerReader`, `Power.swift`; `IOKitPowerSources.swift` | on mains, under 1 ms | yes, by another call of the same interface |
 | the charge | read in code | the same | the same | no battery | Mac pass |
 | the battery: cycles, maximum capacity, condition | read by a tool | `system_profiler SPPowerDataType` | `ProfilerBatteryReader`, `Battery.swift` | no battery; the tool took 0.2 s | 244, 80%, `Good`, in 0.3 s |
-| the cycles that the battery is made for | no code yet: iteration 6 | the registry, `AppleSmartBattery`, `DesignCycleCount9C` | | | 1000. The power sources say 300, which is wrong |
+| the cycles that the battery is made for | read in code | the registry, `AppleSmartBattery`, `DesignCycleCount9C` | `IOKitBatteryRegistry.swift`, asked by `ProfilerBatteryReader` | no battery | 1000, by `ioreg`; this code: Mac pass. The power sources say 300, which is wrong |
 | the SSD's self-test | read by a tool | `system_profiler SPNVMeDataType` | `DriveReader`, `Drive.swift` | an empty list, in 0.2 s | `Verified`, in 0.2 s |
 | the SSD's wear and the data written | read in code | the drive's page on health, through `IONVMeSMARTInterface` | `DriveReader`; `DrivePlugIn.swift`, `DrivePage.swift` | no such drive | Mac pass |
 | the thermal state | read in code | `ProcessInfo.thermalState` | `ThermalStateReader`, `Heat.swift` | nominal | nominal |
@@ -175,9 +175,13 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
   battery the load rests for five minutes, and the plug may go in meanwhile.
 - **The hours above nominal** are the engine's own: a reading above nominal stands for the time since the one before, at
   most one interval, without the time asleep. After a start the first reading stands for nothing.
+- **The hours of the pressure above normal** are counted the same way, and kept with the memory of the day (plan 06,
+  D4). A reading without a pressure counts nothing; a day on which nobody counted has no figure.
 - **Battery.** The percentage is the system's own figure, as System Information shows it. No interface was found that
   gives it: the registry has the capacities only, and they make 78%. The JSON says `Good` where System Information says
-  `Normal`. When one of the three figures is missing, the whole reading is `not available`.
+  `Normal`. When one of the three figures is missing, the whole reading is `not available`. The cycles that it is made
+  for may be missing alone: the line then names no design. Both words for normal are *ok*, any other is *warn*
+  (`Status.swift`, plan 06, D1).
 - **SSD.** Two sources, and each may be missing alone. The page on health is that of the Mac's own drive, not of an
   external one: the percentage used, which can go past 100, the bytes written, and the bits of a warning. No Mac has
   answered yet. macOS may list more than one entry that says it has the page: the first that gives one counts. When
