@@ -46,7 +46,7 @@ public enum PopoverScene: String, CaseIterable, Sendable {
     }
 
     /// On the day of the frames, the 26th of December 2026.
-    private static func date(_ time: (hour: Int, minute: Int, second: Int)) -> Date {
+    static func date(_ time: (hour: Int, minute: Int, second: Int)) -> Date {
         Day(number: 20_261_226).start(in: .gmt)
             + Double(time.hour * 3_600 + time.minute * 60 + time.second)
     }

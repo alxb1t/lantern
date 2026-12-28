@@ -18,6 +18,12 @@ public struct ClockStyle: Equatable, Sendable {
             timeZone: .autoupdatingCurrent)
     }
 
+    /// A full hour on the axis of a chart: `15:00`, or `3 PM`.
+    func hourWords(for date: Date) -> String {
+        let words = words(for: date)
+        return has24Hours ? words : words.replacing(":00", with: "")
+    }
+
     func words(for date: Date, withSeconds: Bool = false) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone

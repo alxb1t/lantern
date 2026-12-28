@@ -62,6 +62,39 @@ public struct AppEngine: Sendable {
         await follow({ WindowContent($0, clock: clock()) }, show: show)
     }
 
+    /// Lasts for as long as the Load view is seen, until its task is cancelled. It asks for no more reading: that the
+    /// window does, which follows too. The load now and its processes are new at each reading; the day is read from
+    /// the record when a row or a sleep was written, at the start, and when the data ends or comes back.
+    @MainActor
+    public func followLoad(
+        clock: @escaping @MainActor () -> ClockStyle = { .system },
+        show: @escaping @MainActor (LoadContent) -> Void
+    ) async {
+        guard let engine else {
+            return show(LoadContent(LoadDay(at: Date()), nil, clock: clock()))
+        }
+        let changes = await engine.changes()
+        var day = await engine.loadDay
+        var now = await engine.now
+        var last = LoadContent(day, now, clock: clock())
+        if !Task.isCancelled { show(last) }
+        for await change in changes {
+            let isRecorded: Bool
+            switch change {
+            case .minute, .asleep: isRecorded = true
+            case .load, .processes, .noData: isRecorded = false
+            case .power, .services, .health, .notRecorded, .givesWay: continue
+            }
+            let next = await engine.now
+            if isRecorded || (next == nil) != (now == nil) { day = await engine.loadDay }
+            now = next
+            let content = LoadContent(day, now, clock: clock())
+            guard content != last, !Task.isCancelled else { continue }
+            last = content
+            show(content)
+        }
+    }
+
     /// Shows at once what was read last, and then each thing that is new, and meanwhile the engine reads as often as for a
     /// screen.
     @MainActor
