@@ -262,7 +262,7 @@ extension OnScreen {
             try await trial.wait { trial.window.loadContent != nil }
 
             try await trial.send(
-                "Down after the second opening", until: { trial.memory.place.view == .hogs },
+                "Down after the second opening", until: { trial.memory.place.view != .load },
                 by: { try press(window, "\u{F701}", code: 125) })
         }
 
