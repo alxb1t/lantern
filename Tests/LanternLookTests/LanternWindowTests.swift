@@ -67,7 +67,7 @@ private final class DraggedWindow: MainWindow {
     override func performDrag(with event: NSEvent) { drags += 1 }
 
     /// Presses the button of the pointer here, counted from the top left, moves it a little and lets it go.
-    func drag(x: Double, y: Double) throws {
+    func drag(x: Double, y: Double) async throws {
         let start = CGPoint(x: x, y: frame.height - y)
         for (type, moved) in [
             (NSEvent.EventType.leftMouseDown, 0.0), (.leftMouseDragged, 5), (.leftMouseDragged, 20),
@@ -80,6 +80,8 @@ private final class DraggedWindow: MainWindow {
                         modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                         windowNumber: windowNumber, context: nil, eventNumber: 0, clickCount: 1,
                         pressure: type == .leftMouseUp ? 0 : 1)))
+            // Each comes to the app in a turn of its own.
+            try await Task.sleep(for: .milliseconds(20))
         }
     }
 }
@@ -192,23 +194,25 @@ extension OnScreen {
             try await trial.wait { trial.memory.place.view == .disk }
         }
 
-        /// It has no title bar to take hold of.
-        @Test(.timeLimit(.minutes(1)))
-        func itsHeaderAndTheTopOfItsSidebarMoveIt() async throws {
+        /// It has no title bar to take hold of. The four places are the empty header, the name in it, the read time and the
+        /// top of the sidebar.
+        @Test(.timeLimit(.minutes(1)), arguments: [(400.0, 40.0), (190, 24), (700, 24), (120, 40)])
+        func itsHeaderAndTheTopOfItsSidebarMoveIt(x: Double, y: Double) async throws {
             let content = WindowContent(PopoverScene.normal.overview)
             let window = DraggedWindow(WindowView(content, view: .load))
             defer { window.close() }
             window.orderFrontRegardless()
             window.layoutIfNeeded()
 
-            // The content and the rest of the sidebar do not, or one of these would be a drag too many below.
-            try window.drag(x: 60, y: 300)
-            try window.drag(x: 400, y: 300)
-            for (place, (x, y)) in [(400.0, 40.0), (190, 24), (700, 24), (120, 40)].enumerated() {
-                try window.drag(x: x, y: y)
-                while window.drags == place { try await Task.sleep(for: .milliseconds(10)) }
-                #expect(window.drags == place + 1, "at \(x), \(y)")
+            // Neither the content nor the rest of the sidebar does.
+            try await window.drag(x: 400, y: 300)
+            try await window.drag(x: 60, y: 300)
+            try await window.drag(x: x, y: y)
+            let end = ContinuousClock.now + .seconds(20)
+            while window.drags == 0, ContinuousClock.now < end {
+                try await Task.sleep(for: .milliseconds(10))
             }
+            #expect(window.drags == 1)
         }
     }
 }
