@@ -255,17 +255,14 @@ public actor Engine {
             // One with a sleep in the middle is of no one time.
             time.now.asleep(since: moment) <= Limits.noSleep
         else { return }
-        let (changes, isNew) = knownServices.take(list, at: moment)
+        let (changes, toTell) = knownServices.take(list, at: moment)
         areServicesRead = true
         for change in changes { unwritten[change.id] = change }
         tryToWrite {
             try record.add(unwritten.values)
             unwritten = [:]
         }
-        if isNew {
-            let changed = Set(changes.map(\.id))
-            tell(.services(knownServices.all.filter { changed.contains($0.id) }))
-        }
+        if let toTell { tell(.services(toTell)) }
     }
 
     private func readHealth(at moment: Moment) async {

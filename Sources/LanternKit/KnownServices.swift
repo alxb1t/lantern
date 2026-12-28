@@ -66,12 +66,14 @@ struct KnownServices {
         for id in follows.keys { follows[id]?.hasGap = true }
     }
 
-    /// Takes a reading. Gives the changes for the record, and whether anything is new at all.
+    /// Takes a reading. Gives the changes for the record, and the services to tell of: those in another state than at the
+    /// reading before, and those seen for the first time that are not well. That is no list at all when nothing is new.
     mutating func take(_ list: ServiceList, at moment: Moment) -> (
-        changes: [ServiceChange], isNew: Bool
+        changes: [ServiceChange], toTell: [KnownService]?
     ) {
         var new: [ServiceChange] = []
         var isNew = false
+        var toTell: Set<ServiceID> = []
         var seen: Set<ServiceID> = []
         for entry in (list.user ?? []) + (list.system ?? []) {
             let id = entry.service.id
@@ -89,6 +91,9 @@ struct KnownServices {
                 entry, state: state, since: changes[id]?.since ?? moment.date,
                 before: follow?.known)
             if follow?.known != known { isNew = true }
+            if follow.map({ $0.known.state != state }) ?? (state.status != .ok) {
+                toTell.insert(id)
+            }
             follows[id] = Follow(
                 known: known,
                 ended: entry.detail?.endedRuns.map { ($0, moment.awake) } ?? follow?.ended,
@@ -100,7 +105,7 @@ struct KnownServices {
             changes[id] = new.last
             if follows.removeValue(forKey: id) != nil { isNew = true }
         }
-        return (new, isNew)
+        return (new, isNew ? all.filter { toTell.contains($0.id) } : nil)
     }
 
     /// Those of the last ten minutes, with those that are new. The time goes on only while the Mac is awake.

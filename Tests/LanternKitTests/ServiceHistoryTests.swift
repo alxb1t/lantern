@@ -182,6 +182,16 @@ func aCrashLoopGoesOnAfterAShortRestart(
     #expect(try database.rows("SELECT count(*) FROM service") { $0.int(0) } == [2])
 }
 
+extension EngineTrial {
+    /// Runs on, and gives the services that were told of with each reading that had something new.
+    fileprivate func toldServices(in seconds: Double) async -> [[String]] {
+        await told(in: .seconds(seconds)).compactMap { change in
+            guard case .services(let services) = change else { return nil }
+            return services.map { "\($0.id.label) \($0.state)" }
+        }
+    }
+}
+
 /// A screen hears of what is new, and of the services that are in another state.
 @Test func aNewStateIsTold() async throws {
     let trial = try trial { time in
@@ -190,16 +200,35 @@ func aCrashLoopGoesOnAfterAShortRestart(
             service("com.acme.loomd", id: time < 900 ? 400 : nil, lastExit: .code(1)),
         ]
     }
-    func told(in seconds: Double) async -> [[String]] {
-        await trial.told(in: .seconds(seconds)).compactMap { change in
-            guard case .services(let services) = change else { return nil }
-            return services.map { "\($0.id.label) \($0.state)" }
-        }
-    }
 
-    #expect(await told(in: 1) == [["com.acme.loomd running", "com.apple.shuttled running"]])
-    #expect(await told(in: 800) == [])
-    #expect(await told(in: 300) == [["com.acme.loomd failing"]])
+    // All is well at first: there is something to show, and nothing to look at.
+    #expect(await trial.toldServices(in: 1) == [[]])
+    #expect(await trial.toldServices(in: 800) == [])
+    #expect(await trial.toldServices(in: 300) == [["com.acme.loomd failing"]])
+}
+
+/// Each engine tells of what is not well as it begins, also when the record knows it already. A Mac has a thousand
+/// quiet services: of those nothing is told before one is in another state.
+@Test func afterARestartWhatIsNotWellIsToldAgain() async throws {
+    let folder = try TemporaryFolder()
+    let time = PretendTime()
+    let services: @Sendable (Double) -> [Service] = {
+        [
+            service("com.acme.loomd", lastExit: .code(1)),
+            service("com.apple.shuttled", id: $0 < 1_400 ? 77 : nil),
+            service("com.apple.spindled", id: $0 < 1_000 ? 78 : nil),
+        ]
+    }
+    do {
+        let first = try trial(in: folder, time: time, services: services)
+        #expect(await first.toldServices(in: 301) == [["com.acme.loomd failing"]])
+    }
+    time.pass(.seconds(899))
+
+    let second = try trial(in: folder, time: time, services: services)
+    #expect(await second.toldServices(in: 1) == [["com.acme.loomd failing"]])
+    #expect(try await second.since("com.acme.loomd") == 0)
+    #expect(await second.toldServices(in: 300) == [["com.apple.shuttled idle"]])
 }
 
 /// Its row comes at its time, and the services when they are there.

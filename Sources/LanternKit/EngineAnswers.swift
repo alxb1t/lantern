@@ -7,8 +7,9 @@ extension Engine {
         /// Three readings of the load were missed. The next `load` ends it.
         case noData
         case processes
-        /// The services were read, and something of them is new. With those that are in another state than before, or
-        /// that are there for the first time.
+        /// The services were read, and something of them is new. With those that are in another state than at the reading
+        /// before. Of those that this engine sees for the first time, only the ones that are failing or crash-looping
+        /// are in it: at its first reading that is every service of the Mac.
         case services([KnownService])
         /// The health was read: all of it that is due and that answers.
         case health
