@@ -71,6 +71,9 @@ struct KnownServices {
     private var changes: [ServiceID: ServiceChange]
     /// The counts of each service that had one, as the record has them, or is to have them.
     private var tallies: [ServiceID: ServiceTally]
+    /// When this engine last looked at each domain, in waking time.
+    private var lookedAtSystem: Duration?
+    private var lookedAtUser: Duration?
     /// Until when an earlier engine was at work.
     private let lastSeen: Date?
 
@@ -136,6 +139,8 @@ struct KnownServices {
                 countedAt: entry.detail?.runs == nil ? follow?.countedAt : moment.awake,
                 processID: entry.service.processID ?? follow?.processID, failedStarts: failedStarts)
         }
+        if list.system != nil { lookedAtSystem = moment.awake }
+        if list.user != nil { lookedAtUser = moment.awake }
         for (id, change) in changes where change.state != nil && !seen.contains(id) {
             guard (id.domain == .system ? list.system : list.user) != nil else { continue }
             new.append(ServiceChange(id: id, state: nil, since: moment.date.wholeSecond))
@@ -164,9 +169,11 @@ struct KnownServices {
             tallies[id] = ServiceTally(runs: runs, isRunning: isRunning, at: moment.date)
             return true
         }
-        // An engine that has just begun goes by when an earlier one was last at work.
+        // One that was gone and is back was looked for at the last reading. An engine that has just begun goes by
+        // when an earlier one was last at work.
+        let looked = id.domain == .system ? lookedAtSystem : lookedAtUser
         let isSeen =
-            if let countedAt = last?.countedAt {
+            if let countedAt = last == nil ? looked : last?.countedAt {
                 moment.awake - countedAt <= Limits.crashLoopTime
             } else {
                 lastSeen.map {

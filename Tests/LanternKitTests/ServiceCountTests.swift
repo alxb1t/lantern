@@ -144,6 +144,44 @@ extension EngineTrial {
     #expect(try await trial.lastRun() == "not seen")
 }
 
+/// One that is edited and loaded anew while the engine is at work is gone for a while. The engine looked all along, so
+/// its first run after that is seen.
+@Test func aServiceThatGoesAndComesBackKeepsBeingSeen() async throws {
+    let time = PretendTime()
+    let trial = try await EngineTrial(
+        time: time,
+        changing: { mac in
+            let isGone: @Sendable () -> Bool = {
+                (.seconds(1_000)..<(.seconds(1_100))).contains(time.now.elapsed)
+            }
+            mac.userServices = PretendReader {
+                isGone()
+                    ? []
+                    : [
+                        Service(
+                            label: "com.acme.loom", domain: .user(501), processID: nil,
+                            lastExit: .code(1), program: nil, arguments: [], startsOnDemand: nil)
+                    ]
+            }
+            mac.systemServices = PretendReader([])
+            mac.serviceDetail = PretendServiceDetailReader { _, _ in
+                let runs =
+                    time.now.elapsed < .seconds(900)
+                    ? 1 : time.now.elapsed < .seconds(1_100) ? 2 : 1
+                return ServiceDetail(
+                    definition: nil, state: "not running", program: nil, runs: runs,
+                    lastExit: .code(1))
+            }
+        })
+    await trial.run(for: .seconds(990))
+    #expect(try await trial.numbers() == [2, 1, 1])
+
+    await trial.run(for: .seconds(210))
+
+    #expect(try await trial.numbers() == [3, 2, 2])
+    #expect(try await trial.lastRun().hasSuffix(" code(1)"))
+}
+
 @Test(arguments: [(300.0, [3, 1, 1], "450 code(1)"), (3_000, [3, 0, 0], "not seen")])
 func afterANewStartTheTimeSinceTheLastRowCounts(
     pause: Double, numbers: [Int], lastRun: String
