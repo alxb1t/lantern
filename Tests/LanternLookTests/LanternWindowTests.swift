@@ -59,7 +59,7 @@ private final class Trial {
 
     /// Does this again and again until it has had its effect, and says which one had none.
     func send(
-        _ name: String, until isDone: @MainActor () -> Bool, _ act: @MainActor () throws -> Void
+        _ name: String, until isDone: @MainActor () -> Bool, by act: @MainActor () throws -> Void
     ) async throws {
         let end = ContinuousClock.now + .seconds(8)
         while !isDone() {
@@ -193,21 +193,21 @@ extension OnScreen {
             let session = trial.window.loadSession
 
             // In the middle of the chart's height, well inside its plot.
-            try await trial.send("a click on the chart", until: { trial.chosen != nil }) {
-                try click(window, x: 400, y: 180)
-            }
+            try await trial.send(
+                "a click on the chart", until: { trial.chosen != nil },
+                by: { try click(window, x: 400, y: 180) })
             if trial.chosen == nil { session.take(.bar(100)) }
             for (name, characters, code) in [
                 ("Left", "\u{F702}", UInt16(123)), ("Right", "\u{F703}", 124),
             ] {
                 let before = trial.chosen
-                try await trial.send(name, until: { trial.chosen != before }) {
-                    try press(window, characters, code: code)
-                }
+                try await trial.send(
+                    name, until: { trial.chosen != before },
+                    by: { try press(window, characters, code: code) })
             }
-            try await trial.send("Escape on the chart", until: { trial.chosen == nil }) {
-                try press(window, "\u{1B}", code: 53)
-            }
+            try await trial.send(
+                "Escape on the chart", until: { trial.chosen == nil },
+                by: { try press(window, "\u{1B}", code: 53) })
 
             // Escape clears also when the keyboard is at the sidebar: it is that of the button `Clear`.
             session.take(.bar(100))
@@ -217,9 +217,9 @@ extension OnScreen {
             try click(window, x: 110, y: 66)
             try await trial.wait { trial.memory.place.view == .load }
             session.take(.bar(100))
-            try await trial.send("Escape in the sidebar", until: { trial.chosen == nil }) {
-                try press(window, "\u{1B}", code: 53)
-            }
+            try await trial.send(
+                "Escape in the sidebar", until: { trial.chosen == nil },
+                by: { try press(window, "\u{1B}", code: 53) })
         }
 
         /// Not when the window is only out of sight.
