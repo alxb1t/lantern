@@ -40,17 +40,20 @@ public struct WindowView: View {
             Text(model.view.name)
                 .font(.token(.title))
                 .accessibilityAddTraits(.isHeader)
+                // It leaves a drag to the area behind it, and so does the sign.
+                .allowsHitTesting(false)
             ViewHeaderLeft(view: model.view)
             Spacer(minLength: 0)
             HStack(spacing: Space.three.points) {
                 LanternSign(look: model.content.sign, side: SignDrawing.sideInWindow)
+                    .allowsHitTesting(false)
                 ViewHeaderRight(view: model.view, readTime: model.content.readTime)
             }
         }
         .lineLimit(1)
         .padding(.horizontal, Dimension.contentPaddingSide.points)
         .frame(height: Dimension.headerHeight.points)
-        .movesWindow()
+        .background { DragArea() }
         .accessibilityElement(children: .contain)
     }
 }

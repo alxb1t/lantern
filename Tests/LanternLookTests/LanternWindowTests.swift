@@ -195,8 +195,8 @@ extension OnScreen {
         }
 
         /// It has no title bar to take hold of. The four places are the empty header, the name in it, the read time and the
-        /// top of the sidebar.
-        @Test(.timeLimit(.minutes(1)), arguments: [(400.0, 40.0), (190, 24), (700, 24), (120, 40)])
+        /// top of the sidebar. All but the third are below what macOS keeps for its own title bar.
+        @Test(.timeLimit(.minutes(1)), arguments: [(400.0, 40.0), (190, 33), (700, 24), (120, 40)])
         func itsHeaderAndTheTopOfItsSidebarMoveIt(x: Double, y: Double) async throws {
             let content = WindowContent(PopoverScene.normal.overview)
             let window = DraggedWindow(WindowView(content, view: .load))

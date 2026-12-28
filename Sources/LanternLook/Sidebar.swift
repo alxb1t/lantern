@@ -22,9 +22,8 @@ struct Sidebar: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Color.clear
+            DragArea()
                 .frame(height: 52)
-                .movesWindow()
             VStack(spacing: Space.one.points) {
                 ForEach(Topic.allCases, id: \.self) { view in
                     SidebarButton(
@@ -91,10 +90,5 @@ extension View {
                 let held = press.modifiers.intersection([.command, .control, .option, .shift])
                 return held.isEmpty && take(press.key) ? .handled : .ignored
             }
-    }
-
-    /// Moves the window when it is dragged, as a title bar does. What stands on it still takes its clicks.
-    func movesWindow() -> some View {
-        contentShape(Rectangle()).gesture(WindowDragGesture())
     }
 }

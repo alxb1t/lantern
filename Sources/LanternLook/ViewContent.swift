@@ -37,6 +37,7 @@ struct ViewHeaderRight: View {
             Text(readTime)
                 .font(.token(.caption))
                 .foregroundStyle(Color(ColourToken.textSecondary))
+                .allowsHitTesting(false)
         case .hogs, .disk: EmptyView()
         }
     }
