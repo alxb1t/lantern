@@ -112,6 +112,7 @@ private func rows(of database: Database) throws -> [String] {
         try database.run("PRAGMA journal_mode = DELETE")
         // So little room that what is written goes into the file before the step is over.
         try database.run("PRAGMA cache_size = 1")
+        try database.run("PRAGMA cache_spill = 1")
         try database.run("BEGIN IMMEDIATE")
         for statement in Record.countTables { try database.run(statement) }
         // As a step that changes what is there would.

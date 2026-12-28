@@ -71,6 +71,7 @@ private final class Trial {
         _ name: String, until isDone: @MainActor () -> Bool, by act: @MainActor () throws -> Void
     ) async throws {
         let end = ContinuousClock.now + .seconds(8)
+        print("LOOK before \(name): keyboard at \(String(describing: keyboardBox))")
         while !isDone() {
             guard ContinuousClock.now < end else {
                 let window = window.window
@@ -728,7 +729,11 @@ extension OnScreen {
                     }
                 }
             }
-            RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.1))
+            // The loop runs on for a while: what AppKit does late for a click would else stop the loop of the tests.
+            let end = Date(timeIntervalSinceNow: 0.5)
+            repeat {
+                RunLoop.main.run(mode: .default, before: end)
+            } while Date() < end
         }
 
         /// A click of the pointer here, counted from the top left of the window.
