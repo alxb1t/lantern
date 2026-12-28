@@ -133,3 +133,30 @@ func theCostIsUnderBothLimitsOrItIsNot(report: CostReport, isUnder: Bool, words:
 
     await #expect(throws: CancellationError.self) { try await run.value }
 }
+
+/// A time that goes on a little at each look, as a real one does.
+private struct CreepingTime: EngineTime {
+    let time: PretendTime
+
+    var now: Moment {
+        time.pass(.milliseconds(1))
+        return time.now
+    }
+
+    func wait(until elapsed: Duration, tolerance: Duration) async throws {
+        try await time.wait(until: elapsed, tolerance: tolerance)
+    }
+}
+
+/// The engine begins a moment later than the measure, and so does each of its minutes.
+@Test func theLastMinuteOfTheMeasureHasItsRow() async throws {
+    let folder = try TemporaryFolder()
+    let time = PretendTime()
+    time.give(.seconds(3_600))
+
+    let report = try await CostReport.measure(
+        .pretend(), for: .seconds(1_200), in: folder.url, time: CreepingTime(time: time),
+        patience: .seconds(60))
+
+    #expect(report.record.rows == 20)
+}

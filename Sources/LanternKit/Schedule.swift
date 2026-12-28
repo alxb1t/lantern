@@ -19,10 +19,11 @@ struct Schedule {
     /// How far it gives way, for the engine costs too much.
     var givesWay: GivingWay?
 
-    private var last: [Errand: Duration]
+    private var last: [Errand: Duration] = [:]
+    /// When it began, or began anew. An errand that was not done since is due from then on.
+    private var start = Duration.zero
 
     init(start: Duration) {
-        last = [:]
         begin(at: start)
     }
 
@@ -31,6 +32,7 @@ struct Schedule {
     mutating func begin(at start: Duration) {
         last = last.filter { $0.key == .health }
         last[.record] = start
+        self.start = start
     }
 
     func interval(of errand: Errand) -> Duration {
@@ -77,6 +79,6 @@ struct Schedule {
     }
 
     private func due(_ errand: Errand) -> Duration {
-        last[errand].map { $0 + interval(of: errand) } ?? .zero
+        last[errand].map { $0 + interval(of: errand) } ?? start
     }
 }

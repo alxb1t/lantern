@@ -53,8 +53,12 @@ private struct LimitedTime: EngineTime {
     var now: Moment { time.now }
 
     func wait(until elapsed: Duration, tolerance: Duration) async throws {
-        try await time.wait(until: min(elapsed, end), tolerance: tolerance)
-        if elapsed > end { throw IsUp() }
+        // The engine began a moment after this time was set, and its last minute ends as much later.
+        guard elapsed > end + .seconds(1) else {
+            return try await time.wait(until: elapsed, tolerance: tolerance)
+        }
+        try await time.wait(until: end, tolerance: tolerance)
+        throw IsUp()
     }
 }
 

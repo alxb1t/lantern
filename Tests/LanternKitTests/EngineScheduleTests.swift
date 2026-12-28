@@ -46,6 +46,15 @@ private struct ScheduleTrial {
     #expect(try await schedule.rows() == [0...60, 60...120, 120...180])
 }
 
+/// The engine begins some time after its clock. One wake a minute does all, not one for each errand.
+@Test func allThatIsDueInAMinuteIsDoneAtOnce() async throws {
+    let time = PretendTime()
+    time.pass(.milliseconds(250))
+    let schedule = try ScheduleTrial(time: time)
+
+    #expect(await schedule.readings(in: .seconds(200)) == [0.25, 60.25, 120.25, 180.25])
+}
+
 /// macOS wakes the engine a little later than it asked for. The next reading is not later for that.
 @Test func aLateReadingDoesNotMoveTheNextOnes() async throws {
     let schedule = try ScheduleTrial(time: PretendTime(late: .seconds(4)))
