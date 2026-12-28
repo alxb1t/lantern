@@ -31,6 +31,8 @@ list come to the screen with iterations 3 to 7.
 | Open Load, with more than a screenful of processes, and turn VoiceOver on | The view scrolls under the header; the chart is read as one sentence, and each peak's number by itself |
 | In Load, move the pointer over the chart, then click a peak's number, a bar, and right of the plot | A dashed rule with the time and the load follows the pointer and can be read over the bars; the peak or the bar is chosen; right of the plot nothing happens |
 | Tab from the sidebar to the chart and on; use Left, Right, Space, Return and Escape | The ring is on the chart, then on `‹`, `›` and `Clear`, and only for the keyboard; a dimmed button is passed over; Escape clears from wherever the keyboard is |
+| With the keyboard on the chart, choose a peak in the smallest window, then press Down, Up, Page Down and Page Up | The view scrolls by three rows, or by what is seen, and stops at both ends; each row of both lists can be reached; holding a key goes on |
+| With the keyboard on `›`, press Space until there is no later peak; the same with `‹` | The ring goes to the chart as the button is dimmed, and Left, Right and Tab work on from there |
 | Make the window as small as it goes, with a peak chosen and the clock at 12 hours | The time, the detail and the three buttons are whole; the word `overloaded` may be gone and its mark stays, which VoiceOver names |
 | Look at `‹` or `›` where there is no peak to go to | Dimmed once, and not so faint that it is lost |
 | With VoiceOver on, choose a peak, then step the chart up and down | The value of the chart is the line of the choice; a step reads each bar; a peak's number is a button |

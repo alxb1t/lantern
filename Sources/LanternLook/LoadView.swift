@@ -5,7 +5,7 @@ import SwiftUI
 /// The Load view, under the header: the load now, the last 24 hours, what ran at the chosen time, and what uses the CPU
 /// now. It scrolls under the header. `docs/design/SPEC.md`, section 5.1.
 ///
-/// Tab goes to the chart, where Left and Right choose, and then to the three
+/// Tab goes to the chart, where Left and Right choose and Up, Down, Page Up and Page Down scroll, and then to the three
 /// buttons of a choice. Escape clears from anywhere.
 struct LoadView: View {
     let content: LoadContent
@@ -13,6 +13,9 @@ struct LoadView: View {
     @FocusState private var focus: Part?
     /// The ring shows where the keyboard is, once it is used.
     @State private var isKeyboardUsed = false
+    /// Where the view is scrolled to, and what of it is seen.
+    @State private var scroll = ScrollPosition(idType: String.self)
+    @State private var place = ScrollPlace()
 
     /// What Tab goes to.
     private enum Part: Hashable { case chart, previous, next, clear }
@@ -35,6 +38,10 @@ struct LoadView: View {
                     case .leftArrow: take(.earlierBar)
                     case .rightArrow: take(.laterBar)
                     case .escape: take(.clear)
+                    case .upArrow: scrollTo(.up)
+                    case .downArrow: scrollTo(.down)
+                    case .pageUp: scrollTo(.pageUp)
+                    case .pageDown: scrollTo(.pageDown)
                     default: return false
                     }
                     isKeyboardUsed = true
@@ -60,6 +67,14 @@ struct LoadView: View {
             .padding(.bottom, Dimension.contentPaddingBottom.points)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .scrollPosition($scroll)
+        .onScrollGeometryChange(for: ScrollPlace.self) { geometry in
+            ScrollPlace(
+                offset: geometry.contentOffset.y, seen: geometry.containerSize.height,
+                content: geometry.contentSize.height)
+        } action: { _, new in
+            place = new
+        }
         // A button that goes, or that cannot be used any more, leaves the keyboard to the chart.
         .onChange(of: content.selection) {
             let selection = content.selection
@@ -75,6 +90,10 @@ struct LoadView: View {
         .onChange(of: focus) {
             isKeyboardUsed = NSApplication.shared.currentEvent?.type == .keyDown
         }
+    }
+
+    private func scrollTo(_ step: ScrollStep) {
+        scroll.scrollTo(y: place.offset(after: step))
     }
 
     /// Under a list of then, under the line alone, and under the chart.
