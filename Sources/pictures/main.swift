@@ -51,6 +51,22 @@ let serviceStates: [Picture] = [
             hogs: HogsScene.content(of: listing)))
 }
 
+/// The window with the Disk view.
+let disk: [Picture] = DiskScene.allCases.flatMap { scene in
+    let content = WindowContent(scene.overview, clock: PopoverScene.clock)
+    let height: Double =
+        switch scene {
+        case .scanned: 666
+        case .scanning: 706
+        case .firstScan, .notScanned: 520
+        case .notAllowed: 690
+        case .noCodeFolders: 640
+        }
+    return Picture.ofWindow(
+        scene.frame, height: height,
+        WindowView(content, view: .disk, disk: scene.content, pointed: scene.pointed))
+}
+
 /// The smallest window, with a peak chosen and the clock of 12 hours: the longest line that a choice has. No frame.
 let twelveHours = ClockStyle(has24Hours: false, timeZone: PopoverScene.clock.timeZone)
 let smallest: [Picture] = Picture.ofWindow(
@@ -78,6 +94,7 @@ let screens: [Picture] =
     + windows
     + hogs
     + serviceStates
+    + disk
     + smallest
     // The parts that the later views are made of.
     + Picture.inBoth("component-row", width: 740, height: 644) { _ in ComponentRows() }
