@@ -174,6 +174,21 @@ extension OnScreen {
                 isFollowing: window.occlusionState.contains(.visible), "told by macOS")
         }
 
+        /// macOS may tell only after the next opening that the closed window is not seen, before there is something to show.
+        @Test(.timeLimit(.minutes(1)))
+        func toldLateThatItIsNotSeenItStillOpensAgain() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            let window = try await trial.open()
+            window.performClose(nil)
+
+            trial.window.open()
+            trial.window.windowDidChangeOcclusionState(
+                Notification(name: NSWindow.didChangeOcclusionStateNotification, object: window))
+            #expect(trial.window.isFollowing)
+            try await trial.wait { window.isVisible }
+        }
+
         /// A key is pressed until it does something: the sidebar has the keyboard soon after the window is there.
         @Test(.timeLimit(.minutes(1)))
         func theArrowsGoFromViewToView() async throws {

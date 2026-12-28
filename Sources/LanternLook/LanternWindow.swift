@@ -118,7 +118,9 @@ final class LanternWindow: NSObject, NSWindowDelegate {
 
     /// Whether any part of it can be seen has changed.
     func windowDidChangeOcclusionState(_ notification: Notification) {
-        guard isOpen, let window, !window.isMiniaturized else { return }
+        // macOS tells of it a little late: of a close maybe only after the next opening. While the window is waited for, the
+        // following that brings it up goes on.
+        guard isOpen, !isAwaited, let window, !window.isMiniaturized else { return }
         if window.occlusionState.contains(.visible) { follow() } else { rest() }
     }
 
