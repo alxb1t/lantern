@@ -17,8 +17,13 @@ struct Schedule {
 
     private var last: [Errand: Duration]
 
-    /// The load and the processes are due at once, and the first row a minute later.
     init(start: Duration) {
+        last = [:]
+        begin(at: start)
+    }
+
+    /// Begins anew: the load and the processes are due at once, and the first row a minute later.
+    mutating func begin(at start: Duration) {
         last = [.record: start]
     }
 

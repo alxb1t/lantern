@@ -37,6 +37,13 @@ public struct Minute: Equatable, Sendable {
     }
 }
 
+/// Why there is no row for a time.
+public enum Silence: Equatable, Sendable {
+    case asleep
+    /// Lantern did not run, or the Mac was off, or somebody set the clock.
+    case noRecord
+}
+
 /// A stretch of time that ends now.
 public enum Span: Sendable {
     case hour, day, week

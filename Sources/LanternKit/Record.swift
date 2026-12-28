@@ -81,7 +81,7 @@ final class Record {
         try database.run("PRAGMA synchronous = NORMAL")
     }
 
-    /// `ends`, `minute`, `over_from` and `over_until` are whole seconds since 1970, `cpu` and `measured` are in milliseconds, and `memory` is in
+    /// `starts`, `ends`, `minute`, `over_from` and `over_until` are whole seconds since 1970, `cpu` and `measured` are in milliseconds, and `memory` is in
     /// kilobytes.
     private static let tables = [
         // The names of processes and of apps, each once.
@@ -99,6 +99,8 @@ final class Record {
             minute INTEGER NOT NULL, name INTEGER NOT NULL, app INTEGER, cpu INTEGER NOT NULL,
             memory INTEGER NOT NULL, PRIMARY KEY (minute, name)) WITHOUT ROWID
         """,
+        // The stretches in which the Mac slept. A time that is neither here nor in a row has no record.
+        "CREATE TABLE asleep (starts INTEGER PRIMARY KEY, ends INTEGER NOT NULL)",
     ]
 
     // MARK: Writing
@@ -109,10 +111,9 @@ final class Record {
         let seconds = Int(minute.end.timeIntervalSince(minute.start).rounded())
         do {
             try database.transaction {
-                // Somebody who sets the clock back lives through a time twice: the later one counts.
-                try database.run("DELETE FROM process WHERE minute = ?", .int(end))
+                try forgetRows(since: end - seconds, until: end)
                 try database.run(
-                    "INSERT OR REPLACE INTO minute VALUES (?, ?, ?, ?, ?, ?, ?)", .int(end),
+                    "INSERT INTO minute VALUES (?, ?, ?, ?, ?, ?, ?)", .int(end),
                     .int(seconds), .real(minute.load), .int(minute.cores),
                     .int(usage.over.milliseconds),
                     minute.overload.map { .int($0.start.second) } ?? .null,
@@ -129,6 +130,29 @@ final class Record {
             // The names that came with this row are not in the file.
             names = [:]
             throw error
+        }
+    }
+
+    /// Adds a sleep, or makes the one longer that has the same start.
+    func add(asleep: DateInterval) throws {
+        try database.transaction {
+            try forgetRows(since: asleep.start.second, until: asleep.end.second)
+            try database.run(
+                "INSERT OR REPLACE INTO asleep VALUES (?, ?)", .int(asleep.start.second),
+                .int(asleep.end.second))
+        }
+    }
+
+    /// Makes room for what is known of this time now. Somebody who sets the clock back lives through a time twice:
+    /// the later one counts. The row before may end a second after the start, for each is rounded by itself.
+    private func forgetRows(since start: Int, until end: Int) throws {
+        let old = try database.rows(
+            "SELECT ends FROM minute WHERE ends = ?1 OR ends > ?2 AND ends - seconds < ?1",
+            .int(end), .int(start + 1)
+        ) { $0.int(0) }
+        for ends in old {
+            try database.run("DELETE FROM process WHERE minute = ?", .int(ends))
+            try database.run("DELETE FROM minute WHERE ends = ?", .int(ends))
         }
     }
 
@@ -176,6 +200,15 @@ final class Record {
             ? nil : DateInterval(start: Date(second: row.int(4)), end: Date(second: row.int(5)))
         return Minute(
             start: start, end: end, load: row.real(2), cores: row.int(3), overload: overload)
+    }
+
+    /// The stretches in which the Mac slept, and which lie in this one or partly in it, the oldest first.
+    func asleep(in stretch: DateInterval) throws -> [DateInterval] {
+        let (start, end) = marks(of: stretch)
+        return try database.rows(
+            "SELECT starts, ends FROM asleep WHERE ends > ? AND starts < ? ORDER BY starts",
+            start, end
+        ) { DateInterval(start: Date(second: $0.int(0)), end: Date(second: $0.int(1))) }
     }
 
     /// Each process in the row in which it used the most CPU, the heaviest first.

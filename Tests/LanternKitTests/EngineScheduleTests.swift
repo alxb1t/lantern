@@ -164,7 +164,7 @@ func aScreenThatOpensCutsTheWaitShort() async throws {
 
     trial.time.pass(.seconds(3_600))
     await trial.run(for: .seconds(1))
-    #expect(await trial.engine.now?.processes.map(\.over) == [.seconds(60)])
+    #expect(await trial.engine.now?.processes == [])
     await trial.run(for: .seconds(59))
 
     #expect(try await trial.minutes().map(trial.seconds) == [0...60, 3_660...3_720])

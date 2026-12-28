@@ -10,6 +10,8 @@ public actor Engine {
         case processes
         /// A row was added to the record.
         case minute(Minute)
+        /// The Mac slept in this stretch. One that begins where an earlier one began takes its place.
+        case asleep(DateInterval)
         /// A row could not be written, for this reason, such as a full disk. The next one is tried all the same.
         case notRecorded(String)
     }
@@ -25,6 +27,8 @@ public actor Engine {
     private var meter = CPUMeter()
     private var stretch: Stretch
     private var lastTick: Moment
+    /// The last sleep, as long as no row came after it.
+    private var lastSleep: DateInterval?
     private var pause: Task<Void, any Error>?
     private var listeners: [UUID: AsyncStream<Change>.Continuation] = [:]
 
@@ -80,16 +84,10 @@ public actor Engine {
 
     private func tick() async {
         let moment = time.now
-        if moment.elapsed - lastTick.elapsed
-            > schedule.interval(of: .record) * Limits.missedReadings
-        {
-            // Nobody was there for so long: nobody can say which minute what is new belongs to.
-            stretch = Stretch(start: moment)
-            meter = CPUMeter()
-        }
+        noticeGap(until: moment)
+        lastTick = moment
         let due = schedule.take(at: moment.elapsed)
         guard !due.isEmpty else { return }
-        lastTick = moment
 
         // All at the same time, so that one that hangs keeps no other waiting.
         await withDiscardingTaskGroup { group in
@@ -100,6 +98,43 @@ public actor Engine {
             }
         }
         if due.contains(.record), !Task.isCancelled { closeMinute(at: moment) }
+    }
+
+    /// Sees whether nobody was there since the last tick, for the Mac slept or the engine was held up. Then nobody can
+    /// say which minute what is new belongs to: what was read before is a row that ends with its last reading, and
+    /// all begins anew. The minute in which the Mac fell asleep may have no reading, and then it has no row.
+    private func noticeGap(until moment: Moment) {
+        let passed = moment.elapsed - lastTick.elapsed
+        let slept = passed - (moment.awake - lastTick.awake)
+        let isAsleep = slept > Limits.noSleep
+        guard isAsleep || passed > schedule.interval(of: .record) * Limits.missedReadings
+        else { return }
+        keep(stretch, until: stretch.lastReading)
+        stretch = Stretch(start: moment)
+        meter = CPUMeter()
+        heaviest = []
+        schedule.begin(at: moment.elapsed)
+        if isAsleep { keepSleep(of: slept, until: moment) }
+    }
+
+    /// Keeps a sleep that is over. When it ended is not known, only that it did since the last tick: a reading that
+    /// was due in the sleep comes as soon as the Mac wakes, so the sleep is taken to end now.
+    private func keepSleep(of slept: Duration, until moment: Moment) {
+        var asleep = DateInterval(
+            start: moment.date - slept / .seconds(1), duration: slept / .seconds(1))
+        if let last = lastSleep,
+            case let awake = asleep.start.timeIntervalSince(last.end),
+            awake >= 0, awake < Limits.shortWake / .seconds(1)
+        {
+            asleep = DateInterval(start: last.start, end: asleep.end)
+        }
+        lastSleep = asleep
+        do {
+            try record.add(asleep: asleep)
+            tell(.asleep(asleep))
+        } catch {
+            tell(.notRecorded("\(error)"))
+        }
     }
 
     private func readPower() async {
@@ -128,9 +163,14 @@ public actor Engine {
     private func closeMinute(at moment: Moment) {
         let closed = stretch
         stretch = Stretch(start: moment, after: closed)
-        guard let minute = closed.row(endingAt: moment) else { return }
+        keep(closed, until: moment)
+    }
+
+    private func keep(_ stretch: Stretch, until end: Moment) {
+        guard let minute = stretch.row(endingAt: end) else { return }
+        lastSleep = nil
         do {
-            try record.add(minute, closed.usage)
+            try record.add(minute, stretch.usage)
             tell(.minute(minute))
         } catch {
             tell(.notRecorded("\(error)"))
@@ -174,6 +214,12 @@ public actor Engine {
     /// The rows that lie in this stretch, or partly in it, the oldest first.
     public func minutes(in stretch: DateInterval) throws -> [Minute] {
         try record.minutes(in: stretch)
+    }
+
+    /// Why this stretch has no row. Nothing when it has one.
+    public func silence(in stretch: DateInterval) throws -> Silence? {
+        guard try record.minutes(in: stretch).isEmpty else { return nil }
+        return try record.asleep(in: stretch).isEmpty ? .noRecord : .asleep
     }
 
     /// The peaks of the last hour, day or week, the oldest first.

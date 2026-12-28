@@ -9,47 +9,58 @@ public final class PretendTime: EngineTime {
     public struct IsUp: Error {}
 
     private struct Clocks {
-        var now: Moment
-        var end: Duration
+        var elapsed = Duration.zero
+        /// What the clock on the wall showed when the time began, as it is set now.
+        var start: Date
+        var end = Duration.zero
     }
     private let clocks: Mutex<Clocks>
     private let late: Duration
+    private let asleep: [Range<Duration>]
 
-    /// Starts on the last day of 2026, at eleven in Greenwich. Each wait ends as much later as `late` says.
+    /// Starts on the last day of 2026, at eleven in Greenwich. Each wait ends as much later as `late` says. The Mac
+    /// sleeps in these stretches of `Moment.elapsed`, the first one first: a wait that is to end in one ends when it
+    /// is over.
     public init(
-        date: Date = Date(timeIntervalSince1970: 1_798_714_800), late: Duration = .zero
+        date: Date = Date(timeIntervalSince1970: 1_798_714_800), late: Duration = .zero,
+        asleep: [Range<Duration>] = []
     ) {
         self.late = late
-        clocks = Mutex(
-            Clocks(now: Moment(date: date, elapsed: .zero, awake: .zero), end: .zero))
+        self.asleep = asleep
+        clocks = Mutex(Clocks(start: date))
     }
 
-    public var now: Moment { clocks.withLock(\.now) }
+    public var now: Moment {
+        let (start, elapsed) = clocks.withLock { ($0.start, $0.elapsed) }
+        let slept = asleep.reduce(.zero) { slept, stretch in
+            slept + max(.zero, min(elapsed, stretch.upperBound) - stretch.lowerBound)
+        }
+        return Moment(
+            date: start + elapsed / .seconds(1), elapsed: elapsed, awake: elapsed - slept)
+    }
 
     /// Lets the time go on for this long. A wait that ends later finds that the time is up.
     public func give(_ duration: Duration) {
-        clocks.withLock { $0.end = $0.now.elapsed + duration }
+        clocks.withLock { $0.end = $0.elapsed + duration }
     }
 
     /// Moves the clocks, with nobody at work.
     public func pass(_ duration: Duration) {
-        clocks.withLock { $0.now = $0.now + duration }
+        clocks.withLock { $0.elapsed += duration }
+    }
+
+    /// Sets the clock on the wall forward by this many seconds, or back. The others do not follow.
+    public func setClock(by seconds: Double) {
+        clocks.withLock { $0.start += seconds }
     }
 
     public func wait(until elapsed: Duration, tolerance: Duration) async throws {
         try Task.checkCancellation()
+        var target = elapsed + late
+        if let sleep = asleep.first(where: { $0.contains(target) }) { target = sleep.upperBound }
         try clocks.withLock { clocks throws(IsUp) in
-            let target = max(clocks.now.elapsed, min(elapsed + late, clocks.end))
-            clocks.now = clocks.now + (target - clocks.now.elapsed)
-            if elapsed > clocks.end { throw IsUp() }
+            clocks.elapsed = max(clocks.elapsed, min(target, clocks.end))
+            if target > clocks.end { throw IsUp() }
         }
-    }
-}
-
-extension Moment {
-    fileprivate static func + (moment: Moment, duration: Duration) -> Moment {
-        Moment(
-            date: moment.date + duration / .seconds(1), elapsed: moment.elapsed + duration,
-            awake: moment.awake + duration)
     }
 }

@@ -3,6 +3,8 @@ import Foundation
 /// What is gathered for the next row of the record.
 struct Stretch {
     let start: Moment
+    /// When the load was last read.
+    private(set) var lastReading: Moment
     /// The highest load.
     private var load: Load?
     /// When the load was first read above the cores, and when it was first read below them again.
@@ -11,6 +13,7 @@ struct Stretch {
 
     init(start: Moment) {
         self.start = start
+        lastReading = start
     }
 
     /// The stretch that comes right after another. A load that was above the cores at the end of that is so at the
@@ -23,6 +26,7 @@ struct Stretch {
     }
 
     mutating func add(_ load: Load, at moment: Moment) {
+        lastReading = moment
         if load.oneMinute >= self.load?.oneMinute ?? 0 { self.load = load }
         if load.level == .overloaded {
             overload = (overload?.start ?? moment.elapsed, nil)

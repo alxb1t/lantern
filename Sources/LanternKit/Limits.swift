@@ -26,10 +26,19 @@ public enum Limits {
     /// processor once for many.
     static let lateness = 0.1
 
-    /// So many rows are missed before what was read last is too old to go on from.
+    /// So many readings in a row are missed before what was read last is too old: too old to show, and too old for a
+    /// row to go on from.
     static let missedReadings = 3
     /// A reading that has not come by then is a missed one. A system tool has 2 seconds of these.
     static let patience = Duration.seconds(3)
+
+    // Sleep.
+
+    /// macOS has a clock that goes on while the Mac sleeps and one that stands still. They are read one after the
+    /// other, so they are a little apart also when it is awake. Less than this between two readings is no sleep.
+    static let noSleep = Duration.seconds(5)
+    /// At night macOS wakes up now and then, for less than this. That is no end of the sleep.
+    static let shortWake = Duration.seconds(60)
 
     // The record.
 

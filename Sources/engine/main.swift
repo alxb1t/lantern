@@ -18,7 +18,7 @@ do {
                 let stretch = DateInterval(start: minute.start, end: minute.end)
                 say(minute.line(try await engine.processes(in: stretch)))
             case .notRecorded(let reason): say("A row could not be written: \(reason)")
-            case .load, .processes: break
+            case .load, .processes, .asleep: break
             }
         }
     }
