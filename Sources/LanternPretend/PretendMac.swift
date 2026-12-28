@@ -4,12 +4,15 @@ import LanternKit
 extension Mac {
     /// The user of the pretend Mac.
     public static let pretendUser: UInt32 = 501
+    /// Their home folder, which no Mac has.
+    public static let pretendHome = "/Users/loom"
 
     /// A Mac on which a test says what it needs to, and all else is quiet and in order.
     public static func pretend(
         load: Load? = .pretend, processes: [RunningProcess]? = .pretend,
         userServices: [Service]? = .pretendOfUser, systemServices: [Service]? = .pretendOfSystem,
         serviceDetails: [String: ServiceDetail] = ["com.acme.loom": .pretend],
+        teams: [String: String] = [:], definitions: [String: ServiceDefinition] = [:],
         disk: Disk? = .pretend, folderSizes: [String: FolderSize] = [:],
         power: Power? = .pretend, battery: Battery? = .pretend,
         drive: Drive? = .pretend, heat: HeatState? = .nominal,
@@ -18,10 +21,13 @@ extension Mac {
         crashes: Crashes? = .pretend, cost: Cost? = .pretend
     ) -> Mac {
         Mac(
-            user: pretendUser, load: PretendReader(load), processes: PretendReader(processes),
+            user: pretendUser, home: pretendHome, load: PretendReader(load),
+            processes: PretendReader(processes),
             userServices: PretendReader(userServices),
             systemServices: PretendReader(systemServices),
             serviceDetail: PretendServiceDetailReader(serviceDetails),
+            signature: PretendSignatureReader(teams),
+            definitions: PretendDefinitionReader(definitions),
             disk: PretendReader(disk), folderSize: PretendFolderSizeReader(folderSizes),
             power: PretendReader(power), battery: PretendReader(battery),
             drive: PretendReader(drive), heat: PretendReader(heat),

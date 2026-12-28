@@ -26,7 +26,7 @@ public enum RecordError: Error, Equatable, CustomStringConvertible {
 /// of power can take is the last minutes, never the file.
 final class Record {
     static let fileName = "lantern.db"
-    static let version = 1
+    static let version = 2
 
     let database: Database
     /// The number that stands for each name in the rows.
@@ -76,7 +76,7 @@ final class Record {
             // A new version goes straight into the file, never into the one beside it: `writtenVersion` reads it there.
             try database.run("PRAGMA journal_mode = DELETE")
             try database.transaction {
-                for table in Self.tables { try database.run(table) }
+                for table in Self.steps.dropFirst(found).joined() { try database.run(table) }
                 try database.run("PRAGMA user_version = \(Self.version)")
             }
         }
@@ -84,7 +84,10 @@ final class Record {
         try database.run("PRAGMA synchronous = NORMAL")
     }
 
-    /// `starts`, `ends`, `minute`, `over_from` and `over_until` are whole seconds since 1970, `cpu` and `measured` are
+    /// The tables that each version has added, the first version first: a file gets those of the versions after its own.
+    private static let steps = [tables, countTables]
+
+    /// The tables of version 1. `starts`, `ends`, `minute`, `over_from` and `over_until` are whole seconds since 1970, `cpu` and `measured` are
     /// in milliseconds, and `memory` is in kilobytes.
     private static let tables =
         [

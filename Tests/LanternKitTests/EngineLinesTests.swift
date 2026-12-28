@@ -51,7 +51,8 @@ private func use(_ name: String, _ app: String?, percent: Double) -> ProcessUse 
 func aServiceIsOneLine(state: ServiceState, lastExit: LastExit, words: String) {
     let service = KnownService(
         id: ServiceID(label: "com.acme.loomd", domain: .system), state: state, since: end,
-        lastExit: lastExit, runs: 5, isApples: false, program: nil, arguments: [], definition: nil)
+        lastExit: lastExit, runs: 5, owner: .otherSoftware, program: nil, arguments: [],
+        definition: nil)
 
     #expect(service.line(at: end + 60, timeZone: .gmt) == "11:02:02  com.acme.loomd \(words)")
 }
