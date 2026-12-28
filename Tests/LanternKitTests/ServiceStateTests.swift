@@ -219,6 +219,30 @@ extension EngineTrial {
     #expect(asked.value == 1)
 }
 
+/// It is printed once, so its run count is not known: a new process number after a failed exit tells here too.
+@Test func aServiceOfApplesWithAnotherLabelCanBeCrashLooping() async throws {
+    let trial = try Services(
+        user: { minute in
+            [
+                service(
+                    "com.openssh.ssh-agent", id: Int32(400 + minute),
+                    lastExit: minute < 6 ? .code(1) : .code(0))
+            ]
+        },
+        detail: { _, _, _ in
+            detail(
+                runs: 1, isRunning: true, lastExit: .never,
+                in: "/System/Library/LaunchAgents/com.openssh.ssh-agent.plist")
+        }
+    ).trial()
+
+    let states = await trial.states(of: "com.openssh.ssh-agent", minutes: 6)
+    #expect(states[..<4].allSatisfy { $0 == .running })
+    #expect(states[4...].allSatisfy { $0 == .crashLooping })
+    // Nor does what the one print said of the last run stand for those after it.
+    #expect(await trial.service("com.openssh.ssh-agent")?.lastExit == .code(0))
+}
+
 /// The dictionaries say exit code 0 also of a service whose first run has not ended.
 @Test func aServiceThatNeverEndedSaysSo() async throws {
     let trial = try Services(
@@ -262,6 +286,21 @@ extension EngineTrial {
     ).trial(time: PretendTime(asleep: [.seconds(130) ..< .seconds(400)]))
 
     #expect(await trial.states(of: "com.acme.loom", minutes: 10).allSatisfy { $0 == .failing })
+}
+
+/// The print at the wake fails. The next one shows the runs of the sleep all the same.
+@Test func whatFailedInASleepIsNoCrashLoopWhenTheFirstPrintFailsToo() async throws {
+    let trial = try Services(
+        user: { _ in [service("com.acme.loom", lastExit: .code(1))] },
+        detail: { minute, _, _ in
+            minute == 62 ? nil : detail(runs: minute < 62 ? 10 : 18, lastExit: .code(1))
+        }
+    ).trial(time: PretendTime(asleep: [.seconds(130) ..< .seconds(3_730)]))
+    await trial.run(for: .seconds(3_730))
+    #expect(await trial.service("com.acme.loom")?.runs == 10)
+
+    #expect(await trial.states(of: "com.acme.loom", minutes: 5).allSatisfy { $0 == .failing })
+    #expect(await trial.service("com.acme.loom")?.runs == 18)
 }
 
 @Test func onBatteryTheServicesAreReadEachFiveMinutes() async throws {

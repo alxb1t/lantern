@@ -23,7 +23,8 @@ struct ServiceList {
     struct Entry {
         let service: Service
         let isApples: Bool
-        /// Nothing for most of Apple's, and for one that could not be printed.
+        /// Nothing for most of Apple's, and for one that could not be printed. Apple's with another label have their
+        /// file and their program here, and nothing of their runs.
         let detail: ServiceDetail?
     }
     /// Nothing when macOS did not give them.
@@ -63,8 +64,14 @@ final class ServiceListReader: Reader {
             return ServiceList.Entry(service: service, isApples: true, detail: known)
         }
         let detail = detail.read(service.label, in: service.domain).value
-        let isApples = detail?.definition?.hasPrefix("/System/Library/") == true
-        if isApples { apples.withLock { $0[service.id] = detail } }
-        return ServiceList.Entry(service: service, isApples: isApples, detail: detail)
+        guard let detail, detail.definition?.hasPrefix("/System/Library/") == true else {
+            return ServiceList.Entry(service: service, isApples: false, detail: detail)
+        }
+        // There is no second print, and what this one says of the runs soon holds no more.
+        let kept = ServiceDetail(
+            definition: detail.definition, state: nil, program: detail.program, runs: nil,
+            lastExit: nil)
+        apples.withLock { $0[service.id] = kept }
+        return ServiceList.Entry(service: service, isApples: true, detail: kept)
     }
 }

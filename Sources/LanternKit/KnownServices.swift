@@ -34,12 +34,13 @@ struct ServiceChange {
 struct KnownServices {
     private struct Follow {
         var known: KnownService
-        /// How many runs have ended, by the last print, and when that was.
+        /// How many runs have ended, by the last print, and when that was. Nothing before a print since a gap: what has
+        /// ended in the gap did so at no known time.
         var ended: (runs: Int, at: Duration)?
         /// The last process that it was seen with.
         var processID: Int32?
         var failedStarts: [(count: Int, at: Duration)] = []
-        /// Nobody saw it for a while: what has changed since then happened at no known time.
+        /// Nobody saw it since a gap: nor is it known when a new process came.
         var hasGap = false
     }
     private var follows: [ServiceID: Follow] = [:]
@@ -63,11 +64,14 @@ struct KnownServices {
 
     /// Nobody was there for a while.
     mutating func noticeGap() {
-        for id in follows.keys { follows[id]?.hasGap = true }
+        for id in follows.keys {
+            follows[id]?.hasGap = true
+            follows[id]?.ended = nil
+        }
     }
 
-    /// Takes a reading. Gives the changes for the record, and the services to tell of: those in another state than at the
-    /// reading before, and those seen for the first time that are not well. That is no list at all when nothing is new.
+    /// Takes a reading. Gives the changes for the record, and the services to tell of: those in another state than at
+    /// the reading before, and those seen for the first time that are not well. No list at all when nothing is new.
     mutating func take(_ list: ServiceList, at moment: Moment) -> (
         changes: [ServiceChange], toTell: [KnownService]?
     ) {
@@ -125,7 +129,6 @@ struct KnownServices {
     private func newFailedStarts(
         of entry: ServiceList.Entry, after last: Follow, at moment: Moment
     ) -> Int {
-        guard !last.hasGap else { return 0 }
         if let ended = entry.detail?.endedRuns, let before = last.ended {
             // A lower count is a new one, that began at a time nobody knows. After prints that failed, the runs may
             // lie further apart than ten minutes.
@@ -135,7 +138,8 @@ struct KnownServices {
             return ended - before.runs
         }
         // Without a count, a new process after a failed exit is a failed start.
-        guard entry.detail == nil, last.ended == nil, entry.service.lastExit.isFailure,
+        guard !last.hasGap, entry.detail?.runs == nil, last.ended == nil,
+            entry.service.lastExit.isFailure,
             let process = entry.service.processID, process != last.processID
         else { return 0 }
         return 1
