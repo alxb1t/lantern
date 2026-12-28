@@ -183,6 +183,32 @@ func aSecondClickWhileItScansDoesNothing() async throws {
         })
 }
 
+/// A pretend Mac on which an error cuts off the walk through these folders: nobody has said to stop.
+private struct CutOffScanner: FolderScanner {
+    let cut: Set<String>
+
+    func measure(_ path: String, goesOn: () -> Bool) -> FolderAnswer? {
+        cut.contains(path) ? nil : pretend.measure(path, goesOn: goesOn)
+    }
+
+    func projects(in codeFolder: String, goesOn: () -> Bool) -> [DependencyProject]? {
+        pretend.projects(in: codeFolder, goesOn: goesOn)
+    }
+
+    func isFolder(_ path: String) -> Bool { pretend.isFolder(path) }
+}
+
+@Test func aPlaceWhoseWalkAnErrorCutsOffIsNotAllowedAndTheScanGoesOn() async throws {
+    let trial = try await trial(CutOffScanner(cut: [path(.appCaches)]))
+
+    await trial.scan()
+
+    let last = try #require(await trial.last)
+    #expect(last.places[.appCaches]?.answer == .notAllowed)
+    #expect(last.places[.npmCache]?.answer == used(500))
+    #expect(last.projects == [shuttle])
+}
+
 // A scan that is cut off, and what goes on beside one.
 
 /// Ends the engine, or lets it run for so long, while a scan stands: the pretend time does not wait for the scan then.

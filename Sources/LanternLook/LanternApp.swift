@@ -82,6 +82,11 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// After `Open System Settings` the Disk view reads a refused folder once more, when the app is the active one again.
+    public func applicationDidBecomeActive(_ notification: Notification) {
+        window.appBecameActive()
+    }
+
     /// The one place through which the popover, the menus and a second start open the window.
     private func open(_ destination: Destination) {
         popover?.close()

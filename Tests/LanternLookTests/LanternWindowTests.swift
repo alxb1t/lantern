@@ -1,5 +1,6 @@
 import AppKit
 import LanternPretend
+import Synchronization
 import Testing
 
 @testable import LanternKit
@@ -177,6 +178,45 @@ extension Mac {
             ],
             definitions: [failingFile: ServiceDefinition(runsAtLoad: true)])
     }
+}
+
+/// A pretend Mac with a few of the known places and four projects. The Downloads are refused, and it counts how often
+/// they were asked for.
+private final class CountedFolders: FolderScanner {
+    static let caches = KnownPlace.toolCaches.path(in: Mac.pretendHome)
+    private static let code = "\(Mac.pretendHome)/Developer"
+    private let downloads = Mutex(0)
+    private let inner: PretendFolderScanner
+
+    init() {
+        let used = FolderAnswer.read(
+            FolderUse(bytes: 2_000_000_000, lastUsed: Date(timeIntervalSince1970: 1_700_000_000)))
+        inner = PretendFolderScanner(
+            [
+                Self.caches: used, KnownPlace.downloads.path(in: Mac.pretendHome): .notAllowed,
+                Self.code: used,
+            ],
+            projects: [
+                Self.code: (1...4).map {
+                    DependencyProject(
+                        path: "\(Self.code)/loom-\($0)", folders: 1, bytes: $0 * 1_000,
+                        lastTouched: nil)
+                }
+            ])
+    }
+
+    var downloadsAsked: Int { downloads.withLock(\.self) }
+
+    func measure(_ path: String, goesOn: () -> Bool) -> FolderAnswer? {
+        if path == KnownPlace.downloads.path(in: Mac.pretendHome) { downloads.withLock { $0 += 1 } }
+        return inner.measure(path, goesOn: goesOn)
+    }
+
+    func projects(in codeFolder: String, goesOn: () -> Bool) -> [DependencyProject]? {
+        inner.projects(in: codeFolder, goesOn: goesOn)
+    }
+
+    func isFolder(_ path: String) -> Bool { inner.isFolder(path) }
 }
 
 /// A window that says when it would be dragged, and stays where it is.
@@ -521,6 +561,82 @@ extension OnScreen {
             _ = try await trial.open()
             try await trial.wait { trial.window.hogsContent != nil }
             #expect(trial.window.hogsContent?.list == .services)
+        }
+
+        /// Plan 05, *Done when*: on a pretend battery no scan starts by itself, and a click on `Rescan` starts one, which
+        /// the view follows to its end.
+        @Test(.timeLimit(.minutes(1)))
+        func aClickOnRescanStartsAScanOfThePretendMacAndTheViewFollowsIt() async throws {
+            let folders = CountedFolders()
+            let trial = try Trial(
+                mac: .pretend(folders: folders, power: Power(isOnMains: false, charge: 70)))
+            defer { trial.end() }
+            trial.read()
+            let window = try await trial.open(.disk)
+            window.setContentSize(NSSize(width: 760, height: 666))
+            window.layoutIfNeeded()
+            window.makeKey()
+            try await trial.wait { trial.window.diskContent?.figure != nil }
+            #expect(trial.window.diskContent?.header == "Not scanned yet")
+            #expect(folders.downloadsAsked == 0)
+
+            try await trial.send(
+                "a click on Rescan", until: { trial.window.diskContent?.dependencies != nil },
+                by: { try click(window, x: 700, y: 24) })
+            #expect(trial.window.diskContent?.header.hasPrefix("Scanned today") == true)
+            #expect(await trial.engine.diskState.last != nil)
+        }
+
+        /// What was made long and what is under the pointer go when the view is left or the window closes. The sort stays.
+        @Test(.timeLimit(.minutes(1)))
+        func theDiskViewIsFollowedOnlyWhileItIsSeenAndForgottenWhenItIsLeft() async throws {
+            let trial = try Trial(mac: .pretend(folders: CountedFolders()))
+            defer { trial.end() }
+            let window = try await trial.open(.disk)
+            try await trial.wait { trial.window.diskContent != nil }
+            #expect(trial.window.isFollowingDisk)
+            trial.window.diskSession.take(.rescan)
+            try await trial.wait { trial.window.diskContent?.dependencies != nil }
+            trial.window.diskSession.take(.sort(.untouched))
+            trial.window.diskSession.take(.showMore)
+            #expect(trial.window.diskContent?.dependencies?.more == nil)
+
+            func expectForgotten() async throws {
+                try await trial.wait { trial.window.diskContent?.dependencies != nil }
+                #expect(trial.window.diskContent?.dependencies?.more == "Show 1 more")
+                #expect(trial.window.diskContent?.dependencies?.sort == .untouched)
+                #expect(trial.window.pointed == nil)
+            }
+            _ = try await trial.open(.hogs)
+            #expect(!trial.window.isFollowingDisk)
+            #expect(trial.window.diskContent == nil)
+            _ = try await trial.open(.disk)
+            try await expectForgotten()
+
+            trial.window.diskSession.take(.showMore)
+            window.performClose(nil)
+            #expect(!trial.window.isFollowingDisk)
+            #expect(trial.window.diskContent == nil)
+            _ = try await trial.open()
+            try await expectForgotten()
+        }
+
+        /// Plan 05, D14: also when the window is closed by then.
+        @Test(.timeLimit(.minutes(1)))
+        func afterOpenSystemSettingsTheRefusedPlacesAreReadOnceMore() async throws {
+            let folders = CountedFolders()
+            let trial = try Trial(mac: .pretend(folders: folders))
+            defer { trial.end() }
+            let window = try await trial.open(.disk)
+            trial.window.diskSession.take(.rescan)
+            try await trial.wait { trial.window.diskContent?.dependencies != nil }
+            #expect(folders.downloadsAsked == 1)
+
+            trial.window.diskSession.take(.openSystemSettings)
+            #expect(trial.actions.settingsOpened == 1)
+            window.performClose(nil)
+            trial.window.appBecameActive()
+            try await trial.wait { folders.downloadsAsked == 2 }
         }
 
         /// The window with the list of services of a Mac on which one service fails: its row is the first, with the groups

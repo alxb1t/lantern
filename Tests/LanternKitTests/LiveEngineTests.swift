@@ -68,6 +68,9 @@ struct LiveEngine {
         #expect(await engine.status(of: .disk) != nil)
         #expect(await engine.status(of: .health) != nil)
         let today = try #require(try await engine.healthTrend(days: 2).last)
-        #expect(today.health.memory == health.memory && today.health.disk == health.disk)
+        #expect(today.health.memory == health.memory)
+        // The free space is asked with each reading of the load, and the record has that of the last reading of the
+        // health: only the size of the disk is the same in both.
+        #expect(today.health.disk?.value.bytes == health.disk?.value.bytes)
     }
 }

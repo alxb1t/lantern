@@ -64,3 +64,5 @@ list come to the screen with iterations 3 to 7.
 | Look at `Rescan`, `Sort by`, `Open System Settings` and `Settings` of the empty list in dark and in light | The system's controls, legible on the ground, and the dimmed one not lost |
 | In Disk, Tab from the sidebar on; use Up, Down, Left, Right, Return and Space, also with a window as small as it goes | The ring is on `Rescan`, on a row and its symbol, on `Sort by` and on the projects, only for the keyboard; the row with the keyboard stays in sight |
 | With VoiceOver on, go through Disk | The bar is one sentence; each row is one sentence, with `Show in Finder` and `Copy path` as its actions |
+| In Disk, press `Rescan`, look at Load and come back while it runs; then close the window and open it again | The view shows the scan further on, or done: it never stopped. |
+| Press `Open System Settings`, allow the folder there and come back to Lantern | The row loses its lock and gets its size, without `Rescan` |

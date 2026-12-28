@@ -93,7 +93,9 @@ extension DiskContent {
                 hasButtons = false
             case .notAllowed:
                 size = "not allowed"
-                sign = .locked
+                // While it scans, a place that is waited for or read says so: the lock is for one that this scan was
+                // refused.
+                if progress == nil || new != nil { sign = .locked }
                 isRefused = true
                 hasButtons = false
             case nil: break
