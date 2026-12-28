@@ -16,6 +16,8 @@ public struct Mac: Sendable {
     public var serviceDetail: any ServiceDetailReader
     /// Who signed one program at a time.
     public var signature: any SignatureReader
+    /// The file that defines one service at a time.
+    public var definitions: any ServiceDefinitionReader
     public var disk: any Reader<Disk>
     /// The size of one folder at a time.
     public var folderSize: any FolderSizeReader
@@ -37,7 +39,7 @@ public struct Mac: Sendable {
         user: UInt32, home: String, load: any Reader<Load>, processes: any Reader<[RunningProcess]>,
         userServices: any Reader<[Service]>, systemServices: any Reader<[Service]>,
         serviceDetail: any ServiceDetailReader, signature: any SignatureReader,
-        disk: any Reader<Disk>,
+        definitions: any ServiceDefinitionReader, disk: any Reader<Disk>,
         folderSize: any FolderSizeReader, power: any Reader<Power>,
         battery: any Reader<Battery>, drive: any Reader<Drive>, heat: any Reader<HeatState>,
         temperatures: any Reader<Temperatures>, memory: any Reader<Memory>,
@@ -52,6 +54,7 @@ public struct Mac: Sendable {
         self.systemServices = systemServices
         self.serviceDetail = serviceDetail
         self.signature = signature
+        self.definitions = definitions
         self.disk = disk
         self.folderSize = folderSize
         self.power = power
@@ -75,7 +78,8 @@ public struct Mac: Sendable {
             userServices: JobServiceReader(domain: .user(getuid()), source: jobs),
             systemServices: JobServiceReader(domain: .system, source: jobs),
             serviceDetail: LaunchctlServiceReader(tools: tools),
-            signature: SecuritySignatureReader(), disk: StatfsDiskReader(),
+            signature: SecuritySignatureReader(), definitions: PlistDefinitionReader(),
+            disk: StatfsDiskReader(),
             folderSize: FtsFolderSizeReader(), power: PowerReader(sources: IOKitPowerSources()),
             battery: ProfilerBatteryReader(tools: tools),
             drive: DriveReader(tools: tools, log: DrivePlugIn()), heat: ThermalStateReader(),

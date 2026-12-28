@@ -18,7 +18,7 @@ public struct KnownService: Equatable, Identifiable, Sendable {
     /// The program's arguments, the first of which is its own name.
     public let arguments: [String]
     /// The file that defines it. Nothing for most of Apple's.
-    public let definition: String?
+    public internal(set) var definition: String?
 
     public var isApples: Bool { owner == .apple }
 
@@ -86,6 +86,10 @@ struct KnownServices {
         follows.values.map(\.known).sorted {
             ($0.id.label, $0.id.domain.target) < ($1.id.label, $1.id.domain.target)
         }
+    }
+
+    mutating func note(definition: String, of id: ServiceID) {
+        follows[id]?.known.definition = definition
     }
 
     /// Nobody was there for a while.

@@ -12,6 +12,12 @@ public actor Engine {
     private let serviceList: Asker<ServiceList>
     private let healthAskers: HealthAskers
     private let ownCost: Asker<Cost>
+    let home: String
+    let serviceDetail: any ServiceDetailReader
+    let definitions: any ServiceDefinitionReader
+    let runsAsker: Asker<ServiceDetail>
+    let definitionAsker: Asker<ServiceDetail>
+    let definitionFileAsker: Asker<ServiceDefinition>
 
     private var schedule: Schedule
     private var meter = CPUMeter()
@@ -68,6 +74,12 @@ public actor Engine {
             ServiceListReader(mac), patience: patience ?? Limits.patienceWithServices)
         healthAskers = HealthAskers(mac, patience: patience ?? Limits.patienceWithHealth)
         ownCost = Asker(mac.cost, patience: patience ?? Limits.patience)
+        home = mac.home
+        serviceDetail = mac.serviceDetail
+        definitions = mac.definitions
+        runsAsker = Asker(patience: patience ?? Limits.patience)
+        definitionAsker = Asker(patience: patience ?? Limits.patience)
+        definitionFileAsker = Asker(patience: patience ?? Limits.patience)
         knownServices = KnownServices(
             changes: try record.newestChanges(), tallies: try record.tallies(),
             lastSeen: try record.lastMinute()?.end)
@@ -387,6 +399,11 @@ public actor Engine {
     /// Every service of the Mac, by label. Nothing before the first reading of them.
     public var services: [KnownService]? {
         areServicesRead ? knownServices.all : nil
+    }
+
+    /// Keeps the file of a service that a print has named.
+    func note(definition: String, of id: ServiceID) {
+        knownServices.note(definition: definition, of: id)
     }
 
     /// Each value of the health, and the free space of the disk, as it was last read. Those of earlier this day are
