@@ -224,6 +224,29 @@ func anAgeIsSaidInDaysOfTheCalendar(days: Double, words: String) {
     #expect(shown.notAllowedLine == nil)
 }
 
+/// The lock is for one that this scan was refused: until then the row says where the scan stands.
+@Test func oneThatTheLastScanWasRefusedSaysWhereTheNewOneStands() throws {
+    let last = scan(places: [
+        .toolCaches: read(9_000), .downloads: PlaceReading(.notAllowed, date: now),
+    ])
+    func row(reading: KnownPlace?, read: [KnownPlace: PlaceReading] = [:]) throws
+        -> DiskContent.Place
+    {
+        let progress = ScanProgress(order: KnownPlace.allCases, read: read, reading: reading)
+        let shown = content(last: last, progress: progress)
+        return try #require(shown.places.first { $0.place == .downloads })
+    }
+
+    let waiting = try row(reading: .toolCaches)
+    #expect(waiting.sign == .waiting && waiting.read == "waiting")
+    #expect(waiting.size == "not allowed" && waiting.isSoft)
+    let reading = try row(reading: .downloads)
+    #expect(reading.sign == .reading && reading.read == "reading")
+    let refused = try row(
+        reading: .appCaches, read: [.downloads: PlaceReading(.notAllowed, date: now)])
+    #expect(refused.sign == .locked && refused.size == "not allowed")
+}
+
 @Test func theFirstScanHasNoSizeForWhatIsNotReadAndNoGreyLine() {
     let progress = ScanProgress(
         order: KnownPlace.allCases, read: [.toolCaches: read(21_000_000_000, at: now - 47 * 60)],

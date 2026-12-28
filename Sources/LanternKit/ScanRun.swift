@@ -53,9 +53,12 @@ struct ScanRun: Sendable {
             }
             defer { giver.finish() }
             for (place, path) in places {
-                guard goesOn(), let answer = scanner.measure(path, goesOn: goesOn), goesOn()
-                else { return }
-                giver.yield(.place(place, answer))
+                guard goesOn() else { return }
+                let answer = scanner.measure(path, goesOn: goesOn)
+                guard goesOn() else { return }
+                // Nothing although nobody said to stop: an error cut the walk off. Such a place is one that could not be
+                // read, or one bad folder would keep every scan from ending.
+                giver.yield(.place(place, answer ?? .notAllowed))
             }
             guard let codeFolders else { return }
             var projects: [DependencyProject] = []
