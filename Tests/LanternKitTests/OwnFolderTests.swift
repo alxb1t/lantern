@@ -46,9 +46,22 @@ private func everything(in folder: URL) throws -> [String: [String]] {
     let before = try everything(in: home.url)
     let folder = try DataFolder.url(environment: [:], home: home.url)
 
+    let code = "\(Mac.pretendHome)/Developer"
+    let found = PretendFolderScanner(
+        [code: .read(FolderUse(bytes: 1, lastUsed: nil))],
+        projects: [
+            code: [
+                DependencyProject(path: "\(code)/loom", folders: 1, bytes: 1, lastTouched: nil)
+            ]
+        ])
     let time = PretendTime()
     do {
-        let engine = try Engine(mac: .pretend(), folder: folder, time: time)
+        let engine = try Engine(mac: .pretend(folders: found), folder: folder, time: time)
+        // A scan of the disk too, and the places that it was refused.
+        await engine.scan()
+        await engine.settle()
+        await engine.readRefusedAgain()
+        #expect(await engine.diskState.last?.projects.count == 1)
         time.give(.seconds(3_600))
         await engine.run()
         _ = try await engine.cpuTime(over: .week)
@@ -62,13 +75,18 @@ private func everything(in folder: URL) throws -> [String: [String]] {
     let files = after.filter { $0.key.hasPrefix(own + "/") }
     #expect(files.keys.contains(own + "/lantern.db"))
     #expect(files.values.allSatisfy { $0.first == "600" })
-    #expect(files.keys.allSatisfy { $0.hasPrefix(own + "/lantern.db") })
+    #expect(files.keys.contains(own + "/settings.json"))
+    #expect(
+        files.keys.allSatisfy {
+            $0.hasPrefix(own + "/lantern.db") || $0 == own + "/settings.json"
+        })
 }
 
 /// What a file of the app's parts does on purpose, though the scan looks for it.
 private let writers = [
     "LanternKit/DataFolder.swift": ["createDirectory", "createFile"],
     "LanternKit/Database.swift": ["sqlite3_open_v2"],
+    "LanternKit/Settings.swift": [".write("],
     "LanternKit/WindowMemory.swift": [".write("],
     // What a tool says of its errors goes nowhere.
     "LanternKit/SystemToolRunner.swift": ["O_WRONLY"],

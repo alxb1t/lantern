@@ -50,6 +50,13 @@ private let versionOne = [
     "INSERT INTO crash_day VALUES (20261231, 3)",
 ]
 
+/// What version 2 added to them, with a row.
+private let versionTwo =
+    versionOne + Record.countTables + [
+        "INSERT INTO service_count VALUES (1, 4, 4, 0, 1798714800, 4, 0, 1798714860, 0, NULL)",
+        "PRAGMA user_version = 2",
+    ]
+
 /// Each row of those tables, as text.
 private func rows(of database: Database) throws -> [String] {
     let tables = [
@@ -93,7 +100,31 @@ private func rows(of database: Database) throws -> [String] {
 
     let database = try Database(file: file)
     #expect(try rows(of: database) == before)
-    #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [2])
+    #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [3])
+}
+
+@Test func aRecordOfTheSecondVersionIsCarriedOverWhole() throws {
+    let folder = try TemporaryFolder()
+    let file = folder.url.appending(path: "lantern.db")
+    try folder.write(Data(), to: file)
+    let before: [String]
+    let counts: [Int]
+    do {
+        let database = try Database(file: file)
+        for statement in versionTwo { try database.run(statement) }
+        before = try rows(of: database)
+        counts = try database.rows("SELECT runs FROM service_count") { $0.int(0) }
+    }
+
+    do {
+        let record = try Record(folder: folder.url)
+        #expect(try record.lastScan() == nil)
+    }
+
+    let database = try Database(file: file)
+    #expect(try rows(of: database) == before)
+    #expect(try database.rows("SELECT runs FROM service_count") { $0.int(0) } == counts)
+    #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [3])
 }
 
 /// The step to the next version, cut off in the middle: half of it stands in the file, with the journal of what it wrote
@@ -114,7 +145,7 @@ private func rows(of database: Database) throws -> [String] {
         try database.run("PRAGMA cache_size = 1")
         try database.run("PRAGMA cache_spill = 1")
         try database.run("BEGIN IMMEDIATE")
-        for statement in Record.countTables { try database.run(statement) }
+        for statement in Record.countTables + Record.scanTables { try database.run(statement) }
         // As a step that changes what is there would.
         try database.run("UPDATE minute SET load = 99")
         try database.run(
@@ -139,5 +170,5 @@ private func rows(of database: Database) throws -> [String] {
 
     let database = try Database(file: folder.url.appending(path: names[0]))
     #expect(try rows(of: database) == before)
-    #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [2])
+    #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [3])
 }

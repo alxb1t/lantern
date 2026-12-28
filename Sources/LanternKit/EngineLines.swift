@@ -115,6 +115,32 @@ extension Health {
     }
 }
 
+extension DiskScan {
+    /// What a full scan found, in words, on one line: when it was over, how long it took, the known places and the
+    /// dependency folders of all projects together.
+    public func line(timeZone: TimeZone = .current) -> String {
+        let sizes = KnownPlace.allCases.compactMap { place in
+            places[place].map { "\(place.name) \($0.answer.words)" }
+        }
+        let bytes = projects.reduce(0) { $0 + $1.bytes }
+        return "\(end.clock(in: timeZone))  The disk was scanned in "
+            + "\(Duration.seconds(end.timeIntervalSince(start)).inWords): "
+            + sizes.joined(separator: ", ")
+            + "; \(projects.count) \(projects.count == 1 ? "project" : "projects") with "
+            + "\(BytesInWords.onDisk(bytes)) of dependency folders"
+    }
+}
+
+extension FolderAnswer {
+    fileprivate var words: String {
+        switch self {
+        case .read(let use): BytesInWords.onDisk(use.bytes)
+        case .notAllowed: "not allowed"
+        case .notFound: "not found"
+        }
+    }
+}
+
 extension Date {
     /// The time of day, such as `17:05:09`.
     func clock(in timeZone: TimeZone) -> String {

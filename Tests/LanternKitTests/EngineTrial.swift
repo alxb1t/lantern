@@ -18,7 +18,9 @@ struct EngineTrial {
         load: @escaping @Sendable (Duration) -> Double? = { _ in 1 },
         onMains: @escaping @Sendable (Duration) -> Bool = { _ in true },
         processes: @escaping @Sendable (Duration) -> [RunningProcess]? = { _ in nil },
-        mostPages: Int? = nil, changing: (inout Mac) -> Void = { _ in }
+        mostPages: Int? = nil,
+        scanClock: @escaping @Sendable () -> Duration = { ScanThread.cpuTime },
+        changing: (inout Mac) -> Void = { _ in }
     ) async throws {
         try await folder?.engineIsGone()
         var mac = Mac.pretend()
@@ -35,7 +37,7 @@ struct EngineTrial {
         // A minute is for a slow machine: no answer is missed for its lateness here.
         engine = try Engine(
             mac: mac, folder: self.folder.url, time: time, patience: .seconds(60),
-            mostPages: mostPages, timeZone: .gmt)
+            mostPages: mostPages, timeZone: .gmt, scanClock: scanClock)
         self.folder.engine = engine
         // The services and the health are read beside the rest. The pretend time stands still for them.
         time.beforeEachWait { [weak engine] in await engine?.settle() }
