@@ -36,6 +36,9 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     }
 
     var isFollowing: Bool { following != nil }
+    /// Whether it takes the keys when the popover is put away: it is open and not in the Dock. One that is still awaited
+    /// counts, for it comes to the front.
+    var takesKeys: Bool { isOpen && (isAwaited || window?.isMiniaturized == false) }
 
     /// Opens it on this view, or else on the one that it showed last. When it is open already, it comes to the front.
     func open(_ view: Topic? = nil) {

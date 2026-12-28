@@ -35,6 +35,8 @@ list come to the screen with iterations 3 to 7.
 | Close the window | Which app has the keyboard then |
 | Type in another app, click the lantern, then press Escape or click the lantern again; do the same by a right-click and close the menu; type on | The keys reach the other app again, with no click there |
 | With the window open behind another app, click the lantern | Whether the window comes in front too: macOS may bring it with the popover |
+| The same, then press Escape; do it also with the window on another space | Where the keys go: Lantern keeps them for a window that is open and not in the Dock, also one that is not in front. To hide the app then would take that window away until the next click on the lantern |
+| Minimise the window, type in another app, click the lantern, press Escape; then click the window in the Dock | The keys reach the other app again; the window is still in the Dock, and comes back from there |
 | Point at, press and Tab to the sidebar, the popover's rows and its footer | Hover, press and the focus ring |
 | Turn VoiceOver on, open the popover and the window | The line of words is read first; each row, item and symbol button has its words |
 | Turn *Reduce motion* on, then unplug the Mac | The lantern dims at once; without it, over 1.2 s |

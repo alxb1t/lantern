@@ -42,7 +42,7 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
         let open: (Destination) -> Void = { [weak self] in self?.open($0) }
         let popover = IconPopover(
             engine: engine, open: open, quit: quit,
-            hasWindow: { [window] in window.isOpen })
+            hasWindow: { [window] in window.takesKeys })
         self.popover = popover
         let icon = StatusIcon(
             click: { popover.toggle(under: $0) }, willShowMenu: { popover.close() },

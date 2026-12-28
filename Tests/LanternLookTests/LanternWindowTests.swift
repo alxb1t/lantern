@@ -142,17 +142,19 @@ extension OnScreen {
             #expect(second.wordsSaid == ["The window shows Health"])
         }
 
-        /// In the Dock nobody looks at it.
+        /// In the Dock nobody looks at it, and the keys do not go to it.
         @Test(.timeLimit(.minutes(1)))
         func minimisedItAsksForNothing() async throws {
             let trial = try Trial()
             defer { trial.end() }
             let window = try await trial.open()
             try await trial.wait(isFollowing: true, "opened")
+            #expect(trial.window.takesKeys)
 
             window.miniaturize(nil)
             try await trial.wait(isFollowing: false, "minimised")
             #expect(trial.window.isOpen)
+            #expect(!trial.window.takesKeys)
 
             trial.window.open()
             try await trial.wait(isFollowing: true, "opened out of the Dock")

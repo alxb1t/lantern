@@ -11,7 +11,7 @@ final class IconPopover: NSObject, NSPopoverDelegate {
     private let engine: AppEngine
     private let open: (Destination) -> Void
     private let quit: () -> Void
-    /// Whether a window of the app is open.
+    /// Whether a window of the app takes the keys when the popover is put away.
     private let hasWindow: @MainActor () -> Bool
     private let giveBack: @MainActor () -> Void
 

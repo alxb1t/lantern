@@ -5,7 +5,7 @@ enum PopoverEnd {
     /// Another app or window was clicked, or a window of ours, the menu or the end of the app comes next.
     case other
 
-    /// The popover made Lantern the active app. Put away without a window of ours, Lantern would stay that, and the keys would
+    /// The popover made Lantern the active app. Put away without a window of ours that takes the keys, Lantern would stay that, and the keys would
     /// go nowhere: then the app that had the keyboard gets it back.
     func givesKeyboardBack(hasWindow: Bool) -> Bool { self == .putAway && !hasWindow }
 }
