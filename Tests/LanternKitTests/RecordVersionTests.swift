@@ -57,6 +57,17 @@ private let versionTwo =
         "PRAGMA user_version = 2",
     ]
 
+/// What version 3 added, with a row, and the memory of a day, for which nobody counted the hours yet.
+private let versionThree =
+    versionTwo + Record.scanTables + [
+        "INSERT INTO scan VALUES (1, 1798714000, 1798714060, '{}')",
+        """
+        INSERT INTO health VALUES
+            (20261231, 'memory', 1798714800, '{"pressure":2}')
+        """,
+        "PRAGMA user_version = 3",
+    ]
+
 /// Each row of those tables, as text.
 private func rows(of database: Database) throws -> [String] {
     let tables = [
@@ -100,7 +111,7 @@ private func rows(of database: Database) throws -> [String] {
 
     let database = try Database(file: file)
     #expect(try rows(of: database) == before)
-    #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [3])
+    #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [4])
 }
 
 @Test func aRecordOfTheSecondVersionIsCarriedOverWhole() throws {
@@ -124,7 +135,32 @@ private func rows(of database: Database) throws -> [String] {
     let database = try Database(file: file)
     #expect(try rows(of: database) == before)
     #expect(try database.rows("SELECT runs FROM service_count") { $0.int(0) } == counts)
-    #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [3])
+    #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [4])
+}
+
+/// Version 4 adds no table: a day gains a figure (plan 06, D4).
+@Test func aRecordOfTheThirdVersionIsCarriedOverWhole() throws {
+    let folder = try TemporaryFolder()
+    let file = folder.url.appending(path: "lantern.db")
+    try folder.write(Data(), to: file)
+    let before: [String]
+    do {
+        let database = try Database(file: file)
+        for statement in versionThree { try database.run(statement) }
+        before = try rows(of: database)
+    }
+
+    do {
+        let record = try Record(folder: folder.url)
+        let day = Day(number: 20_261_231)
+        let memory = try record.health(from: day, to: day).first?.health.memory?.value
+        #expect(memory == MemoryUse(pressure: .warning, memory: nil))
+    }
+
+    let database = try Database(file: file)
+    #expect(try rows(of: database) == before)
+    #expect(try database.rows("SELECT ends FROM scan") { $0.int(0) } == [1_798_714_060])
+    #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [4])
 }
 
 /// The step to the next version, cut off in the middle: half of it stands in the file, with the journal of what it wrote
@@ -170,5 +206,5 @@ private func rows(of database: Database) throws -> [String] {
 
     let database = try Database(file: folder.url.appending(path: names[0]))
     #expect(try rows(of: database) == before)
-    #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [3])
+    #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [4])
 }

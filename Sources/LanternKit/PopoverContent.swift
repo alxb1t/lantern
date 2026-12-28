@@ -193,7 +193,8 @@ extension Health {
         case .battery: battery?.value.words
         case .drive: drive?.value.words
         case .heat: (heat?.value.state).map { "heat \($0 == .nominal ? "normal" : "\($0)")" }
-        case .memory: memory?.value.words
+        // The pressure carries the state, so it is told, and not the swap (plan 06, D8).
+        case .memory: (memory?.value.pressure).map { "memory pressure \($0)" }
         case .crashes, .disk: nil
         }
     }
@@ -211,13 +212,5 @@ extension Drive {
         // The wear is told only when it is what is wrong.
         if let log, (status ?? .ok) > .ok { return "SSD wear \(log.percentageUsed)%" }
         return "SSD verified"
-    }
-}
-
-extension MemoryUse {
-    /// The swap says how much room is missing. Where macOS does not give it, the pressure is told.
-    fileprivate var words: String {
-        if let memory { return "swap \(BytesInWords.inMemory(memory.swapUsedBytes))" }
-        return "memory pressure \(pressure ?? .normal)"
     }
 }

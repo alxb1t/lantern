@@ -42,7 +42,8 @@ private func crashes(_ dates: [Date]) -> Crashes {
     #expect(
         health.heat
             == Dated(Heat(state: .serious, degrees: 42, secondsAboveNominal: 0), date: start))
-    #expect(health.memory == Dated(MemoryUse(pressure: .warning, memory: .pretend), date: start))
+    let memory = MemoryUse(pressure: .warning, memory: .pretend, secondsAboveNormal: 0)
+    #expect(health.memory == Dated(memory, date: start))
     #expect(health.crashes == Dated(CrashCount(count: 0, newest: nil), date: start))
     #expect(health.disk == Dated(Disk(bytes: 100, freeBytes: 3), date: start))
 
@@ -284,6 +285,62 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
     #expect(await trial.engine.health.heat?.value.secondsAboveNominal == hour)
 }
 
+/// Counted as for the heat: a reading above normal stands for the hour before it (plan 06, D2 and D4).
+@Test func theHoursOfThePressureAreAddedUpOverTheDay() async throws {
+    let folder = try TemporaryFolder()
+    let time = PretendTime()
+    // Above normal at the readings of the hours 0, 2, 3 and 5.
+    let change: (inout Mac) -> Void = { mac in
+        mac.pressure = PretendReader {
+            switch Int(time.now.elapsed / .seconds(hour)) {
+            case 0, 2, 3: .warning
+            case 5: .critical
+            default: .normal
+            }
+        }
+    }
+    func seconds(_ engine: Engine) async -> Double? {
+        await engine.health.memory?.value.secondsAboveNormal
+    }
+    do {
+        let first = try await trial(in: folder, time: time, changing: change)
+        await first.run(for: .seconds(hour))
+        #expect(await seconds(first.engine) == 0)
+        await first.run(for: .seconds(2.5 * hour))
+        #expect(await seconds(first.engine) == 2 * hour)
+    }
+    let second = try await trial(in: folder, time: time, changing: change)
+    await second.run(for: .seconds(2 * hour))
+    #expect(await seconds(second.engine) == 3 * hour)
+    await second.run(for: .seconds(midnight))
+    #expect(await seconds(second.engine) == 0)
+    #expect(
+        try await second.engine.healthTrend(days: 2).first?.health.memory?.value.secondsAboveNormal
+            == 3 * hour)
+}
+
+/// Nobody counted then: there is no figure, and no zero. What was counted earlier in the day stays.
+@Test func withoutThePressureNothingIsCounted() async throws {
+    let time = PretendTime()
+    let trial = try await trial(time: time) { mac in
+        mac.pressure = PretendReader {
+            (.seconds(2 * hour)..<(.seconds(3 * hour))).contains(time.now.elapsed) ? .warning : nil
+        }
+    }
+    func seconds() async -> Double? {
+        await trial.engine.health.memory?.value.secondsAboveNormal
+    }
+
+    await trial.run(for: .seconds(2 * hour - 1))
+    #expect(await trial.engine.health.memory?.value.memory == .pretend)
+    #expect(await seconds() == nil)
+
+    await trial.run(for: .seconds(1))
+    #expect(await seconds() == 0)
+    await trial.run(for: .seconds(2 * hour))
+    #expect(await seconds() == 0)
+}
+
 /// The reports go back 30 days, so the days before the first one have their counts too. What macOS clears away later
 /// was a crash all the same.
 @Test func theCrashesAreCountedByTheirDay() async throws {
@@ -382,7 +439,7 @@ func aBatteryThatHangsHoldsUpNoOther() async throws {
             #"20261231 disk 1798714800 {"bytes":500000000000,"freeBytes":200000000000}"#,
             #"20261231 drive 1798714800 {"log":{"bytesWritten":8000000000000,"criticalWarning":0,"percentageUsed":2},"selfTest":"Verified"}"#,
             #"20261231 heat 1798714800 {"degrees":42,"secondsAboveNominal":0,"state":1}"#,
-            #"20261231 memory 1798714800 {"memory":{"bytes":17179869184,"swapBytes":0,"swapUsedBytes":0},"pressure":2}"#,
+            #"20261231 memory 1798714800 {"memory":{"bytes":17179869184,"swapBytes":0,"swapUsedBytes":0},"pressure":2,"secondsAboveNormal":0}"#,
         ])
 }
 

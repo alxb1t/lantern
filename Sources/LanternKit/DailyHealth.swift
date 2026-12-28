@@ -10,6 +10,8 @@ struct DailyHealth {
     private let timeZone: TimeZone
     /// When the thermal state was last read, by `Moment.awake`.
     private var lastHeat: Duration?
+    /// The same for the memory pressure.
+    private var lastPressure: Duration?
 
     /// Goes on with what the record has of this day.
     init(record: Record, timeZone: TimeZone, now: Date) throws {
@@ -44,9 +46,16 @@ struct DailyHealth {
                         with: $0, at: moment, interval: interval))
             }
             try keep(heat, in: \.heat, as: .heat, at: moment)
-        case .memory(let new): try keep(new, in: \.memory, as: .memory, at: moment)
+        case .memory(let new):
+            let use = try new.map {
+                MemoryUse(
+                    pressure: $0.pressure, memory: $0.memory,
+                    secondsAboveNormal: try secondsAboveNormal(
+                        with: $0.pressure, at: moment, interval: interval))
+            }
+            try keep(use, in: \.memory, as: .memory, at: moment)
         case .crashes(let new):
-            let count = new.map { CrashCount(count: $0.reports.count, newest: $0.reports.first) }
+            let count = new.map(CrashCount.init)
             try keep(count, in: \.crashes, as: .crashes, at: moment)
             if let new { try keepReports(of: new, at: moment) }
         case .disk(let new): try keep(new, in: \.disk, as: .disk, at: moment)
@@ -80,17 +89,37 @@ struct DailyHealth {
         return dated
     }
 
-    /// Those of the day until now. A reading above nominal stands for the time since the one before, as long as the Mac
-    /// was awake, and for no more than one interval.
+    /// Those of the day until now, above nominal.
     private mutating func secondsAboveNominal(
         with state: HeatState, at moment: Moment, interval: Duration
     ) throws -> Double {
-        let sinceLast = min(lastHeat.map { moment.awake - $0 } ?? .zero, interval)
-        lastHeat = moment.awake
-        let day = day(of: moment)
-        let before = try record.health(from: day, to: day).first?.health.heat?.value
-        return (before?.secondsAboveNominal ?? 0)
-            + (state > .nominal ? sinceLast / .seconds(1) : 0)
+        let time = Self.time(since: &lastHeat, at: moment, interval: interval)
+        let before = try today(of: moment)?.heat?.value
+        return (before?.secondsAboveNominal ?? 0) + (state > .nominal ? time : 0)
+    }
+
+    /// The same above normal. Without a pressure nothing is counted, and what was counted earlier that day stays.
+    private mutating func secondsAboveNormal(
+        with pressure: MemoryPressure?, at moment: Moment, interval: Duration
+    ) throws -> Double? {
+        let before = try today(of: moment)?.memory?.value.secondsAboveNormal
+        guard let pressure else { return before }
+        let time = Self.time(since: &lastPressure, at: moment, interval: interval)
+        return (before ?? 0) + (pressure != .normal ? time : 0)
+    }
+
+    /// The seconds that a reading stands for: those since the one before, as long as the Mac was awake, and for no more
+    /// than one interval. The first stands for none.
+    private static func time(
+        since last: inout Duration?, at moment: Moment, interval: Duration
+    ) -> Double {
+        let time = min(last.map { moment.awake - $0 } ?? .zero, interval)
+        last = moment.awake
+        return time / .seconds(1)
+    }
+
+    private func today(of moment: Moment) throws -> Health? {
+        try record.health(from: day(of: moment), to: day(of: moment)).first?.health
     }
 
     /// Keeps how many crashes there were on each of the last days.
