@@ -1,0 +1,95 @@
+import AppKit
+import LanternKit
+import SwiftUI
+
+/// The sidebar of the window: the four views, with room for a fifth, and the settings at its foot. The three buttons of
+/// the window stand on its top.
+///
+/// It is no list of the system: that one draws the chosen item in its own colour, and shows neither the pointer nor a press.
+struct Sidebar: View {
+    let model: WindowModel
+    @FocusState private var focus: Part?
+    /// The ring shows where the keyboard is, once it is used.
+    @State private var isKeyboardUsed = false
+
+    /// What Tab goes to. In the views the arrows go on.
+    private enum Part: Hashable { case views, settings }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Color.clear
+                .frame(height: 52)
+                .movesWindow()
+            VStack(spacing: Space.one.points) {
+                ForEach(Topic.allCases, id: \.self) { view in
+                    SidebarButton(
+                        place: .view(view), mark: model.content.mark(of: view),
+                        isSelected: model.view == view,
+                        isFocused: hasRing(.views) && model.view == view
+                    ) {
+                        isKeyboardUsed = false
+                        focus = .views
+                        model.view = view
+                    }
+                    .accessibilityLabel(model.content.label(of: view))
+                    .accessibilityAddTraits(model.view == view ? .isSelected : [])
+                }
+            }
+            .part(.views, $focus) { key in
+                switch key {
+                case .upArrow: model.move(.up)
+                case .downArrow: model.move(.down)
+                default: return false
+                }
+                isKeyboardUsed = true
+                return true
+            }
+            Spacer(minLength: 0)
+            SidebarButton(place: .settings, isFocused: hasRing(.settings)) {
+                model.pressSettings()
+            }
+            .accessibilityLabel(SidebarPlace.settings.name)
+            .part(.settings, $focus) { key in
+                guard key == .space || key == .return else { return false }
+                model.pressSettings()
+                return true
+            }
+        }
+        .padding(.horizontal, Space.five.points)
+        .padding(.bottom, Space.six.points)
+        .padding(.trailing, 1)
+        .frame(width: Dimension.sidebarWidth.points)
+        .background(Color(ColourToken.groundSidebar))
+        .overlay(alignment: .trailing) {
+            Color(ColourToken.lineHair).frame(width: 1)
+        }
+        .onAppear { focus = .views }
+        .onChange(of: focus) {
+            isKeyboardUsed = NSApplication.shared.currentEvent?.type == .keyDown
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Views")
+    }
+
+    private func hasRing(_ part: Part) -> Bool { isKeyboardUsed && focus == part }
+}
+
+extension View {
+    /// Makes this one stop for the keyboard. It says of a key whether it was for it.
+    fileprivate func part<Part: Hashable>(
+        _ part: Part, _ focus: FocusState<Part?>.Binding, take: @escaping (KeyEquivalent) -> Bool
+    ) -> some View {
+        focusable()
+            .focused(focus, equals: part)
+            .focusEffectDisabled()
+            .onKeyPress(phases: [.down, .repeat]) { press in
+                let held = press.modifiers.intersection([.command, .control, .option, .shift])
+                return held.isEmpty && take(press.key) ? .handled : .ignored
+            }
+    }
+
+    /// Moves the window when it is dragged, as a title bar does. What stands on it still takes its clicks.
+    func movesWindow() -> some View {
+        contentShape(Rectangle()).gesture(WindowDragGesture())
+    }
+}

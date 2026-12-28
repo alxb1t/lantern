@@ -12,7 +12,7 @@ final class StatusIcon: NSObject {
     /// `click` is given the button, for what opens under it.
     init(
         click: @escaping (NSView) -> Void, willShowMenu: @escaping () -> Void,
-        open: (() -> Void)?, quit: @escaping () -> Void
+        open: @escaping () -> Void, quit: @escaping () -> Void
     ) {
         self.click = click
         self.willShowMenu = willShowMenu
@@ -59,25 +59,22 @@ extension NSEvent {
 @MainActor
 final class IconMenu: NSObject {
     let menu = NSMenu()
-    private let open: (() -> Void)?
+    private let open: () -> Void
     private let quit: () -> Void
 
-    /// While there is nothing to open, that entry cannot be chosen.
-    init(open: (() -> Void)?, quit: @escaping () -> Void) {
+    init(open: @escaping () -> Void, quit: @escaping () -> Void) {
         self.open = open
         self.quit = quit
         super.init()
         menu.autoenablesItems = false
-        add("Open \(Lantern.name)", open == nil ? nil : #selector(openLantern))
+        add("Open \(Lantern.name)", #selector(openLantern))
         add("Quit \(Lantern.name)", #selector(quitLantern))
     }
 
-    private func add(_ title: String, _ action: Selector?) {
-        let entry = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
-        entry.target = self
-        entry.isEnabled = action != nil
+    private func add(_ title: String, _ action: Selector) {
+        menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
     }
 
-    @objc private func openLantern() { open?() }
+    @objc private func openLantern() { open() }
     @objc private func quitLantern() { quit() }
 }

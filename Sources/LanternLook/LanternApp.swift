@@ -1,13 +1,17 @@
 import AppKit
 import LanternKit
 
-/// The app: the icon in the menu bar, with the engine behind it.
+/// The app: the icon in the menu bar, its popover and its window, with the engine behind them.
 @MainActor
 public final class LanternApp: NSObject, NSApplicationDelegate {
     private let engine: AppEngine
     private let say: @MainActor (String) -> Void
+    private let memory: WindowMemory
+    private let window: LanternWindow
+    private let oneCopy: OneCopy?
     private var icon: StatusIcon?
     private var popover: IconPopover?
+    private var menu: AppMenu?
     /// The engine at work. To cancel it is the way to end the app.
     private var work: Task<Void, Never>?
     private var isEngineOver = false
@@ -15,10 +19,18 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
     private var isAskedToEnd = false
     private var noNap: (any NSObjectProtocol)?
 
-    /// It says what the icon shows and what goes wrong: that is for a trial, and for who starts the app by hand.
-    public init(engine: AppEngine, say: @escaping @MainActor (String) -> Void) {
+    /// It says what the icon and the window show and what goes wrong: that is for a trial, and for who starts the app by
+    /// hand. `folder` is that of the app's data. In a trial its window can be unseen. As the one `copy` it answers the
+    /// others.
+    public init(
+        engine: AppEngine, folder: URL?, isWindowUnseen: Bool = false, copy: OneCopy? = nil,
+        say: @escaping @MainActor (String) -> Void
+    ) {
         self.engine = engine
+        oneCopy = copy
         self.say = say
+        memory = WindowMemory(folder: folder, say: say)
+        window = LanternWindow(engine: engine, memory: memory, isUnseen: isWindowUnseen, say: say)
     }
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
@@ -26,13 +38,16 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
             self?.popover?.close()
             self?.quit()
         }
-        let popover = IconPopover(
-            engine: engine, open: { [weak self] in self?.open($0) }, quit: quit)
+        let open: (Destination) -> Void = { [weak self] in self?.open($0) }
+        let popover = IconPopover(engine: engine, open: open, quit: quit)
         self.popover = popover
         let icon = StatusIcon(
-            click: { popover.toggle(under: $0) }, willShowMenu: { popover.close() }, open: nil,
-            quit: quit)
+            click: { popover.toggle(under: $0) }, willShowMenu: { popover.close() },
+            open: { open(.lastView) }, quit: quit)
         self.icon = icon
+        let menu = AppMenu(open: open, quit: quit)
+        self.menu = menu
+        NSApplication.shared.mainMenu = menu.menu
         // An app without a window may be put to a nap, in which its readings come late. The Mac still sleeps when it wants.
         noNap = ProcessInfo.processInfo.beginActivity(
             options: .userInitiatedAllowingIdleSystemSleep, reason: "The load is read each minute")
@@ -54,10 +69,30 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
                 NSApplication.shared.terminate(nil)
             }
         }
+        oneCopy?.listen {
+            guard !work.isCancelled else { return .ends }
+            open(.lastView)
+            return .opens
+        }
     }
 
-    /// The one place through which the popover and the menu open the window. There is no window yet: nothing opens.
-    private func open(_ destination: Destination) {}
+    /// The one place through which the popover, the menus and a second start open the window.
+    private func open(_ destination: Destination) {
+        popover?.close()
+        switch destination {
+        case .view(let view): window.open(view)
+        // The settings are a sheet over the window, which iteration 7 makes (plan 02, D12).
+        case .lastView, .settings: window.open()
+        }
+    }
+
+    /// macOS starts no second copy of a bundle that runs: it tells the first.
+    public func applicationShouldHandleReopen(
+        _ sender: NSApplication, hasVisibleWindows: Bool
+    ) -> Bool {
+        open(.lastView)
+        return false
+    }
 
     /// Ends the engine, and when it has put all in order the app. The app's own controls call this, and not `terminate`:
     /// that one waits for the engine in a loop of its own, and called from a task it would wait for good.
@@ -72,5 +107,9 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
         isAskedToEnd = true
         work.cancel()
         return .terminateLater
+    }
+
+    public func applicationWillTerminate(_ notification: Notification) {
+        memory.finish()
     }
 }

@@ -24,18 +24,12 @@ import Testing
     let menu = IconMenu(open: { chosen.append("open") }, quit: { chosen.append("quit") })
 
     #expect(menu.menu.items.map(\.title) == ["Open Lantern", "Quit Lantern"])
+    menu.menu.update()
+    #expect(menu.menu.items.allSatisfy(\.isEnabled))
     menu.menu.performActionForItem(at: 0)
     menu.menu.performActionForItem(at: 1)
 
     #expect(chosen == ["open", "quit"])
-}
-
-@MainActor
-@Test func whileThereIsNothingToOpenThatEntryCannotBeChosen() {
-    let menu = IconMenu(open: nil, quit: {})
-    menu.menu.update()
-
-    #expect(menu.menu.items.map(\.isEnabled) == [false, true])
 }
 
 @MainActor

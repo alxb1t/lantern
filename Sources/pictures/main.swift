@@ -21,6 +21,17 @@ let screens: [Picture] =
             PopoverContent(PopoverScene.normal.overview, clock: PopoverScene.clock),
             stop: .row(.hogs))
     }
+    // The window with an empty view: the content of a view comes with its own iteration.
+    + [
+        ("load-now", PopoverScene.normal), ("load-on-battery", .onBattery),
+        ("load-no-data", .noData),
+    ]
+    .flatMap { name, scene in
+        Picture.ofWindow(
+            name, WindowView(WindowContent(scene.overview, clock: PopoverScene.clock), view: .load))
+    }
+    + Picture.inBoth("sidebar-item", width: 740, height: 200) { _ in SidebarItems() }
+    + Picture.inBoth("trial-system-list", width: 156, height: 520) { _ in SystemList() }
 
 guard let folder = CommandLine.arguments.dropFirst().first else {
     print("Into which folder?")

@@ -1,0 +1,40 @@
+import LanternKit
+import Observation
+
+/// What the window shows, and what its sidebar does.
+@MainActor
+@Observable
+final class WindowModel {
+    var content: WindowContent
+    /// The view that is chosen.
+    var view: Topic {
+        didSet { if view != oldValue { viewChanged(view) } }
+    }
+
+    @ObservationIgnored private let viewChanged: (Topic) -> Void
+    @ObservationIgnored private let openSettings: () -> Void
+
+    init(
+        _ content: WindowContent, view: Topic, viewChanged: @escaping (Topic) -> Void = { _ in },
+        openSettings: @escaping () -> Void = {}
+    ) {
+        self.content = content
+        self.view = view
+        self.viewChanged = viewChanged
+        self.openSettings = openSettings
+    }
+
+    /// Goes to the view above or below in the sidebar, and stays at the last one.
+    func move(_ step: Step) {
+        let views = Topic.allCases
+        guard let place = views.firstIndex(of: view) else { return }
+        view = views[min(max(place + step.rawValue, 0), views.count - 1)]
+    }
+
+    enum Step: Int {
+        case up = -1
+        case down = 1
+    }
+
+    func pressSettings() { openSettings() }
+}

@@ -16,7 +16,8 @@ public actor Engine {
     private var schedule: Schedule
     private var meter = CPUMeter()
     private var thrift = Thrift()
-    private var openScreens = 0
+    /// How many screens are open. More than one can be.
+    private(set) var openScreens = 0
     /// Whether a screen was open since the last look at the cost.
     private var hadScreen = false
     private var stretch: Stretch

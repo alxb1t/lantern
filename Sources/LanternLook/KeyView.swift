@@ -23,7 +23,7 @@ final class KeyView: NSView {
         take(key)
     }
 
-    /// A key with Command comes here first. Without a menu bar of its own the app has nobody else to take Command-Q.
+    /// A key with Command comes here first, and then to the menu of the app.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard PopoverKey(event) == .quit else { return super.performKeyEquivalent(with: event) }
         take(.quit)

@@ -54,18 +54,30 @@ app:
 	codesign --verify --strict --verbose=2 "$(BUNDLE)"
 	@echo "$(CURDIR)/$(BUNDLE)"
 
-# Starts the app from the build folder, with a record of its own, waits until its icon shows the load of this Mac, and
-# ends it as macOS would. For a few seconds a second lantern stands in the menu bar.
+# Starts the app from the build folder, with a record of its own, and waits until its icon shows the load of this Mac.
+# Then it starts it a second time: that one ends by itself and leaves no record, and the first opens its window, which
+# nobody sees. At last it ends the first as macOS would. For a few seconds a second lantern stands in the menu bar.
 trial:
 	@$(MAKE) app BUNDLE_ID=$(BUNDLE_ID).trial IN=.build/trial
 	@folder=$$(mktemp -d "$(CURDIR)/.build/trial/record.XXXXXX"); said="$$folder/said.txt"; \
-	LANTERN_FOLDER="$$folder" ".build/trial/Lantern.app/Contents/MacOS/Lantern" 2> "$$said" & lantern=$$!; \
+	app=".build/trial/Lantern.app/Contents/MacOS/Lantern"; export LANTERN_UNSEEN=1; \
+	LANTERN_FOLDER="$$folder" "$$app" 2> "$$said" & lantern=$$!; \
 	trap 'kill -9 $$lantern 2>/dev/null; rm -rf "$$folder"' EXIT; \
 	shows() { grep -q -e "load calm" -e "load busy" -e "overloaded" "$$said"; }; \
 	tenths=0; until shows || [ $$tenths -ge 600 ]; do sleep 0.1; tenths=$$((tenths + 1)); done; \
-	cat "$$said"; \
-	shows || { echo "The icon shows no load after a minute"; exit 1; }; \
+	shows || { cat "$$said"; echo "The icon shows no load after a minute"; exit 1; }; \
 	echo "The load was there after about $$((tenths / 10)) seconds"; \
+	LANTERN_FOLDER="$$folder/second" "$$app" & second=$$!; \
+	tenths=0; while kill -0 $$second 2>/dev/null; do \
+		[ $$tenths -lt 300 ] || { kill -9 $$second; echo "The second start does not end"; exit 1; }; \
+		sleep 0.1; tenths=$$((tenths + 1)); \
+	done; \
+	wait $$second || { echo "The second start has ended with an error: $$?"; exit 1; }; \
+	test ! -e "$$folder/second" || { echo "The second start has written something"; exit 1; }; \
+	opened() { grep -q "The window shows Load" "$$said"; }; \
+	tenths=0; until opened || [ $$tenths -ge 100 ]; do sleep 0.1; tenths=$$((tenths + 1)); done; \
+	cat "$$said"; \
+	opened || { echo "The first has not opened its window"; exit 1; }; \
 	kill -TERM $$lantern; \
 	tenths=0; while kill -0 $$lantern 2>/dev/null; do \
 		[ $$tenths -lt 300 ] || { echo "The app does not end"; exit 1; }; \

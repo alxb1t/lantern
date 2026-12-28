@@ -9,6 +9,8 @@ struct Picture {
     private let size: NSSize
     private let isDark: Bool
     private let view: AnyView
+    /// Whether it is that of the window, with its three buttons.
+    private var isWindow = false
 
     struct NotDrawn: Error {}
 
@@ -24,15 +26,23 @@ struct Picture {
         }
     }
 
+    /// The window of the app, in both. Its size is the one that it opens with.
+    static func ofWindow(_ name: String, _ view: WindowView) -> [Picture] {
+        inBoth(name, width: 760, height: 520) { _ in view }.map { picture in
+            var picture = picture
+            picture.isWindow = true
+            return picture
+        }
+    }
+
     /// Hosts the view in a window that is never shown, and gives what it draws there, with two pixels a point, as a PNG.
     func draw() throws -> Data {
-        let window = SharpWindow(
-            contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless,
-            backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        let window = isWindow ? SharpMainWindow(view) : SharpWindow(view, size: size)
         window.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
-        let content = NSHostingView(rootView: view)
-        window.contentView = content
+        // The buttons stand beside the content, in the frame that macOS has round it.
+        guard let content = isWindow ? window.contentView?.superview : window.contentView else {
+            throw NotDrawn()
+        }
 
         // SwiftUI may need some turns to put all in its place: it is done when a turn changes nothing.
         var last: Data?
@@ -68,4 +78,16 @@ struct Picture {
 private final class SharpWindow: NSWindow {
     static let scale = 2.0
     override var backingScaleFactor: CGFloat { Self.scale }
+
+    convenience init(_ view: some View, size: NSSize) {
+        self.init(
+            contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless,
+            backing: .buffered, defer: false)
+        isReleasedWhenClosed = false
+        contentView = NSHostingView(rootView: view)
+    }
+}
+
+private final class SharpMainWindow: MainWindow {
+    override var backingScaleFactor: CGFloat { SharpWindow.scale }
 }
