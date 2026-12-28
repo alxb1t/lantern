@@ -14,7 +14,8 @@ extension Mac {
         var mac = Mac.real
         mac.processes = PsProcessReader(tools: SystemToolRunner.patient)
         mac.serviceDetail = LaunchctlServiceReader(tools: SystemToolRunner.patient)
-        mac.battery = ProfilerBatteryReader(tools: SystemToolRunner.patient)
+        mac.battery = ProfilerBatteryReader(
+            tools: SystemToolRunner.patient, registry: IOKitBatteryRegistry())
         mac.drive = DriveReader(tools: SystemToolRunner.patient, log: DrivePlugIn())
         return mac
     }

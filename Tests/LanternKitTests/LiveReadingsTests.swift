@@ -97,13 +97,15 @@ struct LiveReadings {
     /// A Mac on a desk, and GitHub's, has no battery: then neither reader finds one.
     @Test func battery() throws {
         let power = try #require(PowerReader(sources: IOKitPowerSources()).read().value)
-        let battery = ProfilerBatteryReader(tools: patientTools).read().value
+        let battery = ProfilerBatteryReader(tools: patientTools, registry: IOKitBatteryRegistry())
+            .read().value
 
         #expect((battery != nil) == (power.charge != nil))
         if let charge = power.charge { #expect((0...100).contains(charge)) }
         if let battery {
             #expect(battery.cycles >= 0 && battery.capacityPercent > 0)
             #expect(!battery.condition.isEmpty)
+            if let designCycles = battery.designCycles { #expect(designCycles > 0) }
         }
     }
 
