@@ -12,6 +12,8 @@ struct ServicesView: View {
     @State private var isKeyboardUsed = false
     /// The row that the keyboard is at.
     @State private var at: ServiceStop?
+    /// What VoiceOver is at. The whole list is one stop of the keyboard, so the arrows take VoiceOver along.
+    @AccessibilityFocusState private var heard: ServiceStop?
 
     private enum Part: Hashable { case list }
 
@@ -20,7 +22,11 @@ struct ServicesView: View {
             ScrollView {
                 // Only what is seen is built: there are about a thousand rows when the groups are long.
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    if let services {
+                    if let services, services.isNotGiven {
+                        Text(services.headline)
+                            .font(.token(.row))
+                            .foregroundStyle(Color(ColourToken.textSecondary))
+                    } else if let services {
                         ServiceColumnHeader(isWide: services.isCrashLooping)
                         ForEach(services.items) { item in
                             view(of: item, in: services)
@@ -43,6 +49,7 @@ struct ServicesView: View {
             if focus != nil, at == nil { at = services?.stops.first }
         }
         .onChange(of: services?.stops ?? []) { old, new in at = new.kept(at, from: old) }
+        .onChange(of: at) { if let at, focus == .list { heard = at } }
     }
 
     /// Says whether the key was for the list.
@@ -86,18 +93,21 @@ struct ServicesView: View {
                 row: row, isWide: services.isCrashLooping,
                 isFocused: hasRing(.service(row.id))
             ) { press(.service(row.id)) }
+            .accessibilityFocused($heard, equals: .service(row.id))
         case .detail(let opened):
-            ServiceDetailPanel(opened: opened, hasRing: hasRing, press: press)
+            ServiceDetailPanel(opened: opened, heard: $heard, hasRing: hasRing, press: press)
         case .group(let group):
             ServiceGroupView(group: group, isFocused: hasRing(.group(group.owner))) {
                 press(.group(group.owner))
             }
+            .accessibilityFocused($heard, equals: .group(group.owner))
             // A step of room stands before each group but one that is first.
             .padding(.top, item.id == services.items.first?.id ? 0 : Space.seven.points)
         case .more(let owner, let title):
             LinkButton(title) { press(.more(owner)) }
                 .focusable(false)
                 .focusRing(hasRing(.more(owner)), radius: .radiusControl)
+                .accessibilityFocused($heard, equals: .more(owner))
                 // Its words begin under the names of the rows.
                 .padding(.leading, nameAt - Space.three.points)
                 .frame(height: Dimension.rowHeight.points)
@@ -250,6 +260,7 @@ private struct ServiceGroupView: View {
 /// The detail of the opened service, on a panel under its row.
 private struct ServiceDetailPanel: View {
     let opened: HogsContent.OpenedService
+    let heard: AccessibilityFocusState<ServiceStop?>.Binding
     let hasRing: (ServiceStop) -> Bool
     let press: (ServiceStop) -> Void
 
@@ -302,5 +313,6 @@ private struct ServiceDetailPanel: View {
         PushButton(title, symbol: symbol) { press(stop) }
             .focusable(false)
             .focusRing(hasRing(stop), radius: .radiusControl)
+            .accessibilityFocused(heard, equals: stop)
     }
 }
