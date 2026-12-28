@@ -27,11 +27,13 @@ final class IconPopover: NSObject, NSPopoverDelegate {
     /// Sees macOS go from light to dark and back, while it is open.
     private var appearanceWatch: NSKeyValueObservation?
 
-    /// `giveBack` gives the keyboard back to the app that had it. A test says so only.
+    /// `giveBack` gives the keyboard back to the app that had it: to hide the app does that, and the lantern stays in the menu
+    /// bar. It does not ask first whether Lantern is the active app, for that is so only a little after `show` has asked for it.
+    /// A test says so only.
     init(
         engine: AppEngine, open: @escaping (Destination) -> Void, quit: @escaping () -> Void,
         hasWindow: @escaping @MainActor () -> Bool = { false },
-        giveBack: @escaping @MainActor () -> Void = { NSApplication.shared.hideIfActive() }
+        giveBack: @escaping @MainActor () -> Void = { NSApplication.shared.hide(nil) }
     ) {
         self.engine = engine
         self.open = open
@@ -145,13 +147,6 @@ final class IconPopover: NSObject, NSPopoverDelegate {
         guard let icon, let window = icon.window else { return false }
         return window.convertToScreen(icon.convert(icon.bounds, to: nil))
             .contains(NSEvent.mouseLocation)
-    }
-}
-
-extension NSApplication {
-    /// Hides the app, with which macOS activates the one that was in front before. The lantern stays in the menu bar.
-    func hideIfActive() {
-        if isActive { hide(nil) }
     }
 }
 
