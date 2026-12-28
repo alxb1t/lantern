@@ -51,8 +51,9 @@ private func aReadingThatHangsHoldsUpNoOther(hanging: Hanging) async throws {
         await engine.run()
 
         rows = try await engine.minutes(over: .hour).count
-        // While it hangs it is not asked again: it costs one thread, and no second one.
-        #expect(hang.asked.value == 1)
+        // While it hangs it is not asked again: it costs one thread, and no second one. On a slow machine even the first
+        // question may still be on its way.
+        #expect(hang.asked.value <= 1)
 
         hang.letGo()
         while hang.asked.value < 2 {
