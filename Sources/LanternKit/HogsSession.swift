@@ -6,13 +6,35 @@ import Foundation
 /// A choice shows at once. The list is asked of the record, and until it has answered the one before stays where it was.
 @MainActor
 public final class HogsSession {
-    private let engine: Engine?
-    private let clock: @MainActor () -> ClockStyle
+    let engine: Engine?
+    let clock: @MainActor () -> ClockStyle
+    let actions: (any FileActions)?
+    private let date: @MainActor () -> Date
+    let pause: @Sendable (Duration) async -> Void
     private let ask: @Sendable (HogsPeriod) async -> HogsDay
     private let show: @MainActor (HogsContent) -> Void
 
+    /// The services, and what of their list is opened, unfolded or made long.
+    var listing: ServiceListing {
+        didSet { if listing != oldValue { built = nil } }
+    }
+    /// The list that was built from it: a thousand rows are not built anew when nothing of it has changed.
+    private var built: HogsContent.Services?
+    /// Whether the view is seen.
+    private(set) var isSeen = false
+    /// How often the view was followed.
+    private var followings = 0
+    /// The number of the last opening. An answer to one before it is too late.
+    var openings = 0
+    var asking: Task<Void, Never>?
+    var copies = 0
+    var pausing: [Int: Task<Void, Never>] = [:]
+    /// Reads the run counts of Apple's, and the one that did before it was stopped.
+    var reading: Task<Void, Never>?
+    var readBefore: Task<Void, Never>?
+
     /// Both stay until the app ends.
-    private var list = HogsList.processes
+    private(set) var list = HogsList.processes
     private var period = HogsPeriod.day
     private var day: HogsDay?
     /// Whether there is data: then the last bar of each chart is now.
@@ -21,16 +43,19 @@ public final class HogsSession {
     private var rows = 0
     /// The number of the last question. An answer to one before it is too late.
     private var asked = 0
-    private var asking: [Int: Task<Void, Never>] = [:]
+    private var questions: [Int: Task<Void, Never>] = [:]
     private var shown: HogsContent?
 
     public convenience init(
-        _ app: AppEngine, clock: @escaping @MainActor () -> ClockStyle = { .system },
+        _ app: AppEngine, actions: (any FileActions)? = nil,
+        clock: @escaping @MainActor () -> ClockStyle = { .system },
+        date: @escaping @MainActor () -> Date = { Date() },
+        pause: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) },
         show: @escaping @MainActor (HogsContent) -> Void
     ) {
         let engine = app.engine
         self.init(
-            app, clock: clock,
+            app, actions: actions, clock: clock, date: date, pause: pause,
             ask: { period in
                 guard let engine else { return HogsDay(period: period, end: Date()) }
                 return await engine.hogs(over: period)
@@ -39,11 +64,18 @@ public final class HogsSession {
 
     /// For the tests: with other answers.
     init(
-        _ app: AppEngine, clock: @escaping @MainActor () -> ClockStyle,
+        _ app: AppEngine, actions: (any FileActions)? = nil,
+        clock: @escaping @MainActor () -> ClockStyle,
+        date: @escaping @MainActor () -> Date = { Date() },
+        pause: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) },
         ask: @escaping @Sendable (HogsPeriod) async -> HogsDay,
         show: @escaping @MainActor (HogsContent) -> Void
     ) {
         engine = app.engine
+        self.actions = actions
+        self.date = date
+        self.pause = pause
+        listing = ServiceListing(now: date(), home: app.engine?.home ?? "")
         self.clock = clock
         self.ask = ask
         self.show = show
@@ -51,19 +83,43 @@ public final class HogsSession {
 
     /// What the view shows now.
     public var content: HogsContent {
-        HogsContent(list: list, period: period, day: day, isLit: isLit, clock: clock())
+        HogsContent(
+            list: list, period: period, day: day, isLit: isLit,
+            services: list == .services ? listed : nil, clock: clock())
+    }
+
+    /// The list of services as it is now.
+    var listed: HogsContent.Services? {
+        let today = date()
+        if !clock().isSameDay(listing.now, today) { listing.now = today }
+        if built == nil { built = HogsContent.Services(listing, clock: clock()) }
+        return built
     }
 
     /// Lasts for as long as the Hogs view is seen, until its task is cancelled. It asks for no more reading: that the
     /// window does, which follows too. The record is read when a row or a sleep was written, and at the start.
     public func follow() async {
+        followings += 1
+        let number = followings
+        isSeen = true
+        // A later following may have begun before this one is over.
+        defer {
+            if number == followings {
+                isSeen = false
+                stopReading()
+            }
+        }
         tell()
         guard let engine else { return askAgain() }
         let changes = await engine.changes()
+        let services = await engine.services
         let hasData = await engine.now != nil
         guard !Task.isCancelled else { return }
         isLit = hasData
+        listing.services = services
         askAgain()
+        tell()
+        readRuns()
         for await change in changes {
             switch change {
             case .minute:
@@ -75,7 +131,13 @@ public final class HogsSession {
                 guard !Task.isCancelled else { return }
                 isLit = hasData
                 tell()
-            case .processes, .power, .services, .health, .notRecorded, .givesWay: continue
+            case .services:
+                let services = await engine.services
+                guard !Task.isCancelled else { return }
+                listing.services = services
+                tell()
+                readRuns()
+            case .processes, .power, .health, .notRecorded, .givesWay: continue
             }
         }
     }
@@ -85,6 +147,7 @@ public final class HogsSession {
         self.list = list
         askAgain()
         tell()
+        readRuns()
     }
 
     public func choose(_ period: HogsPeriod) {
@@ -100,11 +163,17 @@ public final class HogsSession {
         asked += 1
         day = nil
         shown = nil
+        stopReading()
+        openings += 1
+        copies += 1
+        listing = ServiceListing(now: date(), home: listing.home)
     }
 
     /// Waits until every question is answered.
     func settled() async {
-        while let task = asking.values.first { await task.value }
+        while let task = questions.values.first { await task.value }
+        await asking?.value
+        await reading?.value
     }
 
     /// A week has so many rows that adding them up takes over 50 ms: it is asked for less often.
@@ -116,20 +185,20 @@ public final class HogsSession {
         rows = 0
         asked += 1
         let number = asked
-        asking[number] = Task { [weak self, ask, period] in
+        questions[number] = Task { [weak self, ask, period] in
             let day = await ask(period)
             self?.take(day, to: number)
         }
     }
 
     private func take(_ new: HogsDay, to number: Int) {
-        asking[number] = nil
+        questions[number] = nil
         guard number == asked else { return }
         day = new
         tell()
     }
 
-    private func tell() {
+    func tell() {
         let content = content
         guard content != shown else { return }
         shown = content
