@@ -45,9 +45,10 @@ func theDayChartIsThatOfItsFrame(scene: LoadScene, isDark: Bool) throws {
     var expected = marks(frame)
     // The frames draw the bar of now twice: in ink, and over it lit.
     let lit = written(isDark ? ColourToken.textPrimary.dark : ColourToken.textPrimary.light)
-    let ink = written(isDark ? ColourToken.chartInk.dark : ColourToken.chartInk.light)
+    // With a choice the one under it is soft.
+    let under = [ColourToken.chartInk, .chartSoft].map { written(isDark ? $0.dark : $0.light) }
     let litPlaces = expected.filter { $0.colour == lit }.map(\.places)
-    expected.removeAll { $0.colour == ink && litPlaces.contains($0.places) }
+    expected.removeAll { under.contains($0.colour) && litPlaces.contains($0.places) }
     #expect(drawn.count == expected.count)
     for (one, other) in zip(inOrder(drawn), inOrder(expected)) {
         #expect(one == other, "\(one.colour) \(one.places) for \(other.colour) \(other.places)")
@@ -179,4 +180,70 @@ private func boxes(_ drawing: DayChartDrawing) -> [CGRect] {
     #expect(room.lantern == CGPoint(x: 204, y: 93.1))
     #expect(none.note == nil)
     #expect(none.lantern == nil)
+}
+
+/// The number of a chosen peak stands on a pill, and it is drawn where another one would lie on it.
+@Test func theNumberOfAChosenPeakIsDrawnBeforeAHigherOne() {
+    let drawing = DayChartDrawing(LoadScene.peakSelected.content.chart, width: 564)
+    #expect(drawing.peaks.map(\.isChosen) == [false, true])
+    #expect(abs((drawing.peaks.last?.box.minX ?? 0) - 418.8) < 0.01)
+
+    let rows = [bar(50, 12), bar(55, 15)]
+    let peaks = [
+        Peak(
+            stretch: DateInterval(start: rows[0].start, duration: 600), load: 12, cores: 10,
+            goesOn: false),
+        Peak(
+            stretch: DateInterval(start: rows[1].start, duration: 600), load: 15, cores: 10,
+            goesOn: false),
+    ]
+    let day = LoadDay(
+        rows: rows, peaks: peaks, at: Date(timeIntervalSince1970: 1_798_714_800), cores: 10)
+    let chosen = day.choice(after: .peak(rows[0].start), from: nil)
+    let made = DayChartDrawing(
+        DayChart(day, clock: PopoverScene.clock, choice: chosen), width: 564)
+
+    #expect(made.peaks.map(\.words) == ["12.0"])
+}
+
+@Test func aClickGivesThePeakOfItsNumberOrTheBarAndNothingOutsideThePlot() {
+    let drawing = DayChartDrawing(LoadScene.now.content.chart, width: 564)
+    let high = LoadScene.now.day.peaks[1]
+
+    // On the number, above the plot.
+    #expect(drawing.step(at: CGPoint(x: 437, y: 8)) == .peak(high.stretch.start))
+    #expect(drawing.step(at: CGPoint(x: 437, y: 100)) == .bar(121))
+    // The room between two bars belongs to the bar before it.
+    #expect(drawing.step(at: CGPoint(x: 3.5, y: 40)) == .bar(0))
+    #expect(drawing.step(at: CGPoint(x: 518.3, y: 140)) == .bar(143))
+    // Right of the plot and outside the chart.
+    #expect(drawing.step(at: CGPoint(x: 518.4, y: 100)) == nil)
+    #expect(drawing.step(at: CGPoint(x: 560, y: 73)) == nil)
+    #expect(drawing.step(at: CGPoint(x: -1, y: 100)) == nil)
+    #expect(drawing.step(at: CGPoint(x: 100, y: 147)) == nil)
+    #expect(drawing.step(at: CGPoint(x: 100, y: -1)) == nil)
+}
+
+/// The dashed rule of `component-charts`, at the middle of the bar under the pointer, with its words at its right and,
+/// where the room ends, at its left.
+@Test func theRuleFollowsThePointerFromBarToBar() throws {
+    let chart = LoadScene.now.content.chart
+    let drawing = DayChartDrawing(chart, width: 564)
+
+    let pointer = try #require(drawing.pointer(at: CGPoint(x: 281, y: 50), chart: chart))
+    let page = try page("component-charts", isDark: true)
+    let rule = try #require(page.firstMatch(of: /<path d="M282 16V130"[^>]*stroke-dasharray="2 2"/))
+    #expect(!rule.output.isEmpty)
+    #expect(
+        inWords(pointer.rule.part)
+            == "line 1.0 [2.0, 2.0]: move 282.0,16.0, line 282.0,130.0")
+    #expect(pointer.rule.colour == .accent)
+    #expect(pointer.words.text == chart.pointerWords(ofBar: 78))
+    #expect(pointer.words.side == .leading)
+    #expect(abs(pointer.words.box.minX - 286) < 0.01)
+
+    let late = try #require(drawing.pointer(at: CGPoint(x: 500, y: 50), chart: chart))
+    #expect(late.words.side == .trailing)
+    #expect(late.words.box.maxX < 500)
+    #expect(drawing.pointer(at: CGPoint(x: 540, y: 50), chart: chart) == nil)
 }

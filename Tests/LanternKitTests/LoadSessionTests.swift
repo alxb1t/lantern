@@ -85,9 +85,9 @@ private final class Trial {
         let engine = try await EngineTrial(time: PretendTime(date: today), load: load)
         if keepsDay { try await engine.engine.keepTheDayOfTheFrames() }
         self.engine = engine
-        session = LoadSession(AppEngine { engine.engine }, clock: { clock }) {
-            [shown] in shown.all.append($0)
-        }
+        session = LoadSession(
+            AppEngine { engine.engine }, clock: { clock }, show: { [shown] in shown.all.append($0) }
+        )
         follow()
         try await shown.wait { _ in true }
     }

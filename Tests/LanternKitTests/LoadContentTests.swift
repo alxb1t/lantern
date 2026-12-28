@@ -282,14 +282,17 @@ private func words(_ frame: String, from start: String, to end: String) throws -
 @Test(arguments: LoadScene.allCases)
 func thePretendViewSaysTheWordsOfItsFrame(scene: LoadScene) throws {
     let content = scene.content
-
-    let table = try words(scene.frame, from: "<table", to: "</table>")
-    let said =
+    func table(_ title: String, _ rows: [LoadContent.Row]) -> [String] {
         [
-            LoadContent.nowTitle, LoadContent.appTitle, LoadContent.cpuTitle,
-            content.cpuOfDayTitle, LoadContent.memoryTitle,
-        ] + content.rows.flatMap { [$0.name, $0.app, $0.cpu, $0.cpuOfDay, $0.memory] }
-    #expect(said == table)
+            title, LoadContent.appTitle, LoadContent.cpuTitle, content.cpuOfDayTitle,
+            LoadContent.memoryTitle,
+        ] + rows.flatMap { [$0.name, $0.app, $0.cpu, $0.cpuOfDay, $0.memory] }
+    }
+
+    // The list of then, when there is one, and that of now.
+    let then = content.selection?.rows.map { table(LoadContent.thenTitle, $0) } ?? []
+    let lists = try words(scene.frame, from: "<table", to: "</main>")
+    #expect(then + table(LoadContent.nowTitle, content.rows) == lists)
 
     let figure = try words(scene.frame, from: "</header>", to: "<div id=\"load\"")
     #expect(
@@ -298,8 +301,32 @@ func thePretendViewSaysTheWordsOfItsFrame(scene: LoadScene) throws {
 
     let chart = try words(scene.frame, from: "<div id=\"load\"", to: "<table")
     let ticks = content.chart.ticks.map(\.words)
+    let line = content.selection.map { selection in
+        [selection.title, selection.detail]
+            + (selection.isOverloaded ? [LoadContent.Selection.overloaded] : [])
+            + [LoadContent.clearTitle]
+    }
     #expect(
         chart
             == ["10 cores"] + ticks + ["now"] + content.chart.peaks.map(\.words)
-            + [content.chart.historyNote].compactMap(\.self))
+            + [content.chart.historyNote].compactMap(\.self) + (line ?? []))
+}
+
+/// The two buttons of a frame are dimmed where there is no peak to go to.
+@Test(arguments: LoadScene.allCases)
+func thePretendViewHasTheButtonsOfItsFrame(scene: LoadScene) throws {
+    let file = packageFolder.appending(path: "docs/design/html/\(scene.frame).dark.html")
+    let page = try String(contentsOf: file, encoding: .utf8)
+    let dimmed = page.matches(of: /<button disabled [^>]*aria-label="(\w+) peak"/).map {
+        String($0.output.1)
+    }
+    let selection = scene.content.selection
+    // On the last peak of the day `›` leads nowhere. The frame of it draws it as the other all the same; the plan of
+    // the iteration says that it is disabled.
+    if scene == .peakSelected {
+        #expect(selection?.hasPrevious == true && selection?.hasNext == false)
+        return
+    }
+    #expect(dimmed.contains("Previous") == (selection.map { !$0.hasPrevious } ?? false))
+    #expect(dimmed.contains("Next") == (selection.map { !$0.hasNext } ?? false))
 }

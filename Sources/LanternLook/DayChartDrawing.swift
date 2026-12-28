@@ -46,10 +46,29 @@ struct DayChartDrawing {
     struct PeakNumber: Equatable {
         let words: String
         let box: CGRect
+        /// When the peak began.
+        let began: Date
+        /// The number of the chosen peak stands on a pill.
+        let isChosen: Bool
     }
+
+    /// The rule that follows the pointer, and what stands beside it.
+    struct Pointer: Equatable {
+        let rule: ColouredPart
+        let words: Words
+    }
+
+    /// How far the band of a choice reaches beside its bars.
+    private static let beside = 1.8
+    /// The room that the words of the pointer take, at the most.
+    private static let pointerRoom = 100.0
+    private static let pointerGap = 4.0
+
+    private let plot: Double
 
     init(_ chart: DayChart, width: Double) {
         let plot = max(width - Self.roomAtRight, 0)
+        self.plot = plot
         let pitch = plot / Double(LoadDay.barCount)
         let barWidth = pitch * 2 / 3
         // The line of the cores is as high on every Mac, for the scale ends at twice the cores, until a load is higher.
@@ -57,6 +76,8 @@ struct DayChartDrawing {
         let unit = Self.plotHeight / max(2 * cores, chart.loads.compactMap(\.self).max() ?? 0)
         let line = Self.base - cores * unit
 
+        // Under the bars.
+        if let chosen = chart.chosen { addBand(chosen, pitch: pitch, barWidth: barWidth) }
         addBars(chart, pitch: pitch, barWidth: barWidth, unit: unit, line: line)
         if let count = chart.cores {
             parts.append(Self.line(from: CGPoint(0, line + 0.5), to: CGPoint(plot, line + 0.5)))
@@ -80,12 +101,31 @@ struct DayChartDrawing {
         }
     }
 
+    /// The band over the height of the plot, and its two rules, which run below the baseline.
+    private mutating func addBand(_ bars: ClosedRange<Int>, pitch: Double, barWidth: Double) {
+        let left = Double(bars.lowerBound) * pitch - Self.beside
+        let right = Double(bars.upperBound) * pitch + barWidth + Self.beside
+        let top = Self.base - Self.plotHeight - 2
+        parts.append(
+            ColouredPart(
+                part: .box(left, top, right - left, Self.base - top), colour: .fillSelected))
+        let rules = [left - 0.5, right + 0.5].flatMap { x -> [DrawnPart.Step] in
+            [.move(CGPoint(x, top)), .line(CGPoint(x, Self.base + 4))]
+        }
+        parts.append(
+            ColouredPart(
+                part: DrawnPart(.outline(rules), .line(width: 1, hasRoundEnds: false)),
+                colour: .accent))
+    }
+
     private mutating func addBars(
         _ chart: DayChart, pitch: Double, barWidth: Double, unit: Double, line: Double
     ) {
         for (place, load) in chart.loads.enumerated() {
             guard let load else { continue }
             let isNow = chart.isLit && place == chart.loads.count - 1
+            // Beside a choice all other bars step back, but for that of now.
+            let isAside = chart.chosen.map { !$0.contains(place) } ?? false
             let x = Double(place) * pitch
             let bar = load * unit
             let below = min(bar, Self.base - line)
@@ -99,12 +139,13 @@ struct DayChartDrawing {
             parts.append(
                 ColouredPart(
                     part: .box(x, Self.base - below, barWidth, below),
-                    colour: isNow ? .textPrimary : .chartInk))
+                    colour: isNow ? .textPrimary : isAside ? .chartSoft : .chartInk))
             if bar > below {
                 // Work waited.
                 parts.append(
                     ColouredPart(
-                        part: .box(x, Self.base - bar, barWidth, bar - below), colour: .stateWatch))
+                        part: .box(x, Self.base - bar, barWidth, bar - below),
+                        colour: isAside ? .chartSoft : .stateWatch))
             }
         }
     }
@@ -129,20 +170,60 @@ struct DayChartDrawing {
                 side: .centre, isNow: true))
     }
 
-    /// Where two numbers would lie on each other, the higher one is drawn.
+    /// Where two numbers would lie on each other, the higher one is drawn, but that of a chosen peak always.
     private mutating func addPeaks(
         _ marks: [DayChart.PeakMark], pitch: Double, barWidth: Double, width: Double
     ) {
         var kept: [(mark: DayChart.PeakMark, box: CGRect)] = []
-        for mark in marks.sorted(by: { $0.load > $1.load }) {
+        for mark in marks.sorted(by: {
+            ($0.isChosen ? 1 : 0, $0.load) > ($1.isChosen ? 1 : 0, $1.load)
+        }) {
             let centre = Double(mark.bar) * pitch + barWidth / 2
             let x = min(max(centre - Self.peakSize.width / 2, 0), width - Self.peakSize.width)
             let box = CGRect(origin: CGPoint(x, 0), size: Self.peakSize)
             if !kept.contains(where: { $0.box.intersects(box) }) { kept.append((mark, box)) }
         }
         peaks = kept.sorted { $0.box.minX < $1.box.minX }.map {
-            PeakNumber(words: $0.mark.words, box: $0.box)
+            PeakNumber(
+                words: $0.mark.words, box: $0.box, began: $0.mark.stretch.start,
+                isChosen: $0.mark.isChosen)
         }
+    }
+
+    // MARK: The pointer
+
+    /// What a click at this place does: on a number its peak is meant, and elsewhere in the plot the bar. Right of the
+    /// plot and outside the chart it does nothing.
+    func step(at point: CGPoint) -> LoadStep? {
+        if let peak = peaks.first(where: { $0.box.contains(point) }) { return .peak(peak.began) }
+        return bar(at: point).map(LoadStep.bar)
+    }
+
+    /// The rule at the middle of the bar under the pointer. Its words stand at its right, and at its left where the
+    /// room ends.
+    func pointer(at point: CGPoint, chart: DayChart) -> Pointer? {
+        guard let place = bar(at: point) else { return nil }
+        let pitch = plot / Double(LoadDay.barCount)
+        let x = Double(place) * pitch + pitch / 3
+        let top = Self.base - Self.plotHeight - 2
+        let isLeft = x + Self.pointerGap + Self.pointerRoom > plot
+        let box = CGRect(
+            x: isLeft ? x - Self.pointerGap - Self.pointerRoom : x + Self.pointerGap,
+            y: top + 4, width: Self.pointerRoom, height: 12)
+        return Pointer(
+            rule: ColouredPart(
+                part: DrawnPart(
+                    .outline([.move(CGPoint(x, top)), .line(CGPoint(x, Self.base + 4))]),
+                    .line(width: 1, dash: [2, 2], hasRoundEnds: false)),
+                colour: .accent),
+            words: Words(
+                text: chart.pointerWords(ofBar: place), box: box,
+                side: isLeft ? .trailing : .leading))
+    }
+
+    private func bar(at point: CGPoint) -> Int? {
+        guard point.x >= 0, point.x < plot, point.y >= 0, point.y <= Self.height else { return nil }
+        return min(Int(point.x * Double(LoadDay.barCount) / plot), LoadDay.barCount - 1)
     }
 
     private static func line(from start: CGPoint, to end: CGPoint) -> ColouredPart {

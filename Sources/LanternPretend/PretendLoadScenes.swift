@@ -7,6 +7,10 @@ public enum LoadScene: String, CaseIterable, Sendable {
     case firstDay = "first-day"
     case noData = "no-data"
     case onBattery = "on-battery"
+    case peakSelected = "peak-selected"
+    case momentSelected = "moment-selected"
+    case asleep
+    case noRecord = "no-record"
 
     /// That of the file, without the appearance.
     public var frame: String { "load-\(rawValue)" }
@@ -14,21 +18,59 @@ public enum LoadScene: String, CaseIterable, Sendable {
     /// The state of the frame of the window round the view.
     public var overview: Overview {
         switch self {
-        case .now, .firstDay: PopoverScene.normal.overview
+        case .now, .firstDay, .peakSelected, .momentSelected, .asleep, .noRecord:
+            PopoverScene.normal.overview
         case .noData: PopoverScene.noData.overview
         case .onBattery: PopoverScene.onBattery.overview
         }
     }
 
     public var content: LoadContent {
-        LoadContent(day, current, clock: PopoverScene.clock)
+        let choice = bar.flatMap { day.choice(after: .bar($0), from: nil) }
+        return LoadContent(
+            day, current, clock: PopoverScene.clock, choice: choice,
+            answer: choice.map(answer))
+    }
+
+    /// The bar on which the frame's choice was made.
+    private var bar: Int? {
+        switch self {
+        case .now, .firstDay, .noData, .onBattery: nil
+        case .peakSelected: 121
+        case .momentSelected: 69
+        case .asleep: 85
+        case .noRecord: 111
+        }
+    }
+
+    /// What the record says of it.
+    private func answer(_ choice: LoadChoice) -> LoadAnswer {
+        switch self {
+        case .asleep: LoadAnswer(choice: choice, silence: .asleep)
+        case .noRecord: LoadAnswer(choice: choice, silence: .noRecord)
+        case .now, .firstDay, .noData, .onBattery, .peakSelected:
+            LoadAnswer(choice: choice, processes: Self.atThePeak.map(Self.use))
+        case .momentSelected:
+            LoadAnswer(choice: choice, processes: Self.atTheMoment.map(Self.use))
+        }
+    }
+
+    private static func use(_ then: Then) -> ProcessUse {
+        ProcessUse(
+            name: then.name, app: then.app, cpuTime: .seconds(then.percent), over: .seconds(100),
+            residentBytes: then.residentBytes)
     }
 
     /// What was read last.
     private var current: Now? {
         guard let now = overview.now else { return nil }
         let percents =
-            self == .onBattery ? [9, 7, 6, 4, 3, 2, 1] : [24, 18, 14, 11, 9, 6, 2]
+            switch self {
+            case .onBattery: [9, 7, 6, 4, 3, 2, 1]
+            // Under a list of then the frames have five rows.
+            case .peakSelected, .momentSelected: [24, 18, 14, 11, 9, 0, 0]
+            case .now, .firstDay, .noData, .asleep, .noRecord: [24, 18, 14, 11, 9, 6, 2]
+            }
         let processes = zip(Self.programs, percents).map { program, percent in
             ProcessUse(
                 name: program.name, app: program.app, cpuTime: .seconds(percent),
@@ -44,32 +86,65 @@ public enum LoadScene: String, CaseIterable, Sendable {
     public var day: LoadDay {
         // The last whole minute.
         let end = PopoverScene.date((14, 32, 0))
-        var loads = Self.loads
+        var loads: [Double?] = Self.loads
         switch self {
-        case .now: break
+        case .now, .peakSelected, .momentSelected: break
+        case .asleep: loads.replaceSubrange(77..<97, with: repeatElement(nil, count: 20))
         // On the first day only the last bars are there, and the load has gone on since they were read.
-        case .firstDay: loads = [3.8, 4.6, 5.1, 4.4, 4.1]
+        case .firstDay, .noRecord: loads = [3.8, 4.6, 5.1, 4.4, 4.1]
         case .noData: loads = []
         case .onBattery: loads.replaceSubrange(138..., with: [3.6, 3.2, 2.9, 2.8, 2.6, 2.7])
         }
-        let began = self == .firstDay ? PopoverScene.date((13, 44, 0)) : end - 1_000_000
+        let isFirstDay = self == .firstDay || self == .noRecord
+        let began = isFirstDay ? PopoverScene.date((13, 44, 0)) : end - 1_000_000
         let first = end - Double(loads.count) * LoadDay.barLength
         // One row for each bar but the last, which is now.
-        let rows = loads.dropLast().enumerated().map { place, load in
+        let rows = loads.dropLast().enumerated().compactMap { place, load in
             let start = first + Double(place) * LoadDay.barLength
-            return Minute(
-                start: max(start, began), end: start + LoadDay.barLength, load: load, cores: 10)
+            return load.map {
+                Minute(
+                    start: max(start, began), end: start + LoadDay.barLength, load: $0, cores: 10)
+            }
         }
-        let cpuTimes = zip(Self.programs, self == .firstDay ? Self.firstDayMinutes : Self.minutes)
-            .map { ($0.name, Duration.seconds($1 * 60)) }
+        let now = loads.last.flatMap(\.self)
+        let named = zip(Self.programs, isFirstDay ? Self.firstDayMinutes : Self.minutes)
+            .map { ($0.name, $1) }
+        let others =
+            isFirstDay
+            ? []
+            : (Self.atThePeak + Self.atTheMoment).compactMap { then in
+                then.minutes.map { (then.name, $0) }
+            }
+        let cpuTimes = (named + others).map { ($0, Duration.seconds($1 * 60)) }
         return LoadDay(
-            rows: rows, peaks: self == .now || self == .onBattery ? Self.peaks : [], at: end,
-            now: loads.last.map {
+            rows: rows, peaks: isFirstDay || self == .noData ? [] : Self.peaks, at: end,
+            now: now.map {
                 Load(oneMinute: $0, fiveMinutes: $0, fifteenMinutes: $0, cores: 10)
             },
             cores: 10, historyBegan: self == .noData ? nil : began,
             cpuTimes: self == .noData ? [:] : Dictionary(uniqueKeysWithValues: cpuTimes))
     }
+
+    /// A process of a list of then. Its minutes of the day are given where the list of now does not have it.
+    private typealias Then = (
+        name: String, app: String, percent: Int, residentBytes: Int, minutes: Int?
+    )
+
+    private static let atThePeak: [Then] = [
+        ("swiftpm-testing-helper", "Swift", 112, 322_122_547, 38),
+        ("WindowServer", "macOS", 29, 644_245_094, nil),
+        ("zed", "Zed", 20, 1_288_490_189, nil),
+        ("ecosystemd", "macOS", 20, 96_468_992, nil),
+        ("ecosystemanalyticsd", "macOS", 10, 67_108_864, nil),
+        ("trustd", "macOS", 6, 42_991_616, nil),
+    ]
+    private static let atTheMoment: [Then] = [
+        ("backupd", "macOS", 41, 38_797_312, 6),
+        ("mds_stores", "macOS", 33, 92_274_688, 11),
+        ("com.docker.virtualization", "Docker", 9, 2_254_857_830, nil),
+        ("WindowServer", "macOS", 3, 644_245_094, nil),
+        ("ecosystemd", "macOS", 2, 96_468_992, nil),
+    ]
 
     private static let peaks = [
         Peak(
