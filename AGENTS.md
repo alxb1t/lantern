@@ -13,9 +13,10 @@ the machine and shows its load, its resource hogs, its disk and its health. This
 | `docs/design/` | the design; `README.md` there says how to read it and names every frame. `SPEC.md` is its source of truth; its section 14 lists what the design left open and what is untested |
 | `docs/sources.md` | where each value on screen is read from, and whether code has read it yet |
 | `docs/probes/` | four small programs that read the real Mac as the app will; `docs/sources.md` holds what they gave. Evidence to start from, outside the package: `make check` does not build them |
+| `docs/look.md` | the answers to the design's four tests of the look, and what only a real screen shows |
 | `docs/mac-pass.md` | every proof that needs the operator's Mac and was not run where the code was written, each with its command and, once run, its result |
 | `Sources/LanternKit/` | all that has no looks: what is read from the Mac, what is kept of it, the rules. `Mac` holds a reader for each value |
-| `Sources/LanternLook/` | what is seen: the tokens, the drawings, the icon in the menu bar, the screens. The files of the tokens and of the drawings' coordinates name no SwiftUI and no AppKit |
+| `Sources/LanternLook/` | what is seen: the tokens, the drawings, the icon in the menu bar, the screens. The files of the tokens, of the drawings' coordinates and of the looks of a part name no SwiftUI and no AppKit, so that Linux tests them. A view is built from the parts that are there: `ListRow`, the controls of `Controls.swift`, the panel, `StateMark`, `HourChart`; what it shows goes into `ViewContent.swift` |
 | `Sources/app/` | the app itself, small, with its `Info.plist`. `make app` puts `Lantern.app` together in `.build/`; `make trial` starts one for a few seconds, under a name and with a folder of its own, and with `LANTERN_UNSEEN` set: its window is not seen |
 | `Sources/pictures/` | `make pictures`: each screen drawn into `.build/pictures/`, under the name of its frame. No window appears |
 | `Sources/LanternPretend/` | the pretend Mac: the same readers, as a test fills them. The app never links it |
