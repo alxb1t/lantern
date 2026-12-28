@@ -24,6 +24,8 @@ final class IconPopover: NSObject, NSPopoverDelegate {
     private var model: PopoverModel?
     /// Sees the clicks in other apps.
     private var clicksOutside: Any?
+    /// Sees macOS go from light to dark and back, while it is open.
+    private var appearanceWatch: NSKeyValueObservation?
 
     /// `giveBack` gives the keyboard back to the app that had it. A test says so only.
     init(
@@ -63,6 +65,7 @@ final class IconPopover: NSObject, NSPopoverDelegate {
         model = nil
         if let clicksOutside { NSEvent.removeMonitor(clicksOutside) }
         clicksOutside = nil
+        appearanceWatch = nil
         NotificationCenter.default.removeObserver(
             self, name: NSWindow.didResignKeyNotification, object: nil)
         (icon as? NSButton)?.highlight(false)
@@ -99,8 +102,15 @@ final class IconPopover: NSObject, NSPopoverDelegate {
         let controller = NSViewController()
         controller.view = keys
         popover.contentViewController = controller
-        // By itself it takes the appearance of the menu bar, which goes by the picture on the desktop.
-        popover.appearance = NSApplication.shared.effectiveAppearance
+        // By itself it takes the appearance of the menu bar, which goes by the picture on the desktop. So it is given that of
+        // the app, at once and each time that it changes.
+        appearanceWatch = NSApplication.shared.observe(\.effectiveAppearance, options: [.initial]) {
+            [weak self] _, _ in
+            guard let self else { return }
+            MainActor.assumeIsolated {
+                self.popover.appearance = NSApplication.shared.effectiveAppearance
+            }
+        }
 
         // The keys go to the window in front, and that is one of the app that is active. It was hidden when it gave the keyboard
         // back the last time.

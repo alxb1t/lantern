@@ -92,6 +92,24 @@ extension OnScreen {
             try await icon.isGone()
         }
 
+        @Test(.timeLimit(.minutes(1)))
+        func openItGoesFromLightToDarkWithTheApp() async throws {
+            let icon = try Icon()
+            defer { icon.window.close() }
+            let app = NSApplication.shared
+            app.appearance = NSAppearance(named: .aqua)
+            defer { app.appearance = nil }
+            let window = try await icon.open()
+            defer { icon.popover.close() }
+
+            for name in [NSAppearance.Name.darkAqua, .aqua] {
+                app.appearance = NSAppearance(named: name)
+                while window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) != name {
+                    try await Task.sleep(for: .milliseconds(10))
+                }
+            }
+        }
+
         /// Test 5 of the design's section 14, for the popover: its own ground, in place of the material of the system.
         @Test(.timeLimit(.minutes(1)))
         func itHasItsOwnGroundUpToItsEdge() async throws {
