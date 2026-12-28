@@ -63,8 +63,132 @@ public struct HealthTrend: Equatable, Sendable {
         self.label = label
     }
 
-    /// Phase 2 makes the trend of a value here. Nothing for one that has none, and before its first reading.
+    /// The days of the first 8 weeks: in them the line has a point for each day.
+    private static let firstWeeksDays = 8 * 7
+
+    /// The trend of a value from the days of the record. Nothing for one that has none, and before its first reading.
     public init?(of value: HealthValue, in history: HealthHistory, now: Date, clock: ClockStyle) {
-        return nil
+        let today = Day(now, in: clock.timeZone)
+        // Somebody may have set the clock back: what lies ahead is left out, as is what is older than the scale.
+        let days = history.days.map { (ago: $0.day.days(to: today), day: $0) }
+            .filter { (0..<Self.weeks * 7).contains($0.ago) }
+        switch value {
+        case .battery:
+            let read = Self.read(days) { $0.health.battery?.value.capacityPercent }
+            guard let first = read.map(\.ago).max() else { return nil }
+            let age = Self.age(first: first, today: today, clock: clock)
+            let points: [Point]
+            if case .months = age {
+                points = Self.byWeek(read).enumerated().reversed().compactMap { week, values in
+                    // The oldest day is the first, so the last value of the week is the one that stays.
+                    values.last.map { Point(ago: week, value: Double($0)) }
+                }
+            } else {
+                points = read.map { Point(ago: $0.ago, value: Double($0.value)) }
+            }
+            let ends = [points.first, points.last].compactMap(\.self).map { "\(Int($0.value))%" }
+            self.init(
+                marks: .line(points, limit: 80), age: age, meaning: "line at 80%",
+                name: "Battery",
+                saying: points.count > 1 ? "from \(ends[0]) to \(ends[1])" : ends[0])
+        case .drive:
+            let read = Self.read(days) { day in
+                day.health.drive?.value.selfTest.map { _ in
+                    day.health.drive?.value.hasFailed == false
+                }
+            }
+            guard let first = read.map(\.ago).max() else { return nil }
+            let weeks = Self.byWeek(read).reversed()
+            let ticks = weeks.map { !$0.isEmpty && !$0.contains(false) }
+            let readWeeks = weeks.count { !$0.isEmpty }
+            let passed = ticks.count { $0 }
+            let saying =
+                readWeeks > 1
+                ? "self-test verified in \(passed) of \(readWeeks) weeks"
+                : "self-test \(passed == 0 ? "not " : "")verified"
+            self.init(
+                marks: .ticks(ticks), age: Self.age(first: first, today: today, clock: clock),
+                meaning: "self-test, weekly", name: "SSD", saying: saying)
+        case .heat, .memory:
+            let read = Self.read(days) { day in
+                value == .heat
+                    ? day.health.heat?.value.secondsAboveNominal
+                    : day.health.memory?.value.secondsAboveNormal
+            }
+            guard let first = read.map(\.ago).max() else { return nil }
+            let hours = Self.byWeek(read).reversed().map {
+                $0.isEmpty ? nil : $0.reduce(0, +) / 3_600
+            }
+            self.init(
+                marks: .hours(hours), age: Self.age(first: first, today: today, clock: clock),
+                meaning: "hours above normal", name: value == .heat ? "Heat" : "Memory",
+                saying: Self.words(hours: hours.compactMap(\.self).reduce(0, +)))
+        case .crashes:
+            let read = Self.read(days) { $0.crashReports }
+            guard let first = read.map(\.ago).max() else { return nil }
+            let reports = Self.byWeek(read).reversed().map { $0.reduce(0, +) }
+            let sum = reports.reduce(0, +)
+            self.init(
+                marks: .reports(reports),
+                age: Self.age(first: first, today: today, clock: clock), meaning: "per week",
+                name: "Crashes",
+                saying: sum == 0 ? "no reports" : sum == 1 ? "1 report" : "\(sum) reports")
+        case .disk:
+            return nil
+        }
+    }
+
+    /// With the sentence for VoiceOver, such as `Crashes, since 26 Nov: 8 reports.`
+    private init(marks: Marks, age: Age, meaning: String, name: String, saying: String) {
+        let span =
+            switch age {
+            case .firstDay: "today"
+            case .firstWeeks(_, let first): "since \(first)"
+            case .months: "last 12 months"
+            }
+        self.init(marks: marks, age: age, meaning: meaning, label: "\(name), \(span): \(saying).")
+    }
+
+    /// The days that have a value, the oldest first, each with how many days back it lies.
+    private static func read<Value>(
+        _ days: [(ago: Int, day: HealthDay)], _ value: (HealthDay) -> Value?
+    ) -> [(ago: Int, value: Value)] {
+        days.compactMap { day in value(day.day).map { (day.ago, $0) } }
+    }
+
+    /// The values of each week, from that of today back to that of the first reading. A week is seven days, and the
+    /// last of them ends today.
+    private static func byWeek<Value>(_ read: [(ago: Int, value: Value)]) -> [[Value]] {
+        var weeks = [[Value]](repeating: [], count: (read.map(\.ago).max() ?? 0) / 7 + 1)
+        for one in read { weeks[one.ago / 7].append(one.value) }
+        return weeks
+    }
+
+    /// By the first day that has the value.
+    private static func age(first ago: Int, today: Day, clock: ClockStyle) -> Age {
+        if ago == 0 { return .firstDay }
+        if ago + 1 < firstWeeksDays {
+            let start = today.adding(days: -ago).start(in: clock.timeZone)
+            return .firstWeeks(days: ago + 1, first: clock.dayWords(for: start))
+        }
+        // The first of this month, a year ago: the words of that day, without its number.
+        let start = Day(number: (today.number / 100 - 100) * 100 + 1).start(in: clock.timeZone)
+        let month = clock.dayWords(for: start).dropFirst(2)
+        return .months(left: "\(month) \(today.number / 10_000 - 1)")
+    }
+
+    private static func words(hours: Double) -> String {
+        if hours == 0 { return "no hours above normal" }
+        if hours < 1 { return "less than 1 hour above normal" }
+        let whole = Int(hours.rounded())
+        return "\(whole) \(whole == 1 ? "hour" : "hours") above normal"
+    }
+}
+
+extension Day {
+    /// How many days of the calendar lie from this one to the other: below zero when the other is earlier.
+    fileprivate func days(to other: Day) -> Int {
+        // In Greenwich each day has 24 hours.
+        Int((other.start(in: .gmt).timeIntervalSince(start(in: .gmt)) / 86_400).rounded())
     }
 }
