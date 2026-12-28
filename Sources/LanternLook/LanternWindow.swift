@@ -70,6 +70,8 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     func open(_ view: Topic? = nil) {
         if let view {
             memory.remember { $0.view = view }
+            // What had the keyboard in the view that is left goes with it: the sidebar takes it, as after a close.
+            if isOpen, let model, model.view != view { model.openingsAgain += 1 }
             model?.view = view
         }
         guard !isOpen else {

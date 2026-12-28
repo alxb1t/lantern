@@ -10,7 +10,8 @@ final class WindowModel {
     var load: LoadContent?
     /// What the Hogs view says. Nothing until it is seen.
     var hogs: HogsContent?
-    /// How often the window has come up again after it was closed. The sidebar takes the keyboard each time.
+    /// How often the window has come up again after it was closed, or was opened on another view. The sidebar takes the
+    /// keyboard each time.
     var openingsAgain = 0
     /// The view that is chosen.
     var view: Topic {

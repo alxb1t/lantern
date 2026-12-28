@@ -133,21 +133,33 @@ private struct HeaderSwitch<Choice: Hashable & Sendable>: View {
 
     var body: some View {
         SegmentedSwitch(
-            label, choices: choices, selection: Binding(get: { chosen }, set: { choose($0) }),
+            label, choices: choices, selection: Binding(get: { chosen }, set: { click($0) }),
             name: name
         )
         .focusable(false)
         .focusRing(isKeyboardUsed && focus != nil, radius: .radiusControl)
-        .part(.choices, $focus) { key in
-            switch key {
-            case .leftArrow: step(-1)
-            case .rightArrow: step(1)
-            default: return false
+        // The stop stands behind the control: the view of AppKit that draws it takes no keyboard, and as a stop it was
+        // passed by.
+        .background {
+            Color.clear.part(.choices, $focus) { key in
+                switch key {
+                case .leftArrow: step(-1)
+                case .rightArrow: step(1)
+                default: return false
+                }
+                isKeyboardUsed = true
+                return true
             }
-            isKeyboardUsed = true
-            return true
         }
         .noteKeyboard(focus, in: $isKeyboardUsed)
+    }
+
+    /// A click takes the keyboard along, without a ring: the stop that had it may go with the choice, as the period
+    /// switch does, and Tab would then begin nowhere.
+    private func click(_ choice: Choice) {
+        isKeyboardUsed = false
+        focus = .choices
+        choose(choice)
     }
 
     /// At the first and at the last it stays.

@@ -68,7 +68,8 @@ struct Sidebar: View {
             Color(ColourToken.lineHair).frame(width: 1)
         }
         .onAppear { focus = .views }
-        // The window keeps this view when it is closed, so it does not appear again with the next opening.
+        // The window keeps this view when it is closed, so it does not appear again with the next opening. So too when it
+        // is opened on another view.
         .onChange(of: model.openingsAgain) {
             isKeyboardUsed = false
             focus = .views
