@@ -83,9 +83,12 @@ struct Sidebar: View {
 }
 
 extension NSApplication {
-    /// Whether what happens now comes from a click.
+    /// Whether what happens now comes from a click: the last event is one, in a window that is on the screen. That of a
+    /// window that has closed since stays the last until another event is taken, as in the tests.
     var isAtAClick: Bool {
-        currentEvent.map { $0.type == .leftMouseDown || $0.type == .leftMouseUp } ?? false
+        guard let event = currentEvent, event.type == .leftMouseDown || event.type == .leftMouseUp
+        else { return false }
+        return event.window?.isVisible == true
     }
 }
 
