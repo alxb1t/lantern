@@ -38,6 +38,15 @@ final class LanternWindow: NSObject, NSWindowDelegate {
             self?.hogsContent = $0
             self?.model?.hogs = $0
         })
+    /// What the Disk view said last.
+    private(set) var diskContent: DiskContent?
+    /// The same one for the life of the app: the sort of the projects stays until it ends.
+    private(set) lazy var diskSession = DiskSession(
+        self.engine, actions: self.actions,
+        show: { [weak self] in
+            self?.diskContent = $0
+            self?.model?.disk = $0
+        })
     /// From the call that opens it until it is closed.
     private(set) var isOpen = false
     /// It comes to the front when there is something to show.
@@ -62,6 +71,9 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     var isFollowing: Bool { following != nil }
     var isFollowingLoad: Bool { followingViews[.load] != nil }
     var isFollowingHogs: Bool { followingViews[.hogs] != nil }
+    var isFollowingDisk: Bool { followingViews[.disk] != nil }
+    /// The known place under the pointer in the Disk view.
+    var pointed: KnownPlace? { model?.pointed }
     /// Whether it takes the keys when the popover is put away: it is open and not in the Dock. One that is still awaited
     /// counts, for it comes to the front.
     var takesKeys: Bool { isOpen && (isAwaited || window?.isMiniaturized == false) }
@@ -83,6 +95,9 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         follow()
     }
 
+    /// The app is the active one again, seen or not.
+    func appBecameActive() { diskSession.appBecameActive() }
+
     private func follow() {
         guard following == nil else { return }
         following = Task { [weak self, engine] in await engine.followWindow { self?.show($0) } }
@@ -98,6 +113,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     private func followView() {
         follow(.load, forget: forgetLoad) { [loadSession] in await loadSession.follow() }
         follow(.hogs, forget: forgetHogs) { [hogsSession] in await hogsSession.follow() }
+        follow(.disk, forget: forgetDisk) { [diskSession] in await diskSession.follow() }
     }
 
     /// A view reads the record only while the window is seen and it is the view that is chosen. Once it is left, it is
@@ -129,6 +145,13 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         model?.hogs = nil
     }
 
+    private func forgetDisk() {
+        diskSession.leave()
+        diskContent = nil
+        model?.disk = nil
+        model?.pointed = nil
+    }
+
     private func show(_ content: WindowContent) {
         if let model {
             model.content = content
@@ -152,9 +175,11 @@ final class LanternWindow: NSObject, NSWindowDelegate {
             takeStep: { [weak self] in self?.loadSession.take($0) },
             takeList: { [weak self] in self?.hogsSession.choose($0) },
             takePeriod: { [weak self] in self?.hogsSession.choose($0) },
-            takeService: { [weak self] in self?.hogsSession.take($0) })
+            takeService: { [weak self] in self?.hogsSession.take($0) },
+            takeDisk: { [weak self] in self?.diskSession.take($0) })
         model.load = loadContent
         model.hogs = hogsContent
+        model.disk = diskContent
         self.model = model
         let window = MainWindow(WindowView(model))
         window.center()
@@ -211,6 +236,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         isFullScreen = false
         forgetLoad()
         forgetHogs()
+        forgetDisk()
         rest()
         memory.finish()
     }
