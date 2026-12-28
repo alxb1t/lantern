@@ -95,3 +95,46 @@ private func rows(of database: Database) throws -> [String] {
     #expect(try rows(of: database) == before)
     #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [2])
 }
+
+/// The step to the next version, cut off in the middle: half of it stands in the file, with the journal of what it wrote
+/// over beside it. The next opening takes it back and does the step anew.
+@Test func aStepThatWasCutOffIsDoneAnew() throws {
+    let source = try TemporaryFolder()
+    let folder = try TemporaryFolder()
+    let names = ["lantern.db", "lantern.db-journal"]
+    let file = source.url.appending(path: names[0])
+    try source.write(Data(), to: file)
+    let before: [String]
+    do {
+        let database = try Database(file: file)
+        for statement in versionOne { try database.run(statement) }
+        before = try rows(of: database)
+        try database.run("PRAGMA journal_mode = DELETE")
+        // So little room that what is written goes into the file before the step is over.
+        try database.run("PRAGMA cache_size = 1")
+        try database.run("BEGIN IMMEDIATE")
+        for statement in Record.countTables { try database.run(statement) }
+        try database.run(
+            """
+            WITH RECURSIVE more(n) AS (SELECT 10 UNION ALL SELECT n + 1 FROM more WHERE n < 2000)
+            INSERT INTO name SELECT n, printf('%0500d', n) FROM more
+            """)
+        // As a crash leaves them.
+        for name in names {
+            try FileManager.default.copyItem(
+                at: source.url.appending(path: name), to: folder.url.appending(path: name))
+        }
+        try database.run("ROLLBACK")
+    }
+    let half = try Data(contentsOf: folder.url.appending(path: names[0]))
+    #expect(half.count > 100_000)
+
+    do {
+        let record = try Record(folder: folder.url)
+        #expect(try record.tallies().isEmpty)
+    }
+
+    let database = try Database(file: folder.url.appending(path: names[0]))
+    #expect(try rows(of: database) == before)
+    #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [2])
+}
