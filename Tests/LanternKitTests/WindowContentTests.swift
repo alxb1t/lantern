@@ -35,7 +35,7 @@ private struct Frame {
     ("load-now", PopoverScene.normal), ("load-on-battery", .onBattery), ("load-no-data", .noData),
 ])
 func theWindowSaysTheWordsOfItsFrame(name: String, scene: PopoverScene) throws {
-    let content = WindowContent(scene.overviewByPlan06, clock: PopoverScene.clock)
+    let content = WindowContent(scene.overview, clock: PopoverScene.clock)
     let frame = try Frame(name)
 
     #expect(Topic.allCases.map(content.label) == frame.sidebar)

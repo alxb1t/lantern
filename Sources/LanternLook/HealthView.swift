@@ -159,15 +159,9 @@ private struct HealthPanel: View {
     /// The column of the trend stays as wide without one.
     @ViewBuilder private var trend: some View {
         if let trend = row.trend {
-            drawing(of: trend)
+            Trend(trend: trend)
         } else {
             Color.clear.frame(width: Dimension.healthColumnLast.points, height: 0)
         }
-    }
-
-    private func drawing(of trend: HealthTrend) -> some View {
-        // The drawing comes with the trends: `Trend(trend: trend)`, of `Trend.swift`, 196 wide and 52 high, which
-        // VoiceOver reads by itself.
-        Color.clear.frame(width: 196, height: 52)
     }
 }

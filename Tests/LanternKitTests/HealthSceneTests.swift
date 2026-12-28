@@ -43,3 +43,42 @@ private func reports(_ scene: HealthScene, weeks: Int) -> [Int] {
     #expect(mark(.allIsWell) == nil)
     #expect(mark(.warnAndNotAvailable) == .warn)
 }
+
+@Test func thePretendHealthScenesSayWhatTheirFramesSay() {
+    let now = HealthScene.now.content
+    #expect(now.firstDays == nil)
+    #expect(now.rows.map(\.name) == ["Battery", "SSD", "Heat", "Memory", "Crashes"])
+    #expect(now.rows.map(\.figure.text) == ["80%", "Verified", "Normal", "Warning", "8"])
+    #expect(
+        now.rows.map(\.unit) == [
+            "of design capacity", "self-test", "thermal state", "memory pressure",
+            "reports in 30 days",
+        ])
+    #expect(
+        now.rows.map(\.line) == [
+            "244 of 1000 cycles. Condition: Normal.", "Wear: not available.",
+            "Degrees: not available.", "Swap: 6.8 of 8 GB in use.",
+            "Newest: swiftpm-testing-helper, 23 Dec.",
+        ])
+    #expect(now.rows.map(\.status) == [.ok, .ok, .ok, .watch, nil])
+    #expect(now.rows.map { $0.trend?.marks.count } == [52, 52, 52, 52, 52])
+
+    let first = HealthScene.firstDay.content
+    #expect(
+        first.firstDays
+            == "Trends start today, with one reading each. Crash reports go back 30 days.")
+    #expect(first.rows.prefix(4).map { $0.trend?.marks.count } == [1, 1, 1, 1])
+
+    let well = HealthScene.allIsWell.content
+    #expect(well.rows.map(\.figure.text) == ["91%", "Verified", "Normal", "Normal", "8"])
+    #expect(well.rows[0].line == "96 of 1000 cycles. Condition: Normal.")
+    #expect(well.rows[3].line == "Swap: 1.2 of 2 GB in use.")
+    #expect(well.rows.map(\.status) == [.ok, .ok, .ok, .ok, nil])
+
+    let warn = HealthScene.warnAndNotAvailable.content
+    #expect(warn.rows[0].status == .warn)
+    #expect(warn.rows[0].line == "251 of 1000 cycles. Condition: Service recommended.")
+    let drive = warn.rows[1]
+    #expect(drive.figure == .missing("not available"))
+    #expect(drive.unit == nil && drive.line == nil && drive.status == nil && drive.trend == nil)
+}

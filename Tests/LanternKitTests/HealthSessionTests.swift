@@ -127,3 +127,29 @@ func withoutAnEngineTheViewIsToldThatNothingIsThere() async {
             HealthContent(HealthHistory(isAsked: true), now: Date(), clock: .system)
         ])
 }
+
+/// How far the view's day has moved on.
+@MainActor
+private final class Later {
+    var seconds: TimeInterval = 0
+}
+
+@MainActor
+@Test(.timeLimit(.minutes(1)))
+func theViewIsToldTheFiveValuesAndAfterMidnightTheyAreSaidAnew() async throws {
+    let engine = try await EngineTrial()
+    await engine.run(for: .seconds(1))
+    let later = Later()
+    let time = engine.time
+    let trial = Trial(engine.engine, date: { time.now.date + later.seconds })
+    trial.follow()
+    try await trial.wait { trial.shown.all.count == 1 }
+    #expect(trial.shown.all.last?.rows.count == 5)
+    #expect(trial.shown.all.last?.firstDays?.hasPrefix("Trends start today") == true)
+
+    later.seconds = 86_400
+    await engine.run(for: .seconds(61))
+    try await trial.wait { trial.shown.all.count > 1 }
+    #expect(trial.shown.all.last?.firstDays?.hasPrefix("Trends started") == true)
+    await trial.rest()
+}

@@ -39,25 +39,12 @@ extension PopoverContent {
     }
 }
 
-extension PopoverScene {
-    /// The scene as plan 06 reads it. A frame with a battery at 80% has Health at *watch*, and such a battery is *ok*
-    /// now (D1): the memory at *warning* holds the state there (D2, D8).
-    var overviewByPlan06: Overview {
-        var overview = overview
-        if case .read(var health) = overview.health, health.battery?.value.capacityPercent == 80 {
-            health.memory = Dated(MemoryUse(pressure: .warning, memory: nil), date: .now)
-            overview.health = .read(health)
-        }
-        return overview
-    }
-}
-
 @Test(arguments: PopoverScene.allCases)
 func eachStateSaysTheWordsOfItsFrame(scene: PopoverScene) throws {
-    let content = PopoverContent(scene.overviewByPlan06, clock: PopoverScene.clock)
+    let content = PopoverContent(scene.overview, clock: PopoverScene.clock)
     let frame = try Frame(scene)
 
-    // The row names the memory where the frames name that battery.
+    // Such a battery is ok (plan 06, D1). There the scenes have the memory at *watch*, and the row names it.
     #expect(
         content.texts == frame.texts.map { $0 == "battery 80%" ? "memory pressure warning" : $0 })
     #expect(content.sign.label == frame.labels.first)
