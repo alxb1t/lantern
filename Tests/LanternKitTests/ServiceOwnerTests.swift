@@ -60,6 +60,11 @@ private func owner(
     ["/usr/bin/osascript", "-e", "do shell script \"${HOME}/loom.sh\""],
     // A script that is run by itself.
     ["\(home)/loom/commit.sh"],
+    // What stands behind the script is the script's own, and `java` takes no command.
+    ["/usr/bin/python3", "\(home)/bot/run.py", "-c", "config.yml"],
+    ["/usr/bin/java", "-Djava.awt.headless=true", "-jar", "\(home)/loom.jar"],
+    // An interpreter in the home folder that is given no script.
+    ["\(home)/bot/.venv/bin/python", "-m", "bot"],
 ])
 func whatRunsFromOnesOwnHomeIsMine(arguments: [String]) async throws {
     #expect(try await owner(of: arguments) == .mine)
@@ -71,6 +76,7 @@ func whatRunsFromOnesOwnHomeIsMine(arguments: [String]) async throws {
     ["/bin/sh", "/opt/acme/loom.sh", "\(home)/data"],
     ["/bin/sh", "-c", "/usr/local/bin/loom --from /Users/loomer/bin"],
     ["/usr/bin/python3", "-m", "http.server"],
+    ["/bin/sh", "/opt/acme/run.sh", "-c", "\(home)/loom"],
     ["/usr/bin/env", "node"],
     [],
 ])
@@ -92,6 +98,50 @@ func whatRunsFromElsewhereIsOtherSoftware(arguments: [String]) async throws {
     #expect(asked.all == ["\(home)/bin/loom"])
 }
 
+/// A file that cannot be read for a moment, as one that its updater is replacing: until there is an answer the service
+/// is not taken for one's own, and the next reading asks again.
+@Test(
+    arguments: [(nil, ServiceOwner.mine), ("ACME123456", .otherSoftware)]
+        as [(String?, ServiceOwner)])
+func aSignatureThatCouldNotBeReadIsAskedForAgain(team: String?, expected: ServiceOwner) async throws
+{
+    let asked = Asked()
+    let program = "\(home)/bin/loom"
+    let trial = try await EngineTrial(changing: { mac in
+        mac.userServices = PretendReader([
+            Service(
+                label: "com.acme.loom", domain: .user(501), processID: nil, lastExit: .code(0),
+                program: program, arguments: [program], startsOnDemand: nil)
+        ])
+        mac.systemServices = PretendReader([])
+        mac.serviceDetail = PretendServiceDetailReader { label, _ in
+            ServiceDetail(
+                definition: "\(agents)/\(label).plist", state: "not running", program: program,
+                runs: 1, lastExit: .code(0))
+        }
+        mac.signature = LateSignature(asked: asked, team: team)
+    })
+    await trial.run(for: .seconds(1))
+    #expect(await trial.engine.services?.first?.owner == .otherSoftware)
+
+    await trial.run(for: .seconds(600))
+
+    #expect(await trial.engine.services?.first?.owner == expected)
+    #expect(asked.all.count == 2)
+}
+
+/// Gives nothing the first time that it is asked.
+private struct LateSignature: SignatureReader {
+    let asked: Asked
+    let team: String?
+
+    func read(_ path: String) -> Reading<Signature> {
+        let isFirst = asked.all.isEmpty
+        asked.add(path)
+        return Reading(isFirst ? nil : Signature(team: team), how: "pretended")
+    }
+}
+
 /// Only for a file that lies in one's own agents, and a program in one's own home. A script is not opened.
 @Test(arguments: [
     (["\(home)/bin/loom"], "/Library/LaunchAgents", ServiceOwner.otherSoftware),
@@ -104,6 +154,9 @@ func whatRunsFromElsewhereIsOtherSoftware(arguments: [String]) async throws {
     (["\(home)/Desktop/loom"], agents, .mine),
     (["\(home)/Downloads/loom"], agents, .mine),
     (["\(home)/Library/Mobile Documents/loom"], agents, .mine),
+    // The folders of other apps.
+    (["\(home)/Library/Containers/com.acme.loom/loom"], agents, .mine),
+    (["\(home)/Library/Group Containers/com.acme/loom"], agents, .mine),
     (["\(home)/bin/../documents/loom"], agents, .mine),
 ])
 func noSignatureIsReadThatIsNotNeeded(

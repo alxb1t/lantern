@@ -13,11 +13,12 @@ struct OwnerRule {
     /// The home folder.
     let home: String
 
-    /// `isSigned` says whether a developer has signed the program at a path. It is asked only when that decides, and
-    /// never for a script, or for a file in a folder that macOS guards.
+    /// `isSigned` says whether a developer has signed the program at a path, or nothing when that could not be read:
+    /// then it is not taken for one's own. It is asked only when that decides, and never for a script, or for a file in
+    /// a folder that macOS guards.
     func isMine(
         definition: String?, program: String?, arguments: [String],
-        isSigned: (String) -> Bool
+        isSigned: (String) -> Bool?
     ) -> Bool {
         guard let definition, definition.hasPrefix(home + "/Library/LaunchAgents/"),
             let program
@@ -26,7 +27,7 @@ struct OwnerRule {
     }
 
     private func runs(
-        _ program: String, with arguments: ArraySlice<String>, isSigned: (String) -> Bool
+        _ program: String, with arguments: ArraySlice<String>, isSigned: (String) -> Bool?
     ) -> Bool {
         let name = Self.name(of: program)
         if name == "env" {
@@ -36,24 +37,29 @@ struct OwnerRule {
             return runs(next, with: rest.dropFirst(), isSigned: isSigned)
         }
         if let flag = Self.commandFlags[name] {
-            if let at = arguments.firstIndex(where: { Self.isFlag($0, flag) }) {
+            let script = arguments.firstIndex { $0.hasPrefix("/") || $0.hasPrefix("~/") }
+            // What stands behind the script is the script's own.
+            let own = arguments[..<(script ?? arguments.endIndex)]
+            if let flag, let at = own.firstIndex(where: { Self.isFlag($0, flag) }) {
                 return arguments[(at + 1)...].first.map(namesTheHome) ?? false
             }
-            let script = arguments.first { $0.hasPrefix("/") || $0.hasPrefix("~/") }
-            return script.map { $0.hasPrefix("~/") || liesInTheHome($0) } ?? false
+            if let script {
+                return arguments[script].hasPrefix("~/") || liesInTheHome(arguments[script])
+            }
+            // With no script, as with `-m`, the program itself tells.
         }
         guard liesInTheHome(program) else { return false }
         // A script that is run by itself is known by its name, and is not opened.
         if Self.scriptEndings.contains(where: program.lowercased().hasSuffix) { return true }
-        return isGuarded(program) || !isSigned(program)
+        return isGuarded(program) || isSigned(program) == false
     }
 
-    /// The interpreters, each with the letter that hands it a command in place of a script.
-    private static let commandFlags: [String: Character] = [
+    /// The interpreters, each with the letter that hands it a command in place of a script, when it has one.
+    private static let commandFlags: [String: Character?] = [
         "sh": "c", "bash": "c", "zsh": "c", "dash": "c", "ksh": "c", "csh": "c", "tcsh": "c",
         "fish": "c", "python": "c", "pypy": "c", "node": "e", "nodejs": "e", "deno": "e",
         "bun": "e", "ruby": "e", "perl": "e", "osascript": "e", "lua": "e", "swift": "e",
-        "php": "r", "java": "e",
+        "php": "r", "java": nil,
     ]
     private static let scriptEndings = [
         ".sh", ".bash", ".zsh", ".command", ".py", ".rb", ".pl", ".js", ".scpt",
@@ -68,7 +74,8 @@ struct OwnerRule {
 
     /// Also in a bundle of letters, such as `-lc`.
     private static func isFlag(_ argument: String, _ letter: Character) -> Bool {
-        argument.hasPrefix("-") && !argument.hasPrefix("--") && argument.dropFirst().last == letter
+        let letters = argument.dropFirst()
+        return argument.hasPrefix("-") && letters.allSatisfy(\.isLetter) && letters.last == letter
     }
 
     private func namesTheHome(_ command: String) -> Bool {
@@ -83,7 +90,7 @@ struct OwnerRule {
     func isGuarded(_ path: String) -> Bool {
         let folders = [
             "Desktop", "Documents", "Downloads", "Library/Mobile Documents",
-            "Library/CloudStorage",
+            "Library/CloudStorage", "Library/Containers", "Library/Group Containers",
         ].map { "\(home)/\($0)/".lowercased() }
         func liesInOne(_ url: URL) -> Bool {
             let path = url.path(percentEncoded: false).lowercased()

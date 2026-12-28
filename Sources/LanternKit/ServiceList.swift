@@ -47,7 +47,7 @@ final class ServiceListReader: Reader {
     private let apples = Mutex<[ServiceID: ServiceDetail]>([:])
     private let signature: any SignatureReader
     private let rule: OwnerRule
-    /// Whether a developer has signed a program: each is asked for once.
+    /// Whether a developer has signed a program: each is asked for until there is an answer.
     private let signed = Mutex<[String: Bool]>([:])
     /// Who installed each service, as its last print told: a print that fails changes nothing.
     private let owners = Mutex<[ServiceID: ServiceOwner]>([:])
@@ -100,9 +100,11 @@ final class ServiceListReader: Reader {
         return owner
     }
 
-    private func isSigned(_ program: String) -> Bool {
+    private func isSigned(_ program: String) -> Bool? {
         if let known = signed.withLock({ $0[program] }) { return known }
-        let isSigned = signature.read(program).value?.team != nil
+        // A file that is being replaced cannot be read for a moment.
+        guard let signature = signature.read(program).value else { return nil }
+        let isSigned = signature.team != nil
         signed.withLock { $0[program] = isSigned }
         return isSigned
     }
