@@ -18,6 +18,8 @@ public struct PeakReport: Sendable {
     public let cores: Int
     /// The highest load of the run, also when no peak came of it.
     public let highestLoad: Double
+    /// So many peaks came of the run.
+    var count = 1
     /// The Mac was on battery at some time in the run.
     var wasOnBattery = false
 }
@@ -101,7 +103,8 @@ extension PeakReport {
         try Task.checkCancellation()
 
         // The record is new, so there is one peak at the most, but for a Mac that slept in the run.
-        let peak = try await engine.peaks(over: .day).max {
+        let peaks = try await engine.peaks(over: .day)
+        let peak = peaks.max {
             $0.stretch.duration < $1.stretch.duration
         }
         var processes: [ProcessUse] = []
@@ -109,7 +112,7 @@ extension PeakReport {
         let highest = try await engine.minutes(over: .day).map(\.load).max()
         return PeakReport(
             peak: peak, processes: processes, loops: count, cores: cores, highestLoad: highest ?? 0,
-            wasOnBattery: pulled.isUp || isOnBattery())
+            count: peaks.count, wasOnBattery: pulled.isUp || isOnBattery())
     }
 
     static func opening(loops: Int, cores: Int) -> String {
@@ -134,6 +137,11 @@ extension PeakReport {
             return "The load did not fall below the cores for \(Limits.peakIsOver.inWords), and "
                 + "the run has ended after \(Self.longest.inWords): something else keeps this Mac "
                 + "busy. Try again when it is quiet."
+        }
+        if count > 1 {
+            return
+                "The record has \(count) peaks, and it is to have one: the Mac slept, or something else overloaded "
+                + "it in the run. Try again when it is quiet."
         }
         let first = processes.first?.name
         guard first == Self.program else {

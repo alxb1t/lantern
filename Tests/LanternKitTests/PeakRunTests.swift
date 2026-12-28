@@ -240,6 +240,18 @@ private let onMains = Power(isOnMains: true, charge: 80)
     #expect(!failure.contains("LOOPS"))
 }
 
+@Test func twoPeaksInTheRecordMakeItRed() async throws {
+    let trial = try PeakTrial()
+
+    // Over for more than five minutes between the two.
+    let report = try await trial.run(load: { time in
+        let seconds = time / .seconds(1)
+        return (30..<200).contains(seconds) || (510..<660).contains(seconds) ? 14 : 2
+    })
+
+    #expect(try #require(report.failure).contains("2 peaks"))
+}
+
 @Test func theReportSaysThePeakAndItsProcesses() {
     let start = Date(timeIntervalSince1970: 1_798_714_800)
     let report = PeakReport(
