@@ -1,0 +1,347 @@
+import Foundation
+
+/// Why a record cannot be gone on with. The file is left as it is.
+public enum RecordError: Error, Equatable, CustomStringConvertible {
+    /// A later Lantern wrote it, in a form with this number.
+    case newer(version: Int)
+    case notARecord
+    /// Another engine has it open.
+    case inUse
+
+    public var description: String {
+        switch self {
+        case .newer(let version):
+            "The record was written by a newer \(Lantern.name): its version is \(version), and this one knows "
+                + "\(Record.version)"
+        case .notARecord: "\(Record.fileName) is not a record of \(Lantern.name)"
+        case .inUse: "Another \(Lantern.name) is using the record"
+        }
+    }
+}
+
+/// The history, in one SQLite file. Only the engine has it.
+///
+/// Each row goes in as a whole or not at all, so the engine can be stopped at any moment. SQLite keeps what is new in
+/// a second file beside it (`-wal`) and moves it over from time to time: a minute costs one small write. What a loss
+/// of power can take is the last minutes, never the file.
+final class Record {
+    static let fileName = "lantern.db"
+    static let version = 1
+
+    let database: Database
+    /// The number that stands for each name in the rows.
+    private var names: [String: Int] = [:]
+
+    /// Opens the record in this folder, or begins one. A test may say how many pages of 4 KB it may have: then SQLite
+    /// refuses a row that needs more, as it does when the disk is full.
+    init(folder: URL, mostPages: Int? = nil) throws {
+        let file = folder.appending(path: Self.fileName)
+        if let found = try Self.writtenVersion(of: file), found > Self.version {
+            throw RecordError.newer(version: found)
+        }
+        try DataFolder.makeFile(Self.fileName, in: folder)
+        do {
+            database = try Database(file: file)
+            try prepare()
+            if let mostPages { try database.run("PRAGMA max_page_count = \(mostPages)") }
+        } catch let error as SQLError where error.isBusy {
+            throw RecordError.inUse
+        }
+    }
+
+    /// The version that stands in the first bytes of the file: nothing without a file, or in an empty one. SQLite is
+    /// not asked, for it writes beside a file when it opens it. A process that closes a file loses all its locks on
+    /// it: a second engine in the same process, which the app never makes, is refused but frees the lock of the first.
+    private static func writtenVersion(of file: URL) throws -> Int? {
+        guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else {
+            return nil
+        }
+        let reading = try FileHandle(forReadingFrom: file)
+        defer { try? reading.close() }
+        guard let head = try reading.read(upToCount: 100), !head.isEmpty else { return nil }
+        guard head.count == 100, head.starts(with: Data("SQLite format 3\0".utf8)) else {
+            throw RecordError.notARecord
+        }
+        // The file format of SQLite: `user_version`, at byte 60, the highest byte first.
+        return head[60..<64].reduce(0) { $0 << 8 | Int($1) }
+    }
+
+    private func prepare() throws {
+        // One engine to a record. SQLite then needs no third file beside it either, and puts what it sorts in memory,
+        // not in a folder of the system.
+        try database.run("PRAGMA locking_mode = EXCLUSIVE")
+        try database.run("PRAGMA temp_store = MEMORY")
+        let found = try database.rows("PRAGMA user_version") { $0.int(0) }.first ?? 0
+        if found < Self.version {
+            // A new version goes straight into the file, never into the one beside it: `writtenVersion` reads it there.
+            try database.run("PRAGMA journal_mode = DELETE")
+            try database.transaction {
+                for table in Self.tables { try database.run(table) }
+                try database.run("PRAGMA user_version = \(Self.version)")
+            }
+        }
+        try database.run("PRAGMA journal_mode = WAL")
+        try database.run("PRAGMA synchronous = NORMAL")
+    }
+
+    /// `starts`, `ends`, `minute`, `over_from` and `over_until` are whole seconds since 1970, `cpu` and `measured` are
+    /// in milliseconds, and `memory` is in kilobytes.
+    private static let tables =
+        [
+            // The names of processes and of apps, each once.
+            "CREATE TABLE name (id INTEGER PRIMARY KEY, text TEXT NOT NULL UNIQUE)",
+            // `over_from` and `over_until` are the time in it with the load above the cores, when there was one.
+            // `measured` is the time over which the CPU time of its processes was gained: that of the row, unless a
+            // reading of the processes was missed.
+            """
+            CREATE TABLE minute (
+                ends INTEGER PRIMARY KEY, seconds INTEGER NOT NULL, load REAL NOT NULL, cores INTEGER NOT NULL,
+                measured INTEGER NOT NULL, over_from INTEGER, over_until INTEGER)
+            """,
+            """
+            CREATE TABLE process (
+                minute INTEGER NOT NULL, name INTEGER NOT NULL, app INTEGER, cpu INTEGER NOT NULL,
+                memory INTEGER NOT NULL, PRIMARY KEY (minute, name)) WITHOUT ROWID
+            """,
+            // The stretches in which the Mac slept. A time that is neither here nor in a row has no record.
+            "CREATE TABLE asleep (starts INTEGER PRIMARY KEY, ends INTEGER NOT NULL)",
+            // One row: when the old rows were last deleted.
+            "CREATE TABLE cleaning (id INTEGER PRIMARY KEY, at INTEGER NOT NULL)",
+        ] + serviceTables + healthTables
+
+    // MARK: Writing
+
+    /// Adds a row with the heaviest processes of its time.
+    func add(_ minute: Minute, _ usage: Usage) throws {
+        let end = minute.end.second
+        let seconds = Int(minute.end.timeIntervalSince(minute.start).rounded())
+        do {
+            try database.transaction {
+                try forgetRows(since: end - seconds, until: end)
+                try database.run(
+                    "INSERT INTO minute VALUES (?, ?, ?, ?, ?, ?, ?)", .int(end),
+                    .int(seconds), .real(minute.load), .int(minute.cores),
+                    .int(usage.over.milliseconds),
+                    minute.overload.map { .int($0.start.second) } ?? .null,
+                    minute.overload.map { .int($0.end.second) } ?? .null)
+                for process in usage.heaviest.prefix(Limits.processesOfAMinute) {
+                    try database.run(
+                        "INSERT INTO process VALUES (?, ?, ?, ?, ?)", .int(end),
+                        .int(id(of: process.name)),
+                        process.app.map { .int(try id(of: $0)) } ?? .null,
+                        .int(process.cpuTime.milliseconds), .int(process.residentBytes / 1_024))
+                }
+            }
+        } catch {
+            // The names that came with this row are not in the file.
+            names = [:]
+            throw error
+        }
+    }
+
+    /// Adds a sleep, or makes the one longer that has the same start.
+    func add(asleep: DateInterval) throws {
+        try database.transaction {
+            try forgetRows(since: asleep.start.second, until: asleep.end.second)
+            try database.run(
+                "INSERT OR REPLACE INTO asleep VALUES (?, ?)", .int(asleep.start.second),
+                .int(asleep.end.second))
+        }
+    }
+
+    /// Makes room for what is known of this time now. Somebody who sets the clock back lives through a time twice:
+    /// the later one counts. The row before may end a little after the start: each is rounded by itself, and macOS puts
+    /// its clock right.
+    private func forgetRows(since start: Int, until end: Int) throws {
+        let old = try database.rows(
+            "SELECT ends FROM minute WHERE ends = ?1 OR ends > ?2 AND ends - seconds < ?1",
+            .int(end), .int(start + Int(Limits.clockIsPutRight / .seconds(1)))
+        ) { $0.int(0) }
+        for ends in old {
+            try database.run("DELETE FROM process WHERE minute = ?", .int(ends))
+            try database.run("DELETE FROM minute WHERE ends = ?", .int(ends))
+        }
+    }
+
+    /// Deletes what is too old, once a day.
+    ///
+    /// Nobody can say whether a date is right that is far from the last one: the Mac was off for a month, or somebody
+    /// has set the clock, and sets it back soon. So it counts as one day later at the most. What is still too old then
+    /// goes a day after.
+    func clean(at date: Date) throws {
+        let day = Limits.cleaning / .seconds(1)
+        let last = try database.rows("SELECT at FROM cleaning") { Date(second: $0.int(0)) }.first
+        if let last, abs(date.timeIntervalSince(last)) < day { return }
+        let today = min(date, (last ?? date) + day)
+        try database.transaction {
+            try deleteRows(before: today - Limits.rowsAreKept / .seconds(1))
+            try database.run("INSERT OR REPLACE INTO cleaning VALUES (1, ?)", .int(date.second))
+        }
+        // Some of these may be gone.
+        names = [:]
+    }
+
+    /// Deletes the rows that ended before this, their processes, the names that nothing has any more, and the sleeps
+    /// that were over by then; and what the services did before. The file keeps its size, and what comes next is written
+    /// into the room.
+    private func deleteRows(before date: Date) throws {
+        let end = SQLValue.int(date.second)
+        try database.run("DELETE FROM process WHERE minute < ?", end)
+        try database.run("DELETE FROM minute WHERE ends < ?", end)
+        try database.run("DELETE FROM asleep WHERE ends < ?", end)
+        try database.run(
+            """
+            DELETE FROM name WHERE id NOT IN (
+                SELECT name FROM process UNION SELECT app FROM process WHERE app IS NOT NULL)
+            """)
+        try deleteChanges(before: end)
+    }
+
+    private func id(of name: String) throws -> Int {
+        if let known = names[name] { return known }
+        try database.run("INSERT OR IGNORE INTO name (text) VALUES (?)", .text(name))
+        let id = try database.rows("SELECT id FROM name WHERE text = ?", .text(name)) { $0.int(0) }
+        names[name] = id.first
+        return id.first ?? 0
+    }
+
+    // MARK: Reading
+
+    /// The pages in use, also those that are not in the main file yet.
+    func size() throws -> RecordSize {
+        func number(_ sql: String) throws -> Int {
+            try database.rows(sql) { $0.int(0) }.first ?? 0
+        }
+        return RecordSize(
+            bytes: try number("PRAGMA page_count") * number("PRAGMA page_size"),
+            rows: try number("SELECT count(*) FROM minute"),
+            serviceChanges: try number(
+                """
+                SELECT count(*) FROM service_state
+                WHERE starts > (SELECT MIN(starts) FROM service_state)
+                """))
+    }
+
+    /// The rows that lie in a stretch, or partly in it: the two marks are its start and its end.
+    private static let inStretch = "ends > ? AND ends - seconds < ?"
+
+    private func marks(of stretch: DateInterval) -> (SQLValue, SQLValue) {
+        (.real(stretch.start.timeIntervalSince1970), .real(stretch.end.timeIntervalSince1970))
+    }
+
+    /// The oldest first.
+    func minutes(in stretch: DateInterval) throws -> [Minute] {
+        let (start, end) = marks(of: stretch)
+        return try database.rows(
+            "\(Self.selectMinutes) WHERE \(Self.inStretch) ORDER BY ends",
+            start, end, read: Self.minute)
+    }
+
+    /// The oldest row.
+    func firstMinute() throws -> Minute? {
+        try database.rows(
+            "\(Self.selectMinutes) ORDER BY ends LIMIT 1", read: Self.minute
+        ).first
+    }
+
+    /// The newest row.
+    func lastMinute() throws -> Minute? {
+        try database.rows(
+            "\(Self.selectMinutes) ORDER BY ends DESC LIMIT 1", read: Self.minute
+        ).first
+    }
+
+    /// The rows in which the load was above the cores, the oldest first.
+    func overloadedMinutes(until end: Date) throws -> [Minute] {
+        try database.rows(
+            """
+            \(Self.selectMinutes) WHERE over_from IS NOT NULL AND ends <= ?
+            ORDER BY ends
+            """, .int(end.second), read: Self.minute)
+    }
+
+    /// The columns that `minute` reads.
+    private static let selectMinutes =
+        "SELECT ends, seconds, load, cores, over_from, over_until FROM minute"
+
+    private static func minute(_ row: Statement) -> Minute {
+        let end = Date(second: row.int(0))
+        let start = end - Double(row.int(1))
+        let overload =
+            row.isNull(4)
+            ? nil : DateInterval(start: Date(second: row.int(4)), end: Date(second: row.int(5)))
+        return Minute(
+            start: start, end: end, load: row.real(2), cores: row.int(3), overload: overload)
+    }
+
+    /// The stretches in which the Mac slept, and which lie in this one or partly in it, the oldest first.
+    func asleep(in stretch: DateInterval) throws -> [DateInterval] {
+        let (start, end) = marks(of: stretch)
+        return try database.rows(
+            "SELECT starts, ends FROM asleep WHERE ends > ? AND starts < ? ORDER BY starts",
+            start, end
+        ) { DateInterval(start: Date(second: $0.int(0)), end: Date(second: $0.int(1))) }
+    }
+
+    /// The processes of these rows, with the names in words.
+    private static let processesInStretch = """
+        FROM minute JOIN process ON minute = ends JOIN name ON name.id = process.name
+            LEFT JOIN name AS app ON app.id = process.app
+        WHERE \(inStretch)
+        """
+
+    /// Each process in the row in which it used the most CPU, the heaviest first.
+    func highest(in stretch: DateInterval) throws -> [ProcessUse] {
+        let (start, end) = marks(of: stretch)
+        // With one MAX in it, SQLite takes the other columns from the row that has it.
+        return try database.rows(
+            """
+            SELECT name.text, app.text, cpu, measured, memory, MAX(1.0 * cpu / measured) AS cores
+            \(Self.processesInStretch) GROUP BY process.name ORDER BY cores DESC, name.text
+            """, start, end
+        ) { row in
+            ProcessUse(
+                name: row.text(0) ?? "", app: row.text(1), cpuTime: .milliseconds(row.int(2)),
+                over: .milliseconds(row.int(3)), residentBytes: row.int(4) * 1_024)
+        }
+    }
+
+    /// Each process with all that it used, the most first. Its memory is the highest of the rows.
+    func total(in stretch: DateInterval) throws -> [ProcessUse] {
+        let (start, end) = marks(of: stretch)
+        let measured = try database.rows(
+            "SELECT SUM(measured) FROM minute WHERE \(Self.inStretch)", start, end
+        ) { $0.int(0) }
+        var total = Usage(over: .milliseconds(measured.first ?? 0))
+        let rows = try database.rows(
+            """
+            SELECT name.text, app.text, SUM(cpu), MAX(memory)
+            \(Self.processesInStretch) GROUP BY process.name, process.app
+            """, start, end
+        ) { row in
+            var usage = Usage()
+            usage.add(
+                row.text(0) ?? "", app: row.text(1), cpuTime: .milliseconds(row.int(2)),
+                residentBytes: row.int(3) * 1_024)
+            return usage
+        }
+        for usage in rows { total.append(usage) }
+        return total.heaviest
+    }
+}
+
+extension Date {
+    init(second: Int) {
+        self.init(timeIntervalSince1970: Double(second))
+    }
+
+    /// The nearest whole second since 1970.
+    var second: Int { Int(timeIntervalSince1970.rounded()) }
+
+    /// As the record keeps it.
+    var wholeSecond: Date { Date(second: second) }
+}
+
+extension Duration {
+    fileprivate var milliseconds: Int { Int((self / .milliseconds(1)).rounded()) }
+}

@@ -1,29 +1,33 @@
 import Foundation
 
-/// A Mac to read: a reader for each kind of value. A test makes one that is pretended.
+/// A Mac to read: a reader for each kind of value. A test makes one that is pretended, or puts one reader in the
+/// place of another.
 public struct Mac: Sendable {
     /// The id of the user who asks.
-    public let user: UInt32
-    public let load: any Reader<Load>
-    public let processes: any Reader<[RunningProcess]>
+    public var user: UInt32
+    public var load: any Reader<Load>
+    public var processes: any Reader<[RunningProcess]>
     /// The services of the user's session.
-    public let userServices: any Reader<[Service]>
-    public let systemServices: any Reader<[Service]>
+    public var userServices: any Reader<[Service]>
+    public var systemServices: any Reader<[Service]>
     /// One service at a time, in detail.
-    public let serviceDetail: any ServiceDetailReader
-    public let disk: any Reader<Disk>
+    public var serviceDetail: any ServiceDetailReader
+    public var disk: any Reader<Disk>
     /// The size of one folder at a time.
-    public let folderSize: any FolderSizeReader
+    public var folderSize: any FolderSizeReader
     /// Whether the Mac is on mains, and the charge: at once, and as often as one likes.
-    public let power: any Reader<Power>
+    public var power: any Reader<Power>
     /// The health of the battery: this starts a tool.
-    public let battery: any Reader<Battery>
+    public var battery: any Reader<Battery>
     /// The self-test and the wear of the SSD: this starts a tool.
-    public let drive: any Reader<Drive>
-    public let heat: any Reader<HeatState>
-    public let temperatures: any Reader<Temperatures>
-    public let memory: any Reader<Memory>
-    public let crashes: any Reader<Crashes>
+    public var drive: any Reader<Drive>
+    public var heat: any Reader<HeatState>
+    public var temperatures: any Reader<Temperatures>
+    public var memory: any Reader<Memory>
+    public var pressure: any Reader<MemoryPressure>
+    public var crashes: any Reader<Crashes>
+    /// What this process itself costs the Mac.
+    public var cost: any Reader<Cost>
 
     public init(
         user: UInt32, load: any Reader<Load>, processes: any Reader<[RunningProcess]>,
@@ -32,7 +36,8 @@ public struct Mac: Sendable {
         folderSize: any FolderSizeReader, power: any Reader<Power>,
         battery: any Reader<Battery>, drive: any Reader<Drive>, heat: any Reader<HeatState>,
         temperatures: any Reader<Temperatures>, memory: any Reader<Memory>,
-        crashes: any Reader<Crashes>
+        pressure: any Reader<MemoryPressure>, crashes: any Reader<Crashes>,
+        cost: any Reader<Cost>
     ) {
         self.user = user
         self.load = load
@@ -48,7 +53,9 @@ public struct Mac: Sendable {
         self.heat = heat
         self.temperatures = temperatures
         self.memory = memory
+        self.pressure = pressure
         self.crashes = crashes
+        self.cost = cost
     }
 
     /// The Mac this runs on.
@@ -65,7 +72,7 @@ public struct Mac: Sendable {
             drive: DriveReader(tools: tools, log: DrivePlugIn()), heat: ThermalStateReader(),
             temperatures: TemperatureReader(
                 controller: ControllerSensors(), powerUnit: PowerUnitSensors()),
-            memory: SysctlMemoryReader(),
-            crashes: CrashReportReader())
+            memory: SysctlMemoryReader(), pressure: SysctlPressureReader(),
+            crashes: CrashReportReader(), cost: OwnCostReader())
     }
 }

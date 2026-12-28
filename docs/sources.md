@@ -26,11 +26,20 @@ build. The files are in `Sources/LanternKit/`.
 |---|---|---|---|---|---|
 | the load over 1, 5 and 15 minutes, and the cores | read in code | `getloadavg`, `ProcessInfo` | `SystemLoadReader`, `Load.swift` | yes, under 1 ms | yes, at once |
 | every process, of every user: id, parent, user, resident memory, CPU time since its start, path | read by a tool | `ps` | `PsProcessReader`, `Processes.swift` | about 527, 231 of other users, in 29 to 75 ms | 644, 207 of other users, in 100 ms, 33 of them CPU |
-| the app that a process belongs to | no code yet: iteration 1 | the path, then the chain of parents, both from `ps` | | | 252 an app, 94 of them through a parent; 376 `macOS`; 16 nothing |
+| the app that a process belongs to | read by a tool | the path, then the chain of parents, both from `ps` | `AppFinder`, `AppFinder.swift` | | 252 an app, 94 of them through a parent; 376 `macOS`; 16 nothing |
+| whether the Mac slept, and for how long | read in code | the difference of two clocks: `ContinuousClock` goes on in a sleep, `SuspendingClock` stands still | `SystemTime`, `EngineTime.swift` | it never sleeps | Mac pass |
 | a process's memory as Activity Monitor shows it | not available for other users' processes | | | | refused. The resident memory of `ps` is shown (plan 03, D3) |
 
 - Code alone reads the processes of its own user and none of root's: `proc_pidinfo` answered for 454 of 686.
 - CPU use is the CPU time gained between two readings. A process that starts and ends between them is not seen.
+- `ps` does not say when a process began. A number that was not there at the last reading counts as a process born since,
+  with all of its CPU time.
+- The record keeps the 15 heaviest names of each minute. What a process used over a day or over 7 days is added up from
+  these rows, so a small, steady process reads low.
+- A sleep is seen at the first reading after it. The minute in which it began has no row, unless the load was read more
+  often then; what the processes used in it is not counted.
+- A peak is as long as the readings saw the load above the cores: each 10 seconds once it is busy. The minute before the
+  first of these is not in it.
 - A few processes give a bare name in place of a path.
 
 ## Background services
@@ -40,9 +49,10 @@ build. The files are in `Sources/LanternKit/`.
 | every service of the user: label, process id, how the last run ended, program, arguments | read in code | `SMCopyAllJobDictionaries` | `JobServiceReader`, `Services.swift`; `LaunchdJobs.swift` | 524 to 526 in 9 to 14 ms | 571 jobs in 5 ms |
 | the same for the system | read in code | the same | the same | 424 in 7 to 15 ms | 434 rows, by `launchctl print system` |
 | one service: the file that defines it, its state, its program, its runs, how the last one ended | read by a tool | `launchctl print` | `LaunchctlServiceReader`, `ServiceDetail.swift` | yes, 10 to 29 ms | 71 ms, 6 of them CPU |
+| the state of a service: running, idle, failing, crash-looping | read in code, and by a tool | the two above, compared from one reading to the next | `KnownServices`, `KnownServices.swift`; the rule in `Status.swift` | | |
 | whether a program is signed by a developer | no code yet: iteration 4 | `SecStaticCodeCreateWithPath`, `SecCodeCopySigningInformation` | | | a team for a developer's app, none for Apple's, "not signed" for a script |
 | when a service starts | no code yet: iteration 4 | the file that defines it | | | not looked at |
-| since when a service is in its state; its runs before the last login | not available | | | | macOS keeps neither. Lantern's own record counts them (plan 04, D1) |
+| since when a service is in its state; its runs before the last login | not available | | | | macOS keeps neither. Lantern's own record has the changes of state from its first day on, and no count of runs yet (plan 04, D1) |
 
 **The dictionaries**
 
@@ -52,7 +62,7 @@ build. The files are in `Sources/LanternKit/`.
   `-Wwarning DeprecatedDeclaration`.
 - They hold **no run count and no defining file**: only a print of the one service gives those.
 - `LastExitStatus` is a wait status: 256 is exit code 1. It is 0 also when no run has ended; only the print tells
-  `(never exited)`.
+  `(never exited)`, so of Apple's services, which are not printed, nobody can tell the two apart.
 - **Signal 9 is no failure:** macOS so ends a service that has nothing to do. `launchctl list` showed it for 215 of
   Apple's services on the operator's Mac. In the dictionaries it was not seen yet, GitHub's Mac had none: Mac pass.
 - launchd lists a running app as `application.…`. It is no service, and the reader leaves it out.
@@ -66,8 +76,20 @@ build. The files are in `Sources/LanternKit/`.
   15 services whose label is not Apple's. `launchctl list` showed 29 of these: the rest are most likely in `user/<uid>`.
 - `runs` counts from the login; for the system's, from the start of the Mac.
 - About a third have no `program` line: the program is then the first of `arguments`.
-- Apple's own are told by the place of the defining file, `/System/Library`, not by the label:
-  `com.openssh.ssh-agent` is Apple's.
+
+**How a state is told**
+
+- **A failed start has no time.** macOS gives a count of runs, and the engine compares it with that of a minute before.
+  When it has grown and the last run ended with an error, all that ended since count as failed starts of that minute.
+  Apple's services are not printed: there a new process number after a failed exit is one failed start.
+- **One of Apple's cannot be told to crash-loop while the services are read each 5 minutes**, on battery or when the
+  schedule gives way so far: two readings in ten minutes see two failed starts at the most. A count of runs shows them
+  all.
+- What a count shows after a sleep, after a start of the engine or after more than ten minutes without a print is not put
+  into ten minutes. The ten minutes go on only while the Mac is awake.
+- **Signal 15 is no failure either:** with it launchd asks a service to stop.
+- Apple's services are those whose label begins with `com.apple.`, and those whose print names a file in
+  `/System/Library`, such as `com.openssh.ssh-agent`. Each of the others is printed at each reading, one after the other.
 
 The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose every run ends with exit code 1.
 
@@ -106,9 +128,17 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
 | the degrees of the cores | read in code | the System Management Controller, `AppleSMC` | `TemperatureReader`, `Temperatures.swift`; `ControllerSensors.swift`, `AppleSMC.swift` | no controller | 53.5 and 56.4 at the hottest |
 | degrees, when the controller gives none | read in code | `IOHIDEventSystemClient` | the same; `PowerUnitSensors.swift` | no sensor | 63 answer, none of them on a core |
 | the memory; the swap and what is used of it | read in code | `sysctlbyname`: `hw.memsize`, `vm.swapusage` | `SysctlMemoryReader`, `Memory.swift` | 7 GB, no swap, under 1 ms | 8.6 of 9 GB of swap |
-| the memory pressure | no code yet: iteration 1 | `sysctlbyname`: `kern.memorystatus_vm_pressure_level` | | | 1, normal; an hour before 2, warning. 4 is critical |
+| the memory pressure | read in code | `sysctlbyname`: `kern.memorystatus_vm_pressure_level` | `SysctlPressureReader`, `Memory.swift` | | 1, normal; an hour before 2, warning. 4 is critical |
 | the crashes of 30 days, and the newest | read in code | the first line of each `.ips` file in the `DiagnosticReports` folders of the user and of the system, and in the folders below them | `CrashReportReader`, `CrashReports.swift` | 6, 3 of them the system's, in 2 to 29 ms | 44, 7 of them the system's, all readable |
 
+- **How often.** Each hour on mains and each 6 hours on battery. The battery and the SSD go through the slow tool, and
+  are asked once a calendar day, at the first of these readings; the record notes it before they are asked, so they are
+  not asked again after a restart, or when nothing came. A reading that gives nothing leaves what was read earlier the same
+  day, with its time.
+- **On mains or on battery** is read with each reading of the load, and each five seconds while a screen is open: on
+  battery the load rests for five minutes, and the plug may go in meanwhile.
+- **The hours above nominal** are the engine's own: a reading above nominal stands for the time since the one before, at
+  most one interval, without the time asleep. After a start the first reading stands for nothing.
 - **Battery.** The percentage is the system's own figure, as System Information shows it. No interface was found that
   gives it: the registry has the capacities only, and they make 78%. The JSON says `Good` where System Information says
   `Normal`. When one of the three figures is missing, the whole reading is `not available`.
@@ -138,6 +168,38 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
   key about which the controller did not answer is asked for again at the next reading.
 - **Crashes.** macOS moves a report into `Retired`, a folder below. A crash is `"bug_type":"309"`; a report of a hang is
   left out.
+
+## What the engine costs
+
+| value | state | read with | reader | GitHub's Mac, this code | the operator's Mac, the probe |
+|---|---|---|---|---|---|
+| the CPU time of the process, and that of the tools it has started | read in code | `getrusage`, for itself and for its children | `OwnCostReader`, `OwnCost.swift` | | yes: `ps` with 33 ms, `launchctl` with 6 |
+| its memory as Activity Monitor shows it, now and at its highest | read in code | `task_info`, `phys_footprint` | the same | | 6 to 9 MB |
+
+- **A tool counts once it has ended and the runner has asked for its end**, also `ps`, which runs as root. The helper that
+  `system_profiler` starts counts when the tool has waited for it.
+- **What others do for the engine is in no figure:** launchd, for one, which answers each `launchctl print`.
+- The engine looks at its cost with each row. When the average over a day is above 1% of one core, the services are read
+  each 2 minutes, then each 5, then the processes each 20 seconds at most, then once a minute: one step, and ten minutes
+  to see what it did. Below half the limit it goes a step back, an hour after the last. The steps are in `Limits.swift`.
+  They are not kept over a restart.
+- The average is taken over the time awake. Before there is a day of it, the rest of the day is taken to go on as the
+  time without a screen: a short look at the window right after the start changes nothing.
+
+**How large the record gets.** Measured on 2026-12-28 on Linux, in a release build: the engine itself ran through 30
+pretend days on mains, with SQLite's pages of 4 KB as on a Mac.
+
+| in 30 days | the file |
+|---|---|
+| 43 200 rows of 15 processes, out of 400 names that stay and 60 new ones a day; 971 services that never change; 30 days of health | 16.8 MB, of which the processes 15.2 and the rows 1.3 |
+| the same, with 10 changes of services a minute | 6.2 MB more |
+
+- **A change of a service takes about 15 bytes.** How often Apple's services go from idle to running and back on a real
+  Mac is not known: `make cost` counts it, and says what it comes to in 30 days.
+- After 30 days the file grows no more. On battery there is a fifth of the rows.
+- The old rows go once a day, by the date. When that is far from the date of the last time, the Mac was off for long or
+  somebody has set the clock, and nobody can say which: what is too old then goes a day later.
+- With the month in it, the CPU time of all processes over 7 days takes 0.15 s, and over a day 0.03 s.
 
 ## The runner
 
@@ -171,7 +233,8 @@ written, and read much as those do now.
 30 of them, the hottest at 53.5; `Te…` are 3, the hottest at 56.4. The sensors of `IOHIDEventSystemClient` sit on the
 power unit: `PMU tdie` read 38. `PMU tcal` is a fixed 51.9 and no temperature, so the reader leaves it out.
 
-**What the schedule costs**, measured over ten minutes with the record written to SQLite:
+**What the schedule costs**, measured over ten minutes with the record written to SQLite. This is the probe's figure; the
+engine's own comes from `make cost`:
 
 | schedule | of one core | memory |
 |---|---|---|

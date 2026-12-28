@@ -16,6 +16,29 @@ public struct Load: Equatable, Sendable {
     }
 }
 
+/// How much the load asks of this Mac's cores.
+public enum LoadLevel: Int, Comparable, Sendable {
+    case calm
+    case busy
+    case overloaded
+
+    init(_ load: Double, cores: Int) {
+        let ofTheCores = load / Double(cores)
+        self =
+            ofTheCores > Limits.overloadedLoad
+            ? .overloaded : ofTheCores >= Limits.busyLoad ? .busy : .calm
+    }
+
+    public static func < (one: LoadLevel, other: LoadLevel) -> Bool {
+        one.rawValue < other.rawValue
+    }
+}
+
+extension Load {
+    /// The level of the load over the last minute.
+    public var level: LoadLevel { LoadLevel(oneMinute, cores: cores) }
+}
+
 /// The load as the system keeps it.
 public struct SystemLoadReader: Reader {
     private let averages: @Sendable () -> [Double]?

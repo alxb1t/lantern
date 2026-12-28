@@ -3,7 +3,7 @@
 # come first, the slowest last.
 CHECKS := format build tests
 
-.PHONY: check readings frame $(CHECKS)
+.PHONY: check readings engine cost frame $(CHECKS)
 .NOTPARALLEL:
 
 check: $(CHECKS)
@@ -27,6 +27,18 @@ tests:
 # Of the folders it shows the size of one, .build here: `make readings FOLDER=~/.npm` asks for another.
 readings:
 	swift run -c release readings $(if $(FOLDER),"$(FOLDER)")
+
+# The engine by itself, with a line for each minute that it records, for each service that begins to fail, for each
+# reading of the health, and when its schedule gives way. Ctrl-C ends it, and it goes on with the same
+# record the next time. A trial keeps its record away from the app's: `make engine LANTERN_FOLDER=/tmp/trial`.
+engine:
+	swift run -c release engine
+
+# What the engine costs, held against its limits: it runs by itself for 20 minutes, with a record of its own that is gone
+# afterwards. Then the CPU, the memory and what gave way for them. It is red above a limit. `make cost MINUTES=2` is a
+# trial, and dearer by the minute: the start costs the most.
+cost:
+	swift run -c release cost $(MINUTES)
 
 # A frame of the design as a picture, at twice its size: `make frame NAME=load-now.dark` writes
 # .build/frames/load-now.dark.png. The frame's size is read from the first line of its own style.

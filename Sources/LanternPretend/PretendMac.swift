@@ -14,7 +14,8 @@ extension Mac {
         power: Power? = .pretend, battery: Battery? = .pretend,
         drive: Drive? = .pretend, heat: HeatState? = .nominal,
         temperatures: Temperatures? = .pretend,
-        memory: Memory? = .pretend, crashes: Crashes? = .pretend
+        memory: Memory? = .pretend, pressure: MemoryPressure? = .normal,
+        crashes: Crashes? = .pretend, cost: Cost? = .pretend
     ) -> Mac {
         Mac(
             user: pretendUser, load: PretendReader(load), processes: PretendReader(processes),
@@ -25,8 +26,8 @@ extension Mac {
             power: PretendReader(power), battery: PretendReader(battery),
             drive: PretendReader(drive), heat: PretendReader(heat),
             temperatures: PretendReader(temperatures),
-            memory: PretendReader(memory),
-            crashes: PretendReader(crashes))
+            memory: PretendReader(memory), pressure: PretendReader(pressure),
+            crashes: PretendReader(crashes), cost: PretendReader(cost))
     }
 }
 
@@ -100,4 +101,9 @@ extension Memory {
 
 extension Crashes {
     public static let pretend = Crashes(reports: [], unreadable: [])
+}
+
+extension Cost {
+    public static let pretend = Cost(
+        own: .seconds(2), tools: .seconds(1), memoryBytes: 12_582_912, mostMemoryBytes: 16_777_216)
 }

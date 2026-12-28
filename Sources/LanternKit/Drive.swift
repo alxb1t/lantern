@@ -1,5 +1,5 @@
 /// The SSD of the Mac. Each of the two comes from a place of its own, and may be missing alone.
-public struct Drive: Equatable, Sendable {
+public struct Drive: Codable, Equatable, Sendable {
     /// What the drive's self-test says, in macOS's own word: `Verified` when all is well.
     public let selfTest: String?
     /// What the drive itself keeps of its use.
@@ -12,7 +12,7 @@ public struct Drive: Equatable, Sendable {
 }
 
 /// What a drive keeps of its use, from its page on health.
-public struct DriveLog: Equatable, Sendable {
+public struct DriveLog: Codable, Equatable, Sendable {
     /// One bit for each thing that is wrong, such as little spare room or heat. 0 when nothing is.
     public let criticalWarning: UInt8
     /// The wear, in percent of what the drive is made to bear. It goes past 100.

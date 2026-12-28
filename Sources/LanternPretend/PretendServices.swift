@@ -13,15 +13,21 @@ public struct PretendJobs: JobSource {
     }
 }
 
-/// Gives each service, by its label, the detail that a test fills in. The others give nothing.
+/// Gives each service the detail that a test fills in. The others give nothing.
 public struct PretendServiceDetailReader: ServiceDetailReader {
-    private let details: [String: ServiceDetail]
+    private let detail: @Sendable (String, ServiceDomain) -> ServiceDetail?
 
+    /// By its label.
     public init(_ details: [String: ServiceDetail]) {
-        self.details = details
+        self.init { label, _ in details[label] }
+    }
+
+    /// Asks for the detail at each reading, so that it can change.
+    public init(_ detail: @escaping @Sendable (String, ServiceDomain) -> ServiceDetail?) {
+        self.detail = detail
     }
 
     public func read(_ label: String, in domain: ServiceDomain) -> Reading<ServiceDetail> {
-        Reading(details[label], how: "pretended")
+        Reading(detail(label, domain), how: "pretended")
     }
 }

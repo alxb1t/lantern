@@ -1,7 +1,7 @@
 import Darwin
 
 /// The volume that holds all that the user keeps, in bytes.
-public struct Disk: Equatable, Sendable {
+public struct Disk: Codable, Equatable, Sendable {
     public let bytes: Int
     /// What can still be written, as `df` shows it. What macOS could clear when it needs room is not counted.
     public let freeBytes: Int

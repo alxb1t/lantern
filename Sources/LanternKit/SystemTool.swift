@@ -35,12 +35,7 @@ public enum SystemTool: Hashable, Sendable {
             // Without `ww` a long path is cut at the width of a terminal.
             return ["-axww", "-o", "pid=,ppid=,uid=,rss=,time=,comm="]
         case .launchctlPrint(let domain, let label):
-            let target =
-                switch domain {
-                case .system: "system"
-                case .user(let id): "gui/\(id)"
-                case .background(let id): "user/\(id)"
-                }
+            let target = domain.target
             return ["print", label.map { "\(target)/\($0)" } ?? target]
         case .systemProfiler(let data):
             return [data.rawValue, "-json"]

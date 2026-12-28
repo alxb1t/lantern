@@ -1,7 +1,7 @@
 import Foundation
 
 /// How far macOS slows the Mac down for its heat, from not at all to as far as it can.
-public enum HeatState: Int, CaseIterable, Comparable, Sendable {
+public enum HeatState: Int, CaseIterable, Codable, Comparable, Sendable {
     case nominal
     case fair
     case serious

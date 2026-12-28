@@ -64,6 +64,7 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
             ]),
         memory: Memory(
             bytes: 17_179_869_184, swapBytes: 8_589_934_592, swapUsedBytes: 7_301_444_403),
+        pressure: .warning,
         crashes: Crashes(
             reports: [
                 CrashReport(
@@ -119,6 +120,7 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
                              Tg: 1 key, hottest 60.0 °C
                              Tp: 2 keys, hottest 47.5 °C
             memory           16 GB, 6.8 GB of 8 GB swap in use                                               pretended  34 ms
+            pressure         warning                                                                         pretended  34 ms
             crashes          1 in 30 days, 0 of them the system's; the newest: weaver, 2026-12-26T12:30:00Z  pretended  34 ms
             """)
 }
@@ -127,7 +129,7 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
     let mac = Mac.pretend(
         load: nil, processes: nil, userServices: nil, systemServices: nil, serviceDetails: [:],
         disk: nil, folderSizes: [:], power: nil, battery: nil, drive: nil, heat: nil,
-        temperatures: nil, memory: nil, crashes: nil)
+        temperatures: nil, memory: nil, pressure: nil, crashes: nil)
 
     #expect(
         report(on: mac) == """
@@ -147,6 +149,7 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
             heat             not available  pretended              34 ms
             degrees          not available  pretended              34 ms
             memory           not available  pretended              34 ms
+            pressure         not available  pretended              34 ms
             crashes          not available  pretended              34 ms
             """)
 }

@@ -45,6 +45,7 @@ extension Mac {
             Line("heat", Timed(heat, by: clock), { "thermal state \($0)" }),
             Line("degrees", Timed(temperatures, by: clock), words) { $0.families.map(words) },
             Line("memory", Timed(memory, by: clock), words),
+            Line("pressure", Timed(pressure, by: clock), { "\($0)" }),
             Line("crashes", Timed(crashes, by: clock), words) {
                 $0.unreadable.map { "not readable: \($0)" }
             },
@@ -87,7 +88,7 @@ extension Mac {
     }
 
     private func words(_ services: [Service]) -> String {
-        let states = services.map(ServiceState.init)
+        let states = services.map(ListedState.init)
         let running = states.count { $0 == .running }
         let idle = states.count { $0 == .idle }
         return "\(services.count): \(running) running, \(idle) idle, "
@@ -110,13 +111,13 @@ extension Mac {
     /// The service to show in detail: one that is not Apple's where there is one, then the first of the
     /// list, for a run count that says something.
     private func sample(of services: [Service]) -> Service? {
-        let others = services.filter { !$0.label.hasPrefix("com.apple.") }
+        let others = services.filter { !$0.hasLabelOfApples }
         return inOrder(others.isEmpty ? services : others).first?.service
     }
 
     /// Those first that ended with an error or by a signal, then those that run, then the idle ones.
-    private func inOrder(_ services: [Service]) -> [(state: ServiceState, service: Service)] {
-        services.map { (ServiceState($0), $0) }
+    private func inOrder(_ services: [Service]) -> [(state: ListedState, service: Service)] {
+        services.map { (ListedState($0), $0) }
             .sorted { ($0.0, $0.1.label) < ($1.0, $1.1.label) }
     }
 
@@ -209,8 +210,8 @@ extension Mac {
     }
 }
 
-/// What a service does now, in the order of the list.
-private enum ServiceState: Comparable {
+/// What a service does now, in the order of the list. It names the error, where `ServiceState` says *failing*.
+private enum ListedState: Comparable {
     case exitCode(Int32)
     case signal(Int32)
     case running
