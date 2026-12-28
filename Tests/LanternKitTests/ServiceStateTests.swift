@@ -295,12 +295,11 @@ extension EngineTrial {
 @Test func aListThatIsNotGivenTakesNoServiceAway() async throws {
     let trial = try Services(
         user: { $0 == 2 ? nil : [service("com.acme.loom")] },
-        system: { $0 < 4 ? nil : [service("com.acme.loomd", .system)] }
+        system: { $0 < 2 ? nil : [service("com.acme.loomd", .system)] }
     ).trial()
 
+    #expect(await trial.states(of: "com.acme.loomd", minutes: 1) == [nil])
     #expect(await trial.states(of: "com.acme.loom", minutes: 3) == [.idle, .idle, .idle])
-    #expect(await trial.service("com.acme.loomd") == nil)
-    await trial.run(for: .seconds(60))
     #expect(await trial.service("com.acme.loomd")?.state == .idle)
 }
 
@@ -313,20 +312,42 @@ extension EngineTrial {
     #expect(await trial.engine.status(of: .hogs) == nil)
 }
 
-/// A print that fails for a while: the runs that it then shows are more than one minute's.
+/// The runs that the next print shows are then those of more than ten minutes, and nobody knows of which.
 @Test func aPrintThatFailsSpoilsNothing() async throws {
     let trial = try Services(
-        user: { _ in
-            [service("com.acme.loom", lastExit: .code(1)), service("com.acme.weaver")]
+        user: { minute in
+            [
+                service("com.acme.loom", id: Int32(400 + minute), lastExit: .code(1)),
+                service("com.acme.weaver"),
+            ]
         },
         detail: { minute, label, _ in
             if label == "com.acme.weaver" { return detail(runs: 2) }
-            return (3..<20).contains(minute) ? nil : detail(runs: 1 + minute, lastExit: .code(1))
+            return (3..<20).contains(minute)
+                ? nil : detail(runs: 1 + minute, isRunning: true, lastExit: .code(1))
         }
     ).trial()
 
-    // Two failed starts are seen by then. What the next print says of the 18 minutes lies outside any ten.
-    #expect(await trial.states(of: "com.acme.loom", minutes: 23).allSatisfy { $0 == .failing })
+    #expect(await trial.states(of: "com.acme.loom", minutes: 10).allSatisfy { $0 == .running })
     #expect(await trial.service("com.acme.loom")?.definition != nil)
+    #expect(await trial.service("com.acme.loom")?.runs == 3)
+    #expect(await trial.states(of: "com.acme.loom", minutes: 13).allSatisfy { $0 == .running })
+    #expect(await trial.service("com.acme.loom")?.runs == 24)
     #expect(await trial.service("com.acme.weaver")?.runs == 2)
+}
+
+/// The Mac falls asleep between two prints. What they say together is of no one time.
+@Test func aReadingWithASleepInTheMiddleCountsForNothing() async throws {
+    let time = PretendTime(asleep: [.seconds(130) ..< .seconds(400)])
+    let trial = try Services(
+        user: { _ in [service("com.acme.loom", lastExit: .code(1))] },
+        detail: { minute, _, _ in
+            guard minute == 2 else { return detail(runs: minute < 2 ? 1 : 40, lastExit: .code(1)) }
+            time.pass(.seconds(290))
+            return detail(runs: 40, lastExit: .code(1))
+        }
+    ).trial(time: time)
+
+    #expect(await trial.states(of: "com.acme.loom", minutes: 10).allSatisfy { $0 == .failing })
+    #expect(await trial.service("com.acme.loom")?.runs == 40)
 }

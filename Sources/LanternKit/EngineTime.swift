@@ -14,6 +14,11 @@ public struct Moment: Equatable, Sendable {
         self.elapsed = elapsed
         self.awake = awake
     }
+
+    /// How long the Mac slept between an earlier moment and this one.
+    func asleep(since earlier: Moment) -> Duration {
+        (elapsed - earlier.elapsed) - (awake - earlier.awake)
+    }
 }
 
 /// The time that the engine goes by. A test gives it one that it moves on by itself.

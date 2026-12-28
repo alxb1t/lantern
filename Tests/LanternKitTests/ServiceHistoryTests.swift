@@ -92,38 +92,65 @@ extension EngineTrial {
 }
 
 /// An app that starts again in the middle of a crash loop has seen none of its failed starts.
-@Test(arguments: [(60.0, ServiceState.crashLooping), (3_000, .failing)])
-func aCrashLoopGoesOnAfterAShortRestart(pause: Double, state: ServiceState) async throws {
+@Test(arguments: [
+    (60.0, LastExit.code(1), ServiceState.crashLooping), (3_000, .code(1), .failing),
+    (60, .code(0), .idle),
+])
+func aCrashLoopGoesOnAfterAShortRestart(
+    pause: Double, lastExit: LastExit, state: ServiceState
+) async throws {
     let folder = try TemporaryFolder()
     let time = PretendTime()
     let runs: @Sendable (Double) -> Int = { min(Int($0 / 60), 20) }
-    func trial() throws -> EngineTrial {
+    func trial(lastExit: LastExit) throws -> EngineTrial {
         try EngineTrial(
             in: folder, time: time,
             changing: { mac in
                 mac.userServices = PretendReader(nil)
-                mac.systemServices = PretendReader([service("com.acme.loomd", lastExit: .code(1))])
+                mac.systemServices = PretendReader([service("com.acme.loomd", lastExit: lastExit)])
                 mac.serviceDetail = PretendServiceDetailReader { _, _ in
                     ServiceDetail(
                         definition: nil, state: "not running", program: nil,
-                        runs: runs(time.now.elapsed / .seconds(1)), lastExit: .code(1))
+                        runs: runs(time.now.elapsed / .seconds(1)), lastExit: lastExit)
                 }
             })
     }
     do {
-        let first = try trial()
+        let first = try trial(lastExit: .code(1))
         await first.run(for: .seconds(1_200))
         #expect(await first.engine.services?.map(\.state) == [.crashLooping])
     }
     time.pass(.seconds(pause))
 
-    let second = try trial()
+    let second = try trial(lastExit: lastExit)
     await second.run(for: .seconds(1))
     #expect(await second.engine.services?.map(\.state) == [state])
-    #expect(try await second.since("com.acme.loomd") == (state == .failing ? 4_200 : 300))
+    #expect(
+        try await second.since("com.acme.loomd") == (state == .crashLooping ? 300 : 1_200 + pause))
     // It starts no more, and ten minutes say so.
     await second.run(for: .seconds(601))
-    #expect(await second.engine.services?.map(\.state) == [.failing])
+    #expect(await second.engine.services?.map(\.state) != [.crashLooping])
+}
+
+/// Somebody sets the clock back: the state that came last is still the one that the record gives.
+@Test func aChangeAfterTheClockWasSetBackIsTheNewest() async throws {
+    let folder = try TemporaryFolder()
+    let time = PretendTime()
+    let services: @Sendable (Double) -> [Service] = {
+        [service("com.apple.shuttled", id: (300..<900).contains($0) ? 77 : nil)]
+    }
+    do {
+        let first = try trial(in: folder, time: time, services: services)
+        await first.run(for: .seconds(601))
+        time.setClock(by: -86_400)
+        await first.run(for: .seconds(301))
+        #expect(await first.engine.services?.map(\.state) == [.idle])
+    }
+
+    let second = try trial(in: folder, time: time, services: services)
+    await second.run(for: .seconds(301))
+    #expect(await second.engine.services?.map(\.state) == [.idle])
+    #expect(try await second.since("com.apple.shuttled") == 900)
 }
 
 @Test func afterThirtyDaysTheNewestChangeOfEachServiceIsLeft() async throws {

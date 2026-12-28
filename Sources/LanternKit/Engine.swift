@@ -34,8 +34,6 @@ public actor Engine {
     private var meter = CPUMeter()
     private var stretch: Stretch
     private var lastTick: Moment
-    /// When the last gap was over, by `Moment.elapsed`.
-    private var lastGap: Duration?
     /// The last sleep, as long as no row came after it.
     private var lastSleep: DateInterval?
     /// When the old rows were last deleted, by `Moment.elapsed`.
@@ -168,7 +166,7 @@ public actor Engine {
     /// all begins anew. The minute in which the Mac fell asleep may have no reading, and then it has no row.
     private func noticeGap(until moment: Moment) {
         let passed = moment.elapsed - lastTick.elapsed
-        let slept = passed - (moment.awake - lastTick.awake)
+        let slept = moment.asleep(since: lastTick)
         let isAsleep = slept > Limits.noSleep
         guard isAsleep || passed > schedule.interval(of: .record) * Limits.missedReadings
         else { return }
@@ -176,7 +174,6 @@ public actor Engine {
         stretch = Stretch(start: moment)
         meter = CPUMeter()
         heaviest = []
-        lastGap = moment.elapsed
         knownServices.noticeGap()
         schedule.begin(at: moment.elapsed)
         if isAsleep { keepSleep(of: slept, until: moment) }
@@ -247,8 +244,8 @@ public actor Engine {
     private func readServices(at moment: Moment) async {
         guard
             let list = await serviceList.ask(patience: patience ?? Limits.patienceWithServices),
-            // A reading with a sleep in the middle is of no one time.
-            lastGap.map({ $0 <= moment.elapsed }) ?? true
+            // One with a sleep in the middle is of no one time.
+            time.now.asleep(since: moment) <= Limits.noSleep
         else { return }
         let (changes, isNew) = knownServices.take(list, at: moment)
         areServicesRead = true
