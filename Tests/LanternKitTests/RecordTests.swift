@@ -115,6 +115,22 @@ func aFileThatIsNoRecordIsRefusedAndLeftAsItIs(text: String) throws {
     #expect(try await trial(in: folder, time: time).minutes().count == 2)
 }
 
+/// A file that is closed loses the lock that its process has on it, and the one that is refused looks into the file.
+@Test func aRecordThatIsRefusedStaysShutToOtherProcesses() async throws {
+    let folder = try TemporaryFolder()
+    let file = folder.url.appending(path: "lantern.db").path
+    let other = try StandInTools(
+        .launchctl, script: "exec /usr/bin/sqlite3 '\(file)' 'SELECT count(*) FROM minute'")
+    do {
+        let first = try trial(in: folder)
+        await first.run(for: .seconds(60))
+        #expect(throws: RecordError.inUse) { try trial(in: folder) }
+        #expect(other.runner().run(.launchctlPrint(.system)).output == nil)
+    }
+    // Once the engine is gone, so is the lock.
+    #expect(other.runner().run(.launchctlPrint(.system)).output != nil)
+}
+
 /// Somebody sets the clock back to the start: the time that comes again takes the place of what was there.
 @Test func aTimeThatComesTwiceIsKeptOnce() async throws {
     let folder = try TemporaryFolder()

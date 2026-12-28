@@ -49,20 +49,17 @@ final class Record {
         }
     }
 
-    /// The version that stands in the first bytes of the file: nothing without a file, or in an empty one. SQLite is
-    /// not asked, for it writes beside a file when it opens it.
+    /// The version that stands in the file: nothing without a file, and 0 in an empty one. Nothing is written, not even
+    /// beside it. SQLite opens it, for a process that closes a file by itself loses the locks that SQLite has on it.
     private static func writtenVersion(of file: URL) throws -> Int? {
         guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else {
             return nil
         }
-        let reading = try FileHandle(forReadingFrom: file)
-        defer { try? reading.close() }
-        guard let head = try reading.read(upToCount: 100), !head.isEmpty else { return nil }
-        guard head.count == 100, head.starts(with: Data("SQLite format 3\0".utf8)) else {
+        do {
+            return try Database(reading: file).version
+        } catch let error as SQLError where error.isNoDatabase {
             throw RecordError.notARecord
         }
-        // The file format of SQLite: `user_version`, at byte 60, the highest byte first.
-        return head[60..<64].reduce(0) { $0 << 8 | Int($1) }
     }
 
     private func prepare() throws {
@@ -70,8 +67,7 @@ final class Record {
         // not in a folder of the system.
         try database.run("PRAGMA locking_mode = EXCLUSIVE")
         try database.run("PRAGMA temp_store = MEMORY")
-        let found = try database.rows("PRAGMA user_version") { $0.int(0) }.first ?? 0
-        if found < Self.version {
+        if try database.version < Self.version {
             // A new version goes straight into the file, never into the one beside it: `writtenVersion` reads it there.
             try database.run("PRAGMA journal_mode = DELETE")
             try database.transaction {
