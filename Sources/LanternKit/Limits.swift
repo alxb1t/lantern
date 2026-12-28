@@ -8,6 +8,11 @@ public enum Limits {
     /// Above this it is overloaded: work waits for a core.
     public static let overloadedLoad = 1.0
 
+    /// A peak is over when the load was not seen above the cores for so long.
+    static let peakIsOver = Duration.seconds(300)
+    /// A shorter peak is not marked.
+    static let shortestPeak = Duration.seconds(120)
+
     // How often the Mac is read, and a row is written.
 
     /// A row of the record, with a reading of the load and the processes at its end.

@@ -49,10 +49,15 @@ struct EngineTrial {
         try await engine.processes(in: everything)
     }
 
-    /// The time of the trial in seconds since the pretend time began, for a stretch of the record.
+    /// The time of the trial in seconds since the pretend time began, for a row of the record.
     func seconds(of minute: Minute) -> ClosedRange<Double> {
+        seconds(of: DateInterval(start: minute.start, end: minute.end))
+    }
+
+    /// The same for any stretch.
+    func seconds(of stretch: DateInterval) -> ClosedRange<Double> {
         let start = time.now.date - time.now.elapsed / .seconds(1)
-        return minute.start.timeIntervalSince(start)...minute.end.timeIntervalSince(start)
+        return stretch.start.timeIntervalSince(start)...stretch.end.timeIntervalSince(start)
     }
 
     private var everything: DateInterval { DateInterval(start: .distantPast, end: .distantFuture) }

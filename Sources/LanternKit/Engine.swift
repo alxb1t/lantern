@@ -14,14 +14,6 @@ public actor Engine {
         case notRecorded(String)
     }
 
-    /// What is gathered for the next row.
-    private struct Stretch {
-        let start: Moment
-        /// The highest load.
-        var load: Load?
-        var usage = Usage()
-    }
-
     private let time: any EngineTime
     private let patience: Duration
     private let record: Record
@@ -118,7 +110,7 @@ public actor Engine {
     private func readLoad(at moment: Moment) async {
         guard let load = await load.ask(patience: patience) else { return }
         schedule.isBusy = load.level >= .busy
-        if load.oneMinute >= stretch.load?.oneMinute ?? 0 { stretch.load = load }
+        stretch.add(load, at: moment)
         lastLoad = (moment.date, load)
         tell(.load)
     }
@@ -132,15 +124,11 @@ public actor Engine {
         tell(.processes)
     }
 
-    /// Writes the row of the stretch that ends now, and begins the next. Without a load there is no row.
+    /// Writes the row of the stretch that ends now, and begins the next.
     private func closeMinute(at moment: Moment) {
         let closed = stretch
-        stretch = Stretch(start: moment)
-        let length = moment.elapsed - closed.start.elapsed
-        guard let load = closed.load, length > .zero else { return }
-        let minute = Minute(
-            start: (moment.date - length / .seconds(1)).wholeSecond, end: moment.date.wholeSecond,
-            load: load.oneMinute, cores: load.cores)
+        stretch = Stretch(start: moment, after: closed)
+        guard let minute = closed.row(endingAt: moment) else { return }
         do {
             try record.add(minute, closed.usage)
             tell(.minute(minute))
@@ -188,6 +176,19 @@ public actor Engine {
         try record.minutes(in: stretch)
     }
 
+    /// The peaks of the last hour, day or week, the oldest first.
+    public func peaks(over span: Span) throws -> [Peak] {
+        try peaks(in: interval(of: span))
+    }
+
+    /// The peaks that lie in this stretch, or partly in it, the oldest first. Each is whole, also when it began
+    /// before. They are found in the rows, so the newest is as long as these say.
+    public func peaks(in stretch: DateInterval) throws -> [Peak] {
+        let now = time.now.date
+        return Peak.peaks(in: try record.overloadedMinutes(until: now), seenAt: now)
+            .filter { $0.stretch.start < stretch.end && $0.stretch.end > stretch.start }
+    }
+
     /// What used the CPU in this stretch, a moment's or a peak's: each process at its highest, the heaviest first.
     public func processes(in stretch: DateInterval) throws -> [ProcessUse] {
         try record.highest(in: stretch)
@@ -202,12 +203,5 @@ public actor Engine {
     private func interval(of span: Span) -> DateInterval {
         let now = time.now.date
         return DateInterval(start: now - span.seconds, end: now)
-    }
-}
-
-extension Date {
-    /// As the record keeps it.
-    fileprivate var wholeSecond: Date {
-        Date(timeIntervalSince1970: timeIntervalSince1970.rounded())
     }
 }

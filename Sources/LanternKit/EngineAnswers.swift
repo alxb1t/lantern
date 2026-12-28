@@ -17,14 +17,23 @@ public struct Minute: Equatable, Sendable {
     /// The highest load that was read in it.
     public let load: Double
     public let cores: Int
+    /// When the load was above the cores: from the first reading that saw it so to the one that saw it below them
+    /// again. A row of five minutes may have a few seconds of it.
+    public let overload: DateInterval?
 
     public var level: LoadLevel { LoadLevel(load, cores: cores) }
 
-    public init(start: Date, end: Date, load: Double, cores: Int) {
+    /// Without an `overload`, a load above the cores was so for the whole row.
+    public init(
+        start: Date, end: Date, load: Double, cores: Int, overload: DateInterval? = nil
+    ) {
         self.start = start
         self.end = end
         self.load = load
         self.cores = cores
+        let isOverloaded = LoadLevel(load, cores: cores) == .overloaded
+        self.overload =
+            overload ?? (isOverloaded ? DateInterval(start: start, end: end) : nil)
     }
 }
 

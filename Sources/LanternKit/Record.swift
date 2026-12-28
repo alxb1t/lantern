@@ -81,17 +81,18 @@ final class Record {
         try database.run("PRAGMA synchronous = NORMAL")
     }
 
-    /// `ends` and `minute` are whole seconds since 1970, `cpu` and `measured` are in milliseconds, and `memory` is in
+    /// `ends`, `minute`, `over_from` and `over_until` are whole seconds since 1970, `cpu` and `measured` are in milliseconds, and `memory` is in
     /// kilobytes.
     private static let tables = [
         // The names of processes and of apps, each once.
         "CREATE TABLE name (id INTEGER PRIMARY KEY, text TEXT NOT NULL UNIQUE)",
+        // `over_from` and `over_until` are the time in it with the load above the cores, when there was one.
         // `measured` is the time over which the CPU time of its processes was gained: that of the row, unless a
         // reading of the processes was missed.
         """
         CREATE TABLE minute (
             ends INTEGER PRIMARY KEY, seconds INTEGER NOT NULL, load REAL NOT NULL, cores INTEGER NOT NULL,
-            measured INTEGER NOT NULL)
+            measured INTEGER NOT NULL, over_from INTEGER, over_until INTEGER)
         """,
         """
         CREATE TABLE process (
@@ -104,16 +105,18 @@ final class Record {
 
     /// Adds a row with the heaviest processes of its time.
     func add(_ minute: Minute, _ usage: Usage) throws {
-        let end = Int(minute.end.timeIntervalSince1970.rounded())
+        let end = minute.end.second
         let seconds = Int(minute.end.timeIntervalSince(minute.start).rounded())
         do {
             try database.transaction {
                 // Somebody who sets the clock back lives through a time twice: the later one counts.
                 try database.run("DELETE FROM process WHERE minute = ?", .int(end))
                 try database.run(
-                    "INSERT OR REPLACE INTO minute VALUES (?, ?, ?, ?, ?)", .int(end),
-                    .int(seconds),
-                    .real(minute.load), .int(minute.cores), .int(usage.over.milliseconds))
+                    "INSERT OR REPLACE INTO minute VALUES (?, ?, ?, ?, ?, ?, ?)", .int(end),
+                    .int(seconds), .real(minute.load), .int(minute.cores),
+                    .int(usage.over.milliseconds),
+                    minute.overload.map { .int($0.start.second) } ?? .null,
+                    minute.overload.map { .int($0.end.second) } ?? .null)
                 for process in usage.heaviest.prefix(Limits.processesOfAMinute) {
                     try database.run(
                         "INSERT INTO process VALUES (?, ?, ?, ?, ?)", .int(end),
@@ -150,13 +153,29 @@ final class Record {
     func minutes(in stretch: DateInterval) throws -> [Minute] {
         let (start, end) = marks(of: stretch)
         return try database.rows(
-            "SELECT ends, seconds, load, cores FROM minute WHERE \(Self.inStretch) ORDER BY ends",
-            start, end
-        ) { row in
-            let end = Date(timeIntervalSince1970: Double(row.int(0)))
-            return Minute(
-                start: end - Double(row.int(1)), end: end, load: row.real(2), cores: row.int(3))
-        }
+            "SELECT \(Self.minuteColumns) FROM minute WHERE \(Self.inStretch) ORDER BY ends",
+            start, end, read: Self.minute)
+    }
+
+    /// The rows in which the load was above the cores, the oldest first.
+    func overloadedMinutes(until end: Date) throws -> [Minute] {
+        try database.rows(
+            """
+            SELECT \(Self.minuteColumns) FROM minute WHERE over_from IS NOT NULL AND ends <= ?
+            ORDER BY ends
+            """, .int(end.second), read: Self.minute)
+    }
+
+    private static let minuteColumns = "ends, seconds, load, cores, over_from, over_until"
+
+    private static func minute(_ row: Statement) -> Minute {
+        let end = Date(second: row.int(0))
+        let start = end - Double(row.int(1))
+        let overload =
+            row.isNull(4)
+            ? nil : DateInterval(start: Date(second: row.int(4)), end: Date(second: row.int(5)))
+        return Minute(
+            start: start, end: end, load: row.real(2), cores: row.int(3), overload: overload)
     }
 
     /// Each process in the row in which it used the most CPU, the heaviest first.
@@ -201,6 +220,15 @@ final class Record {
         for usage in rows { total.append(usage) }
         return total.heaviest
     }
+}
+
+extension Date {
+    fileprivate init(second: Int) {
+        self.init(timeIntervalSince1970: Double(second))
+    }
+
+    /// The nearest whole second since 1970.
+    fileprivate var second: Int { Int(timeIntervalSince1970.rounded()) }
 }
 
 extension Duration {

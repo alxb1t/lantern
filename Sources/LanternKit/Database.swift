@@ -115,6 +115,8 @@ struct Statement {
 
     func real(_ column: Int32) -> Double { sqlite3_column_double(handle, column) }
 
+    func isNull(_ column: Int32) -> Bool { sqlite3_column_type(handle, column) == SQLITE_NULL }
+
     /// Nothing for a column that is null.
     func text(_ column: Int32) -> String? {
         sqlite3_column_text(handle, column).map { String(cString: $0) }
