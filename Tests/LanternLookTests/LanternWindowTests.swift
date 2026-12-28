@@ -5,17 +5,6 @@ import Testing
 @testable import LanternKit
 @testable import LanternLook
 
-/// A trial: says who ends the program.
-private nonisolated(unsafe) var isAsked = false
-private func whoEndsTheTests() {
-    guard !isAsked else { return }
-    isAsked = true
-    atexit {
-        print("WHO ENDS IT\n" + Thread.callStackSymbols.joined(separator: "\n"))
-        fflush(stdout)
-    }
-}
-
 /// A window of the app with a folder of its own, on a pretend Mac.
 @MainActor
 private final class Trial {
@@ -31,7 +20,6 @@ private final class Trial {
 
     /// As after a new start it can go on with the place that another has kept.
     init(after other: Trial? = nil, mac: Mac = .pretend()) throws {
-        whoEndsTheTests()
         NSApplication.shared.setActivationPolicy(.accessory)
         folder = FileManager.default.temporaryDirectory.appending(
             path: "lantern-test-\(UUID().uuidString)")
@@ -89,13 +77,21 @@ private final class Trial {
                 Issue.record(
                     """
                     \(name) does nothing. Chosen: \(chosen ?? "nothing"), key: \(window?.isKeyWindow ?? false), app \
-                    active: \(NSApplication.shared.isActive), keyboard: \(String(describing: window?.firstResponder))
+                    active: \(NSApplication.shared.isActive), keyboard: \(String(describing: window?.firstResponder)) at \
+                    \(String(describing: keyboardBox))
                     """)
                 return
             }
             try act()
             try await Task.sleep(for: .milliseconds(50))
         }
+        print("LOOK after \(name): keyboard at \(String(describing: keyboardBox))")
+    }
+
+    /// Where the stop that has the keyboard stands in the window, counted from its bottom left.
+    var keyboardBox: CGRect? {
+        let view = window.window?.firstResponder as? NSView
+        return view.map { $0.convert($0.bounds, to: nil) }
     }
 
     func end() {
@@ -716,10 +712,20 @@ extension OnScreen {
             nonisolated(unsafe) let up = try event(.leftMouseUp)
             // While it waits for the release, AppKit stops the loop of the main thread. The one that runs these tests would
             // end the program then, without a word: so the click has a loop of its own.
+            let under = window.contentView?.superview?.hitTest(point)
+            print(
+                "LOOK click at \(point), under it \(String(describing: under)), control \(control)")
             RunLoop.main.perform(inModes: [.default]) {
                 MainActor.assumeIsolated {
                     NSApplication.shared.postEvent(up, atStart: false)
                     window.sendEvent(down)
+                    // Where nothing waited for it, it is sent as any other.
+                    if let left = NSApplication.shared.nextEvent(
+                        matching: .leftMouseUp, until: nil, inMode: .default, dequeue: true)
+                    {
+                        print("LOOK the release was left over")
+                        window.sendEvent(left)
+                    }
                 }
             }
             RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.1))
