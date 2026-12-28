@@ -6,11 +6,13 @@ public struct DiskCheck {
     /// The places that are read. Of the others macOS may ask the user, and no session answers such a question.
     static let places: [KnownPlace] = [.toolCaches, .npmCache, .goModules, .ollamaModels]
     private static let furthestApart = 5.0
+    /// Stands for the size of a place that was not allowed, from `scan` to `compare`.
+    private static let refused = "refused"
 
     /// What a scan has to say.
     public struct Scanned {
         public let report: String
-        /// A line for each place that was read: its size in bytes, a tab, and its path.
+        /// A line for each place that is there: its size in bytes, or why it has none, a tab, and its path.
         public let toCompare: String
     }
 
@@ -67,7 +69,9 @@ public struct DiskCheck {
                 toCompare += "\(use.bytes)\t\(path)\n"
             // A walk that an error has cut off is no size, and no success.
             case nil: toCompare += "-\t\(path)\n"
-            case .notFound, .notAllowed: break
+            case .notAllowed: toCompare += "\(Self.refused)\t\(path)\n"
+            // What is not there has no size to compare.
+            case .notFound: break
             }
         }
         lines.append("In all".padded(to: 16) + "  \(size(bytes)); \(cost(time, cpu))")
@@ -87,7 +91,9 @@ public struct DiskCheck {
             let path = parts.last ?? ""
             guard parts.count == 2, let ours = Int(parts[0]) else {
                 isWithin = false
-                return line(String(path), "not measured to its end")
+                let why = parts.first ?? ""
+                return line(
+                    String(path), why == Self.refused ? "not allowed" : "not measured to its end")
             }
             guard let theirs = kilobytes[path].map({ $0 * 1024 }) else {
                 isWithin = false

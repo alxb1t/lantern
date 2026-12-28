@@ -15,6 +15,9 @@ enum FolderWalk {
         case cutOff
     }
 
+    /// Without `FTS_NOCHDIR` the walk would move the working folder of the whole app.
+    static let options = FTS_PHYSICAL | FTS_XDEV | FTS_NOCHDIR
+
     /// Gives `visit` each entry below this path and the folder itself. A folder comes twice, when the walk enters it
     /// and when it leaves it. On entering, `visit` can say no: then the walk does not go into it, and leaves it next.
     ///
@@ -25,8 +28,7 @@ enum FolderWalk {
         guard goesOn() else { return .stopped }
         let root = strdup(path)
         defer { free(root) }
-        // Without `FTS_NOCHDIR` the walk would move the working folder of the whole app.
-        guard let walk = fts_open([root, nil], FTS_PHYSICAL | FTS_XDEV | FTS_NOCHDIR, nil)
+        guard let walk = fts_open([root, nil], options, nil)
         else { return failure(errno) }
         defer { fts_close(walk) }
 

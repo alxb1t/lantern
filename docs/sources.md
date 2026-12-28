@@ -128,20 +128,26 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
 |---|---|---|---|---|---|
 | the size of the disk and its free space | read in code | `statfs` on `/System/Volumes/Data` | `StatfsDiskReader`, `Disk.swift` | 203 GB, 45 free, under 1 ms | 494.4 GB, 91.4 free |
 | the size of one folder | read in code | `fts`, with `FTS_PHYSICAL` and `FTS_XDEV` | `FtsFolderSizeReader`, `FolderSize.swift`, by the walk of the scan, `FolderWalk.swift` | `.build`, 92 MB in 32 ms | three places equal to `du -sk`, to the kilobyte |
-| when a place was last used | read in code | the newest access or change date of its files, not of its folders, in the walk that adds up the size; never later than now | `FtsFolderScanner`, `FolderScan.swift` | | read; a walk changes no access date |
+| when a place was last used | read in code | the newest access or change date of its files, not of its folders, in the walk that adds up the size; a date in the future is left out, and a place whose files all have one was used now | `FtsFolderScanner`, `FolderScan.swift` | | read; a walk changes no access date |
 | the dependency folders and their projects | read in code | one `fts` walk of each code folder, 8 levels down: a folder is known by its name, and by a marker that `lstat` finds in it or beside it; its project is the nearest folder above with `.git`, or the first below the code folder | `FtsFolderScanner`, `ProjectSearch.swift` | | by `find` only: 250 in 19 projects, in 0.3 s |
-| when a project was last touched | read in code | the newest change date of its files, without its dependency folders and `.git`, in the same walk | `FtsFolderScanner`, `ProjectSearch.swift` | | not looked at |
+| when a project was last touched | read in code | the newest change date of its files, without its dependency folders and `.git`, in the same walk; a date in the future is left out in the same way | `FtsFolderScanner`, `ProjectSearch.swift` | | not looked at |
 
 - **The free space is the figure of `df`.** Foundation's counts 12 GB more, which macOS could clear.
 - A size is counted in thousands, as Finder does: `df -h` and `du -h` count in 1024s, and say 460 GB and 85 free of the
   same bytes. `BytesInWords.swift` is the one place that turns bytes into words.
 - A big folder takes longer than 2 seconds: at the lowest priority the probe read 146 000 entries in 13 s, with 6 s of
   CPU.
+- **The size of a place that was read in part is a lower bound:** what was refused below it is not in it, and the view
+  has no words for that. `make disk` prints for each place how much was refused. A place of which no file could be read,
+  while something was refused, is `not allowed`.
+- The memory of a scan grows with one very full folder, for `fts` keeps all its entries: tried on Linux, 300 000 files
+  in one folder added about 80 MB at the peak, given back after. The limit for the app is 60 MB.
 - **Guarded folders.** macOS guards `~/Desktop`, `~/Documents`, `~/Downloads`, iCloud's folders and the containers of
   other apps. A program without Full Disk Access may see such a folder as an empty one, and is told nothing. No code has
   read one yet: iteration 8.
-- `FolderSizeReader` gives an empty folder a size, and counts what it was refused further down. It gives nothing both
-  for a folder that is not there and for one it cannot open. The scan has its own interface, `FolderScanner`, which
+- `FolderSizeReader` gives an empty folder a size, and counts what it was refused further down. It gives nothing for
+  a folder that is not there, for one it cannot open, and for one of which no file could be read while something was
+  refused. The scan has its own interface, `FolderScanner`, which
   tells these two apart, and says when a folder was last used.
 
 ## Health

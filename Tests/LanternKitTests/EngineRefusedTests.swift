@@ -83,7 +83,37 @@ func nothingIsReadOnceMoreWhileAScanRuns() async throws {
     await trial.engine.settle()
 }
 
-/// macOS may ask again about a folder, and its answer comes late: a newer scan knows better by then.
+/// Two threads at once would be two places at once, often the same one.
+@Test(.timeLimit(.minutes(2)))
+func aScanEndsTheReadingOfTheRefusedPlaces() async throws {
+    let scanner = GateScanner(refused, holding: [path(.docker)])
+    defer { scanner.open() }
+    let trial = try await EngineTrial(changing: { $0.folders = scanner })
+    scanner.letGo(path(.docker))
+    await trial.engine.scan()
+    await trial.engine.settle()
+    _ = await scanner.arrival()
+    let engine = trial.engine
+    let again = Task { await engine.readRefusedAgain() }
+    #expect(await scanner.arrival() == path(.docker))
+    // One that is out is enough: this comes back at once.
+    await engine.readRefusedAgain()
+
+    // The scan stands at the same folder, and the reading before it is told to stop there.
+    await engine.scan()
+    // Its thread hears of it at its next question. A limit, so that a failure does not hang.
+    for _ in 0..<4_000 where scanner.cut.isEmpty {
+        try await Task.sleep(for: .milliseconds(5))
+    }
+
+    #expect(scanner.cut == [path(.docker)])
+    #expect(await engine.diskState.progress != nil)
+    scanner.open()
+    await again.value
+    await engine.settle()
+}
+
+/// macOS may be asking about a folder: the thread then does not ask whether to go on, and its answer comes late.
 @Test(.timeLimit(.minutes(2)))
 func anAnswerThatComesAfterANewerScanIsLeftOut() async throws {
     let scanner = GateScanner(refused, holding: [path(.docker)], isDeaf: true)
@@ -97,24 +127,18 @@ func anAnswerThatComesAfterANewerScanIsLeftOut() async throws {
     let engine = trial.engine
     let again = Task { await engine.readRefusedAgain() }
     #expect(await scanner.arrival() == path(.docker))
-    // One that is out is enough: this comes back at once.
-    await engine.readRefusedAgain()
 
-    // A new scan, which the one that waits does not hold up.
     let waiting = try #require(scanner.lift(path(.docker)))
     defer { waiting.signal() }
     time.pass(.seconds(60))
-    let changes = await engine.changes()
     await engine.scan()
-    for await change in changes where change == .scan {
-        if await engine.diskState.progress == nil { break }
-    }
+    await engine.settle()
+    await again.value
     let newer = try #require(await engine.diskState.last)
     #expect(newer.start == time.now.date)
 
     scanner.now(PretendFolderScanner([path(.docker): used(1), path(.downloads): used(1)]))
     waiting.signal()
-    await again.value
 
     #expect(await engine.diskState.last == newer)
 }

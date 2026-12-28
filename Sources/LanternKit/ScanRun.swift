@@ -63,9 +63,11 @@ struct ScanRun: Sendable {
             guard let codeFolders else { return }
             var projects: [DependencyProject] = []
             for folder in codeFolders {
-                // Nothing also for a folder that cannot be opened: it has no projects.
-                projects += scanner.projects(in: folder, goesOn: goesOn) ?? []
-                guard goesOn() else { return }
+                // Nothing when the search was cut off, also by an error: a scan without all projects is no full one.
+                guard let found = scanner.projects(in: folder, goesOn: goesOn), goesOn() else {
+                    return
+                }
+                projects += found
             }
             giver.yield(.projects(projects))
         }

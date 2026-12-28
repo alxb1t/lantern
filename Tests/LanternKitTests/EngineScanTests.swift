@@ -1,5 +1,7 @@
+import Darwin
 import Foundation
 import LanternPretend
+import Synchronization
 import Testing
 
 @testable import LanternKit
@@ -192,7 +194,7 @@ private struct CutOffScanner: FolderScanner {
     }
 
     func projects(in codeFolder: String, goesOn: () -> Bool) -> [DependencyProject]? {
-        pretend.projects(in: codeFolder, goesOn: goesOn)
+        cut.contains(codeFolder) ? nil : pretend.projects(in: codeFolder, goesOn: goesOn)
     }
 
     func isFolder(_ path: String) -> Bool { pretend.isFolder(path) }
@@ -209,6 +211,61 @@ private struct CutOffScanner: FolderScanner {
     #expect(last.projects == [shuttle])
 }
 
+/// The projects of a search that was cut off are not all of them: they are not to take the place of the last ones.
+@Test func aSearchThatIsCutOffLeavesTheLastScanAndTheNextBeginsAnew() async throws {
+    let scanner = GateScanner(pretend)
+    let trial = try await trial(scanner)
+    await trial.scan()
+    let first = try #require(await trial.last)
+
+    scanner.now(CutOffScanner(cut: [code]))
+    trial.time.pass(.seconds(100))
+    await trial.scan()
+
+    #expect(await trial.progress == nil)
+    #expect(await trial.last == first)
+    // All places again, from the first one on: nothing is kept of the scan that was cut off.
+    let order = DiskContent.order(last: first, progress: nil)
+    let before = scanner.asked.count
+    scanner.now(pretend)
+    await trial.scan()
+    #expect(Array(scanner.asked.dropFirst(before)) == order.map(path) + [code])
+    #expect(await trial.last?.start == trial.time.now.date)
+}
+
+/// Notes the priority of the thread on which it is asked.
+private final class PriorityScanner: FolderScanner {
+    private let notes = Mutex<[Int32]>([])
+
+    var priorities: [Int32] { notes.withLock(\.self) }
+
+    private func note() {
+        let priority = getpriority(PRIO_DARWIN_THREAD, 0)
+        notes.withLock { $0.append(priority) }
+    }
+
+    func measure(_ path: String, goesOn: () -> Bool) -> FolderAnswer? {
+        note()
+        return pretend.measure(path, goesOn: goesOn)
+    }
+
+    func projects(in codeFolder: String, goesOn: () -> Bool) -> [DependencyProject]? {
+        note()
+        return pretend.projects(in: codeFolder, goesOn: goesOn)
+    }
+
+    func isFolder(_ path: String) -> Bool { pretend.isFolder(path) }
+}
+
+@Test func theScanOfTheEngineRunsAtTheLowestPriority() async throws {
+    let scanner = PriorityScanner()
+    let trial = try await trial(scanner)
+
+    await trial.scan()
+
+    #expect(scanner.priorities == Array(repeating: 1, count: 8))
+}
+
 // A scan that is cut off, and what goes on beside one.
 
 /// Ends the engine, or lets it run for so long, while a scan stands: the pretend time does not wait for the scan then.
@@ -217,6 +274,34 @@ extension EngineTrial {
         time.beforeEachWait {}
         await run(for: duration)
     }
+}
+
+/// A daily scan starts on mains only, and one that runs when the power goes is finished.
+@Test(.timeLimit(.minutes(2)))
+func aScanThatRunsWhenThePowerGoesIsFinished() async throws {
+    let time = PretendTime()
+    let day = Duration.seconds(86_400)
+    let scanner = GateScanner(pretend, holding: [path(.docker)])
+    defer { scanner.open() }
+    // The plug is pulled ten minutes after the daily scan is due.
+    let trial = try await trial(scanner, time: time, onMains: { $0 < day + .seconds(600) })
+    scanner.letGo(path(.docker))
+    await trial.scan()
+    _ = await scanner.arrival()
+    time.pass(day)
+    let engine = trial.engine
+    time.beforeEachWait { [weak engine] in
+        guard time.now.elapsed > day + .seconds(900) else { return }
+        scanner.letGo(path(.docker))
+        await engine?.settle()
+    }
+
+    await trial.run(for: .seconds(1_200))
+
+    let last = try #require(await trial.last)
+    #expect(last.start.timeIntervalSince(PretendTime().now.date) >= 86_400)
+    #expect(last.end.timeIntervalSince(last.start) > 600)
+    #expect(scanner.cut == [])
 }
 
 @Test(.timeLimit(.minutes(2)))

@@ -100,7 +100,18 @@ private let four = [
 
     #expect(scanned.report.contains("~/.cache          not found\n"))
     #expect(scanned.report.contains("~/go/pkg/mod      not allowed\n"))
-    #expect(scanned.toCompare == "5000\t\(home)/.npm\n")
+    #expect(scanned.toCompare == "5000\t\(home)/.npm\nrefused\t\(home)/go/pkg/mod\n")
+}
+
+/// Each of the four is to be within 5%, and one that was refused has no size to set against `du`.
+@Test func aPlaceThatIsNotAllowedIsRed() {
+    let check = check(PretendFolderScanner(["\(home)/go/pkg/mod": .notAllowed]))
+    let scanned = check.scan()
+
+    let compared = check.compare(scanned: scanned.toCompare, du: "")
+
+    #expect(!compared.isWithin)
+    #expect(compared.report == "~/go/pkg/mod      not allowed")
 }
 
 @Test func theSizesToSetAgainstDuAreThoseOfThePlacesThatWereRead() {

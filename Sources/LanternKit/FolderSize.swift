@@ -15,7 +15,8 @@ public struct FolderSize: Equatable, Sendable {
 ///
 /// A reading blocks its thread until all that is below the folder is counted.
 public protocol FolderSizeReader: Sendable {
-    /// Nothing when the folder is not there, or cannot be opened. An empty one has a size.
+    /// Nothing when the folder is not there, or cannot be opened, and when no file of it could be read while something
+    /// was refused. An empty one has a size.
     func read(_ path: String) -> Reading<FolderSize>
 }
 
