@@ -284,6 +284,8 @@ private struct ServiceDetailPanel: View {
                     stop: .copy(opened.id))
             }
             .disabled(opened.path == nil)
+            // As high as in the frames: the system's buttons are higher, and reach out by a point above and below.
+            .frame(height: 22)
         }
         .font(.token(.row))
         // The edge of the panel is its first point.
