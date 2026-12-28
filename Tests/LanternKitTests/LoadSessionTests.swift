@@ -60,6 +60,10 @@ extension Engine {
     }
 }
 
+extension Engine {
+    fileprivate func keepSleep(_ stretch: DateInterval) throws { try record.add(asleep: stretch) }
+}
+
 /// What the view was told, in its order.
 @MainActor
 private final class Shown {
@@ -323,6 +327,98 @@ func theLastBarIsNamedWithTheLoadNowThatItShows() async throws {
     await trial.rest()
 }
 
+/// The load now is in the last bar only until the chart moves on. From then the heading says what the rows of its time
+/// say.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func theLoadOfTheLastBarIsThatOfItsRowsOnceTheChartHasMovedOn() async throws {
+    let trial = try await Trial(load: { $0 <= .seconds(60) ? 2.4 : 9 }, keepsDay: false)
+    await trial.rest()
+    await trial.engine.engine.setScreenOpen(true)
+    await trial.engine.run(for: .seconds(90))
+    let told = trial.shown.all.count
+    trial.follow()
+    try await trial.shown.wait { _ in trial.shown.all.count > told }
+    let chosen = try #require(await trial.take(.bar(143)))
+    #expect(chosen.detail == "load 9.0")
+
+    try await trial.run(for: 60)
+
+    #expect(trial.shown.selection?.title == chosen.title)
+    #expect(trial.shown.selection?.detail == "load 2.4")
+    await trial.rest()
+}
+
+/// The last bar before there is a row has the load now. Once the chart has moved on there is no record of its time.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func theLastBarWithoutARowSaysSoOnceTheChartHasMovedOn() async throws {
+    let trial = try await Trial(keepsDay: false)
+    await trial.engine.run(for: .seconds(5))
+    try await trial.shown.wait { $0.figure != nil }
+    let chosen = try #require(await trial.take(.bar(143)))
+    #expect(chosen.title == "14:22 to 14:32")
+    #expect(chosen.detail == "load 4.3")
+
+    try await trial.run(for: 60)
+
+    #expect(trial.shown.selection?.title == "14:22 to 14:32")
+    #expect(trial.shown.selection?.detail == "No record for this time.")
+    #expect(trial.shown.selection?.rows == nil)
+    await trial.rest()
+}
+
+/// The same just after a sleep.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func theLastBarOfASleepSaysSoOnceTheChartHasMovedOn() async throws {
+    let trial = try await Trial(keepsDay: false)
+    try await trial.engine.engine.keepSleep(DateInterval(start: at(14, 22), end: today))
+    await trial.engine.run(for: .seconds(5))
+    try await trial.shown.wait { $0.figure != nil }
+    let chosen = try #require(await trial.take(.bar(143)))
+    #expect(chosen.detail == "load 4.3")
+
+    try await trial.run(for: 60)
+
+    #expect(trial.shown.selection?.title == "14:22 to 14:32")
+    #expect(trial.shown.selection?.detail == "The Mac was asleep.")
+    #expect(trial.shown.selection?.rows == nil)
+    await trial.rest()
+}
+
+/// The chart moves on before the engine has answered: the line keeps its words until the answer is there.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func theLineKeepsItsWordsWhileTheFirstAnswerIsAwaited() async throws {
+    let engine = try await EngineTrial(time: PretendTime(date: today), load: { _ in 4.3 })
+    let shown = Shown()
+    let gate = Gate()
+    let session = LoadSession(
+        AppEngine { engine.engine }, clock: { clock }, ask: { await gate.ask($0) },
+        show: { shown.all.append($0) })
+    let following = Task { await session.follow() }
+    try await shown.wait { _ in true }
+    await engine.run(for: .seconds(5))
+    try await shown.wait { $0.figure != nil }
+    session.take(.bar(143))
+    #expect(shown.selection?.detail == "load 4.3")
+    let start = try #require(shown.all.last?.chart.start)
+
+    await engine.run(for: .seconds(60))
+    try await shown.wait { $0.chart.start > start }
+    #expect(shown.selection?.detail == "load 4.3")
+
+    // The newest question is answered: the time has no row, and the chart has moved on.
+    while gate.count < 2 { await Task.yield() }
+    for place in 0..<(gate.count - 1) { gate.answer(place, "old") }
+    gate.answer(gate.count - 1, "new", silence: .noRecord)
+    await session.settled()
+    #expect(shown.selection?.detail == "No record for this time.")
+    following.cancel()
+    await following.value
+}
+
 /// What was said before the view was left is not taken to be on screen still: all is told anew.
 @MainActor
 @Test(.timeLimit(.minutes(2)))
@@ -364,11 +460,12 @@ private final class Gate {
     }
 
     /// Answers the one that was asked in this place, with a process of this name.
-    func answer(_ place: Int, _ name: String) {
+    func answer(_ place: Int, _ name: String, silence: Silence? = nil) {
         let (choice, continuation) = waiting[place]
         let use = ProcessUse(
             name: name, app: nil, cpuTime: .seconds(1), over: .seconds(2), residentBytes: 1_048_576)
-        continuation.resume(returning: LoadAnswer(choice: choice, processes: [use]))
+        continuation.resume(
+            returning: LoadAnswer(choice: choice, silence: silence, processes: [use]))
     }
 }
 

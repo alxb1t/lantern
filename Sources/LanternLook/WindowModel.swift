@@ -8,6 +8,8 @@ final class WindowModel {
     var content: WindowContent
     /// What the Load view says. Nothing until it has been seen.
     var load: LoadContent?
+    /// How often the window has come up again after it was closed. The sidebar takes the keyboard each time.
+    var openingsAgain = 0
     /// The view that is chosen.
     var view: Topic {
         didSet { if view != oldValue { viewChanged(view) } }

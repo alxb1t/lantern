@@ -239,6 +239,33 @@ extension OnScreen {
                 })
         }
 
+        /// The chart has the keyboard when the window is closed. Opened again, the arrows go from view to view.
+        @Test(.timeLimit(.minutes(1)))
+        func openedAgainTheSidebarHasTheKeyboard() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            let window = try await trial.open(.load)
+            window.makeKey()
+            try await trial.wait { trial.window.loadContent != nil }
+            try await trial.send(
+                "a click on the chart", until: { trial.chosen != nil },
+                by: { try click(window, x: 400, y: 180) })
+            // Left moves what is chosen only while the chart has the keyboard.
+            let before = trial.chosen
+            try await trial.send(
+                "Left", until: { trial.chosen != before },
+                by: { try press(window, "\u{F702}", code: 123) })
+
+            window.performClose(nil)
+            _ = try await trial.open()
+            window.makeKey()
+            try await trial.wait { trial.window.loadContent != nil }
+
+            try await trial.send(
+                "Down after the second opening", until: { trial.memory.place.view == .hogs },
+                by: { try press(window, "\u{F701}", code: 125) })
+        }
+
         /// Not when the window is only out of sight. What the view said is dropped with it.
         @Test(.timeLimit(.minutes(1)))
         func theChoiceIsGoneWhenTheViewIsLeftOrTheWindowClosed() async throws {

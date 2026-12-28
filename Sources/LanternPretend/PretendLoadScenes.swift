@@ -54,7 +54,7 @@ public enum LoadScene: String, CaseIterable, Sendable {
         case .now, .firstDay, .noData, .onBattery, .peakSelected:
             LoadAnswer(choice: choice, processes: Self.atThePeak.map(Self.use))
         case .momentSelected:
-            LoadAnswer(choice: choice, processes: Self.atTheMoment.map(Self.use))
+            LoadAnswer(choice: choice, processes: Self.atTheMoment.map(Self.use), load: 2.4)
         }
     }
 

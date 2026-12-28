@@ -68,7 +68,7 @@ public struct LoadContent: Equatable, Sendable {
     }
 
     /// `seen` is the load that the chart showed for the choice when it was made: that of the last bar has the load
-    /// then in it, which may stand in no row.
+    /// then in it, which may stand in no row. It counts no longer once that bar has moved on.
     public init(
         _ day: LoadDay, _ now: Now?, clock: ClockStyle = .system, choice: LoadChoice? = nil,
         answer: LoadAnswer? = nil, seen: Double? = nil
@@ -99,9 +99,10 @@ public struct LoadContent: Equatable, Sendable {
             }
     }
 
-    /// The load is never read from the chart of this day, whose bars have moved on: it is what was seen at the choice,
-    /// or more when its rows say so. The answer may still be that of the choice before: its list stays until the new one
-    /// is there, but what it says of a time without a row is shown only where this choice has no load either.
+    /// The load is never read from the chart of this day, whose bars have moved on. What was seen at the choice counts,
+    /// beside what the rows of its stretch say, while these ten minutes are still the last bar, and until its own answer
+    /// is there. After that its answer alone says the load, or why there is none. The answer may still be that of the
+    /// choice before: its list stays until the new one is there.
     private static func selection(
         _ choice: LoadChoice, _ answer: LoadAnswer?, _ seen: Double?, _ day: LoadDay,
         clock: ClockStyle
@@ -110,7 +111,8 @@ public struct LoadContent: Equatable, Sendable {
             "\(clock.words(for: choice.stretch.start)) to \(clock.words(for: choice.stretch.end))"
         let peak = choice.isPeak ? day.peak(of: choice) : nil
         let own = answer?.choice == choice ? answer : nil
-        let load = [seen, own?.load].compactMap(\.self).max()
+        let isSeen = own == nil || choice.stretch.end >= day.end
+        let load = [isSeen ? seen : nil, own?.load].compactMap(\.self).max()
         let silence = choice.isPeak || load != nil ? nil : answer?.silence
 
         var detail = load.map { "load " + DayChart.words(forLoad: $0) } ?? ""

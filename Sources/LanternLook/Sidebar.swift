@@ -68,6 +68,11 @@ struct Sidebar: View {
             Color(ColourToken.lineHair).frame(width: 1)
         }
         .onAppear { focus = .views }
+        // The window keeps this view when it is closed, so it does not appear again with the next opening.
+        .onChange(of: model.openingsAgain) {
+            isKeyboardUsed = false
+            focus = .views
+        }
         .onChange(of: focus) {
             isKeyboardUsed = NSApplication.shared.currentEvent?.type == .keyDown
         }

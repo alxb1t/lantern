@@ -32,6 +32,8 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     private(set) var isOpen = false
     /// It comes to the front when there is something to show.
     private var isAwaited = false
+    /// Closed, and not yet at the front again.
+    private var wasClosed = false
     /// From when it goes to fill the screen until it is back. Its sizes are none of the user's then.
     private var isFullScreen = false
 
@@ -152,6 +154,10 @@ final class LanternWindow: NSObject, NSWindowDelegate {
             // Also when macOS leaves another app the active one, as after a second start.
             window.orderFrontRegardless()
         }
+        if wasClosed {
+            wasClosed = false
+            model.openingsAgain += 1
+        }
         say("The window shows \(model.view.name)")
     }
 
@@ -170,6 +176,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         isOpen = false
+        wasClosed = true
         isAwaited = false
         isFullScreen = false
         forgetLoad()
