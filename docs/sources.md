@@ -1,115 +1,191 @@
 # Where each value is read from
 
-**What the app can read on macOS without a password, and how.** The app reads through the system's own
-interfaces, never by running a command. The commands below are what was run in a shell on the operator's MacBook
-(M1 Pro, macOS 27.0.1) on 2026-12-26: they show that a value can be had, not how the app gets it.
+**Each value that the app shows, how the code reads it, and on which Mac it has been seen.** Nothing here asks for a
+password. `make readings` prints all that is read by now, each value with its source and the time it took.
 
 | state | means |
 |---|---|
-| **verified** | the command returned the value that day |
-| **to be tried** | nobody has run it yet: a lead, not a fact |
-| **read in code** | the app's own code returns the value; the row names the interface |
+| **read in code** | the app's own code asks an interface of the system |
+| **read by a tool** | the app runs one of [three system tools](#the-runner): the interfaces refuse the value, or have none for it |
+| **not available** | macOS does not give the value. The row says what is shown in its place |
+| **no code yet** | a later iteration makes the reader. The row says which, and what is known |
 
-Iteration 00 turns each row into *read in code* or *not available*.
+A reader can also find nothing on one Mac and a value on another: then `make readings` prints `not available` there.
+
+**Seen where.** This code has run on GitHub's Mac only: 3 cores, 7 GB, no battery, no sensors, and no drive that
+System Information lists. On the operator's MacBook (M1 Pro, 10 cores, 16 GB, macOS 27.0.1) the
+[probes](#tried-in-code) have run, on 2026-12-27, and this code has not: every row waits for `docs/mac-pass.md`. **Mac
+pass** in a row means that neither has shown the value yet.
+
+The times are those of busy machines: GitHub's ran the tests at a load near 40 on its 3 cores, the MacBook another
+build. The files are in `Sources/LanternKit/`.
 
 ## Load and processes
 
-| value | read with | state |
-|---|---|---|
-| the load average over 1, 5 and 15 minutes | `sysctl -n vm.loadavg`, `uptime` | verified |
-| the number of cores, to read the load against | `sysctl -n hw.ncpu` → 10 | verified |
-| each process: CPU now, memory, how long it has run | `ps -Ao pid,pcpu,pmem,etime,comm -r` | verified |
-| CPU time a process has used in total, so two samples give its use in between | `ps -Ao pid,time,comm`; in code, the process information calls of `libproc` | to be tried in code |
+| value | state | read with | reader | GitHub's Mac, this code | the operator's Mac, the probe |
+|---|---|---|---|---|---|
+| the load over 1, 5 and 15 minutes, and the cores | read in code | `getloadavg`, `ProcessInfo` | `SystemLoadReader`, `Load.swift` | yes, under 1 ms | yes, at once |
+| every process, of every user: id, parent, user, resident memory, CPU time since its start, path | read by a tool | `ps` | `PsProcessReader`, `Processes.swift` | about 527, 231 of other users, in 29 to 75 ms | 644, 207 of other users, in 100 ms, 33 of them CPU |
+| the app that a process belongs to | no code yet: iteration 1 | the path, then the chain of parents, both from `ps` | | | 252 an app, 94 of them through a parent; 376 `macOS`; 16 nothing |
+| a process's memory as Activity Monitor shows it | not available for other users' processes | | | | refused. The resident memory of `ps` is shown (plan 03, D3) |
 
-A process that exits between two samples takes its CPU time with it: a short, heavy process is seen only if a
-sample catches it.
+- Code alone reads the processes of its own user and none of root's: `proc_pidinfo` answered for 454 of 686.
+- CPU use is the CPU time gained between two readings. A process that starts and ends between them is not seen.
+- A few processes give a bare name in place of a path.
 
 ## Background services
 
-| value | read with | state |
-|---|---|---|
-| the user's services: label, process id, last exit status | `launchctl list` | verified |
-| one service in detail: state, number of runs, last exit code, the program, its log paths | `launchctl print gui/<uid>/<label>` | verified |
-| a system daemon in detail, without a password | `launchctl print system/<label>` | verified |
-| where services are defined | `~/Library/LaunchAgents`, `/Library/LaunchAgents`, `/Library/LaunchDaemons` | verified |
-| services started by Homebrew | `brew services list` | to be tried: it printed nothing, though a `homebrew.mxcl.redis` agent is installed |
+| value | state | read with | reader | GitHub's Mac, this code | the operator's Mac, the probe |
+|---|---|---|---|---|---|
+| every service of the user: label, process id, how the last run ended, program, arguments | read in code | `SMCopyAllJobDictionaries` | `JobServiceReader`, `Services.swift`; `LaunchdJobs.swift` | 524 to 526 in 9 to 14 ms | 571 jobs in 5 ms |
+| the same for the system | read in code | the same | the same | 424 in 7 to 15 ms | 434 rows, by `launchctl print system` |
+| one service: the file that defines it, its state, its program, its runs, how the last one ended | read by a tool | `launchctl print` | `LaunchctlServiceReader`, `ServiceDetail.swift` | yes, 10 to 29 ms | 71 ms, 6 of them CPU |
+| whether a program is signed by a developer | no code yet: iteration 4 | `SecStaticCodeCreateWithPath`, `SecCodeCopySigningInformation` | | | a team for a developer's app, none for Apple's, "not signed" for a script |
+| when a service starts | no code yet: iteration 4 | the file that defines it | | | not looked at |
+| since when a service is in its state; its runs before the last login | not available | | | | macOS keeps neither. Lantern's own record counts them (plan 04, D1) |
 
-- Many of Apple's own services show status `-9`: killed when idle, which is normal. **A rule must not call
-  them failing.**
-- The worked example of a failing service: `com.alxb1t.notebook-autocommit`, `runs = 5`, `last exit code = 1`.
-- A crash loop shows as a run count that grows between samples with a non-zero exit code.
+**The dictionaries**
+
+- Apple has deprecated `SMCopyAllJobDictionaries` and offers nothing in its place. With warnings as errors there are
+  **two ways** to build it. The code looks it up at run time, with `dlopen` and `dlsym`: no warning, and on a macOS
+  without it the services are `not available`. The other way calls it by name and builds with
+  `-Wwarning DeprecatedDeclaration`.
+- They hold **no run count and no defining file**: only a print of the one service gives those.
+- `LastExitStatus` is a wait status: 256 is exit code 1. It is 0 also when no run has ended; only the print tells
+  `(never exited)`.
+- **Signal 9 is no failure:** macOS so ends a service that has nothing to do. `launchctl list` showed it for 215 of
+  Apple's services on the operator's Mac. In the dictionaries it was not seen yet, GitHub's Mac had none: Mac pass.
+- launchd lists a running app as `application.…`. It is no service, and the reader leaves it out.
+
+**The print of one service**
+
+- The user's services lie in **two domains** of `launchctl`. Those with `LimitLoadToSessionType` `Background` print
+  under `user/<uid>` alone, the others under `gui/<uid>`; the wrong one ends with code 113. On GitHub's Mac it was 74
+  and 451. `Service.domain` says which.
+- A print of the whole of `gui/<uid>` lists that one domain: 482 rows on the operator's Mac, 17 of them running apps and
+  15 services whose label is not Apple's. `launchctl list` showed 29 of these: the rest are most likely in `user/<uid>`.
+- `runs` counts from the login; for the system's, from the start of the Mac.
+- About a third have no `program` line: the program is then the first of `arguments`.
+- Apple's own are told by the place of the defining file, `/System/Library`, not by the label:
+  `com.openssh.ssh-agent` is Apple's.
+
+The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose every run ends with exit code 1.
 
 ## Disk
 
-| value | read with | state |
-|---|---|---|
-| the size of the disk, used and free | `df -h /System/Volumes/Data` | verified |
-| the size of a folder | `du -sh <folder>` | verified |
-| dependency folders inside projects | `find ~/Developer -maxdepth 5 \( -name node_modules -o -name .venv \) -type d -prune` → 250 | verified |
-| when a project was last touched | the newest modification time among its own files, leaving out the dependency folder | to be tried |
+| value | state | read with | reader | GitHub's Mac, this code | the operator's Mac, the probe |
+|---|---|---|---|---|---|
+| the size of the disk and its free space | read in code | `statfs` on `/System/Volumes/Data` | `StatfsDiskReader`, `Disk.swift` | 203 GB, 45 free, under 1 ms | 494.4 GB, 91.4 free |
+| the size of one folder | read in code | `fts`, with `FTS_PHYSICAL` and `FTS_XDEV` | `FtsFolderSizeReader`, `FolderSize.swift` | `.build`, 92 MB in 32 ms | three places equal to `du -sk`, to the kilobyte |
+| when a place was last used | no code yet: iteration 5 | the newest access or change date in the same walk | | | read; a walk changes no access date |
+| the dependency folders and their projects | no code yet: iteration 5 | a walk through the code folders | | | by `find` only: 250 in 19 projects, in 0.3 s |
+| when a project was last touched | no code yet: iteration 5 | the newest change date of its files, without its dependency folders and `.git` | | | not looked at |
 
-- **Folder permissions.** macOS guards `~/Desktop`, `~/Documents`, `~/Downloads`, iCloud folders and other apps'
-  containers. A shell started from an app that has Full Disk Access reads them; a fresh app does not, and may be
-  refused silently: a scheduled job without that access saw an unreadable folder as an empty one. The app must tell
-  "empty" from "not allowed".
-- A walk of the whole home folder is slow and heavy on the disk: scan the known places, not everything.
+- **The free space is the figure of `df`.** Foundation's counts 12 GB more, which macOS could clear.
+- A size is counted in thousands, as Finder does: `df -h` and `du -h` count in 1024s, and say 460 GB and 85 free of the
+  same bytes. `BytesInWords.swift` is the one place that turns bytes into words.
+- A big folder takes longer than 2 seconds: at the lowest priority the probe read 146 000 entries in 13 s, with 6 s of
+  CPU.
+- **Guarded folders.** macOS guards `~/Desktop`, `~/Documents`, `~/Downloads`, iCloud's folders and the containers of
+  other apps. A program without Full Disk Access may see such a folder as an empty one, and is told nothing. No code has
+  read one yet: iteration 8.
+- `FolderSizeReader` gives an empty folder a size, and counts what it was refused further down. It gives nothing both
+  for a folder that is not there and for one it cannot open: the Disk view has to tell these two apart itself.
 
 ## Health
 
-| value | read with | state |
-|---|---|---|
-| battery: cycle count, maximum capacity in percent, condition | `system_profiler SPPowerDataType` → 244, 80%, Normal | verified |
-| battery: design and present capacity in mAh, the design cycle count | `ioreg -rn AppleSmartBattery` → `DesignCapacity` 8694, `NominalChargeCapacity` 6822, `DesignCycleCount9C` 1000 | verified |
-| battery: charge now, on mains or not | `pmset -g batt` | verified |
-| SSD: the S.M.A.R.T. status | `system_profiler SPNVMeDataType` → Verified | verified |
-| SSD: wear in percent, data written | `smartctl` shows it, but is not installed; reading it in code is | to be tried |
-| heat: the thermal state, and any speed limit the system has set | `pmset -g therm`; in code, the process's thermal state | verified |
-| heat: degrees | the sensors that apps such as Stats read without a password; `powermetrics` gives them but needs root | to be tried |
-| memory: swap used, memory pressure | `sysctl vm.swapusage` → 6.8 of 8 GB; `memory_pressure` | verified |
-| crashes: reports on disk | `~/Library/Logs/DiagnosticReports`, `/Library/Logs/DiagnosticReports` → 8 | verified |
-| time since the last restart | `uptime` → 4 days | verified |
+| value | state | read with | reader | GitHub's Mac, this code | the operator's Mac, the probe |
+|---|---|---|---|---|---|
+| on mains or on battery | read in code | `IOPSCopyPowerSourcesInfo` | `PowerReader`, `Power.swift`; `IOKitPowerSources.swift` | on mains, under 1 ms | yes, by another call of the same interface |
+| the charge | read in code | the same | the same | no battery | Mac pass |
+| the battery: cycles, maximum capacity, condition | read by a tool | `system_profiler SPPowerDataType` | `ProfilerBatteryReader`, `Battery.swift` | no battery; the tool took 0.2 s | 244, 80%, `Good`, in 0.3 s |
+| the cycles that the battery is made for | no code yet: iteration 6 | the registry, `AppleSmartBattery`, `DesignCycleCount9C` | | | 1000. The power sources say 300, which is wrong |
+| the SSD's self-test | read by a tool | `system_profiler SPNVMeDataType` | `DriveReader`, `Drive.swift` | an empty list, in 0.2 s | `Verified`, in 0.2 s |
+| the SSD's wear and the data written | read in code | the drive's page on health, through `IONVMeSMARTInterface` | `DriveReader`; `DrivePlugIn.swift`, `DrivePage.swift` | no such drive | Mac pass |
+| the thermal state | read in code | `ProcessInfo.thermalState` | `ThermalStateReader`, `Heat.swift` | nominal | nominal |
+| the degrees of the cores | read in code | the System Management Controller, `AppleSMC` | `TemperatureReader`, `Temperatures.swift`; `ControllerSensors.swift`, `AppleSMC.swift` | no controller | 53.5 and 56.4 at the hottest |
+| degrees, when the controller gives none | read in code | `IOHIDEventSystemClient` | the same; `PowerUnitSensors.swift` | no sensor | 63 answer, none of them on a core |
+| the memory; the swap and what is used of it | read in code | `sysctlbyname`: `hw.memsize`, `vm.swapusage` | `SysctlMemoryReader`, `Memory.swift` | 7 GB, no swap, under 1 ms | 8.6 of 9 GB of swap |
+| the memory pressure | no code yet: iteration 1 | `sysctlbyname`: `kern.memorystatus_vm_pressure_level` | | | 1, normal; an hour before 2, warning. 4 is critical |
+| the crashes of 30 days, and the newest | read in code | the first line of each `.ips` file in the `DiagnosticReports` folders of the user and of the system, and in the folders below them | `CrashReportReader`, `CrashReports.swift` | 6, 3 of them the system's, in 2 to 29 ms | 44, 7 of them the system's, all readable |
 
-The battery's 80% comes from System Information; the raw figures give 78%. Show the system's own figure.
+- **Battery.** The percentage is the system's own figure, as System Information shows it. No interface was found that
+  gives it: the registry has the capacities only, and they make 78%. The JSON says `Good` where System Information says
+  `Normal`. When one of the three figures is missing, the whole reading is `not available`.
+- **SSD.** Two sources, and each may be missing alone. The page on health is that of the Mac's own drive, not of an
+  external one: the percentage used, which can go past 100, the bytes written, and the bits of a warning. No Mac has
+  answered yet. macOS may list more than one entry that says it has the page: the first that gives one counts. When
+  none does, the wear reads `not available`, and the source says at which step each gave up, with IOKit's code:
+  `IONVMeSMARTInterface (no page, 0xe00002e2)`. What that means:
+  - **A refusal:** `0xe00002c1`, not privileged, and `0xe00002e2`, not permitted.
+  - **A fault of the reader:** `no plug-in, 0xe00002c7`, for macOS knows no plug-in by that id; `no interface`; `an empty
+    plug-in` or `interface`; `a page that cannot be right`; `no drive to ask`, when `ioreg` does list one.
+  - **Either:** any other. Above all `no plug-in, 0xe00002be`: when the plug-in cannot start,
+    `IOCreatePlugInInterfaceForService` always gives this code and hides the true one (Apple's `IOCFPlugIn.c`, read on
+    2026-12-28). It was a refusal when the wear is there for `sudo .build/release/readings`.
+- **A Mac with two built-in SSDs** could show the self-test of one beside the wear of the other: nothing ties the two
+  readings. The operator's Mac has one.
+- **Degrees.** Apple documents neither interface. The app takes the controller's keys that begin with `Tp` and `Te` for
+  the cores (plan 06, D5). The reader asks the second interface only when the controller gives nothing; it leaves out
+  what is not between 0 and 150.
+- **That `Te` are cores is not certain on the operator's Mac.** The table of the app Stats
+  (`Modules/Sensors/values.swift`, read on 2026-12-28) has all ten core sensors of the M1 chips under `Tp`, the two
+  thrifty cores too, and names `Te` from the M3 on. The probe found three `Te` keys on this M1 Pro, and the hottest of
+  all was one of them: if they are no cores, *hottest of the cores* reads too high. `docs/mac-pass.md` has the row that
+  settles it.
+- **The first reading of the degrees is the slow one:** it lists some thousands of keys, one after the other. How long
+  that takes is not known: Mac pass. The reader keeps the list, so keep one `Mac`: each `Mac.real` lists them anew. A
+  key about which the controller did not answer is asked for again at the next reading.
+- **Crashes.** macOS moves a report into `Retired`, a folder below. A crash is `"bug_type":"309"`; a report of a hang is
+  left out.
 
-## Tried in code, 2026-12-27
+## The runner
 
-`docs/probes/` holds four small programs that read as the app will: compiled Swift, and one runner that starts a
-system tool by its full path, without a shell. They ran on the operator's MacBook, beside another build, so the
-times are those of a busy Mac. Where a row above disagrees, this section is the newer.
+`SystemToolRunner` starts a tool by its full path, without a shell, and stops it after 2 seconds with all that it
+started. A tool that is late or fails gives no value. **The 2 seconds hold for the tools only:** nothing limits a
+reading inside the app's own process, and a call into IOKit that hangs holds its thread for good. The engine therefore
+reads away from the main thread, and one reading that hangs must not hold up the others.
 
-| value | how the probe read it | what came back |
-|---|---|---|
-| the load, the cores | `getloadavg`, `ProcessInfo` | at once |
-| every process, of every user: process id, parent, user, memory, CPU time so far, path | `/bin/ps -axo pid=,ppid=,uid=,rss=,time=,comm=` | 644 processes, 207 of other users, in 100 ms; 33 ms of CPU |
-| the app of a process, by plan 03 | the path, then the chain of parents | 252 an app, 94 of them through a parent; 376 `macOS`; 16 nothing |
-| every service of the user's session, with its process id | `/bin/launchctl print gui/<uid>`: the rows of `services = {` are `pid status label`, split by spaces and a tab | 482 rows in 72 ms; 5 ms of CPU |
-| every service of the system, without a password | `/bin/launchctl print system` | 434 rows; one service prints too |
-| one service: `path`, `state`, `program`, `runs`, `last exit code` | `/bin/launchctl print gui/<uid>/<label>` | 71 ms each, 6 ms of CPU. A third have no `program` line: the program is then the first of `arguments` |
-| the job dictionaries | `SMCopyAllJobDictionaries(kSMDomainUserLaunchd)` | 571 jobs in 5 ms, inside the process. Deprecated: with warnings as errors it builds only with `-Wwarning DeprecatedDeclaration`, or when the symbol is found at run time |
-| whether a program is signed by a developer | `SecStaticCodeCreateWithPath`, `SecCodeCopySigningInformation` | a team for a developer's app; none for Apple's; "not signed" for a script |
-| battery | `system_profiler SPPowerDataType -json` | 80%, "Good", 244 cycles, in 0.3 s. The registry has the cycles, and no health key at its top |
-| SSD | `system_profiler SPNVMeDataType -json` | `smart_status` Verified, in 0.2 s. Wear was not tried in code |
-| heat: the state | `ProcessInfo.thermalState` | 0 |
-| heat: degrees of the chip | the System Management Controller, `AppleSMC`, the keys that begin with `T` and hold a `flt ` | 186 keys answer, without a password. `Tp…`, the cores: 30 keys, hottest 53.5. `Te…`: 3 keys, hottest 56.4 |
-| heat: the other sensors | `IOHIDEventSystemClient` | 63 answer, but on this Mac they sit on the power unit, not on the cores: `PMU tdie` read 38. `PMU tcal` is a fixed 51.9 and no temperature |
-| memory | `sysctlbyname`, `vm.swapusage` and `kern.memorystatus_vm_pressure_level` | 8.6 of 9 GB swap; level 1, which is normal. An hour before it was 2, warning |
-| crash reports | the two `DiagnosticReports` folders **and the folders below them**: macOS moves a report into `Retired`. The kind is in the first line, `"bug_type":"309"` for a crash | 44 crashes in 30 days: 37 the user's, 7 the system's. All readable. 26 come from one test helper |
-| disk: free space | `statfs` on `/System/Volumes/Data` | 91.4 of 494.4 GB, counted in thousands; `df -h` counts in 1024s and says 85 of 460. Foundation adds 12 GB that macOS could clear |
-| a folder's size, as `du -sk` | `fts`, with `FTS_PHYSICAL` and `FTS_XDEV`: the blocks of each entry, a file with several links once | equal to `du` to the kilobyte, on three places. At the lowest priority: 146 000 entries in 13 s, with 6 s of CPU |
+The runner runs these and nothing else:
+
+```
+/bin/ps -axww -o pid=,ppid=,uid=,rss=,time=,comm=
+/bin/launchctl print <domain>            the domain: system, gui/<uid> or user/<uid>
+/bin/launchctl print <domain>/<label>
+/usr/sbin/system_profiler SPPowerDataType -json
+/usr/sbin/system_profiler SPNVMeDataType -json
+```
+
+`OnlyThreeToolsTests` holds this list closed: a new question does not compile until its command is written there too. It
+also reads the text of all of `Sources/` for the names of the usual ways to start a process or to have another app opened,
+`NSWorkspace`, `Link(`, `openURL` and `SMAppService` among them. That is **a net against a slip, and no proof** against
+a call that is hidden on purpose, such as a name put together at run time. A plan that needs one of these ways adds its
+file and the whole call to `exceptions` in that test; any other call in the file is still found.
+
+## Tried in code
+
+`docs/probes/` holds four small programs. They ran on the operator's MacBook on 2026-12-27, before the readers were
+written, and read much as those do now.
+
+**The sensors.** The controller answered without a password: 186 keys that begin with `T` and hold a `flt `. `Tp…` are
+30 of them, the hottest at 53.5; `Te…` are 3, the hottest at 56.4. The sensors of `IOHIDEventSystemClient` sit on the
+power unit: `PMU tdie` read 38. `PMU tcal` is a fixed 51.9 and no temperature, so the reader leaves it out.
 
 **What the schedule costs**, measured over ten minutes with the record written to SQLite:
 
 | schedule | of one core | memory |
 |---|---|---|
-| everything once a minute: the load, `ps`, the domain, a print for each of the 15 services that are not Apple's | 0.29% | 6 MB |
+| everything once a minute: the load, `ps`, a print of the domain `gui/<uid>`, a print for each of the 15 services in it that are not Apple's | 0.29% | 6 MB |
 | the load and `ps` every 5 seconds, the services once a minute | 1.71% | 9 MB |
 
+- A print of the whole domain took 72 ms, 5 of them CPU. The dictionaries took 5 ms, inside the process, and list the
+  services of both of the user's domains.
+- The services of `user/<uid>` were not printed in these rounds. Each more is 6 ms of CPU a minute, 0.01% of one core.
 - The run counts of all of Apple's services, 450 prints, would take about 38 seconds.
-- Of the 482 rows of the user's domain, 15 are services that are not Apple's, and 17 are running apps, which
-  launchd lists as `application.…`.
-- The second column of a domain's rows is not always an exit status: it reads `-`, `0`, a number, or `(pe)`.
 
-**The look**, from `look`:
+## The look
+
+From the probe `look`:
 
 - A view in a window that is never shown is drawn into a picture, on the operator's Mac and on GitHub's runner.
   The grounds, the type and the layout are right. The runner's picture has one pixel a point, the MacBook's two.
@@ -118,5 +194,7 @@ times are those of a busy Mac. Where a row above disagrees, this section is the 
 - The window's three buttons stand 9 pt from the top with a hidden title bar, and 19 pt with an empty unified
   toolbar. Moved by hand to 18 pt, they are back at 9 after a resize: the place must be set again at each layout.
 
-**GitHub's runner**, the same afternoon: of seven jobs, three started within 10 seconds, one waited 10 minutes,
-and two were cancelled by GitHub after 15 minutes without a runner. A job on the label `macos-26` never started.
+## GitHub's runner
+
+A run may find no Mac: on 2026-12-27 two of seven jobs were cancelled after 15 minutes without one, and later that day
+one commit was cancelled four times before it ran. A job on the label `macos-26` never started.

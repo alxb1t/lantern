@@ -7,6 +7,10 @@ let package = Package(
     targets: [
         // All that has no looks: what is read from the Mac, what is kept of it, and the rules.
         .target(name: "LanternKit"),
-        .testTarget(name: "LanternKitTests", dependencies: ["LanternKit"]),
+        // The pretend Mac: the readers as a test fills them. The app never links it.
+        .target(name: "LanternPretend", dependencies: ["LanternKit"]),
+        // `make readings`: every value that the app will show, printed once. It is no part of the app.
+        .executableTarget(name: "readings", dependencies: ["LanternKit"]),
+        .testTarget(name: "LanternKitTests", dependencies: ["LanternKit", "LanternPretend"]),
     ]
 )

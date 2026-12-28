@@ -14,7 +14,9 @@ the machine and shows its load, its resource hogs, its disk and its health. This
 | `docs/sources.md` | where each value on screen is read from, and whether code has read it yet |
 | `docs/probes/` | four small programs that read the real Mac as the app will; `docs/sources.md` holds what they gave. Evidence to start from, outside the package: `make check` does not build them |
 | `docs/mac-pass.md` | every proof that needs the operator's Mac and was not run where the code was written, each with its command and, once run, its result |
-| `Sources/LanternKit/` | all that has no looks: what is read from the Mac, what is kept of it, the rules |
+| `Sources/LanternKit/` | all that has no looks: what is read from the Mac, what is kept of it, the rules. `Mac` holds a reader for each value |
+| `Sources/LanternPretend/` | the pretend Mac: the same readers, as a test fills them. The app never links it |
+| `Sources/readings/` | `make readings`: every value read from this Mac and printed, with its source and the time it took. No part of the app |
 | `Tests/` | a test target per part |
 | `.claude/skills/` | the harness: `/build <NN>` builds one iteration, `/build-all` builds them all in order, `/cloud-trial` tells what a cloud session can do, `/mac-pass` runs on the MacBook what the cloud could not |
 

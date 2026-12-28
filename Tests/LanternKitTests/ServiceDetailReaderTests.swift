@@ -1,0 +1,110 @@
+import LanternKit
+import LanternPretend
+import Testing
+
+private let print = SystemTool.launchctlPrint(.user(501), label: "com.acme.loom")
+
+/// One service in detail, when `launchctl print` writes this.
+private func detail(from outcome: ToolOutcome) -> Reading<ServiceDetail> {
+    LaunchctlServiceReader(tools: PretendToolRunner([print: outcome]))
+        .read("com.acme.loom", in: .user(501))
+}
+
+@Test func aPrintOfAServiceIsItsDetail() {
+    let output = """
+        gui/501/com.acme.loom = {
+        \tactive count = 0
+        \tpath = /Users/ada/Library/LaunchAgents/com.acme.loom.plist
+        \ttype = LaunchAgent
+        \tstate = not running
+
+        \tprogram = /opt/acme/bin/loom
+        \targuments = {
+        \t\t/opt/acme/bin/loom
+        \t\t--warp
+        \t}
+
+        \tdefault environment = {
+        \t\tPATH => /usr/bin:/bin:/usr/sbin:/sbin
+        \t}
+
+        \tdomain = gui/501 [100015]
+        \tminimum runtime = 10
+        \truns = 5
+        \tlast exit code = 1
+
+        \tproperties = inferred program
+        }
+
+        """
+
+    let reading = detail(from: .output(output))
+
+    #expect(
+        reading.value
+            == ServiceDetail(
+                definition: "/Users/ada/Library/LaunchAgents/com.acme.loom.plist",
+                state: "not running", program: "/opt/acme/bin/loom", runs: 5, lastExit: .code(1)))
+    #expect(reading.how == "/bin/launchctl print")
+}
+
+@Test func aPrintWithoutAProgramHasItInItsFirstArgument() {
+    let output = """
+        gui/501/com.acme.loom = {
+        \tstate = running
+        \targuments = {
+        \t\t/opt/acme/bin/loom studio
+        \t\t--warp
+        \t}
+        }
+        """
+
+    #expect(detail(from: .output(output)).value?.program == "/opt/acme/bin/loom studio")
+}
+
+@Test func onlyTheServicesOwnLinesCount() {
+    let output = """
+        gui/501/com.acme.loom = {
+        \tstate = running
+        \targuments = {
+        \t\t/bin/sh
+        \t\tset -e
+        \truns = 77
+        \t}
+        \tevent triggers = {
+        \t\tcom.acme.loom.nightly => {
+        \t\t\tstate = 1
+        \t\t\tpath = /tmp/warp
+        \t\t}
+        \t}
+        \truns = 2
+        }
+        """
+
+    #expect(
+        detail(from: .output(output)).value
+            == ServiceDetail(
+                definition: nil, state: "running", program: "/bin/sh", runs: 2, lastExit: nil))
+}
+
+@Test(arguments: [
+    ("last exit code = 0", LastExit.code(0)),
+    ("last exit code = 78: EX_CONFIG", .code(78)),
+    ("last exit code = (never exited)", .never),
+    ("last terminating signal = Killed: 9", .signal(9)),
+])
+func aPrintSaysHowTheLastRunEnded(line: String, exit: LastExit) {
+    let output = "gui/501/com.acme.loom = {\n\tstate = not running\n\t\(line)\n}\n"
+
+    #expect(detail(from: .output(output)).value?.lastExit == exit)
+}
+
+@Test(arguments: [
+    ToolOutcome.late, .notStarted, .failed(113), .output(""), .output("Could not find service"),
+])
+func withoutAPrintThereIsNoDetail(outcome: ToolOutcome) {
+    let reading = detail(from: outcome)
+
+    #expect(reading.value == nil)
+    #expect(reading.how == "/bin/launchctl print")
+}
