@@ -33,9 +33,25 @@ public struct HealthContent: Equatable, Sendable {
         self.rows = rows
     }
 
-    /// Phase 1 writes the words here.
+    /// The words of each value are in `HealthWords.swift`.
     public init(_ history: HealthHistory, now: Date, clock: ClockStyle) {
-        self.init(firstDays: nil, rows: [])
+        self.init(
+            firstDays: Self.firstDays(since: history.began, now: now, clock: clock),
+            rows: HealthValue.inView.map {
+                HealthRow($0, in: history, now: now, clock: clock)
+            })
+    }
+
+    /// The line of the first 7 days of the record (plan 06, D9). After the first of them it names the day.
+    private static func firstDays(since began: Day?, now: Date, clock: ClockStyle) -> String? {
+        guard let began else { return nil }
+        let start = began.start(in: clock.timeZone)
+        let reports = "Crash reports go back \(Crashes.days) days."
+        return switch clock.days(from: start, to: now) {
+        case 0: "Trends start today, with one reading each. \(reports)"
+        case 1..<7: "Trends started \(clock.dayWords(for: start)). \(reports)"
+        default: nil
+        }
     }
 }
 
