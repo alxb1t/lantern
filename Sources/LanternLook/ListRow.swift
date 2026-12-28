@@ -11,17 +11,20 @@ public struct ListRow<Columns: View, Controls: View>: View {
     private let hasChart: Bool
     private let keepsControls: Bool
     private let line: String?
+    private let isFlush: Bool
     private let columns: Columns
     private let controls: Controls
 
     /// It is selected when it is chosen or opened, and focused when the keyboard is at it. `line` stands under the
-    /// name; no row of this version has one.
+    /// name; no row of this version has one. A flush row has no slot and no padding at its sides: nothing in it can be
+    /// pressed, and it has no controls.
     public init(
         isSelected: Bool = false, isHovered: Bool = false, isPressed: Bool = false,
         isFocused: Bool = false, hasChart: Bool = false, keepsControls: Bool = false,
-        line: String? = nil, @ViewBuilder columns: () -> Columns,
+        line: String? = nil, isFlush: Bool = false, @ViewBuilder columns: () -> Columns,
         @ViewBuilder controls: () -> Controls
     ) {
+        self.isFlush = isFlush
         self.isSelected = isSelected
         self.isHovered = isHovered
         self.isPressed = isPressed
@@ -36,7 +39,7 @@ public struct ListRow<Columns: View, Controls: View>: View {
     public var body: some View {
         RowFace(
             isSelected: isSelected, isHovered: isHovered, isPressed: isPressed,
-            isFocused: isFocused, hasChart: hasChart, line: line
+            isFocused: isFocused, hasChart: hasChart, line: line, isFlush: isFlush
         ) {
             HStack(spacing: 0) { columns }
         }
@@ -53,12 +56,13 @@ extension ListRow where Controls == EmptyView {
     /// A row with nothing to press at its right.
     public init(
         isSelected: Bool = false, isHovered: Bool = false, isPressed: Bool = false,
-        isFocused: Bool = false, hasChart: Bool = false, line: String? = nil,
+        isFocused: Bool = false, hasChart: Bool = false, line: String? = nil, isFlush: Bool = false,
         @ViewBuilder columns: () -> Columns
     ) {
         self.init(
             isSelected: isSelected, isHovered: isHovered, isPressed: isPressed,
-            isFocused: isFocused, hasChart: hasChart, line: line, columns: columns,
+            isFocused: isFocused, hasChart: hasChart, line: line, isFlush: isFlush,
+            columns: columns,
             controls: { EmptyView() })
     }
 }
@@ -147,6 +151,7 @@ private struct RowFace<Content: View>: View {
     let isFocused: Bool
     let hasChart: Bool
     let line: String?
+    var isFlush = false
     @ViewBuilder let content: Content
     @Environment(\.isEnabled) var isEnabled
 
@@ -158,9 +163,11 @@ private struct RowFace<Content: View>: View {
             HStack(spacing: 0) {
                 content
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Color.clear
-                    .frame(width: RowLook.slot.width, height: RowLook.slot.height)
-                    .padding(.leading, Space.five.points)
+                if !isFlush {
+                    Color.clear
+                        .frame(width: RowLook.slot.width, height: RowLook.slot.height)
+                        .padding(.leading, Space.five.points)
+                }
             }
             // The hairline is the last point of the row.
             .frame(height: RowLook.height(hasChart: hasChart) - 1)
@@ -175,7 +182,7 @@ private struct RowFace<Content: View>: View {
         .font(.token(.row))
         .foregroundStyle(Color(look.text))
         .lineLimit(1)
-        .padding(.horizontal, Space.three.points)
+        .padding(.horizontal, isFlush ? 0 : Space.three.points)
         .padding(.bottom, 1)
         .background {
             if let fill = look.fill { Color(fill) }

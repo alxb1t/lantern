@@ -142,6 +142,23 @@ extension OnScreen {
             #expect(second.wordsSaid == ["The window shows Health"])
         }
 
+        @Test(.timeLimit(.minutes(1)))
+        func theLoadViewIsFollowedOnlyWhileItIsSeen() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            let window = try await trial.open(.load)
+            try await trial.wait { trial.window.loadContent != nil }
+            #expect(trial.window.isFollowingLoad)
+
+            _ = try await trial.open(.disk)
+            #expect(!trial.window.isFollowingLoad)
+            _ = try await trial.open(.load)
+            #expect(trial.window.isFollowingLoad)
+
+            window.performClose(nil)
+            #expect(!trial.window.isFollowingLoad)
+        }
+
         /// In the Dock nobody looks at it, and the keys do not go to it.
         @Test(.timeLimit(.minutes(1)))
         func minimisedItAsksForNothing() async throws {

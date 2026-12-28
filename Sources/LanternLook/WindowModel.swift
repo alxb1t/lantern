@@ -6,6 +6,8 @@ import Observation
 @Observable
 final class WindowModel {
     var content: WindowContent
+    /// What the Load view says. Nothing until it has been seen.
+    var load: LoadContent?
     /// The view that is chosen.
     var view: Topic {
         didSet { if view != oldValue { viewChanged(view) } }

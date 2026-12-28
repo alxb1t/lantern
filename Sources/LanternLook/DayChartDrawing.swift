@@ -1,0 +1,154 @@
+import Foundation
+import LanternKit
+
+/// The chart of the last 24 hours, in points from its top left, at any width: `docs/design/SPEC.md`, sections 5.1 and 10.
+/// 144 bars of ten minutes, whatever the width: the bars grow with it.
+struct DayChartDrawing {
+    static let height = 146.0
+    /// Right of the plot, where the line of the cores has its name.
+    static let roomAtRight = 45.6
+    /// From the baseline to the highest load of the scale.
+    static let plotHeight = 108.0
+    /// Where the bars stand.
+    static let base = 126.0
+    static let nowDiscRadius = 7.0
+    /// The number over a peak.
+    static let peakSize = CGSize(width: 36, height: 16)
+    /// The note of the first day. Its lantern is in `LanternDrawing`.
+    static let noteBox = CGRect(x: 0, y: 88, width: 200, height: 18)
+
+    /// Half the width of a label of the axis, about.
+    private static let halfLabel = 14.0
+    /// So near to `now` a label would lie on it.
+    private static let roomForNow = 28.0
+
+    /// The bars and lines, the lowest first.
+    private(set) var parts: [ColouredPart] = []
+    /// The words of the axis and of the line of the cores.
+    private(set) var words: [Words] = []
+    /// The numbers over the peaks, the oldest first.
+    private(set) var peaks: [PeakNumber] = []
+    /// That of the first day, and where its lantern stands.
+    private(set) var note: String?
+    private(set) var lantern: CGPoint?
+
+    /// How a text stands in its box.
+    enum Side { case leading, centre, trailing }
+
+    struct Words: Equatable {
+        let text: String
+        let box: CGRect
+        let side: Side
+        /// The label `now`, which is lit.
+        var isNow = false
+    }
+
+    struct PeakNumber: Equatable {
+        let words: String
+        let box: CGRect
+    }
+
+    init(_ chart: DayChart, width: Double) {
+        let plot = max(width - Self.roomAtRight, 0)
+        let pitch = plot / Double(LoadDay.barCount)
+        let barWidth = pitch * 2 / 3
+        // The line of the cores is as high on every Mac, for the scale ends at twice the cores, until a load is higher.
+        let cores = Double(chart.cores ?? 10)
+        let unit = Self.plotHeight / max(2 * cores, chart.loads.compactMap(\.self).max() ?? 0)
+        let line = Self.base - cores * unit
+
+        addBars(chart, pitch: pitch, barWidth: barWidth, unit: unit, line: line)
+        if let count = chart.cores {
+            parts.append(Self.line(from: CGPoint(0, line + 0.5), to: CGPoint(plot, line + 0.5)))
+            words.append(
+                Words(
+                    text: "\(count) cores",
+                    box: CGRect(x: width - 60, y: line - 5.5, width: 60, height: 12),
+                    side: .trailing))
+        }
+        parts.append(
+            Self.line(from: CGPoint(0, Self.base + 0.5), to: CGPoint(plot, Self.base + 0.5)))
+        addAxis(chart.ticks, plot: plot)
+        addPeaks(chart.peaks, pitch: pitch, barWidth: barWidth, width: width)
+
+        // The note and the drawing stand in the empty part, before the history, when it has room for both.
+        if let text = chart.historyNote, let bar = chart.historyBar,
+            Double(bar) * pitch >= LanternDrawing.inChart.x + LanternDrawing.size.width
+        {
+            note = text
+            lantern = LanternDrawing.inChart
+        }
+    }
+
+    private mutating func addBars(
+        _ chart: DayChart, pitch: Double, barWidth: Double, unit: Double, line: Double
+    ) {
+        for (place, load) in chart.loads.enumerated() {
+            guard let load else { continue }
+            let isNow = chart.isLit && place == chart.loads.count - 1
+            let x = Double(place) * pitch
+            let bar = load * unit
+            let below = min(bar, Self.base - line)
+            if isNow {
+                let top = CGPoint(x + barWidth / 2, Self.base - below)
+                parts.insert(
+                    ColouredPart(
+                        part: DrawnPart(.disc(top, radius: Self.nowDiscRadius)), colour: .chartNow),
+                    at: 0)
+            }
+            parts.append(
+                ColouredPart(
+                    part: .box(x, Self.base - below, barWidth, below),
+                    colour: isNow ? .textPrimary : .chartInk))
+            if bar > below {
+                // Work waited.
+                parts.append(
+                    ColouredPart(
+                        part: .box(x, Self.base - bar, barWidth, bar - below), colour: .stateWatch))
+            }
+        }
+    }
+
+    private mutating func addAxis(_ ticks: [DayChart.Tick], plot: Double) {
+        for tick in ticks {
+            let x = tick.place * plot
+            parts.append(Self.line(from: CGPoint(x, Self.base), to: CGPoint(x, Self.base + 4)))
+            guard plot - x >= Self.roomForNow else { continue }
+            let isAtStart = x < Self.halfLabel
+            words.append(
+                Words(
+                    text: tick.words,
+                    box: CGRect(
+                        x: isAtStart ? 0 : x - 20, y: 132.5, width: 40, height: 12),
+                    side: isAtStart ? .leading : .centre))
+        }
+        parts.append(Self.line(from: CGPoint(plot, Self.base), to: CGPoint(plot, Self.base + 4)))
+        words.append(
+            Words(
+                text: "now", box: CGRect(x: plot - 20, y: 132.5, width: 40, height: 12),
+                side: .centre, isNow: true))
+    }
+
+    /// Where two numbers would lie on each other, the higher one is drawn.
+    private mutating func addPeaks(
+        _ marks: [DayChart.PeakMark], pitch: Double, barWidth: Double, width: Double
+    ) {
+        var kept: [(mark: DayChart.PeakMark, box: CGRect)] = []
+        for mark in marks.sorted(by: { $0.load > $1.load }) {
+            let centre = Double(mark.bar) * pitch + barWidth / 2
+            let x = min(max(centre - Self.peakSize.width / 2, 0), width - Self.peakSize.width)
+            let box = CGRect(origin: CGPoint(x, 0), size: Self.peakSize)
+            if !kept.contains(where: { $0.box.intersects(box) }) { kept.append((mark, box)) }
+        }
+        peaks = kept.sorted { $0.box.minX < $1.box.minX }.map {
+            PeakNumber(words: $0.mark.words, box: $0.box)
+        }
+    }
+
+    private static func line(from start: CGPoint, to end: CGPoint) -> ColouredPart {
+        ColouredPart(
+            part: DrawnPart(
+                .outline([.move(start), .line(end)]), .line(width: 1, hasRoundEnds: false)),
+            colour: .lineScale)
+    }
+}

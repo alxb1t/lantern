@@ -17,6 +17,10 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     private(set) var window: MainWindow?
     /// Follows the engine, while the window is seen.
     private var following: Task<Void, Never>?
+    /// Follows what the Load view says, while that view is seen.
+    private var followingLoad: Task<Void, Never>?
+    /// What it said last.
+    private(set) var loadContent: LoadContent?
     /// From the call that opens it until it is closed.
     private(set) var isOpen = false
     /// It comes to the front when there is something to show.
@@ -36,6 +40,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     }
 
     var isFollowing: Bool { following != nil }
+    var isFollowingLoad: Bool { followingLoad != nil }
     /// Whether it takes the keys when the popover is put away: it is open and not in the Dock. One that is still awaited
     /// counts, for it comes to the front.
     var takesKeys: Bool { isOpen && (isAwaited || window?.isMiniaturized == false) }
@@ -58,11 +63,29 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     private func follow() {
         guard following == nil else { return }
         following = Task { [weak self, engine] in await engine.followWindow { self?.show($0) } }
+        followLoad()
     }
 
     private func rest() {
         following?.cancel()
         following = nil
+        followLoad()
+    }
+
+    /// The Load view reads the record only while the window is seen and it is the view that is chosen.
+    private func followLoad() {
+        guard following != nil, (model?.view ?? memory.place.view) == .load else {
+            followingLoad?.cancel()
+            followingLoad = nil
+            return
+        }
+        guard followingLoad == nil else { return }
+        followingLoad = Task { [weak self, engine] in
+            await engine.followLoad {
+                self?.loadContent = $0
+                self?.model?.load = $0
+            }
+        }
     }
 
     private func show(_ content: WindowContent) {
@@ -79,9 +102,13 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     private func make(_ content: WindowContent) {
         let model = WindowModel(
             content, view: memory.place.view,
-            viewChanged: { [memory] view in memory.remember { $0.view = view } },
+            viewChanged: { [weak self, memory] view in
+                memory.remember { $0.view = view }
+                self?.followLoad()
+            },
             // The settings are a sheet over the window: iteration 7 opens it here.
             openSettings: {})
+        model.load = loadContent
         self.model = model
         let window = MainWindow(WindowView(model))
         window.center()

@@ -11,8 +11,10 @@ public struct WindowView: View {
     }
 
     /// The window as it stands at one moment.
-    public init(_ content: WindowContent, view: Topic) {
-        self.init(WindowModel(content, view: view))
+    public init(_ content: WindowContent, view: Topic, load: LoadContent? = nil) {
+        let model = WindowModel(content, view: view)
+        model.load = load
+        self.init(model)
     }
 
     public var body: some View {
@@ -20,10 +22,8 @@ public struct WindowView: View {
             Sidebar(model)
             VStack(spacing: 0) {
                 header
-                ViewContent(view: model.view)
+                ViewContent(model: model)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(.horizontal, Dimension.contentPaddingSide.points)
-                    .padding(.bottom, Dimension.contentPaddingBottom.points)
             }
             .background {
                 LinearGradient(

@@ -28,6 +28,7 @@ list come to the screen with iterations 3 to 7.
 | Click the icon, then click the desktop or another app | The popover opens under the icon, which is lit by the system's highlight, and closes |
 | Open the popover, and use the arrows, Tab, Return and Escape | It has the keyboard: the ring moves, Return opens the view, Escape closes |
 | Look at the popover's edge in dark and in light | Arrow, outline and shadow; one ground up to the edge |
+| Open Load, with more than a screenful of processes, and turn VoiceOver on | The view scrolls under the header; the chart is read as one sentence, and each peak's number by itself |
 | Right-click the icon; choose `Quit Lantern`. Start again, press Command-Q with the popover or the window open | The menu has two entries; both ways end the app |
 | Log out while the app runs | macOS does not wait for it |
 | Open the window from a row, from the icon's menu and by a second start | It comes in front each time |
