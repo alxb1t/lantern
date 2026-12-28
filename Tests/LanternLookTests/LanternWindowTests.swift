@@ -11,7 +11,7 @@ private nonisolated(unsafe) var restarts = 0
 /// AppKit may stop the loop of the main thread. The program that runs the tests is Swift's: it ends then, as with a
 /// success and without a word, and the tests after that moment never run. So it goes on with the loop here. The end of the
 /// tests comes from `Testing`, and is left alone.
-private func keepTheTestsGoing() {
+func keepTheTestsGoing() {
     guard !isGuarded else { return }
     isGuarded = true
     atexit {
@@ -704,7 +704,7 @@ extension OnScreen {
         }
 
         /// The switch of this name, as it stands in the window.
-        private func segments(_ label: String, in window: NSWindow) -> SegmentsControl? {
+        func segments(_ label: String, in window: NSWindow) -> SegmentsControl? {
             func search(_ view: NSView) -> SegmentsControl? {
                 if let control = view as? SegmentsControl, control.accessibilityLabel() == label {
                     return control
@@ -720,7 +720,7 @@ extension OnScreen {
 
         /// A click on a control, so far across it. It follows the pointer from the press to the release, which has to be
         /// waiting for it then: else the press never ends.
-        private func click(_ control: NSView, across share: Double) throws {
+        func click(_ control: NSView, across share: Double) throws {
             let window = try #require(control.window)
             let box = control.convert(control.bounds, to: nil)
             let point = CGPoint(x: box.minX + box.width * share, y: box.midY)
@@ -750,7 +750,7 @@ extension OnScreen {
         /// Does this in a loop of its own, and lets that run on for a while. While AppKit waits for the release of a click
         /// it stops the loop of the main thread, and what it does late for a click or a key may do so too. So that of the
         /// tests is not the one that is stopped.
-        private func inOwnLoop(for seconds: Double, _ work: @escaping @MainActor () -> Void) {
+        func inOwnLoop(for seconds: Double, _ work: @escaping @MainActor () -> Void) {
             RunLoop.main.perform(inModes: [.default]) {
                 MainActor.assumeIsolated(work)
             }
@@ -761,7 +761,7 @@ extension OnScreen {
         }
 
         /// A click of the pointer here, counted from the top left of the window.
-        private func click(_ window: NSWindow, x: Double, y: Double) throws {
+        func click(_ window: NSWindow, x: Double, y: Double) throws {
             for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
                 window.sendEvent(
                     try #require(
@@ -773,7 +773,7 @@ extension OnScreen {
             }
         }
 
-        private func key(
+        func key(
             _ window: NSWindow, _ characters: String, code: UInt16,
             _ held: NSEvent.ModifierFlags = []
         ) throws -> NSEvent {
@@ -784,7 +784,7 @@ extension OnScreen {
                     charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
         }
 
-        private func press(
+        func press(
             _ window: NSWindow, _ characters: String, code: UInt16,
             _ held: NSEvent.ModifierFlags = []
         ) throws {

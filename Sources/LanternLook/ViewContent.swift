@@ -24,7 +24,15 @@ struct ViewContent: View {
             } else {
                 Color.clear
             }
-        case .disk, .health: Color.clear
+        case .disk:
+            if let disk = model.disk {
+                DiskView(
+                    content: disk, pointed: model.pointed, setPointed: { model.pointed = $0 },
+                    take: model.takeDisk, openSettings: model.pressSettings)
+            } else {
+                Color.clear
+            }
+        case .health: Color.clear
         }
     }
 }
@@ -101,7 +109,14 @@ struct ViewHeaderRight: View {
             } else if let services = model.hogs?.services {
                 HeaderNote(words: services.headline)
             }
-        case .disk: EmptyView()
+        case .disk:
+            if let disk = model.disk {
+                // With the room of the sign before them, the two stand as the frames have them.
+                HStack(spacing: 14) {
+                    HeaderNote(words: disk.header)
+                    RescanButton(isScanning: disk.isScanning) { model.takeDisk(.rescan) }
+                }
+            }
         }
     }
 }
@@ -118,9 +133,35 @@ private struct HeaderNote: View {
     }
 }
 
-/// A switch in the header as one stop of the keyboard: there Left and Right change it. The ring shows where the
+/// `Rescan` in the header of Disk, one stop of the keyboard. While a scan runs it cannot be used.
+private struct RescanButton: View {
+    let isScanning: Bool
+    let press: () -> Void
+    @FocusState private var focus: Part?
+    @State private var isKeyboardUsed = false
+
+    private enum Part: Hashable { case button }
+
+    var body: some View {
+        PushButton(DiskContent.rescanTitle, symbol: "arrow.clockwise", press: press)
+            .focusable(false)
+            .disabled(isScanning)
+            .focusRing(isKeyboardUsed && focus != nil, radius: .radiusControl)
+            .part(.button, $focus, isEnabled: !isScanning) { key in
+                guard key == .space || key == .return else { return false }
+                isKeyboardUsed = true
+                press()
+                return true
+            }
+            .noteKeyboard(focus, in: $isKeyboardUsed)
+            // As high as in the frames: the system's button reaches out by a point above and below.
+            .frame(height: 22)
+    }
+}
+
+/// A switch in the header, or beside a heading, as one stop of the keyboard: there Left and Right change it. The ring shows where the
 /// keyboard is, once it is used.
-private struct HeaderSwitch<Choice: Hashable & Sendable>: View {
+struct HeaderSwitch<Choice: Hashable & Sendable>: View {
     let label: String
     let choices: [Choice]
     let chosen: Choice

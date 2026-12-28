@@ -51,6 +51,42 @@ public struct ClockStyle: Equatable, Sendable {
         return year == calendar.component(.year, from: now) ? words : "\(words) \(year)"
     }
 
+    /// How many days of the calendar lie between the two, and none for one that lies ahead.
+    func days(from date: Date, to now: Date) -> Int {
+        let start = calendar.startOfDay(for: date)
+        let end = calendar.startOfDay(for: now)
+        return max(0, calendar.dateComponents([.day], from: start, to: end).day ?? 0)
+    }
+
+    /// What is unused or untouched for this long or longer is old.
+    static let oldDays = 90
+
+    /// Such as `today`, `3 days ago` or `5 months ago`: a month is 30 days here, and a year 365.
+    static func age(days: Int) -> String {
+        switch days {
+        case 0: "today"
+        case 1: "yesterday"
+        case ..<14: "\(days) days ago"
+        case ..<60: "\(days / 7) weeks ago"
+        case ..<730: "\(days / 30) months ago"
+        default: "\(days / 365) years ago"
+        }
+    }
+
+    /// A moment of a scan, seen from now: `09:12` of today, `yesterday 09:12`, `21 Dec 09:12`.
+    func momentWords(for date: Date, seenFrom now: Date) -> String {
+        switch days(from: date, to: now) {
+        case 0: words(for: date)
+        case 1: "yesterday \(words(for: date))"
+        default: "\(dayWords(for: date, seenFrom: now)) \(words(for: date))"
+        }
+    }
+
+    /// The same, with `today` for one of today: `today 09:12`.
+    func scanWords(for date: Date, seenFrom now: Date) -> String {
+        (days(from: date, to: now) == 0 ? "today " : "") + momentWords(for: date, seenFrom: now)
+    }
+
     func words(for date: Date, withSeconds: Bool = false) -> String {
         let parts = calendar.dateComponents([.hour, .minute, .second], from: date)
         let hour = parts.hour ?? 0

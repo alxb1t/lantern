@@ -35,9 +35,10 @@ the machine and shows its load, its resource hogs, its disk and its health. This
   Mac that is not the operator's.
 - **Test first.** A test fails for the right reason before the code that makes it pass.
 - **The app only reads.** It writes inside its own data folder and nowhere else, opens no network connection, and
-  has no control that quits, stops, deletes or cleans. Two buttons on the detail of a
-  service are the only things in it that act outside it, and neither changes a file: `Show in Finder` opens a Finder
-  window on the file that defines the service, and `Copy path` puts its path on the clipboard.
+  has no control that quits, stops, deletes or cleans. Three buttons are the only things in it that act outside it,
+  and none changes a file. `Show in Finder` opens a Finder window on a file or folder, and `Copy path` puts its path
+  on the clipboard: both stand on the detail of a service and on a place in Disk. `Open System Settings` stands on a
+  place in Disk that macOS does not let it read, and opens Privacy & Security there.
 - **A reading comes from the system's own interfaces.** Where they refuse without a password, the app runs one of
   three system tools, read-only: `ps`, `launchctl print`, `system_profiler`. One runner starts them, by full path,
   with fixed arguments and without a shell. Nothing else in the package starts a process, but for `make peak`, no part of

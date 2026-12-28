@@ -1,0 +1,85 @@
+import Foundation
+
+extension DiskContent {
+    /// The dependency folders by project.
+    public struct Dependencies: Equatable, Sendable {
+        /// Such as `250 in 19 projects`. Nothing for an empty list.
+        public let count: String?
+        public let sort: DiskSort
+        public let rows: [Project]
+        /// Such as `Show 16 more`, when the list is not whole.
+        public let more: String?
+        /// Why the list is empty.
+        public let message: String?
+        /// Whether a button opens the settings, where the code folders are set.
+        public let offersSettings: Bool
+
+        public static let title = "Dependency folders"
+        public static let sortTitle = "Sort by"
+        public static let columnTitles = ["Project", "Folders", "Size", "Project last touched"]
+        /// How many the short list has.
+        static let shortest = 3
+
+        init(
+            _ projects: [DependencyProject], codeFolders: [String], sort: DiskSort, isLong: Bool,
+            now: Date, clock: ClockStyle
+        ) {
+            self.sort = sort
+            offersSettings = codeFolders.isEmpty
+            guard !codeFolders.isEmpty, !projects.isEmpty else {
+                message =
+                    codeFolders.isEmpty
+                    ? "No code folders are set." : "No dependency folders found."
+                count = nil
+                rows = []
+                more = nil
+                return
+            }
+            message = nil
+            let folders = projects.reduce(0) { $0 + $1.folders }
+            count =
+                "\(folders) in \(projects.count) \(projects.count == 1 ? "project" : "projects")"
+            let ranked = projects.sorted { one, other in
+                switch sort {
+                case .size:
+                    (-one.bytes, one.name, one.path) < (-other.bytes, other.name, other.path)
+                // The one untouched the longest first, and those without files of their own last.
+                case .untouched:
+                    (one.lastTouched ?? .distantFuture, one.name, one.path)
+                        < (other.lastTouched ?? .distantFuture, other.name, other.path)
+                }
+            }
+            let shown = isLong ? ranked : Array(ranked.prefix(Self.shortest))
+            rows = shown.map { Project($0, now: now, clock: clock) }
+            more = shown.count < ranked.count ? "Show \(ranked.count - shown.count) more" : nil
+        }
+    }
+
+    public struct Project: Equatable, Sendable {
+        /// Its full path: the tooltip, which tells two of one name apart.
+        public let path: String
+        public let name: String
+        public let folders: String
+        public let size: String
+        public let touched: String
+        /// Old and large: it stands out by weight.
+        public let isOld: Bool
+
+        public var spoken: String {
+            "\(name), \(folders) \(folders == "1" ? "folder" : "folders"), \(size), last touched \(touched)"
+        }
+
+        /// Dependency folders of this size or more, in a project untouched for long, stand out.
+        private static let largeBytes = 1_000_000_000
+
+        init(_ project: DependencyProject, now: Date, clock: ClockStyle) {
+            path = project.path
+            name = project.name
+            folders = "\(project.folders)"
+            size = BytesInWords.onDisk(project.bytes)
+            let days = project.lastTouched.map { clock.days(from: $0, to: now) }
+            touched = days.map(ClockStyle.age) ?? "not available"
+            isOld = project.bytes >= Self.largeBytes && (days ?? 0) >= ClockStyle.oldDays
+        }
+    }
+}

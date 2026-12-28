@@ -16,10 +16,10 @@ private let exceptions = [
     // `make peak` starts copies of its own program as busy loops, by the path of the one that runs, so that the record
     // has their name (plan 03, D12). The app does not link it.
     "peak/Loops.swift": ["posix_spawn"],
-    // The two buttons of the detail of a service (plan 04, D2).
+    // The buttons of the detail of a service and of a place in Disk (plan 04, D2, and plan 05).
     "LanternLook/MacFileActions.swift": [
         "NSWorkspace.shared.activateFileViewerSelecting", "NSPasteboard.general.clearContents",
-        "NSPasteboard.general.setString",
+        "NSPasteboard.general.setString", "NSWorkspace.shared.open",
     ],
 ]
 
