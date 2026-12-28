@@ -2,10 +2,14 @@ import LanternKit
 import SwiftUI
 
 /// The mark of a state, 12 points wide and high. For *ok* there is none.
-struct StateMark: View {
-    let status: Status
+public struct StateMark: View {
+    private let status: Status
 
-    var body: some View {
+    public init(status: Status) {
+        self.status = status
+    }
+
+    public var body: some View {
         if let symbol {
             Image(systemName: symbol)
                 .font(.system(size: 11.5, weight: .semibold))

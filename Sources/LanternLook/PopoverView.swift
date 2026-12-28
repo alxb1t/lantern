@@ -80,30 +80,12 @@ public struct PopoverView: View {
             }
             .foregroundStyle(Color(ColourToken.textSecondary))
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button {
-                press(.openLantern)
-            } label: {
-                Text("Open \(Lantern.name)")
-                    .font(.token(.row))
-                    .foregroundStyle(Color(ColourToken.accent))
-                    .padding(.horizontal, Space.three.points)
-                    .frame(height: 24)
-                    .contentShape(Rectangle())
-            }
-            .modifier(FooterButton(isFocused: stop == .openLantern))
-            .accessibilityFocused($heard, equals: .stop(.openLantern))
-            Button {
-                press(.settings)
-            } label: {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Color(ColourToken.textSecondary))
-                    .frame(width: 24, height: 24)
-                    .contentShape(Rectangle())
-            }
-            .modifier(FooterButton(isFocused: stop == .settings))
-            .accessibilityLabel("Settings")
-            .accessibilityFocused($heard, equals: .stop(.settings))
+            LinkButton("Open \(Lantern.name)") { press(.openLantern) }
+                .modifier(FooterButton(isFocused: stop == .openLantern))
+                .accessibilityFocused($heard, equals: .stop(.openLantern))
+            SymbolButton(.settings) { press(.settings) }
+                .modifier(FooterButton(isFocused: stop == .settings))
+                .accessibilityFocused($heard, equals: .stop(.settings))
         }
         .lineLimit(1)
         .padding(.leading, Space.five.points)
@@ -121,13 +103,12 @@ public struct PopoverView: View {
     }
 }
 
-/// A button of the system without a border.
+/// A button of the footer: the keyboard is that of the popover.
 private struct FooterButton: ViewModifier {
     let isFocused: Bool
 
     func body(content: Content) -> some View {
         content
-            .buttonStyle(.borderless)
             .focusable(false)
             .focusRing(isFocused, radius: .radiusControl)
     }

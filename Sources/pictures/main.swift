@@ -30,8 +30,9 @@ let screens: [Picture] =
             stop: .row(.hogs))
     }
     + windows
-    // The first two parts of the frame `component-controls`.
-    + Picture.inBoth("sidebar-item", width: 740, height: 200) { _ in SidebarItems() }
+    // The parts that the later views are made of.
+    + Picture.inBoth("component-row", width: 740, height: 644) { _ in ComponentRows() }
+    + Picture.inBoth("component-controls", width: 740, height: 880) { _ in ComponentControls() }
 
 guard let folder = CommandLine.arguments.dropFirst().first else {
     print("Into which folder?")
