@@ -16,6 +16,8 @@ struct Schedule {
     var isOnMains = true
     var isBusy = false
     var isScreenOpen = false
+    /// How far it gives way, for the engine costs too much.
+    var givesWay: GivingWay?
 
     private var last: [Errand: Duration]
 
@@ -32,6 +34,17 @@ struct Schedule {
     }
 
     func interval(of errand: Errand) -> Duration {
+        let least =
+            switch errand {
+            case .services: givesWay?.services
+            case .processes: givesWay?.processes
+            case .load, .record, .health: Duration?.none
+            }
+        return max(ownInterval(of: errand), least ?? .zero)
+    }
+
+    /// That of an engine that gives way to nothing.
+    private func ownInterval(of errand: Errand) -> Duration {
         let minute = isOnMains ? Limits.minuteOnMains : Limits.minuteOnBattery
         switch errand {
         case .record: return minute

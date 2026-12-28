@@ -21,6 +21,35 @@ extension DateInterval {
     }
 }
 
+extension EngineCost {
+    /// What the engine costs and what now gives way for it, in words, on one line.
+    public func line(at time: Date, timeZone: TimeZone = .current) -> String {
+        "\(time.clock(in: timeZone))  The engine costs \(overADay.ofOneCore): "
+            + (givesWay?.words ?? "nothing gives way any more")
+    }
+}
+
+extension GivingWay {
+    /// The least time between two readings.
+    var words: String {
+        "the services are read each \(services.inWords)"
+            + (processes.map { ", the processes each \($0.inWords)" } ?? "")
+    }
+}
+
+extension Double {
+    /// A part of one core, such as `0.29% of one core`.
+    var ofOneCore: String { String(format: "%.2f%% of one core", self * 100) }
+}
+
+extension Duration {
+    /// Whole minutes, or seconds: `5 min`, `20 s`.
+    var inWords: String {
+        let seconds = Int((self / .seconds(1)).rounded())
+        return seconds >= 60 && seconds.isMultiple(of: 60) ? "\(seconds / 60) min" : "\(seconds) s"
+    }
+}
+
 extension KnownService {
     /// The service in words, on one line: when it was read, its state and since when, and how its last run ended.
     public func line(at time: Date, timeZone: TimeZone = .current) -> String {

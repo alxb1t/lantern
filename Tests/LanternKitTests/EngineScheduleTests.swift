@@ -1,23 +1,7 @@
 import Foundation
 import LanternKit
 import LanternPretend
-import Synchronization
 import Testing
-
-/// When a reader was asked, in seconds since the trial began.
-private final class Times: Sendable {
-    private let times = Mutex<[Double]>([])
-
-    func add(_ time: Duration) { times.withLock { $0.append(time / .seconds(1)) } }
-
-    /// Those since the last time that this was asked for.
-    func take() -> [Double] {
-        times.withLock { times in
-            defer { times = [] }
-            return times
-        }
-    }
-}
 
 /// A trial that notes when the load and the processes were read.
 private struct ScheduleTrial {

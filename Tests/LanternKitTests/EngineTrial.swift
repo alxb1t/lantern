@@ -84,3 +84,18 @@ final class Counter: Sendable {
     var value: Int { count.withLock(\.self) }
     func add() { count.withLock { $0 += 1 } }
 }
+
+/// When a reader was asked, in seconds since the trial began.
+final class Times: Sendable {
+    private let times = Mutex<[Double]>([])
+
+    func add(_ time: Duration) { times.withLock { $0.append(time / .seconds(1)) } }
+
+    /// Those since the last time that this was asked for.
+    func take() -> [Double] {
+        times.withLock { times in
+            defer { times = [] }
+            return times
+        }
+    }
+}

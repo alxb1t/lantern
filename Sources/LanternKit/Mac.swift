@@ -26,6 +26,8 @@ public struct Mac: Sendable {
     public var memory: any Reader<Memory>
     public var pressure: any Reader<MemoryPressure>
     public var crashes: any Reader<Crashes>
+    /// What this process itself costs the Mac.
+    public var cost: any Reader<Cost>
 
     public init(
         user: UInt32, load: any Reader<Load>, processes: any Reader<[RunningProcess]>,
@@ -34,7 +36,8 @@ public struct Mac: Sendable {
         folderSize: any FolderSizeReader, power: any Reader<Power>,
         battery: any Reader<Battery>, drive: any Reader<Drive>, heat: any Reader<HeatState>,
         temperatures: any Reader<Temperatures>, memory: any Reader<Memory>,
-        pressure: any Reader<MemoryPressure>, crashes: any Reader<Crashes>
+        pressure: any Reader<MemoryPressure>, crashes: any Reader<Crashes>,
+        cost: any Reader<Cost>
     ) {
         self.user = user
         self.load = load
@@ -52,6 +55,7 @@ public struct Mac: Sendable {
         self.memory = memory
         self.pressure = pressure
         self.crashes = crashes
+        self.cost = cost
     }
 
     /// The Mac this runs on.
@@ -69,6 +73,6 @@ public struct Mac: Sendable {
             temperatures: TemperatureReader(
                 controller: ControllerSensors(), powerUnit: PowerUnitSensors()),
             memory: SysctlMemoryReader(), pressure: SysctlPressureReader(),
-            crashes: CrashReportReader())
+            crashes: CrashReportReader(), cost: OwnCostReader())
     }
 }

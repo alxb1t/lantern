@@ -45,6 +45,15 @@ public enum Silence: Equatable, Sendable {
     case noRecord
 }
 
+/// What the engine costs the Mac, with the tools it starts.
+public struct EngineCost: Equatable, Sendable {
+    /// The CPU, as a part of one core, on average over the last day. Before there is a day of it, the rest is taken to go
+    /// on as it did without a screen.
+    public let overADay: Double
+    /// Nothing when all is read as often as it should be.
+    public let givesWay: GivingWay?
+}
+
 /// A stretch of time that ends now.
 public enum Span: Sendable {
     case hour, day, week

@@ -25,6 +25,8 @@ do {
             case .asleep(let stretch): say(stretch.sleepLine())
             case .noData: say("No reading of the load any more")
             case .notRecorded(let reason): say("A row could not be written: \(reason)")
+            case .givesWay:
+                if let cost = await engine.cost { say(cost.line(at: Date())) }
             case .load, .processes: break
             }
         }

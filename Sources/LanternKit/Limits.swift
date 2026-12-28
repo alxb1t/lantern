@@ -56,6 +56,28 @@ public enum Limits {
     /// The same for each value of the health.
     static let patienceWithHealth = Duration.seconds(30)
 
+    // What Lantern itself may cost (plan 01, D3).
+
+    /// The CPU, as a part of one core, on average over a day.
+    static let cost = 0.01
+    /// The time of that average, while the Mac is awake.
+    static let costDay = Duration.seconds(86_400)
+    /// What it costs is known after so much time without a screen, or after so much in all. It is also the least time
+    /// between two steps of giving way.
+    static let costIsKnown = Duration.seconds(600)
+    static let costIsKnownWithScreen = Duration.seconds(3_600)
+    /// Above the limit the schedule gives way, one of these after the other. The services stay well under the ten
+    /// minutes of a crash loop. The processes are read at the end of each row all the same. The load never gives way.
+    static let givingWay = [
+        GivingWay(services: .seconds(120)),
+        GivingWay(services: .seconds(300)),
+        GivingWay(services: .seconds(300), processes: .seconds(20)),
+        GivingWay(services: .seconds(300), processes: .seconds(60)),
+    ]
+    /// Below this part of the limit there is room to go one of them back, so much time after the last step.
+    static let costWithRoom = 0.5
+    static let wayBack = Duration.seconds(3_600)
+
     // Sleep.
 
     /// macOS has a clock that goes on while the Mac sleeps and one that stands still. They are read one after the

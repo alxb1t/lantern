@@ -95,3 +95,17 @@ func aServiceIsOneLine(state: ServiceState, lastExit: LastExit, words: String) {
             + "SSD not available, wear 4%; heat nominal, 0.0 h above nominal today (ok); "
             + "memory pressure normal (ok); crashes not available; disk not available")
 }
+
+@Test(arguments: [
+    (0.01243, Limits.givingWay[1], "1.24% of one core: the services are read each 5 min"),
+    (
+        0.0214, Limits.givingWay[2],
+        "2.14% of one core: the services are read each 5 min, the processes each 20 s"
+    ),
+    (0.0041, nil, "0.41% of one core: nothing gives way any more"),
+])
+func whatGivesWayIsOneLine(overADay: Double, givesWay: GivingWay?, words: String) {
+    let cost = EngineCost(overADay: overADay, givesWay: givesWay)
+
+    #expect(cost.line(at: end, timeZone: .gmt) == "11:01:02  The engine costs \(words)")
+}

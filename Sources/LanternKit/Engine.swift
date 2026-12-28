@@ -21,6 +21,8 @@ public actor Engine {
         case asleep(DateInterval)
         /// A row could not be written, for this reason, such as a full disk. The next one is tried all the same.
         case notRecorded(String)
+        /// The engine costs too much, and its schedule gives way so far; or nothing gives way any more.
+        case givesWay(GivingWay?)
     }
 
     private let time: any EngineTime
@@ -32,9 +34,13 @@ public actor Engine {
     private let power: Asker<Power>
     private let serviceList: Asker<ServiceList>
     private let healthAskers: HealthAskers
+    private let ownCost: Asker<Cost>
 
     private var schedule: Schedule
     private var meter = CPUMeter()
+    private var thrift = Thrift()
+    /// Whether a screen was open since the last look at the cost.
+    private var hadScreen = false
     private var stretch: Stretch
     private var lastTick: Moment
     /// The last sleep, as long as no row came after it.
@@ -78,6 +84,7 @@ public actor Engine {
         power = Asker(mac.power)
         serviceList = Asker(ServiceListReader(mac))
         healthAskers = HealthAskers(mac)
+        ownCost = Asker(mac.cost)
         knownServices = KnownServices(
             changes: try record.newestChanges(), lastSeen: try record.lastMinute()?.end)
         let start = time.now
@@ -102,6 +109,7 @@ public actor Engine {
     }
 
     private func goRound() async {
+        await weigh(at: time.now)
         while !Task.isCancelled {
             await tick()
             let next = nextTick
@@ -121,6 +129,7 @@ public actor Engine {
     /// Whether the popover or the window is open: then the Mac is read more often, and at once.
     public func setScreenOpen(_ isOpen: Bool) {
         change { $0.isScreenOpen = isOpen }
+        if isOpen { hadScreen = true }
         pause?.cancel()
     }
 
@@ -143,11 +152,24 @@ public actor Engine {
             goBeside(.health) { await $0.readHealth(at: moment) }
         }
         if due.contains(.load) { await read(due, at: moment) }
-        if due.contains(.record), !Task.isCancelled { closeMinute(at: moment) }
+        if due.contains(.record), !Task.isCancelled {
+            closeMinute(at: moment)
+            await weigh(at: moment)
+        }
         if let end = dataEnds, end <= time.now.awake {
             dataEnds = nil
             tell(.noData)
         }
+    }
+
+    /// Looks at what the engine costs, and has the schedule give way when that is too much, or no more.
+    private func weigh(at moment: Moment) async {
+        guard let cost = await ownCost.ask(patience: patience ?? Limits.patience) else { return }
+        thrift.take(cost.cpuTime, at: moment.awake, hadScreen: hadScreen)
+        hadScreen = schedule.isScreenOpen
+        guard schedule.givesWay != thrift.givesWay else { return }
+        change { $0.givesWay = thrift.givesWay }
+        tell(.givesWay(thrift.givesWay))
     }
 
     private func read(_ due: Set<Errand>, at moment: Moment) async {
@@ -428,6 +450,11 @@ public actor Engine {
         case .disk: health.status(of: .disk)
         case .health: health.worst.flatMap(health.status)
         }
+    }
+
+    /// What the engine costs, and what gives way for it. Nothing for its first ten minutes, and when macOS does not say.
+    public var cost: EngineCost? {
+        thrift.overADay.map { EngineCost(overADay: $0, givesWay: thrift.givesWay) }
     }
 
     private func interval(of span: Span) -> DateInterval {
