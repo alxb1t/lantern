@@ -123,6 +123,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         isOpen = false
         isAwaited = false
+        isFullScreen = false
         rest()
         memory.finish()
     }
