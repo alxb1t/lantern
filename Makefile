@@ -3,7 +3,7 @@
 # come first, the slowest last.
 CHECKS := format build tests
 
-.PHONY: check readings engine cost frame $(CHECKS)
+.PHONY: check readings engine cost frame pictures-in-log pictures-from-log $(CHECKS)
 .NOTPARALLEL:
 
 check: $(CHECKS)
@@ -58,3 +58,20 @@ frame:
 		--screenshot="$(FRAMES)/$(NAME).png" "file://$(CURDIR)/$(FRAME)" >/dev/null 2>&1; \
 	test -f "$(FRAMES)/$(NAME).png" || { echo "Chrome drew nothing: is it at $(CHROME)?"; exit 1; }
 	@echo "$(FRAMES)/$(NAME).png"
+
+# A cloud session has no Mac to draw a picture on, and cannot fetch a file from GitHub's: there the pictures are printed
+# into the log of the run, as text. `make pictures-from-log LOG=job.log` turns such a log into pictures again, in
+# .build/pictures/.
+PICTURES := $(CURDIR)/.build/pictures
+
+pictures-in-log: pictures
+	@for picture in $(PICTURES)/*.png; do \
+		echo "PICTURE $$(basename "$$picture")"; base64 < "$$picture" | tr -d '\n' | fold -w 4000; echo; echo "PICTURE END"; \
+	done
+
+pictures-from-log:
+	@mkdir -p $(PICTURES)
+	@awk -v folder="$(PICTURES)" '{ sub(/^[^ ]*Z /, ""); sub(/\r$$/, "") } \
+		/^PICTURE END$$/ { close(to); to = ""; next } \
+		/^PICTURE [a-z0-9.-]+\.png$$/ { to = "base64 -d > \"" folder "/" $$2 "\""; print $$2; next } \
+		to { print | to }' "$(LOG)"
