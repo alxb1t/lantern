@@ -1,4 +1,5 @@
 import Foundation
+import LanternPretend
 import Testing
 
 @testable import LanternKit
@@ -254,4 +255,25 @@ func theLastRunIsSaidByItsDayAndHowItEnded(run: ServiceRun?, words: String) thro
     #expect(after.kept(.group(.apple), from: before) == .group(.apple))
     #expect(after.kept(nil, from: before) == nil)
     #expect([ServiceStop]().kept(.service(a), from: before) == nil)
+}
+
+/// The picture `hogs-services` has the figures of its frame.
+@Test func theSceneOfTheServicesSaysWhatItsFrameSays() throws {
+    let content = HogsScene.services.content
+    let list = try #require(content.services)
+
+    #expect(list.headline == "568 services, 1 failing")
+    #expect(
+        list.words == [
+            "com.acme.notebook-autocommit", "detail", "v Mine 1, listed above",
+            "v Other software 28", "com.docker.vmnetd", "homebrew.mxcl.redis",
+            "com.google.keystone.agent", "org.openvpn.client", "us.zoom.ZoomDaemon", "Show 23 more",
+            "> Apple 539, none failing",
+        ])
+    #expect(list.rows.map(\.since) == ["15 Aug", "21 Dec", "21 Dec", "14:05", "21 Dec", "21 Dec"])
+    #expect(list.rows.map(\.runs) == ["134", "1", "1", "212", "1", "2"])
+    #expect(list.rows.map(\.lastExit) == ["1", "none", "none", "0", "0", "0"])
+    #expect(list.detail?.command == "/bin/zsh ~/bin/notebook-autocommit.sh")
+    #expect(list.detail?.lastRun == "today 02:00, ended with exit code 1")
+    #expect(list.detail?.failed == "134 of 134 runs since 15 Aug")
 }

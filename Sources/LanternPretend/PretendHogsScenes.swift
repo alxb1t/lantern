@@ -1,11 +1,12 @@
 import Foundation
 import LanternKit
 
-/// The states of the list of processes that the design has a frame of, each with the figures of its frame.
+/// The states of the Hogs view that the design has a frame of, each with the figures of its frame.
 public enum HogsScene: String, CaseIterable, Sendable {
     case processes
     case sevenDays = "7-days"
     case firstDay = "first-day"
+    case services
 
     /// That of the file, without the appearance.
     public var frame: String { "hogs-\(rawValue)" }
@@ -14,8 +15,18 @@ public enum HogsScene: String, CaseIterable, Sendable {
     public var overview: Overview { PopoverScene.normal.overview }
 
     public var content: HogsContent {
-        HogsContent(
-            list: .processes, period: period, day: day, isLit: true, clock: PopoverScene.clock)
+        guard self == .services else {
+            return HogsContent(
+                list: .processes, period: period, day: day, isLit: true, clock: PopoverScene.clock)
+        }
+        return Self.content(of: Self.listing)
+    }
+
+    /// The window of the list of services with this of it.
+    public static func content(of listing: ServiceListing) -> HogsContent {
+        let clock = PopoverScene.clock
+        return HogsContent(
+            list: .services, services: HogsContent.Services(listing, clock: clock), clock: clock)
     }
 
     private var period: HogsPeriod { self == .sevenDays ? .week : .day }
@@ -29,6 +40,8 @@ public enum HogsScene: String, CaseIterable, Sendable {
             case .processes: Self.ofTheDay
             case .sevenDays: Self.ofTheWeek
             case .firstDay: Self.ofTheFirstDay
+            // It has no list of processes.
+            case .services: [Hog]()
             }
         let stretches = period == .week ? 21 : 24
         let isFirstDay = self == .firstDay
