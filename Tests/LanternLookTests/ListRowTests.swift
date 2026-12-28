@@ -4,7 +4,7 @@ import Testing
 
 @testable import LanternLook
 
-// The row as macOS lays it out. It is in no window.
+// The row as macOS lays it out. It is on no screen.
 
 /// A column of 100 points, so that the width of the row tells what it keeps free beside its columns.
 @MainActor
@@ -28,6 +28,35 @@ func aRowKeepsItsSlotWithAndWithoutItsControls(isHovered: Bool) {
     }
     #expect(size(row) == CGSize(width: width, height: 28))
     #expect(size(ListRow(isHovered: isHovered) { column }) == CGSize(width: width, height: 28))
+}
+
+@MainActor
+private final class Measured { var width: CGFloat? }
+
+/// As `Open System Settings` in a row of the services. A window that is never shown lays the row out.
+@MainActor
+@Test(.timeLimit(.minutes(1)))
+func aControlThatIsWiderThanTheSlotKeepsItsWidth() async throws {
+    let button = PushButton("Open System Settings")
+    let whole = size(button.controlSize(.small)).width
+    #expect(whole > RowLook.slot.width)
+
+    let measured = Measured()
+    let row = ListRow(keepsControls: true) {
+        column
+    } controls: {
+        button.onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { measured.width = $0 }
+    }
+    let window = NSWindow(
+        contentRect: CGRect(x: 0, y: 0, width: width, height: 28), styleMask: .borderless,
+        backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    defer { window.close() }
+    window.contentView = NSHostingView(rootView: row)
+    window.contentView?.layoutSubtreeIfNeeded()
+    while measured.width == nil { try await Task.sleep(for: .milliseconds(10)) }
+
+    #expect(abs((measured.width ?? 0) - whole) < 1)
 }
 
 @MainActor

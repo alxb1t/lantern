@@ -216,6 +216,8 @@ private struct RowSlot<Controls: View>: View {
         // As high as the slot is.
         .controlSize(.small)
         .environment(\.isInPointedRow, isHovered || isPressed)
+        // A button with many words is not cut off: it reaches out of the slot to the left, over the empty column.
+        .fixedSize(horizontal: true, vertical: false)
         .frame(width: RowLook.slot.width, height: RowLook.slot.height, alignment: .trailing)
         // In the middle of the first line of the row.
         .frame(height: RowLook.height(hasChart: hasChart) - 1)
