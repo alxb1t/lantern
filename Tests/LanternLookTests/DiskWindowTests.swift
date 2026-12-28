@@ -271,47 +271,32 @@ extension OnScreen.LanternWindowTests {
         try await trial.send("the switch coming back into sight", until: isSeen, by: {})
     }
 
-    /// The window is so high that it cuts what is clicked: the switch of the sort in its middle, then the first row of
-    /// the projects. What is clicked takes the keyboard, and the view stays where it is.
-    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
-    func aClickOnWhatIsSeenInPartDoesNotScrollDisk(isInTheList: Bool) async throws {
+    /// The window is so high that it cuts the switch of the sort in its middle. The half that is seen is clicked: the
+    /// switch takes the keyboard, and the view stays where it is. A click in a list takes no keyboard, so no test
+    /// can have one scroll.
+    @Test(.timeLimit(.minutes(1)))
+    func aClickOnTheSwitchSeenInPartDoesNotScrollDisk() async throws {
         let trial = DiskTrial(.scanned, width: 680, height: 440)
         defer { trial.window.close() }
         let window = trial.window
         try await ready(trial)
         let control = try #require(segments("Sort by", in: window))
         /// From the top of the window.
-        func box() -> CGRect {
-            let box = control.convert(control.bounds, to: nil)
-            return CGRect(
-                x: box.minX, y: window.frame.height - box.maxY, width: box.width,
-                height: box.height)
+        func top() -> Double {
+            window.frame.height - control.convert(control.bounds, to: nil).maxY
         }
-        let start = box()
-        // The rows of the projects begin some 36 points below the middle of the switch.
-        let height = isInTheList ? start.midY + 50 : start.midY + 4
-        window.setContentSize(NSSize(width: 680, height: height))
+        let start = top()
+        window.setContentSize(NSSize(width: 680, height: start + control.bounds.height / 2 + 4))
         window.layoutIfNeeded()
         try await Task.sleep(for: .milliseconds(200))
-        #expect(abs(box().minY - start.minY) < 1)
-        let before = window.firstResponder
+        #expect(abs(top() - start) < 1)
 
         try await trial.send(
-            "a click on what is seen in part",
-            until: {
-                isInTheList ? window.firstResponder !== before : !trial.steps.isEmpty
-            },
-            by: {
-                if isInTheList {
-                    let point = CGPoint(x: 215, y: window.frame.height - (start.midY + 44))
-                    try clickAsTheApp(window, at: point)
-                } else {
-                    try click(control, across: 0.75)
-                }
-            })
+            "a click on what is seen of the switch", until: { !trial.steps.isEmpty },
+            by: { try click(control, across: 0.75) })
         try await Task.sleep(for: .milliseconds(500))
 
-        #expect(abs(box().minY - start.minY) < 1)
+        #expect(abs(top() - start) < 1)
     }
 
     /// A cell of the lists that is wider than its column keeps its words whole and ends where the column ends.

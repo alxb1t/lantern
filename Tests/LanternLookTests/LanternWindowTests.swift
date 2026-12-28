@@ -839,11 +839,7 @@ extension OnScreen {
         func click(_ control: NSView, across share: Double) throws {
             let window = try #require(control.window)
             let box = control.convert(control.bounds, to: nil)
-            try clickAsTheApp(window, at: CGPoint(x: box.minX + box.width * share, y: box.midY))
-        }
-
-        /// A click at this point of the window, counted from its bottom left, that the app knows of as its last event.
-        func clickAsTheApp(_ window: NSWindow, at point: CGPoint) throws {
+            let point = CGPoint(x: box.minX + box.width * share, y: box.midY)
             func event(_ type: NSEvent.EventType) throws -> NSEvent {
                 try #require(
                     NSEvent.mouseEvent(
