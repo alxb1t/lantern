@@ -24,9 +24,14 @@ public struct ClockStyle: Equatable, Sendable {
         return has24Hours ? words : words.replacing(":00", with: "")
     }
 
-    func words(for date: Date, withSeconds: Bool = false) -> String {
+    /// The calendar of this clock's time zone.
+    var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
+        return calendar
+    }
+
+    func words(for date: Date, withSeconds: Bool = false) -> String {
         let parts = calendar.dateComponents([.hour, .minute, .second], from: date)
         let hour = parts.hour ?? 0
         let rest = [parts.minute, withSeconds ? parts.second : nil].compactMap(\.self)

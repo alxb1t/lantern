@@ -29,6 +29,15 @@ public enum LoadLevel: Int, Comparable, Sendable {
             ? .overloaded : ofTheCores >= Limits.busyLoad ? .busy : .calm
     }
 
+    /// The word for it on a screen.
+    var words: String {
+        switch self {
+        case .calm: "calm"
+        case .busy: "busy"
+        case .overloaded: "overloaded"
+        }
+    }
+
     public static func < (one: LoadLevel, other: LoadLevel) -> Bool {
         one.rawValue < other.rawValue
     }

@@ -56,9 +56,15 @@ public enum LoadScene: String, CaseIterable, Sendable {
     }
 
     private static func use(_ then: Then) -> ProcessUse {
+        use(then.name, then.app, percent: then.percent, residentBytes: then.residentBytes)
+    }
+
+    private static func use(
+        _ name: String, _ app: String, percent: Int, residentBytes: Int
+    ) -> ProcessUse {
         ProcessUse(
-            name: then.name, app: then.app, cpuTime: .seconds(then.percent), over: .seconds(100),
-            residentBytes: then.residentBytes)
+            name: name, app: app, cpuTime: .seconds(percent), over: .seconds(100),
+            residentBytes: residentBytes)
     }
 
     /// What was read last.
@@ -72,9 +78,8 @@ public enum LoadScene: String, CaseIterable, Sendable {
             case .now, .firstDay, .noData, .asleep, .noRecord: [24, 18, 14, 11, 9, 6, 2]
             }
         let processes = zip(Self.programs, percents).map { program, percent in
-            ProcessUse(
-                name: program.name, app: program.app, cpuTime: .seconds(percent),
-                over: .seconds(100), residentBytes: program.residentBytes)
+            Self.use(
+                program.name, program.app, percent: percent, residentBytes: program.residentBytes)
         }
         return Now(
             date: now.date, load: now.load, levelSince: now.levelSince, isOnMains: now.isOnMains,

@@ -17,6 +17,8 @@ struct DayChartDrawing {
     /// The note of the first day. Its lantern is in `LanternDrawing`.
     static let noteBox = CGRect(x: 0, y: 88, width: 200, height: 18)
 
+    /// The top of the band of a choice and of the rule of the pointer.
+    private static let plotTop = base - plotHeight - 2
     /// Half the width of a label of the axis, about.
     private static let halfLabel = 14.0
     /// So near to `now` a label would lie on it.
@@ -65,20 +67,21 @@ struct DayChartDrawing {
     private static let pointerGap = 4.0
 
     private let plot: Double
+    /// From the left of one bar to that of the next.
+    private var pitch: Double { plot / Double(LoadDay.barCount) }
+    private var barWidth: Double { pitch * 2 / 3 }
 
     init(_ chart: DayChart, width: Double) {
         let plot = max(width - Self.roomAtRight, 0)
         self.plot = plot
-        let pitch = plot / Double(LoadDay.barCount)
-        let barWidth = pitch * 2 / 3
         // The line of the cores is as high on every Mac, for the scale ends at twice the cores, until a load is higher.
         let cores = Double(chart.cores ?? 10)
         let unit = Self.plotHeight / max(2 * cores, chart.loads.compactMap(\.self).max() ?? 0)
         let line = Self.base - cores * unit
 
         // Under the bars.
-        if let chosen = chart.chosen { addBand(chosen, pitch: pitch, barWidth: barWidth) }
-        addBars(chart, pitch: pitch, barWidth: barWidth, unit: unit, line: line)
+        if let chosen = chart.chosen { addBand(chosen) }
+        addBars(chart, unit: unit, line: line)
         if let count = chart.cores {
             parts.append(Self.line(from: CGPoint(0, line + 0.5), to: CGPoint(plot, line + 0.5)))
             words.append(
@@ -89,8 +92,8 @@ struct DayChartDrawing {
         }
         parts.append(
             Self.line(from: CGPoint(0, Self.base + 0.5), to: CGPoint(plot, Self.base + 0.5)))
-        addAxis(chart.ticks, plot: plot)
-        addPeaks(chart.peaks, pitch: pitch, barWidth: barWidth, width: width)
+        addAxis(chart.ticks)
+        addPeaks(chart.peaks, width: width)
 
         // The note and the drawing stand in the empty part, before the history, when it has room for both.
         if let text = chart.historyNote, let bar = chart.historyBar,
@@ -102,10 +105,10 @@ struct DayChartDrawing {
     }
 
     /// The band over the height of the plot, and its two rules, which run below the baseline.
-    private mutating func addBand(_ bars: ClosedRange<Int>, pitch: Double, barWidth: Double) {
+    private mutating func addBand(_ bars: ClosedRange<Int>) {
         let left = Double(bars.lowerBound) * pitch - Self.beside
         let right = Double(bars.upperBound) * pitch + barWidth + Self.beside
-        let top = Self.base - Self.plotHeight - 2
+        let top = Self.plotTop
         parts.append(
             ColouredPart(
                 part: .box(left, top, right - left, Self.base - top), colour: .fillSelected))
@@ -118,9 +121,7 @@ struct DayChartDrawing {
                 colour: .accent))
     }
 
-    private mutating func addBars(
-        _ chart: DayChart, pitch: Double, barWidth: Double, unit: Double, line: Double
-    ) {
+    private mutating func addBars(_ chart: DayChart, unit: Double, line: Double) {
         for (place, load) in chart.loads.enumerated() {
             guard let load else { continue }
             let isNow = chart.isLit && place == chart.loads.count - 1
@@ -150,7 +151,7 @@ struct DayChartDrawing {
         }
     }
 
-    private mutating func addAxis(_ ticks: [DayChart.Tick], plot: Double) {
+    private mutating func addAxis(_ ticks: [DayChart.Tick]) {
         for tick in ticks {
             let x = tick.place * plot
             parts.append(Self.line(from: CGPoint(x, Self.base), to: CGPoint(x, Self.base + 4)))
@@ -171,9 +172,7 @@ struct DayChartDrawing {
     }
 
     /// Where two numbers would lie on each other, the higher one is drawn, but that of a chosen peak always.
-    private mutating func addPeaks(
-        _ marks: [DayChart.PeakMark], pitch: Double, barWidth: Double, width: Double
-    ) {
+    private mutating func addPeaks(_ marks: [DayChart.PeakMark], width: Double) {
         var kept: [(mark: DayChart.PeakMark, box: CGRect)] = []
         for mark in marks.sorted(by: {
             ($0.isChosen ? 1 : 0, $0.load) > ($1.isChosen ? 1 : 0, $1.load)
@@ -203,9 +202,8 @@ struct DayChartDrawing {
     /// room ends.
     func pointer(at point: CGPoint, chart: DayChart) -> Pointer? {
         guard let place = bar(at: point) else { return nil }
-        let pitch = plot / Double(LoadDay.barCount)
-        let x = Double(place) * pitch + pitch / 3
-        let top = Self.base - Self.plotHeight - 2
+        let x = Double(place) * pitch + barWidth / 2
+        let top = Self.plotTop
         let isLeft = x + Self.pointerGap + Self.pointerRoom > plot
         let box = CGRect(
             x: isLeft ? x - Self.pointerGap - Self.pointerRoom : x + Self.pointerGap,

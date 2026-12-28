@@ -68,10 +68,8 @@ public struct DayChart: Equatable, Sendable {
         sentence = Self.sentence(of: shown.map(\.0), clock: clock)
         ticks = Self.ticks(from: day.start, to: day.end, clock: clock)
 
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = clock.timeZone
         let today = day.historyBegan.flatMap {
-            calendar.isDate($0, inSameDayAs: day.end) && $0 >= day.start ? $0 : nil
+            clock.calendar.isDate($0, inSameDayAs: day.end) && $0 >= day.start ? $0 : nil
         }
         historyNote = today.map { "History starts today at \(clock.words(for: $0))." }
         historyBar = today.map {
@@ -106,8 +104,7 @@ public struct DayChart: Equatable, Sendable {
 
     /// The offsets of all time zones are whole quarters of an hour.
     private static func ticks(from start: Date, to end: Date, clock: ClockStyle) -> [Tick] {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = clock.timeZone
+        let calendar = clock.calendar
         let quarter = 900.0
         let first = (start.timeIntervalSince1970 / quarter).rounded(.up) * quarter
         return stride(from: first, through: end.timeIntervalSince1970, by: quarter).compactMap {

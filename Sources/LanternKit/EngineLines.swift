@@ -6,7 +6,7 @@ extension Minute {
         let length = "\(Int(end.timeIntervalSince(start).rounded())) s"
         let load = String(format: "%.2f", self.load) + " \(level)"
         let heaviest = processes.prefix(5).map { process in
-            "\(process.name) \(Int((process.cores * 100).rounded()))%"
+            "\(process.name) \(process.cpuInWords)"
                 + (process.app.map { " (\($0))" } ?? "")
         }
         return "\(end.clock(in: timeZone))  \(length.padded(to: 5))  load \(load.padded(to: 16))  "

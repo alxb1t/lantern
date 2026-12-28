@@ -117,8 +117,7 @@ public struct PopoverRow: Equatable, Sendable {
             .load,
             value: [
                 .strong(String(format: "%.1f", now.load.oneMinute)),
-                level == .overloaded
-                    ? .marked(level.status, "overloaded") : .soft(level == .busy ? "busy" : "calm"),
+                level == .overloaded ? .marked(level.status, level.words) : .soft(level.words),
             ], status: level.status,
             side: lastHour.map { .chart(.lastHour($0, and: now)) } ?? .noHistory("no history yet"))
     }

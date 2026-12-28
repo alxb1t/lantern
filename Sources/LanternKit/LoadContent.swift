@@ -49,7 +49,7 @@ public struct LoadContent: Equatable, Sendable {
         public let hasPrevious: Bool
         public let hasNext: Bool
 
-        public static let overloaded = "overloaded"
+        public static let overloaded = LoadLevel.overloaded.words
 
         /// The whole line, for VoiceOver.
         public var words: String {
@@ -75,7 +75,7 @@ public struct LoadContent: Equatable, Sendable {
             let level = now.load.level
             return Figure(
                 number: DayChart.words(forLoad: now.load.oneMinute),
-                level: level == .overloaded ? "overloaded" : level == .busy ? "busy" : "calm",
+                level: level.words,
                 mark: level == .overloaded ? level.status : nil,
                 words: "load now, against \(now.load.cores) cores")
         }
@@ -91,7 +91,7 @@ public struct LoadContent: Equatable, Sendable {
             .map { use in
                 Row(
                     name: use.name, app: use.app ?? "",
-                    cpu: "\(Int((use.cores * 100).rounded()))%",
+                    cpu: use.cpuInWords,
                     cpuOfDay: words(forCPUTime: day.cpuTimes[use.name] ?? .zero),
                     memory: BytesInWords.inMemory(use.residentBytes))
             }

@@ -136,7 +136,7 @@ extension PeakReport {
             + processes.prefix(Self.shown).map { process in
                 [
                     process.name, process.app ?? "-",
-                    "\(Int((process.cores * 100).rounded()))%",
+                    process.cpuInWords,
                     BytesInWords.inMemory(process.residentBytes),
                 ]
             }
