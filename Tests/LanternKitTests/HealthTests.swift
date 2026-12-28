@@ -200,7 +200,9 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
     }
 
     await trial.run(for: .seconds(midnight - 1))
-    #expect(await trial.engine.health.disk?.date == time.now.date - (midnight - 1))
+    // The last reading of the first hour, with the load of that minute.
+    #expect(
+        await trial.engine.health.disk?.date == time.now.date - (midnight - 1) + (hour - 60))
     #expect(await trial.engine.status(of: .disk) == .ok)
 
     // The reading of midnight.

@@ -10,7 +10,9 @@ struct ScanState {
 extension Engine {
     /// All that is known of the disk.
     public var diskState: DiskState {
-        DiskState(codeFolders: scanState.codeFolders ?? [])
+        DiskState(
+            disk: Answer(health.disk?.value, isAsked: isHealthAsked),
+            codeFolders: scanState.codeFolders ?? [])
     }
 
     /// Looks for the usual code folders, when the settings do not say which there are: once.

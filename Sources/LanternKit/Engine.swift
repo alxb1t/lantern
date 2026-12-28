@@ -11,6 +11,8 @@ public actor Engine {
     private let power: Asker<Power>
     private let serviceList: Asker<ServiceList>
     private let healthAskers: HealthAskers
+    /// The free space, which is asked with each reading of the load: the health asks by itself, for its record.
+    private let freeSpace: Asker<Disk>
     let folder: URL
     let folders: any FolderScanner
     private let ownCost: Asker<Cost>
@@ -54,6 +56,8 @@ public actor Engine {
     private(set) var areServicesAsked = false
     private(set) var isHealthAsked = false
     private var dailyHealth: DailyHealth
+    /// What was told of the free space last.
+    private var toldDisk = Answer<Disk>.notReadYet
     /// The newest changes that could not be written yet.
     private var unwritten: [ServiceID: ServiceChange] = [:]
     private var unwrittenTallies: [ServiceID: ServiceTally] = [:]
@@ -78,6 +82,7 @@ public actor Engine {
         serviceList = Asker(
             ServiceListReader(mac), patience: patience ?? Limits.patienceWithServices)
         healthAskers = HealthAskers(mac, patience: patience ?? Limits.patienceWithHealth)
+        freeSpace = Asker(mac.disk, patience: patience ?? Limits.patience)
         ownCost = Asker(mac.cost, patience: patience ?? Limits.patience)
         home = mac.home
         self.folder = folder
@@ -190,6 +195,7 @@ public actor Engine {
             }
             if due.contains(.load) {
                 group.addTask { await self.readLoad(at: moment) }
+                group.addTask { await self.readFreeSpace(at: moment) }
             }
             if due.contains(.processes) {
                 group.addTask { await self.readProcesses(at: moment) }
@@ -282,6 +288,19 @@ public actor Engine {
         tell(.load)
     }
 
+    private func readFreeSpace(at moment: Moment) async {
+        let disk = await freeSpace.ask()
+        guard !Task.isCancelled else { return }
+        dailyHealth.see(disk, at: moment)
+        tellFreeSpace()
+    }
+
+    private func tellFreeSpace() {
+        guard diskState.disk != toldDisk else { return }
+        toldDisk = diskState.disk
+        tell(.disk)
+    }
+
     private func readProcesses(at moment: Moment) async {
         guard let processes = await processes.ask(),
             let usage = meter.usage(of: processes, at: moment.elapsed)
@@ -323,6 +342,7 @@ public actor Engine {
         }
         guard !Task.isCancelled else { return }
         isHealthAsked = true
+        tellFreeSpace()
         tell(.health)
     }
 
@@ -338,6 +358,7 @@ public actor Engine {
         tryToWrite {
             try dailyHealth.keep(answer, at: moment, interval: schedule.interval(of: .health))
         }
+        tellFreeSpace()
     }
 
     /// Writes the row of the stretch that ends now, and begins the next.

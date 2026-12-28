@@ -62,13 +62,18 @@ private func everything(in folder: URL) throws -> [String: [String]] {
     let files = after.filter { $0.key.hasPrefix(own + "/") }
     #expect(files.keys.contains(own + "/lantern.db"))
     #expect(files.values.allSatisfy { $0.first == "600" })
-    #expect(files.keys.allSatisfy { $0.hasPrefix(own + "/lantern.db") })
+    #expect(files.keys.contains(own + "/settings.json"))
+    #expect(
+        files.keys.allSatisfy {
+            $0.hasPrefix(own + "/lantern.db") || $0 == own + "/settings.json"
+        })
 }
 
 /// What a file of the app's parts does on purpose, though the scan looks for it.
 private let writers = [
     "LanternKit/DataFolder.swift": ["createDirectory", "createFile"],
     "LanternKit/Database.swift": ["sqlite3_open_v2"],
+    "LanternKit/Settings.swift": [".write("],
     "LanternKit/WindowMemory.swift": [".write("],
     // What a tool says of its errors goes nowhere.
     "LanternKit/SystemToolRunner.swift": ["O_WRONLY"],

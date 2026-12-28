@@ -26,6 +26,11 @@ struct DailyHealth {
         try record.noteAsked(value, on: day(of: moment), at: moment.date)
     }
 
+    /// Takes the free space as it is now, for what is shown: the record gets it with the health.
+    mutating func see(_ disk: Disk?, at moment: Moment) {
+        take(disk, in: \.disk, at: moment)
+    }
+
     /// Keeps an answer. The health is read again after at most this interval.
     mutating func keep(_ answer: HealthAnswer, at moment: Moment, interval: Duration) throws {
         switch answer {
@@ -52,16 +57,27 @@ struct DailyHealth {
         _ new: Value?, in place: WritableKeyPath<Health, Dated<Value>?>, as value: HealthValue,
         at moment: Moment
     ) throws {
-        let day = day(of: moment)
+        if let dated = take(new, in: place, at: moment) {
+            try record.keep(dated, as: value, on: day(of: moment))
+        }
+    }
+
+    /// Puts what was read in its place, and gives it. Nothing leaves what was read earlier the same day.
+    @discardableResult
+    private mutating func take<Value>(
+        _ new: Value?, in place: WritableKeyPath<Health, Dated<Value>?>, at moment: Moment
+    ) -> Dated<Value>? {
         guard let new else {
-            if let last = latest[keyPath: place], Day(last.date, in: timeZone) != day {
+            if let last = latest[keyPath: place],
+                Day(last.date, in: timeZone) != day(of: moment)
+            {
                 latest[keyPath: place] = nil
             }
-            return
+            return nil
         }
         let dated = Dated(new, date: moment.date.wholeSecond)
         latest[keyPath: place] = dated
-        try record.keep(dated, as: value, on: day)
+        return dated
     }
 
     /// Those of the day until now. A reading above nominal stands for the time since the one before, as long as the Mac
