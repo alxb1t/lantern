@@ -32,8 +32,9 @@ final class Record {
     /// The number that stands for each name in the rows.
     private var names: [String: Int] = [:]
 
-    /// Opens the record in this folder, or begins one.
-    init(folder: URL) throws {
+    /// Opens the record in this folder, or begins one. A test may say how many pages of 4 KB it may have: then SQLite
+    /// refuses a row that needs more, as it does when the disk is full.
+    init(folder: URL, mostPages: Int? = nil) throws {
         let file = folder.appending(path: Self.fileName)
         if let found = try Self.writtenVersion(of: file), found > Self.version {
             throw RecordError.newer(version: found)
@@ -42,6 +43,7 @@ final class Record {
         do {
             database = try Database(file: file)
             try prepare()
+            if let mostPages { try database.run("PRAGMA max_page_count = \(mostPages)") }
         } catch let error as SQLError where error.isBusy {
             throw RecordError.inUse
         }
@@ -156,6 +158,24 @@ final class Record {
         }
     }
 
+    /// Deletes the rows that ended before this, their processes, the names that nothing has any more, and the sleeps
+    /// that were over by then. The file keeps its size, and what comes next is written into the room.
+    func deleteRows(before date: Date) throws {
+        try database.transaction {
+            let end = SQLValue.int(date.second)
+            try database.run("DELETE FROM process WHERE minute < ?", end)
+            try database.run("DELETE FROM minute WHERE ends < ?", end)
+            try database.run("DELETE FROM asleep WHERE ends < ?", end)
+            try database.run(
+                """
+                DELETE FROM name WHERE id NOT IN (
+                    SELECT name FROM process UNION SELECT app FROM process WHERE app IS NOT NULL)
+                """)
+        }
+        // Some of these may be gone.
+        names = [:]
+    }
+
     private func id(of name: String) throws -> Int {
         if let known = names[name] { return known }
         try database.run("INSERT OR IGNORE INTO name (text) VALUES (?)", .text(name))
@@ -179,6 +199,13 @@ final class Record {
         return try database.rows(
             "SELECT \(Self.minuteColumns) FROM minute WHERE \(Self.inStretch) ORDER BY ends",
             start, end, read: Self.minute)
+    }
+
+    /// The oldest row.
+    func firstMinute() throws -> Minute? {
+        try database.rows(
+            "SELECT \(Self.minuteColumns) FROM minute ORDER BY ends LIMIT 1", read: Self.minute
+        ).first
     }
 
     /// The rows in which the load was above the cores, the oldest first.

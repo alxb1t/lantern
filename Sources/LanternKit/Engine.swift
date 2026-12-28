@@ -31,6 +31,8 @@ public actor Engine {
     private var lastTick: Moment
     /// The last sleep, as long as no row came after it.
     private var lastSleep: DateInterval?
+    /// When the old rows were last deleted, by `Moment.elapsed`.
+    private var lastCleaning: Duration?
     private var pause: Task<Void, any Error>?
     private var listeners: [UUID: AsyncStream<Change>.Continuation] = [:]
 
@@ -46,11 +48,13 @@ public actor Engine {
         try self.init(mac: mac, folder: folder, time: time, patience: Limits.patience)
     }
 
-    /// For the tests: with another limit for a reading.
-    init(mac: Mac, folder: URL, time: any EngineTime, patience: Duration) throws {
+    /// For the tests: with another limit for a reading, and one for the size of the record.
+    init(
+        mac: Mac, folder: URL, time: any EngineTime, patience: Duration, mostPages: Int? = nil
+    ) throws {
         self.time = time
         self.patience = patience
-        record = try Record(folder: folder)
+        record = try Record(folder: folder, mostPages: mostPages)
         load = Asker(mac.load)
         processes = Asker(mac.processes)
         power = Asker(mac.power)
@@ -207,11 +211,20 @@ public actor Engine {
         guard let minute = stretch.row(endingAt: end) else { return }
         lastSleep = nil
         do {
+            // First, so that a full disk gets some room.
+            try clean(at: end)
             try record.add(minute, stretch.usage)
             tell(.minute(minute))
         } catch {
             tell(.notRecorded("\(error)"))
         }
+    }
+
+    /// Deletes what is too old, with the first row after a start and then once a day.
+    private func clean(at moment: Moment) throws {
+        if let lastCleaning, moment.elapsed - lastCleaning < Limits.cleaning { return }
+        try record.deleteRows(before: moment.date - Limits.rowsAreKept / .seconds(1))
+        lastCleaning = moment.elapsed
     }
 
     private func tell(_ change: Change) {
@@ -253,6 +266,11 @@ public actor Engine {
     /// The rows that lie in this stretch, or partly in it, the oldest first.
     public func minutes(in stretch: DateInterval) throws -> [Minute] {
         try record.minutes(in: stretch)
+    }
+
+    /// When the record begins: `History starts today at 13:44`. Nothing before the first row.
+    public func historyBegan() throws -> Date? {
+        try record.firstMinute()?.start
     }
 
     /// Why this stretch has no row. Nothing when it has one.
