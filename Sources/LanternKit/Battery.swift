@@ -8,11 +8,14 @@ public struct Battery: Codable, Equatable, Sendable {
     public let capacityPercent: Int
     /// In macOS's own word, such as `Good`.
     public let condition: String
+    /// The cycles that it is made for. Nothing when the Mac does not say.
+    public let designCycles: Int?
 
-    public init(cycles: Int, capacityPercent: Int, condition: String) {
+    public init(cycles: Int, capacityPercent: Int, condition: String, designCycles: Int? = nil) {
         self.cycles = cycles
         self.capacityPercent = capacityPercent
         self.condition = condition
+        self.designCycles = designCycles
     }
 }
 

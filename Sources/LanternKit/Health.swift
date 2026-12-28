@@ -32,10 +32,14 @@ public struct MemoryUse: Codable, Equatable, Sendable {
     public let pressure: MemoryPressure?
     /// With the swap.
     public let memory: Memory?
+    /// How long the pressure was above normal that day until then, counted as for the heat. Nothing for a day on which
+    /// nobody counted.
+    public let secondsAboveNormal: Double?
 
-    public init(pressure: MemoryPressure?, memory: Memory?) {
+    public init(pressure: MemoryPressure?, memory: Memory?, secondsAboveNormal: Double? = nil) {
         self.pressure = pressure
         self.memory = memory
+        self.secondsAboveNormal = secondsAboveNormal
     }
 }
 
