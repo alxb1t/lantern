@@ -5,10 +5,6 @@ import Testing
 @testable import LanternKit
 @testable import LanternLook
 
-/// The window as the app opens it, on a screen. That is done on GitHub's Mac alone, where nobody looks at it: on a Mac that is in
-/// use it would open in front of the user and take the keyboard.
-private let nobodyLooks = ProcessInfo.processInfo.environment["CI"] != nil
-
 /// A window of the app with a folder of its own, on a pretend Mac.
 @MainActor
 private final class Trial {
@@ -19,16 +15,14 @@ private final class Trial {
     private let words = Words()
     @MainActor private final class Words { var all: [String] = [] }
 
-    init(folder: URL? = nil) throws {
+    /// As after a new start it can go on with the place that another has kept.
+    init(after other: Trial? = nil) throws {
         NSApplication.shared.setActivationPolicy(.accessory)
-        let folder =
-            folder
-            ?? FileManager.default.temporaryDirectory.appending(
-                path: "lantern-test-\(UUID().uuidString)")
-        self.folder = folder
+        folder = FileManager.default.temporaryDirectory.appending(
+            path: "lantern-test-\(UUID().uuidString)")
         let engine = try Engine(mac: .pretend(), folder: folder)
         self.engine = engine
-        memory = WindowMemory(folder: folder)
+        memory = WindowMemory(folder: other?.folder ?? folder)
         window = LanternWindow(
             engine: AppEngine { engine }, memory: memory, say: { [words] in words.all.append($0) })
     }
@@ -46,102 +40,178 @@ private final class Trial {
         while await !isSo() { try await Task.sleep(for: .milliseconds(10)) }
     }
 
+    /// Waits until the engine reads as often as for a screen, or no longer.
+    func wait(isFollowing: Bool, _ after: String) async throws {
+        let end = ContinuousClock.now + .seconds(20)
+        while await engine.openScreens != (isFollowing ? 1 : 0) {
+            guard ContinuousClock.now < end else {
+                let window = try #require(self.window.window)
+                Issue.record(
+                    "\(after): in the Dock \(window.isMiniaturized), seen \(window.occlusionState)")
+                return
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(window.isFollowing == isFollowing)
+    }
+
     func end() {
         window.window?.close()
         try? FileManager.default.removeItem(at: folder)
     }
 }
 
-@Suite(.serialized, .enabled(if: nobodyLooks, "It opens a window"))
-@MainActor
-struct LanternWindowTests {
-    @Test(.timeLimit(.minutes(1)))
-    func aRowOpensItOnItsView() async throws {
-        let trial = try Trial()
-        defer { trial.end() }
+/// A window that says when it would be dragged, and stays where it is.
+private final class DraggedWindow: MainWindow {
+    private(set) var drags = 0
+    override func performDrag(with event: NSEvent) { drags += 1 }
 
-        let window = try await trial.open(.disk)
-        #expect(trial.wordsSaid == ["The window shows Disk"])
-        #expect(window.canBecomeKey)
-        #expect(window.styleMask.contains(.resizable))
-
-        // It is open: it only goes to the other view.
-        _ = try await trial.open(.health)
-        #expect(trial.wordsSaid.last == "The window shows Health")
-        #expect(trial.window.window === window)
-    }
-
-    @Test(.timeLimit(.minutes(1)))
-    func closedItAsksForNothingAndOpensAgainAsItWas() async throws {
-        let trial = try Trial()
-        defer { trial.end() }
-
-        let window = try await trial.open(.hogs)
-        try await trial.wait { await trial.engine.openScreens == 1 }
-        window.setFrame(CGRect(x: 60, y: 70, width: 800, height: 600), display: true)
-        // Command-W, and its button, do this.
-        window.performClose(nil)
-        #expect(!window.isVisible)
-        #expect(!trial.window.isOpen)
-        #expect(!trial.window.isFollowing)
-        try await trial.wait { await trial.engine.openScreens == 0 }
-
-        let again = try await trial.open()
-        #expect(again === window)
-        #expect(again.frame == CGRect(x: 60, y: 70, width: 800, height: 600))
-        #expect(trial.wordsSaid.last == "The window shows Hogs")
-        try await trial.wait { await trial.engine.openScreens == 1 }
-    }
-
-    @Test(.timeLimit(.minutes(1)))
-    func aNewStartHasTheSizeThePlaceAndTheViewOfTheLast() async throws {
-        let first = try Trial()
-        defer { first.end() }
-        let frame = CGRect(x: 40, y: 50, width: 700, height: 500)
-        try await first.open(.health).setFrame(frame, display: true)
-        first.window.window?.performClose(nil)
-
-        let second = try Trial(folder: first.folder)
-        let window = try await second.open()
-        #expect(window.frame == frame)
-        #expect(second.wordsSaid == ["The window shows Health"])
-        window.close()
-    }
-
-    /// In the Dock nobody looks at it.
-    @Test(.timeLimit(.minutes(1)))
-    func minimisedItAsksForNothing() async throws {
-        let trial = try Trial()
-        defer { trial.end() }
-        let window = try await trial.open()
-        try await trial.wait { await trial.engine.openScreens == 1 }
-
-        window.miniaturize(nil)
-        try await trial.wait { await trial.engine.openScreens == 0 }
-        #expect(trial.window.isOpen)
-
-        trial.window.open()
-        try await trial.wait { await trial.engine.openScreens == 1 }
-        #expect(!window.isMiniaturized)
-    }
-
-    @Test(.timeLimit(.minutes(1)))
-    func theArrowsGoFromViewToView() async throws {
-        let trial = try Trial()
-        defer { trial.end() }
-        let window = try await trial.open(.load)
-        window.makeKey()
-        try await trial.wait { window.firstResponder !== window }
-
-        for _ in 0..<2 {
-            let down = try #require(
-                NSEvent.keyEvent(
-                    with: .keyDown, location: .zero, modifierFlags: [.numericPad, .function],
-                    timestamp: 0, windowNumber: window.windowNumber, context: nil,
-                    characters: "\u{F701}", charactersIgnoringModifiers: "\u{F701}",
-                    isARepeat: false, keyCode: 125))
-            window.sendEvent(down)
+    /// Presses the button of the pointer here, counted from the top left, moves it a little and lets it go.
+    func drag(x: Double, y: Double) throws {
+        let start = CGPoint(x: x, y: frame.height - y)
+        for (type, moved) in [
+            (NSEvent.EventType.leftMouseDown, 0.0), (.leftMouseDragged, 5), (.leftMouseDragged, 20),
+            (.leftMouseUp, 20),
+        ] {
+            sendEvent(
+                try #require(
+                    NSEvent.mouseEvent(
+                        with: type, location: CGPoint(x: start.x + moved, y: start.y),
+                        modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                        windowNumber: windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+                        pressure: type == .leftMouseUp ? 0 : 1)))
         }
-        try await trial.wait { trial.memory.place.view == .disk }
+    }
+}
+
+extension OnScreen {
+    @MainActor @Suite struct LanternWindowTests {
+        @Test(.timeLimit(.minutes(1)))
+        func aRowOpensItOnItsView() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+
+            let window = try await trial.open(.disk)
+            #expect(trial.wordsSaid == ["The window shows Disk"])
+            #expect(window.canBecomeKey)
+            #expect(window.styleMask.contains(.resizable))
+
+            // It is open: it only goes to the other view.
+            _ = try await trial.open(.health)
+            #expect(trial.wordsSaid.last == "The window shows Health")
+            #expect(trial.window.window === window)
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func closedItAsksForNothingAndOpensAgainAsItWas() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+
+            let window = try await trial.open(.hogs)
+            try await trial.wait(isFollowing: true, "opened")
+            window.setFrame(CGRect(x: 60, y: 70, width: 800, height: 600), display: true)
+            #expect(try buttons(of: window).map(\.minY) == [18, 18, 18])
+            // Command-W, and its button, do this.
+            window.performClose(nil)
+            #expect(!window.isVisible)
+            #expect(!trial.window.isOpen)
+            try await trial.wait(isFollowing: false, "closed")
+
+            let again = try await trial.open()
+            #expect(again === window)
+            #expect(again.frame == CGRect(x: 60, y: 70, width: 800, height: 600))
+            #expect(trial.wordsSaid.last == "The window shows Hogs")
+            try await trial.wait(isFollowing: true, "opened again")
+            #expect(try buttons(of: again).map(\.minY) == [18, 18, 18])
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func aNewStartHasTheSizeThePlaceAndTheViewOfTheLast() async throws {
+            let first = try Trial()
+            defer { first.end() }
+            let frame = CGRect(x: 40, y: 50, width: 700, height: 500)
+            try await first.open(.health).setFrame(frame, display: true)
+            first.window.window?.performClose(nil)
+
+            let second = try Trial(after: first)
+            defer { second.end() }
+            let window = try await second.open()
+            #expect(window.frame == frame)
+            #expect(second.wordsSaid == ["The window shows Health"])
+        }
+
+        /// In the Dock nobody looks at it.
+        @Test(.timeLimit(.minutes(1)))
+        func minimisedItAsksForNothing() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            let window = try await trial.open()
+            try await trial.wait(isFollowing: true, "opened")
+
+            window.miniaturize(nil)
+            try await trial.wait(isFollowing: false, "minimised")
+            #expect(trial.window.isOpen)
+
+            trial.window.open()
+            try await trial.wait(isFollowing: true, "opened out of the Dock")
+            #expect(!window.isMiniaturized)
+        }
+
+        /// Nor does anybody under another window.
+        @Test(.timeLimit(.minutes(1)))
+        func coveredItAsksForNothing() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            let window = try await trial.open()
+            try await trial.wait(isFollowing: true, "opened")
+
+            let cover = NSWindow(
+                contentRect: window.frame.insetBy(dx: -50, dy: -50), styleMask: .borderless,
+                backing: .buffered, defer: false)
+            cover.isReleasedWhenClosed = false
+            cover.backgroundColor = .black
+            cover.level = .floating
+            cover.orderFrontRegardless()
+            try await trial.wait(isFollowing: false, "covered")
+            cover.close()
+            try await trial.wait(isFollowing: true, "uncovered")
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func theArrowsGoFromViewToView() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            let window = try await trial.open(.load)
+            window.makeKey()
+            try await trial.wait { window.firstResponder !== window }
+
+            for _ in 0..<2 {
+                let down = try #require(
+                    NSEvent.keyEvent(
+                        with: .keyDown, location: .zero, modifierFlags: [.numericPad, .function],
+                        timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                        characters: "\u{F701}", charactersIgnoringModifiers: "\u{F701}",
+                        isARepeat: false, keyCode: 125))
+                window.sendEvent(down)
+            }
+            try await trial.wait { trial.memory.place.view == .disk }
+        }
+
+        /// It has no title bar to take hold of.
+        @Test func itsHeaderAndTheTopOfItsSidebarMoveIt() throws {
+            let content = WindowContent(PopoverScene.normal.overview)
+            let window = DraggedWindow(WindowView(content, view: .load))
+            defer { window.close() }
+            window.orderFrontRegardless()
+            window.layoutIfNeeded()
+
+            try window.drag(x: 60, y: 300)
+            try window.drag(x: 400, y: 300)
+            #expect(window.drags == 0, "It is dragged by its content")
+            for (place, (x, y)) in [(400.0, 40.0), (190, 24), (700, 24), (120, 40)].enumerated() {
+                try window.drag(x: x, y: y)
+                #expect(window.drags == place + 1, "at \(x), \(y)")
+            }
+        }
     }
 }

@@ -38,6 +38,11 @@ open class MainWindow: NSWindow {
         keepButtonsInPlace()
     }
 
+    open override func layoutIfNeeded() {
+        super.layoutIfNeeded()
+        placeButtons()
+    }
+
     /// Whether macOS shows it over the whole screen, or is on the way there or back.
     var isFullScreen: Bool { styleMask.contains(.fullScreen) }
 
@@ -46,8 +51,8 @@ open class MainWindow: NSWindow {
         return kinds.compactMap { standardWindowButton($0) }
     }
 
-    /// macOS puts the buttons back each time that it lays out its title bar. It says so of each view that it moves, and
-    /// then they are moved again, before anything is drawn.
+    /// macOS puts the buttons back each time that it lays out its title bar. It says so of most of the views that it moves,
+    /// but not of all: so they are also placed after each layout, before anything is drawn.
     private func keepButtonsInPlace() {
         let first = buttons.first
         distances = buttons.map { $0.frame.minX - (first?.frame.minX ?? 0) }
@@ -60,9 +65,10 @@ open class MainWindow: NSWindow {
                 self, selector: #selector(placeButtons), name: NSView.frameDidChangeNotification,
                 object: view)
         }
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(placeButtons), name: NSWindow.didExitFullScreenNotification,
-            object: self)
+        for name in [NSWindow.didResizeNotification, NSWindow.didExitFullScreenNotification] {
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(placeButtons), name: name, object: self)
+        }
         placeButtons()
     }
 

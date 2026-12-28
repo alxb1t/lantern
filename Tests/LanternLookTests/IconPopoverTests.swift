@@ -5,10 +5,6 @@ import Testing
 
 @testable import LanternLook
 
-/// The popover as macOS shows it, on a screen. That is done on GitHub's Mac alone, where nobody looks at it: on a Mac that is
-/// in use it would open in front of the user and take the keyboard.
-private let nobodyLooks = ProcessInfo.processInfo.environment["CI"] != nil
-
 /// A window of the test with a button in it, in the place of the icon.
 @MainActor
 private final class Icon {
@@ -43,72 +39,73 @@ private final class Icon {
     }
 }
 
-@Suite(.serialized, .enabled(if: nobodyLooks, "It opens a window"))
-@MainActor
-struct IconPopoverTests {
-    @Test(.timeLimit(.minutes(1)))
-    func aSecondClickClosesIt() async throws {
-        let icon = try Icon()
-        defer { icon.window.close() }
+extension OnScreen {
+    @MainActor @Suite struct IconPopoverTests {
+        @Test(.timeLimit(.minutes(1)))
+        func aSecondClickClosesIt() async throws {
+            let icon = try Icon()
+            defer { icon.window.close() }
 
-        let window = try await icon.open()
-        #expect(icon.popover.isOpen)
-        #expect(window.canBecomeKey, "Its keys would not reach it")
-        icon.popover.toggle(under: icon.button)
-        #expect(!icon.popover.isOpen)
-        try await icon.isGone()
+            let window = try await icon.open()
+            #expect(icon.popover.isOpen)
+            #expect(window.canBecomeKey, "Its keys would not reach it")
+            icon.popover.toggle(under: icon.button)
+            #expect(!icon.popover.isOpen)
+            try await icon.isGone()
 
-        // And a third opens it again.
-        _ = try await icon.open()
-        icon.popover.close()
-        try await icon.isGone()
-    }
-
-    @Test(.timeLimit(.minutes(1)))
-    func itsKeysReachIt() async throws {
-        let icon = try Icon()
-        defer { icon.window.close() }
-
-        var window = try await icon.open()
-        for (key, code) in [("\u{F701}", 125), ("\u{F701}", 125), ("\r", 36)] as [(String, UInt16)]
-        {
-            window.sendEvent(try press(key, code, in: window))
+            // And a third opens it again.
+            _ = try await icon.open()
+            icon.popover.close()
+            try await icon.isGone()
         }
-        #expect(icon.asked == ["open view(LanternKit.Topic.disk)"])
-        #expect(!icon.popover.isOpen)
-        try await icon.isGone()
 
-        window = try await icon.open()
-        window.sendEvent(try press("\u{1B}", 53, in: window))
-        #expect(!icon.popover.isOpen)
-        try await icon.isGone()
-    }
+        @Test(.timeLimit(.minutes(1)))
+        func itsKeysReachIt() async throws {
+            let icon = try Icon()
+            defer { icon.window.close() }
 
-    /// Test 5 of the design's section 14, for the popover: its own ground, in place of the material of the system.
-    @Test(.timeLimit(.minutes(1)))
-    func itHasItsOwnGroundUpToItsEdge() async throws {
-        let icon = try Icon()
-        defer { icon.window.close() }
-        let window = try await icon.open()
-        defer { icon.popover.close() }
-        let content = try #require(window.contentView)
-        window.layoutIfNeeded()
+            var window = try await icon.open()
+            for (key, code) in [("\u{F701}", 125), ("\u{F701}", 125), ("\r", 36)]
+                as [(String, UInt16)]
+            {
+                window.sendEvent(try press(key, code, in: window))
+            }
+            #expect(icon.asked == ["open view(LanternKit.Topic.disk)"])
+            #expect(!icon.popover.isOpen)
+            try await icon.isGone()
 
-        // The room round it is for the arrow, wherever that is. What the design draws has its whole size inside.
-        #expect(content.frame.size == window.frame.size)
-        #expect(content.safeAreaRect.size == PopoverView.size)
-
-        let picture = try #require(content.bitmapImageRepForCachingDisplay(in: content.bounds))
-        content.cacheDisplay(in: content.bounds, to: picture)
-        var expected = ColourToken.groundPopoverTop.light
-        if window.effectiveAppearance.name == .darkAqua {
-            expected = ColourToken.groundPopoverTop.dark
+            window = try await icon.open()
+            window.sendEvent(try press("\u{1B}", 53, in: window))
+            #expect(!icon.popover.isOpen)
+            try await icon.isGone()
         }
-        for (x, y) in [(0, 0), (picture.pixelsWide / 2, 2), (picture.pixelsWide - 1, 0)] {
-            let colour = try #require(picture.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
-            let parts = [colour.redComponent, colour.greenComponent, colour.blueComponent]
-            for (part, shift) in zip(parts, [UInt32(16), 8, 0]) {
-                #expect(abs(part * 255 - CGFloat((expected >> shift) & 0xFF)) < 3)
+
+        /// Test 5 of the design's section 14, for the popover: its own ground, in place of the material of the system.
+        @Test(.timeLimit(.minutes(1)))
+        func itHasItsOwnGroundUpToItsEdge() async throws {
+            let icon = try Icon()
+            defer { icon.window.close() }
+            let window = try await icon.open()
+            defer { icon.popover.close() }
+            let content = try #require(window.contentView)
+            window.layoutIfNeeded()
+
+            // The room round it is for the arrow, wherever that is. What the design draws has its whole size inside.
+            #expect(content.frame.size == window.frame.size)
+            #expect(content.safeAreaRect.size == PopoverView.size)
+
+            let picture = try #require(content.bitmapImageRepForCachingDisplay(in: content.bounds))
+            content.cacheDisplay(in: content.bounds, to: picture)
+            var expected = ColourToken.groundPopoverTop.light
+            if window.effectiveAppearance.name == .darkAqua {
+                expected = ColourToken.groundPopoverTop.dark
+            }
+            for (x, y) in [(0, 0), (picture.pixelsWide / 2, 2), (picture.pixelsWide - 1, 0)] {
+                let colour = try #require(picture.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+                let parts = [colour.redComponent, colour.greenComponent, colour.blueComponent]
+                for (part, shift) in zip(parts, [UInt32(16), 8, 0]) {
+                    #expect(abs(part * 255 - CGFloat((expected >> shift) & 0xFF)) < 3)
+                }
             }
         }
     }

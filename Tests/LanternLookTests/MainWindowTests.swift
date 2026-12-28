@@ -16,9 +16,8 @@ private func window(_ scene: PopoverScene = .normal) -> MainWindow {
 
 /// The places of the three buttons, from the top left of the window.
 @MainActor
-private func buttons(of window: NSWindow) throws -> [CGRect] {
+func buttons(of window: NSWindow) throws -> [CGRect] {
     let frame = try #require(window.contentView?.superview)
-    window.layoutIfNeeded()
     let kinds: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
     return try kinds.map { kind in
         let button = try #require(window.standardWindowButton(kind))
@@ -34,6 +33,7 @@ private func buttons(of window: NSWindow) throws -> [CGRect] {
 @Test func theThreeButtonsStandOnTheSidebar18PointsFromTheTop() throws {
     let window = window()
     func check(_ after: Comment) throws {
+        window.layoutIfNeeded()
         let places = try buttons(of: window)
         #expect(places.map(\.minY) == [18, 18, 18], after)
         #expect(places.first?.minX == 18, after)
@@ -114,14 +114,18 @@ func theGroundsAreThoseOfTheDesign(isDark: Bool) throws {
     window.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
     let content = try #require(window.contentView)
     window.layoutIfNeeded()
-    let picture = try #require(content.bitmapImageRepForCachingDisplay(in: content.bounds))
+    // In the colours of the design, and not in those of the screen that this Mac has.
+    let picture = try #require(
+        NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 760, pixelsHigh: 520, bitsPerSample: 8,
+            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .calibratedRGB,
+            bytesPerRow: 0, bitsPerPixel: 0)?.retagging(with: .sRGB))
     content.cacheDisplay(in: content.bounds, to: picture)
-    let scale = picture.pixelsWide / 760
 
     func expect(_ token: ColourToken, x: Int, y: Int) throws {
         let value = isDark ? token.dark : token.light
         let colour = try #require(
-            picture.colorAt(x: x * scale, y: y * scale)?.usingColorSpace(.sRGB))
+            picture.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
         let parts = [colour.redComponent, colour.greenComponent, colour.blueComponent]
         for (part, shift) in zip(parts, [UInt32(16), 8, 0]) {
             #expect(

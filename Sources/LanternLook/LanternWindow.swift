@@ -111,9 +111,14 @@ final class LanternWindow: NSObject, NSWindowDelegate {
 
     // What macOS tells of it.
 
-    func windowDidChangeOcclusionState(_ notification: Notification) {
+    func windowDidChangeOcclusionState(_ notification: Notification) { followWhileSeen() }
+    func windowDidMiniaturize(_ notification: Notification) { followWhileSeen() }
+    func windowDidDeminiaturize(_ notification: Notification) { followWhileSeen() }
+
+    private func followWhileSeen() {
         guard isOpen, let window else { return }
-        if window.occlusionState.contains(.visible) { follow() } else { rest() }
+        let isSeen = window.occlusionState.contains(.visible) && !window.isMiniaturized
+        if isSeen { follow() } else { rest() }
     }
 
     func windowWillClose(_ notification: Notification) {
