@@ -1,4 +1,5 @@
 import AppKit
+import LanternLook
 import SwiftUI
 
 /// A screen to be drawn, in one appearance.
