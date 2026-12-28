@@ -182,3 +182,99 @@ func aSecondClickWhileItScansDoesNothing() async throws {
             if case .notRecorded = $0 { true } else { false }
         })
 }
+
+// A scan that is cut off, and what goes on beside one.
+
+/// Ends the engine, or lets it run for so long, while a scan stands: the pretend time does not wait for the scan then.
+extension EngineTrial {
+    fileprivate func runBesideTheScan(for duration: Duration) async {
+        time.beforeEachWait {}
+        await run(for: duration)
+    }
+}
+
+@Test(.timeLimit(.minutes(2)))
+func aScanCutOffInItsThirdPlaceLeavesTheLastOne() async throws {
+    let folder = try TemporaryFolder()
+    let time = PretendTime()
+    // The third place of the second scan.
+    let third = path(.toolCaches)
+    let scanner = GateScanner(pretend, holding: [third])
+    defer { scanner.open() }
+    let first: DiskScan
+    do {
+        let trial = try await trial(scanner, in: folder, time: time)
+        scanner.letGo(third)
+        await trial.scan()
+        _ = await scanner.arrival()
+        first = try #require(await trial.last)
+
+        time.pass(.seconds(100))
+        await trial.engine.scan()
+        #expect(await scanner.arrival() == third)
+        #expect(await trial.progress?.order.firstIndex(of: .toolCaches) == 2)
+        let changes = await trial.engine.changes()
+        await trial.runBesideTheScan(for: .seconds(1))
+
+        #expect(await trial.progress == nil)
+        #expect(await trial.last == first)
+        #expect(await changes.untilNow().contains(.scan))
+    }
+
+    let after = try await trial(PretendFolderScanner(), in: folder, time: time)
+    #expect(await after.last == first)
+}
+
+/// macOS asks the user about a folder, and the thread stands until they answer.
+@Test(.timeLimit(.minutes(2)))
+func theEngineEndsAtOnceWhenTheScanHangs() async throws {
+    let scanner = GateScanner(pretend, holding: [path(.docker)], isDeaf: true)
+    defer { scanner.open() }
+    let trial = try await trial(scanner)
+    await trial.engine.scan()
+    _ = await scanner.arrival()
+
+    await trial.runBesideTheScan(for: .seconds(1))
+
+    #expect(await trial.progress == nil)
+    #expect(await trial.last == nil)
+}
+
+@Test(.timeLimit(.minutes(2)))
+func aScanHoldsUpNoRow() async throws {
+    let scanner = GateScanner(pretend, holding: [path(.toolCaches)], isDeaf: true)
+    defer { scanner.open() }
+    let trial = try await trial(scanner)
+    await trial.engine.scan()
+    _ = await scanner.arrival()
+
+    await trial.runBesideTheScan(for: .seconds(600))
+
+    #expect(try await trial.minutes().count == 10)
+    #expect(await trial.engine.health != Health())
+    #expect(await trial.engine.services != nil)
+}
+
+/// After a sleep of the Mac all else begins anew. The scan goes on where it was.
+@Test(.timeLimit(.minutes(2)))
+func aScanGoesOnAfterASleep() async throws {
+    let time = PretendTime(asleep: [.seconds(100) ..< .seconds(900)])
+    let scanner = GateScanner(pretend, holding: [path(.docker)])
+    defer { scanner.open() }
+    let trial = try await trial(scanner, time: time)
+    await trial.engine.scan()
+    _ = await scanner.arrival()
+    let engine = trial.engine
+    time.beforeEachWait { [weak engine] in
+        guard time.now.elapsed > .seconds(900) else { return }
+        scanner.letGo(path(.docker))
+        await engine?.settle()
+    }
+
+    await trial.run(for: .seconds(1_200))
+
+    let last = try #require(await trial.last)
+    #expect(last.places.count == 7)
+    #expect(last.end.timeIntervalSince(last.start) > 800)
+    #expect(scanner.cut == [])
+}
