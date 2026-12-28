@@ -1,0 +1,144 @@
+import Foundation
+import LanternPretend
+import Testing
+
+@testable import LanternKit
+
+@Test func theDataFolderIsTheOneThatTheEnvironmentNames() throws {
+    let home = URL(filePath: "/Users/loom", directoryHint: .isDirectory)
+
+    #expect(
+        try DataFolder.url(environment: ["LANTERN_FOLDER": "/tmp/a trial"], home: home).path
+            == "/tmp/a trial")
+    #expect(
+        try DataFolder.url(environment: [:], home: home).path
+            == "/Users/loom/Library/Application Support/Lantern")
+}
+
+/// A slip in a trial is not to end in the folder of the app.
+@Test(arguments: ["", " ", "trial", "~/trial", "./trial"])
+func aFolderWithoutAFullPathIsRefused(path: String) {
+    #expect(throws: DataFolder.NoFullPath.self) {
+        try DataFolder.url(environment: ["LANTERN_FOLDER": path])
+    }
+}
+
+/// All that lies in a folder, with the content of each file and who may do what with it.
+private func everything(in folder: URL) throws -> [String: [String]] {
+    let files = FileManager.default
+    var found: [String: [String]] = [:]
+    for path in try files.subpathsOfDirectory(atPath: folder.path) {
+        let file = folder.appending(path: path).path
+        let status = try files.attributesOfItem(atPath: file)
+        let rights = (status[.posixPermissions] as? Int).map { String($0, radix: 8) } ?? "none"
+        let content = files.contents(atPath: file)?.base64EncodedString() ?? "no file"
+        found[path] = [rights, content]
+    }
+    return found
+}
+
+/// The engine by itself, in a pretend home folder with the app's own place in it.
+@Test func theEngineWritesInItsOwnFolderAlone() async throws {
+    let home = try TemporaryFolder()
+    try home.write(
+        Data("a letter".utf8), to: home.url.appending(path: "Library/Application Support/note.txt"))
+    try home.write(Data("a plan".utf8), to: home.url.appending(path: "Documents/plan.txt"))
+    let before = try everything(in: home.url)
+    let folder = try DataFolder.url(environment: [:], home: home.url)
+
+    let time = PretendTime()
+    do {
+        let engine = try Engine(mac: .pretend(), folder: folder, time: time)
+        time.give(.seconds(3_600))
+        await engine.run()
+        _ = try await engine.cpuTime(over: .week)
+    }
+
+    let own = "Library/Application Support/Lantern"
+    let after = try everything(in: home.url)
+    #expect(after.filter { !$0.key.hasPrefix(own) } == before)
+    // What it keeps tells what the user runs, and when: it is for nobody else.
+    #expect(after[own]?.first == "700")
+    let files = after.filter { $0.key.hasPrefix(own + "/") }
+    #expect(files.keys.contains(own + "/lantern.db"))
+    #expect(files.values.allSatisfy { $0.first == "600" })
+    #expect(files.keys.allSatisfy { $0.hasPrefix(own + "/lantern.db") })
+}
+
+/// What a file of the engine's part does on purpose, though the scan looks for it.
+private let writers = [
+    "DataFolder.swift": ["createDirectory", "createFile"],
+    "Database.swift": ["sqlite3_open_v2"],
+    // What a tool says of its errors goes nowhere.
+    "SystemToolRunner.swift": ["O_WRONLY"],
+]
+
+/// The test above sees one run of the engine. This one sees all of the code, for the names of the usual ways to
+/// write: a net against a slip, and no proof against a call that is hidden on purpose.
+@Test func nothingButTheRecordWrites() throws {
+    let sources = packageFolder.appending(path: "Sources/LanternKit")
+    let names = try FileManager.default.contentsOfDirectory(atPath: sources.path)
+        .filter { $0.hasSuffix(".swift") }
+    #expect(Set(names).isSuperset(of: writers.keys))
+    for name in names {
+        let text = try String(contentsOf: sources.appending(path: name), encoding: .utf8)
+        #expect(waysToWrite(in: text) == Set(writers[name] ?? []), "\(name)")
+    }
+    // The one database that is opened is the record, in the folder that the engine was given.
+    let opened = try names.filter {
+        try String(contentsOf: sources.appending(path: $0), encoding: .utf8).contains("Database(")
+    }
+    #expect(opened == ["Record.swift"])
+}
+
+@Test(arguments: [
+    "try text.write(to: file, atomically: true, encoding: .utf8)",
+    "try data.write(toFile: path)",
+    "try FileHandle(forWritingTo: file)",
+    "FileHandle(forUpdatingAtPath: path)",
+    "try files.removeItem(at: file)",
+    "try files.setAttributes([:], ofItemAtPath: path)",
+    "open(path, O_CREAT | O_RDWR, 0o600)",
+    #"fopen(path, "w")"#,
+    "unlink(path)",
+    "UserDefaults.standard.set(true, forKey: name)",
+    "@AppStorage(name) var isOn = true",
+    "OutputStream(url: file, append: true)",
+    #"try database.run("ATTACH ? AS other", .text(path))"#,
+])
+func aWayToWriteIsFound(code: String) {
+    #expect(!waysToWrite(in: code).isEmpty)
+}
+
+@Test(arguments: [
+    "open(path, O_RDONLY)", "try FileHandle(forReadingFrom: file)",
+    "/// It calls `createFile` for that.", "read(output, &piece, piece.count)",
+])
+func whatOnlyReadsIsLeftAlone(code: String) {
+    #expect(waysToWrite(in: code) == [])
+}
+
+private func waysToWrite(in source: String) -> Set<String> {
+    let text = source.split(separator: "\n")
+        .filter { !$0.drop { $0 == " " }.hasPrefix("//") }.joined(separator: "\n")
+    let patterns = [
+        #"\.write\w*\s*\("#, #"\bforWriting\w*|\bforUpdating\w*"#,
+        #"\bcreate(File|Directory|SymbolicLink)\b"#,
+        #"\b(remove|move|copy|link|trash|replace)Item\w*"#,
+        #"\bsetAttributes\b|\bsetResourceValues?\b"#,
+        #"\bO_(WRONLY|RDWR|CREAT|TRUNC|APPEND)\b"#,
+        #"\b(fopen|freopen|creat|mkdir|mkdtemp|mkstemp|mkfifo|unlink|rmdir|rename|remove|truncate)\s*\("#,
+        #"\b(symlink|link|chmod|chown|utimes|setxattr|copyfile|clonefile)\s*\("#,
+        #"\b(UserDefaults|AppStorage|OutputStream|NSKeyedArchiver|NSFileCoordinator)\b"#,
+        #"\bsqlite3_open\w*|\bATTACH\b|\bVACUUM\b"#,
+    ]
+    var found: Set<String> = []
+    for pattern in patterns {
+        var rest = text.startIndex..<text.endIndex
+        while let match = text.range(of: pattern, options: .regularExpression, range: rest) {
+            found.insert(String(text[match]))
+            rest = match.upperBound..<text.endIndex
+        }
+    }
+    return found
+}

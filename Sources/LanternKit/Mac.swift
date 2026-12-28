@@ -1,29 +1,30 @@
 import Foundation
 
-/// A Mac to read: a reader for each kind of value. A test makes one that is pretended.
+/// A Mac to read: a reader for each kind of value. A test makes one that is pretended, or puts one reader in the
+/// place of another.
 public struct Mac: Sendable {
     /// The id of the user who asks.
-    public let user: UInt32
-    public let load: any Reader<Load>
-    public let processes: any Reader<[RunningProcess]>
+    public var user: UInt32
+    public var load: any Reader<Load>
+    public var processes: any Reader<[RunningProcess]>
     /// The services of the user's session.
-    public let userServices: any Reader<[Service]>
-    public let systemServices: any Reader<[Service]>
+    public var userServices: any Reader<[Service]>
+    public var systemServices: any Reader<[Service]>
     /// One service at a time, in detail.
-    public let serviceDetail: any ServiceDetailReader
-    public let disk: any Reader<Disk>
+    public var serviceDetail: any ServiceDetailReader
+    public var disk: any Reader<Disk>
     /// The size of one folder at a time.
-    public let folderSize: any FolderSizeReader
+    public var folderSize: any FolderSizeReader
     /// Whether the Mac is on mains, and the charge: at once, and as often as one likes.
-    public let power: any Reader<Power>
+    public var power: any Reader<Power>
     /// The health of the battery: this starts a tool.
-    public let battery: any Reader<Battery>
+    public var battery: any Reader<Battery>
     /// The self-test and the wear of the SSD: this starts a tool.
-    public let drive: any Reader<Drive>
-    public let heat: any Reader<HeatState>
-    public let temperatures: any Reader<Temperatures>
-    public let memory: any Reader<Memory>
-    public let crashes: any Reader<Crashes>
+    public var drive: any Reader<Drive>
+    public var heat: any Reader<HeatState>
+    public var temperatures: any Reader<Temperatures>
+    public var memory: any Reader<Memory>
+    public var crashes: any Reader<Crashes>
 
     public init(
         user: UInt32, load: any Reader<Load>, processes: any Reader<[RunningProcess]>,

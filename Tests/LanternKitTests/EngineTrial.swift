@@ -1,0 +1,66 @@
+import Foundation
+import LanternPretend
+import Synchronization
+
+@testable import LanternKit
+
+/// An engine on a pretend Mac, with a data folder and a time of its own.
+struct EngineTrial {
+    let time: PretendTime
+    let folder: TemporaryFolder
+    let engine: Engine
+
+    /// The load, the processes and the power are asked for with the time since the trial began. Without a folder and a
+    /// time it begins anew; with those of another trial it goes on after it.
+    init(
+        in folder: TemporaryFolder? = nil, time: PretendTime = PretendTime(),
+        load: @escaping @Sendable (Duration) -> Double? = { _ in 1 },
+        onMains: @escaping @Sendable (Duration) -> Bool = { _ in true },
+        processes: @escaping @Sendable (Duration) -> [RunningProcess]? = { _ in nil }
+    ) throws {
+        var mac = Mac.pretend()
+        mac.load = PretendReader {
+            load(time.now.elapsed).map {
+                Load(oneMinute: $0, fiveMinutes: 1, fifteenMinutes: 1, cores: 10)
+            }
+        }
+        mac.power = PretendReader { Power(isOnMains: onMains(time.now.elapsed), charge: 70) }
+        mac.processes = PretendReader { processes(time.now.elapsed) }
+        self.time = time
+        self.folder = try folder ?? TemporaryFolder()
+        // A minute is for a slow machine: no answer is missed for its lateness here.
+        engine = try Engine(
+            mac: mac, folder: self.folder.url, time: time, patience: .seconds(60))
+    }
+
+    /// Runs the engine for so long, by the pretend time.
+    func run(for duration: Duration) async {
+        time.give(duration)
+        await engine.run()
+    }
+
+    /// All that is in the record.
+    func minutes() async throws -> [Minute] {
+        try await engine.minutes(in: everything)
+    }
+
+    /// The processes of all that is in the record.
+    func processes() async throws -> [ProcessUse] {
+        try await engine.processes(in: everything)
+    }
+
+    /// The time of the trial in seconds since the pretend time began, for a stretch of the record.
+    func seconds(of minute: Minute) -> ClosedRange<Double> {
+        let start = time.now.date - time.now.elapsed / .seconds(1)
+        return minute.start.timeIntervalSince(start)...minute.end.timeIntervalSince(start)
+    }
+
+    private var everything: DateInterval { DateInterval(start: .distantPast, end: .distantFuture) }
+}
+
+/// Counts what happens on other threads.
+final class Counter: Sendable {
+    private let count = Mutex(0)
+    var value: Int { count.withLock(\.self) }
+    func add() { count.withLock { $0 += 1 } }
+}

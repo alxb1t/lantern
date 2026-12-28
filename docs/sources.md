@@ -26,11 +26,15 @@ build. The files are in `Sources/LanternKit/`.
 |---|---|---|---|---|---|
 | the load over 1, 5 and 15 minutes, and the cores | read in code | `getloadavg`, `ProcessInfo` | `SystemLoadReader`, `Load.swift` | yes, under 1 ms | yes, at once |
 | every process, of every user: id, parent, user, resident memory, CPU time since its start, path | read by a tool | `ps` | `PsProcessReader`, `Processes.swift` | about 527, 231 of other users, in 29 to 75 ms | 644, 207 of other users, in 100 ms, 33 of them CPU |
-| the app that a process belongs to | no code yet: iteration 1 | the path, then the chain of parents, both from `ps` | | | 252 an app, 94 of them through a parent; 376 `macOS`; 16 nothing |
+| the app that a process belongs to | read by a tool | the path, then the chain of parents, both from `ps` | `AppFinder`, `AppFinder.swift` | | 252 an app, 94 of them through a parent; 376 `macOS`; 16 nothing |
 | a process's memory as Activity Monitor shows it | not available for other users' processes | | | | refused. The resident memory of `ps` is shown (plan 03, D3) |
 
 - Code alone reads the processes of its own user and none of root's: `proc_pidinfo` answered for 454 of 686.
 - CPU use is the CPU time gained between two readings. A process that starts and ends between them is not seen.
+- `ps` does not say when a process began. A number that was not there at the last reading counts as a process born since,
+  with all of its CPU time.
+- The record keeps the 15 heaviest names of each minute. What a process used over a day or over 7 days is added up from
+  these rows, so a small, steady process reads low.
 - A few processes give a bare name in place of a path.
 
 ## Background services
