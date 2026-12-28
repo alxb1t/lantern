@@ -47,7 +47,8 @@ struct DiskProjects: View {
             if let message = dependencies.message {
                 empty(message)
             } else {
-                header
+                ShareHeader(
+                    shares: DiskColumns.projects, titles: DiskContent.Dependencies.columnTitles)
                 ForEach(dependencies.rows, id: \.path) { row in
                     view(of: row)
                         .id(DiskStop.project(row.path))
@@ -64,17 +65,6 @@ struct DiskProjects: View {
                 }
             }
         }
-    }
-
-    private var header: some View {
-        let titles = DiskContent.Dependencies.columnTitles
-        return ShareColumns(shares: DiskColumns.projects) {
-            Text(titles[0]).cell(.leading)
-            Text(titles[1]).cell()
-            Text(titles[2]).cell()
-            Text(titles[3]).cell()
-        }
-        .columnHeader()
     }
 
     private func view(of row: DiskContent.Project) -> some View {

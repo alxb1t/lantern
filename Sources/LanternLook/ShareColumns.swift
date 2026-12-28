@@ -28,6 +28,21 @@ struct ShareColumns: Layout {
     }
 }
 
+/// The headers over such columns: the first stands left, as the names under it do, and the others right.
+struct ShareHeader: View {
+    let shares: [Double]
+    let titles: [String]
+
+    var body: some View {
+        ShareColumns(shares: shares) {
+            ForEach(titles.indices, id: \.self) { place in
+                Text(titles[place]).cell(place == 0 ? .leading : .trailing)
+            }
+        }
+        .columnHeader()
+    }
+}
+
 extension View {
     /// Where this stands in its column.
     func cell(_ alignment: Alignment = .trailing) -> some View {

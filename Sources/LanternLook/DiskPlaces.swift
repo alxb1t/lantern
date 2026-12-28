@@ -19,13 +19,7 @@ struct DiskPlaces: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ShareColumns(shares: shares) {
-                Text(content.columnTitles[0]).cell(.leading)
-                Text(content.columnTitles[1]).cell()
-                Text(content.columnTitles[2]).cell()
-                Text(content.columnTitles[3]).cell()
-            }
-            .columnHeader()
+            ShareHeader(shares: shares, titles: content.columnTitles)
             ForEach(content.places, id: \.place) { row in
                 view(of: row)
                     .id(DiskStop.place(row.place))
