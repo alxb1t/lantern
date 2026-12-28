@@ -49,9 +49,10 @@ build. The files are in `Sources/LanternKit/`.
 | every service of the user: label, process id, how the last run ended, program, arguments | read in code | `SMCopyAllJobDictionaries` | `JobServiceReader`, `Services.swift`; `LaunchdJobs.swift` | 524 to 526 in 9 to 14 ms | 571 jobs in 5 ms |
 | the same for the system | read in code | the same | the same | 424 in 7 to 15 ms | 434 rows, by `launchctl print system` |
 | one service: the file that defines it, its state, its program, its runs, how the last one ended | read by a tool | `launchctl print` | `LaunchctlServiceReader`, `ServiceDetail.swift` | yes, 10 to 29 ms | 71 ms, 6 of them CPU |
+| the state of a service: running, idle, failing, crash-looping | read in code, and by a tool | the two above, compared from one reading to the next | `KnownServices`, `KnownServices.swift`; the rule in `Status.swift` | | |
 | whether a program is signed by a developer | no code yet: iteration 4 | `SecStaticCodeCreateWithPath`, `SecCodeCopySigningInformation` | | | a team for a developer's app, none for Apple's, "not signed" for a script |
 | when a service starts | no code yet: iteration 4 | the file that defines it | | | not looked at |
-| since when a service is in its state; its runs before the last login | not available | | | | macOS keeps neither. Lantern's own record counts them (plan 04, D1) |
+| since when a service is in its state; its runs before the last login | not available | | | | macOS keeps neither. Lantern's own record has the changes of state from its first day on, and no count of runs yet (plan 04, D1) |
 
 **The dictionaries**
 
@@ -77,6 +78,18 @@ build. The files are in `Sources/LanternKit/`.
 - About a third have no `program` line: the program is then the first of `arguments`.
 - Apple's own are told by the place of the defining file, `/System/Library`, not by the label:
   `com.openssh.ssh-agent` is Apple's.
+
+**How a state is told**
+
+- **A failed start has no time.** macOS gives a count of runs, and the engine compares it with that of a minute before.
+  When it has grown and the last run ended with an error, all that ended since count as failed starts of that minute.
+  Apple's services are not printed: there a new process number after a failed exit is one failed start.
+- What a count shows after a sleep, after a start of the engine or after more than ten minutes without a print is not put
+  into ten minutes. The ten minutes go on only while the Mac is awake.
+- **Signal 15 is no failure either:** with it launchd asks a service to stop.
+- Apple's services are those whose label begins with `com.apple.`, and those whose print names a file in
+  `/System/Library`. Each of the others is printed at each reading, one after the other.
+- Of Apple's services, exit code 0 also stands for one that never ended.
 
 The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose every run ends with exit code 1.
 
@@ -118,6 +131,12 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
 | the memory pressure | read in code | `sysctlbyname`: `kern.memorystatus_vm_pressure_level` | `SysctlPressureReader`, `Memory.swift` | | 1, normal; an hour before 2, warning. 4 is critical |
 | the crashes of 30 days, and the newest | read in code | the first line of each `.ips` file in the `DiagnosticReports` folders of the user and of the system, and in the folders below them | `CrashReportReader`, `CrashReports.swift` | 6, 3 of them the system's, in 2 to 29 ms | 44, 7 of them the system's, all readable |
 
+- **How often.** Each hour on mains and each 6 hours on battery. The battery and the SSD go through the slow tool, and
+  are asked once a calendar day, at the first of these readings; the record notes it before they are asked, so they are
+  not asked again after a restart, or when nothing came. A reading that gives nothing leaves what was read earlier the same
+  day, with its time.
+- **The hours above nominal** are the engine's own: a reading above nominal stands for the time since the one before, at
+  most one interval, without the time asleep. After a start the first reading stands for nothing.
 - **Battery.** The percentage is the system's own figure, as System Information shows it. No interface was found that
   gives it: the registry has the capacities only, and they make 78%. The JSON says `Good` where System Information says
   `Normal`. When one of the three figures is missing, the whole reading is `not available`.
