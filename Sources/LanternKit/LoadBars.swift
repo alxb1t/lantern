@@ -22,7 +22,8 @@ public struct LoadBars: Equatable, Sendable {
         loads[count - 1] = now.load.oneMinute
         for row in rows {
             let first = (row.start.timeIntervalSince(start) / seconds).rounded(.down)
-            let last = (row.end.timeIntervalSince(start) / seconds).rounded(.up) - 1
+            // A row can have no length: on a full step it would end before the bar that it begins in.
+            let last = max(first, (row.end.timeIntervalSince(start) / seconds).rounded(.up) - 1)
             guard last >= 0, first < Double(count) else { continue }
             for bar in Int(max(first, 0))...Int(min(last, Double(count - 1))) {
                 loads[bar] = max(loads[bar] ?? 0, row.load)

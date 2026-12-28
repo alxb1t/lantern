@@ -38,6 +38,15 @@ private func bars(_ rows: [Minute], and now: Now) -> [Double?] {
     #expect(bars([row(30...330, 3)], and: now(370, load: 1)) == [3, 3, 3, 1])
 }
 
+/// The first row after a start is like this when the Mac falls asleep before a row is due: its two ends are the same whole
+/// second. On a full two minutes it lies in the bar that begins there.
+@Test func aRowOfNoLengthOnAFullStepIsInTheBarThatBeginsThere() {
+    let now = now(370, load: 1)
+    #expect(bars([row(120...120, 3)], and: now) == [nil, 3, nil, 1])
+    #expect(bars([row(0...0, 3)], and: now) == [3, nil, nil, 1])
+    #expect(bars([row(-120 ... -120, 3)], and: now) == [nil, nil, nil, 1])
+}
+
 /// A bar moves to the left as a whole: between two of its steps nothing changes but the last one.
 @Test func aRowStaysInItsBar() {
     let rows = [row(10...70, 3), row(70...130, 5), row(130...190, 2)]
