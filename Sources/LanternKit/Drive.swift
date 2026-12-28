@@ -30,7 +30,8 @@ public struct DriveLog: Equatable, Sendable {
 public enum DriveAnswer: Equatable, Sendable {
     /// The page as NVMe lays it out.
     case page([UInt8])
-    /// The step that gave up, with the code that it gave: by it a refusal is told from a fault.
+    /// The step that gave up, with the code that it gave. `docs/sources.md` says which of them are a refusal,
+    /// which a fault, and which can be either.
     case nothing(why: String)
 }
 

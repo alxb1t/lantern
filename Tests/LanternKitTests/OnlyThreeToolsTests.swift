@@ -3,11 +3,16 @@ import LanternKit
 import Testing
 
 /// What a file of `Sources/` does on purpose, though the scan looks for it: by the end of its path, the
-/// beginnings of what is found there. A plan that lets the app act outside itself adds its file here, with the
+/// whole of each name that is found there. A plan that lets the app act outside itself adds its file here, with the
 /// whole call, such as `NSWorkspace.shared.activateFileViewerSelecting`: any other in that file is still found.
 private let exceptions = [
     // The one file that may start a process.
-    "LanternKit/SystemToolRunner.swift": ["posix_spawn", "toolsUnder"]
+    "LanternKit/SystemToolRunner.swift": [
+        "posix_spawn", "posix_spawn_file_actions_t", "posix_spawn_file_actions_init",
+        "posix_spawn_file_actions_destroy", "posix_spawn_file_actions_addopen",
+        "posix_spawn_file_actions_adddup2", "posix_spawnattr_t", "posix_spawnattr_init",
+        "posix_spawnattr_destroy", "posix_spawnattr_setflags", "toolsUnder",
+    ]
 ]
 
 @Test func theThreeToolsAreAClosedSet() {
@@ -63,11 +68,10 @@ func eachToolIsRunWithFixedArguments(tool: SystemTool) {
         read.insert(name)
         let allowed = exceptions[name] ?? []
         let found = waysToStartAProcess(in: text)
-        let others = found.filter { way in !allowed.contains { way.hasPrefix($0) } }
+        let others = withoutExceptions(allowed, found)
         #expect(others.isEmpty, "\(name) can start a process: \(others)")
         for exception in allowed {
-            #expect(
-                found.contains { $0.hasPrefix(exception) }, "\(name) has no \(exception) any more")
+            #expect(found.contains(exception), "\(name) has no \(exception) any more")
         }
     }
     #expect(read.isSuperset(of: exceptions.keys))
@@ -143,6 +147,20 @@ func whatStartsNoProcessIsLeftAlone(code: String) {
                 "NSWorkspace.shared.activateFileViewerSelecting([file])\nNSWorkspace.shared.open(file)"
         )
             == ["NSWorkspace.shared.activateFileViewerSelecting", "NSWorkspace.shared.open"])
+}
+
+/// A call that only begins like the exception is another call.
+@Test func anExceptionLetsNoOtherCallThrough() {
+    #expect(
+        withoutExceptions(
+            ["NSWorkspace.shared.open"],
+            ["NSWorkspace.shared.open", "NSWorkspace.shared.openApplication"])
+            == ["NSWorkspace.shared.openApplication"])
+}
+
+/// What was found in a file, but for the calls that it may make.
+private func withoutExceptions(_ allowed: [String], _ found: [String]) -> [String] {
+    found.filter { !allowed.contains($0) }
 }
 
 /// The places in a source text that can start a process or have another app opened, or that open the runner to

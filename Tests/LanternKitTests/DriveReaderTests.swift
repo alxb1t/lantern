@@ -110,17 +110,17 @@ func aDriveThatGivesNoPageDoesNotHideTheNext(first: DriveAnswer) {
     #expect(reading.how == "/usr/sbin/system_profiler SPNVMeDataType, IONVMeSMARTInterface")
 }
 
-/// So a refusal is told from a fault: also when there is a self-test, and when there is nothing at all.
+/// So a refusal can be told from a fault: also when there is a self-test, and when there is nothing at all.
 @Test func withoutAWearTheReadingSaysWhy() {
     let verified = #"{ "SPNVMeDataType" : [ { "_items" : [ { "smart_status" : "Verified" } ] } ] }"#
     let refused = reading(.output(verified), [.nothing(why: "no page, 0xe00002e2")])
-    let wrong = reading(.late, [.nothing(why: "no plug-in, 0xe00002be"), .page([])])
+    let wrong = reading(.late, [.nothing(why: "no plug-in, 0xe00002c7"), .page([])])
 
     #expect(refused.value == Drive(selfTest: "Verified", log: nil))
     #expect(refused.how.hasSuffix(", IONVMeSMARTInterface (no page, 0xe00002e2)"))
     #expect(wrong.value == nil)
     #expect(
         wrong.how.hasSuffix(
-            ", IONVMeSMARTInterface (no plug-in, 0xe00002be; a page that cannot be right)"))
+            ", IONVMeSMARTInterface (no plug-in, 0xe00002c7; a page that cannot be right)"))
     #expect(reading(.late).how.hasSuffix(", IONVMeSMARTInterface (no drive to ask)"))
 }

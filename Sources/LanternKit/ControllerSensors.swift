@@ -59,8 +59,8 @@ private struct KeyList {
         let count = controller.ask(
             ControllerMessage(.value, key: UInt32(letters: "#KEY"), valueSize: 4)
         ).map { number(from: $0.value.prefix(4)) }
-        // A Mac has some thousands. Any more, and the number is not what it is taken for.
-        guard let count, count <= 20_000 else { return nil }
+        // A Mac has some thousands. None or many more, and the number is not what it is taken for.
+        guard let count, (1...20_000).contains(count) else { return nil }
         open = Array(0..<count)
     }
 

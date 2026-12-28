@@ -116,8 +116,15 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
   external one: the percentage used, which can go past 100, the bytes written, and the bits of a warning. No Mac has
   answered yet. macOS may list more than one entry that says it has the page: the first that gives one counts. When
   none does, the wear reads `not available`, and the source says at which step each gave up, with IOKit's code:
-  `IONVMeSMARTInterface (no page, 0xe00002e2)`. The codes `0xe00002c1`, not privileged, and `0xe00002e2`, not
-  permitted, are a refusal; any other is a fault to look into.
+  `IONVMeSMARTInterface (no page, 0xe00002e2)`. What that means:
+  - **A refusal:** `0xe00002c1`, not privileged, and `0xe00002e2`, not permitted.
+  - **A fault of the reader:** `no plug-in, 0xe00002c7`, for macOS knows no plug-in by that id; `no interface`; `an empty
+    plug-in` or `interface`; `a page that cannot be right`; `no drive to ask`, when `ioreg` does list one.
+  - **Either:** any other. Above all `no plug-in, 0xe00002be`: when the plug-in cannot start,
+    `IOCreatePlugInInterfaceForService` always gives this code and hides the true one (Apple's `IOCFPlugIn.c`, read on
+    2026-12-28). It was a refusal when the wear is there for `sudo .build/release/readings`.
+- **A Mac with two built-in SSDs** could show the self-test of one beside the wear of the other: nothing ties the two
+  readings. The operator's Mac has one.
 - **Degrees.** Apple documents neither interface. The app takes the controller's keys that begin with `Tp` and `Te` for
   the cores (plan 06, D5). The reader asks the second interface only when the controller gives nothing; it leaves out
   what is not between 0 and 150.

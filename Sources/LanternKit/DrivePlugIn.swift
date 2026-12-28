@@ -46,6 +46,7 @@ public struct DrivePlugIn: DriveLogSource {
         var plugIn: UnsafeMutablePointer<UnsafeMutablePointer<IOCFPlugInInterface>?>?
         // How well the plug-in fits the drive: of no use here, but the system wants a place for it.
         var score: Int32 = 0
+        // When the plug-in cannot start, this gives `0xe00002be` whatever the reason, a refusal too.
         let made = IOCreatePlugInInterfaceForService(drive, kind, interface, &plugIn, &score)
         guard made == KERN_SUCCESS, let plugIn
         else { return .nothing(why: "no plug-in, \(hexadecimal(made))") }

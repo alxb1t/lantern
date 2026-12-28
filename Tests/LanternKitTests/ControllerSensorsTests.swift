@@ -178,6 +178,17 @@ func aKeyThatWasNotToldIsAskedForAgain(kind: UInt8, callFails: Bool) {
     #expect(sensors.sensors().map(\.key) == ["Tp01"])
 }
 
+/// A count of 0 is no answer either: else the list would stay empty until the app starts again.
+@Test func aControllerThatCountsNoKeysAtFirstIsListedLater() {
+    let counts = Mutex<[[UInt8]?]>([[0, 0, 0, 0], nil])
+    let sensors = ControllerSensors {
+        PretendController([key("Tp01", 41.5)], count: counts.withLock { $0.removeFirst() })
+    }
+
+    #expect(sensors.sensors().isEmpty)
+    #expect(sensors.sensors().map(\.key) == ["Tp01"])
+}
+
 /// Else a count that is read wrongly would keep the app asking for hours.
 @Test func aCountThatCannotBeRightIsNotFollowed() {
     let controller = PretendController([key("Tp01", 41.5)], count: [0xFF, 0xFF, 0xFF, 0xFF])
