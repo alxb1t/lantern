@@ -50,6 +50,51 @@ extension LastExit {
     }
 }
 
+extension Health {
+    /// The health in words, on one line: when it was read, and each value with its state.
+    public func line(at time: Date, timeZone: TimeZone = .current) -> String {
+        let values = HealthValue.allCases.map { value in
+            (words(for: value) ?? "\(name(of: value)) not available")
+                + (status(of: value).map { " (\($0))" } ?? "")
+        }
+        return "\(time.clock(in: timeZone))  " + values.joined(separator: "; ")
+    }
+
+    private func name(of value: HealthValue) -> String { value == .drive ? "SSD" : "\(value)" }
+
+    private func words(for value: HealthValue) -> String? {
+        switch value {
+        case .battery:
+            battery.map(\.value).map {
+                "battery \($0.capacityPercent)%, \($0.cycles) cycles, \($0.condition)"
+            }
+        case .drive:
+            drive.map(\.value).map {
+                "SSD \($0.selfTest ?? "not available"), wear "
+                    + ($0.log.map { "\($0.percentageUsed)%" } ?? "not available")
+            }
+        case .heat:
+            heat.map(\.value).map {
+                "heat \($0.state)" + ($0.degrees.map { String(format: ", %.0f °C", $0) } ?? "")
+                    + String(format: ", %.1f h above nominal today", $0.secondsAboveNominal / 3_600)
+            }
+        case .memory:
+            memory.map(\.value).map { use in
+                "memory pressure " + (use.pressure.map { "\($0)" } ?? "not available")
+                    + (use.memory.map {
+                        ", \(BytesInWords.inMemory($0.swapUsedBytes)) of "
+                            + "\(BytesInWords.inMemory($0.swapBytes)) swap in use"
+                    } ?? "")
+            }
+        case .crashes: crashes.map { "\($0.value.count) crashes in \(Crashes.days) days" }
+        case .disk:
+            disk.map(\.value).map {
+                "disk \(BytesInWords.onDisk($0.freeBytes)) of \(BytesInWords.onDisk($0.bytes)) free"
+            }
+        }
+    }
+}
+
 extension Date {
     /// The time of day, such as `17:05:09`.
     fileprivate func clock(in timeZone: TimeZone) -> String {

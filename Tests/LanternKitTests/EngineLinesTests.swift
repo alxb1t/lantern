@@ -55,3 +55,43 @@ func aServiceIsOneLine(state: ServiceState, lastExit: LastExit, words: String) {
 
     #expect(service.line(at: end + 60, timeZone: .gmt) == "11:02:02  com.acme.loomd \(words)")
 }
+
+@Test func theHealthIsOneLine() {
+    let health = Health(
+        battery: Dated(
+            Battery(cycles: 244, capacityPercent: 80, condition: "Good"), date: end),
+        drive: Dated(Drive(selfTest: "Verified", log: nil), date: end),
+        heat: Dated(Heat(state: .fair, degrees: 53.46, secondsAboveNominal: 5_400), date: end),
+        memory: Dated(
+            MemoryUse(
+                pressure: .critical,
+                memory: Memory(
+                    bytes: 17_179_869_184, swapBytes: 9_663_676_416, swapUsedBytes: 8_589_934_592)),
+            date: end),
+        crashes: Dated(
+            CrashCount(
+                count: 44, newest: CrashReport(process: "weaver", date: end, origin: .user)),
+            date: end),
+        disk: Dated(Disk(bytes: 494_400_000_000, freeBytes: 91_400_000_000), date: end))
+
+    #expect(
+        health.line(at: end, timeZone: .gmt) == "11:01:02  battery 80%, 244 cycles, Good (watch); "
+            + "SSD Verified, wear not available (ok); heat fair, 53 °C, 1.5 h above nominal today (ok); "
+            + "memory pressure critical, 8 GB of 9 GB swap in use (warn); 44 crashes in 30 days; "
+            + "disk 91 GB of 494 GB free (ok)")
+}
+
+@Test func whatIsMissingInTheHealthSaysSo() {
+    let health = Health(
+        drive: Dated(
+            Drive(
+                selfTest: nil,
+                log: DriveLog(criticalWarning: 0, percentageUsed: 4, bytesWritten: 0)), date: end),
+        heat: Dated(Heat(state: .nominal, degrees: nil, secondsAboveNominal: 0), date: end),
+        memory: Dated(MemoryUse(pressure: .normal, memory: nil), date: end))
+
+    #expect(
+        health.line(at: end, timeZone: .gmt) == "11:01:02  battery not available; "
+            + "SSD not available, wear 4%; heat nominal, 0.0 h above nominal today (ok); "
+            + "memory pressure normal (ok); crashes not available; disk not available")
+}

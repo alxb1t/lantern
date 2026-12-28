@@ -21,10 +21,11 @@ do {
                 for service in services where service.state.status != .ok {
                     say(service.line(at: Date()))
                 }
+            case .health: say(await engine.health.line(at: Date()))
             case .asleep(let stretch): say(stretch.sleepLine())
             case .noData: say("No reading of the load any more")
             case .notRecorded(let reason): say("A row could not be written: \(reason)")
-            case .load, .processes, .health: break
+            case .load, .processes: break
             }
         }
     }

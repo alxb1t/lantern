@@ -27,6 +27,7 @@ private func crashes(_ dates: [Date]) -> Crashes {
         mac.heat = PretendReader(.serious)
         mac.pressure = PretendReader(.warning)
         mac.drive = PretendReader(nil)
+        mac.disk = PretendReader(Disk(bytes: 100, freeBytes: 3))
     }
     #expect(await trial.engine.health == Health())
     #expect(await trial.engine.status(of: .health) == nil)
@@ -43,7 +44,7 @@ private func crashes(_ dates: [Date]) -> Crashes {
             == Dated(Heat(state: .serious, degrees: 42, secondsAboveNominal: 0), date: start))
     #expect(health.memory == Dated(MemoryUse(pressure: .warning, memory: .pretend), date: start))
     #expect(health.crashes == Dated(CrashCount(count: 0, newest: nil), date: start))
-    #expect(health.disk == Dated(.pretend, date: start))
+    #expect(health.disk == Dated(Disk(bytes: 100, freeBytes: 3), date: start))
 
     #expect(health.status(of: .battery) == .ok)
     #expect(health.status(of: .drive) == nil)
@@ -52,7 +53,8 @@ private func crashes(_ dates: [Date]) -> Crashes {
     // On a tie the first in the order of the view.
     #expect(health.worst == .heat)
     #expect(await trial.engine.status(of: .health) == .watch)
-    #expect(await trial.engine.status(of: .disk) == .ok)
+    // The disk has a view of its own.
+    #expect(await trial.engine.status(of: .disk) == .warn)
 }
 
 @Test func aSwapOf8GBWithNormalPressureIsOK() async throws {

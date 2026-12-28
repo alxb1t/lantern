@@ -234,3 +234,44 @@ func aPrintThatHangsHoldsUpNoOther() async throws {
     }
     #expect(await engine.services?.count == 2)
 }
+
+/// The record may grow no more, as on a full disk, when many services come. A month later it has room again.
+@Test func whatCouldNotBeWrittenIsWrittenLater() async throws {
+    let folder = try TemporaryFolder()
+    let time = PretendTime()
+    var mac = Mac.pretend(userServices: [])
+    mac.processes = PretendReader {
+        (0..<15).map {
+            let name = "loom-\(Int(time.now.elapsed / .seconds(60)))-\($0)"
+            return PretendProgram(id: Int32($0 + 20), path: "/opt/acme/bin/\(name)", cores: 0.1)
+        }.running(at: time.now.elapsed)
+    }
+    mac.systemServices = PretendReader {
+        [service("com.apple.shuttled")]
+            + (time.now.elapsed < .seconds(3_000)
+                ? [] : (0..<300).map { service("com.apple.spindled-\($0)") })
+    }
+    do {
+        let engine = try Engine(
+            mac: mac, folder: folder.url, time: time, patience: .seconds(60), mostPages: 25)
+        time.beforeEachWait { [weak engine] in await engine?.settle() }
+        time.give(.seconds(3_600))
+        await engine.run()
+        let changes = await engine.changes()
+        time.give(.seconds(60))
+        await engine.run()
+        let listener = Task { await changes.reduce(into: []) { $0.append($1) } }
+        listener.cancel()
+        #expect(await listener.value.contains(.notRecorded("database or disk is full")))
+
+        time.pass(.seconds(31 * 86_400))
+        time.give(.seconds(180))
+        await engine.run()
+    }
+
+    let record = try Record(folder: folder.url)
+    let changes = try record.newestChanges().filter { $0.id.label.contains("spindled") }
+    #expect(changes.count == 300)
+    let start = time.now.date - time.now.elapsed / .seconds(1)
+    #expect(changes.allSatisfy { $0.since == start + 3_000 })
+}

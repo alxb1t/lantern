@@ -28,7 +28,8 @@ tests:
 readings:
 	swift run -c release readings $(if $(FOLDER),"$(FOLDER)")
 
-# The engine by itself, with a line for each minute that it records. Ctrl-C ends it, and it goes on with the same
+# The engine by itself, with a line for each minute that it records, for each service that begins to fail, and for each
+# reading of the health. Ctrl-C ends it, and it goes on with the same
 # record the next time. A trial keeps its record away from the app's: `make engine LANTERN_FOLDER=/tmp/trial`.
 engine:
 	swift run -c release engine
