@@ -129,9 +129,13 @@ func aLateAllowSendsTheFiguresOfThen() async throws {
     let trial = try await NoticeTrial(busy: [600..<960, 2_400..<6_000], isTold: false)
     let center = LateCenter()
     await trial.engine.sendNotices(through: Notifier(center, settings: trial.engine.settings))
-    // The engine does not wait for the question, which stays open until the second overload is 16 minutes old.
+    // The question comes at 900, and stays open until the second overload is 16 minutes old.
     trial.time.beforeEachWait { [weak engine = trial.engine, time = trial.time] in
-        guard time.now.elapsed >= .seconds(3_360) else { return }
+        let now = time.now.elapsed
+        guard now >= .seconds(900) else { return }
+        // The pretend time stands still until the question is there.
+        while await center.asked == 0 { try? await Task.sleep(for: .milliseconds(5)) }
+        guard now >= .seconds(3_360) else { return }
         await center.allow()
         await engine?.settle()
     }
