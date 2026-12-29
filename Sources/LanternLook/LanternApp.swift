@@ -61,11 +61,20 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
         let menu = AppMenu(open: open, quit: quit)
         self.menu = menu
         NSApplication.shared.mainMenu = menu.menu
+        // In this method, for a click on a notification may be what has started the app: macOS tells of it after.
+        notices.listen { [weak self] target in
+            self?.popover?.close()
+            self?.window.open(clicked: target)
+        }
         // An app without a window may be put to a nap, in which its readings come late. The Mac still sleeps when it wants.
         noNap = ProcessInfo.processInfo.beginActivity(
             options: .userInitiatedAllowingIdleSystemSleep, reason: "The load is read each minute")
 
-        let work = Task { [engine, say] in
+        let work = Task { [engine, say, notices] in
+            // Before the engine runs, so that the first round can tell.
+            if let opened = engine.engine {
+                await opened.sendNotices(through: Notifier(notices, settings: opened.settings))
+            }
             await engine.run(
                 show: {
                     icon.show($0)
