@@ -34,7 +34,13 @@ private final class Trial {
         self.engine = engine
         memory = WindowMemory(folder: folder)
         window = LanternWindow(
-            engine: AppEngine { engine }, memory: memory, actions: PretendFileActions())
+            engine: AppEngine { engine }, memory: memory, actions: PretendFileActions(),
+            settings: SettingsSources(
+                store: engine.settings,
+                login: StartAtLogin(
+                    PretendLoginItems(), settings: engine.settings,
+                    bundle: "/Applications/Lantern.app"),
+                notices: center, chooser: PretendFolderChooser()))
         await engine.sendNotices(through: Notifier(center, settings: engine.settings))
         // What goes beside a round is over before the next.
         time.beforeEachWait { [weak engine] in await engine?.settle() }
