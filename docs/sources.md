@@ -222,6 +222,11 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
   what they would send. The real centre is first reached in iteration 8 (plan 07, D4).
 - When each was sent is in the record, so that a new start sends none again.
 
+## What macOS keeps of its own accord
+
+- The system's folder chooser (`Add folder` in the settings) keeps the folder that it was in last in the app's
+  preferences, outside Lantern's data folder. The app does not write it, and does not read it.
+
 ## What the engine costs
 
 | value | state | read with | reader | GitHub's Mac, this code | the operator's Mac, the probe |
