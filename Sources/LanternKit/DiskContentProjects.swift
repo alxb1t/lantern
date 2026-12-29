@@ -13,6 +13,8 @@ extension DiskContent {
         public let message: String?
         /// Whether a button opens the settings, where the code folders are set.
         public let offersSettings: Bool
+        /// Says that code folders of the list are not read yet, so that their projects are not here.
+        public let unread: String?
 
         public static let title = "Dependency folders"
         public static let sortTitle = "Sort by"
@@ -21,9 +23,10 @@ extension DiskContent {
         static let shortest = 3
 
         init(
-            _ projects: [DependencyProject], codeFolders: [String], sort: DiskSort, isLong: Bool,
-            now: Date, clock: ClockStyle
+            _ projects: [DependencyProject], codeFolders: [String], unread: [String],
+            home: String, sort: DiskSort, isLong: Bool, now: Date, clock: ClockStyle
         ) {
+            self.unread = Self.words(forUnread: unread, home: home)
             self.sort = sort
             offersSettings = codeFolders.isEmpty
             guard !codeFolders.isEmpty, !projects.isEmpty else {
@@ -52,6 +55,13 @@ extension DiskContent {
             let shown = isLong ? ranked : Array(ranked.prefix(Self.shortest))
             rows = shown.map { Project($0, now: now, clock: clock) }
             more = shown.count < ranked.count ? "Show \(ranked.count - shown.count) more" : nil
+        }
+
+        private static func words(forUnread folders: [String], home: String) -> String? {
+            guard let first = folders.first else { return nil }
+            return folders.count == 1
+                ? "\(CodeFolder.name(of: first, home: home)) is not read yet. Rescan reads it now."
+                : "\(folders.count) code folders are not read yet. Rescan reads them now."
         }
     }
 

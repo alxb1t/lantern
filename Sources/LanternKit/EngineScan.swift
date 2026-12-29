@@ -36,14 +36,14 @@ extension Engine {
         lookForCodeFolders()
         // In the order in which the view shows them, so that they change from the top on.
         let order = DiskContent.order(last: scanState.last, progress: nil)
+        let folders = settings.now.codeFolders ?? []
         let steps = scanRun.steps(
-            places: order.map { ($0, $0.path(in: home)) },
-            codeFolders: Self.apart(settings.now.codeFolders ?? []))
+            places: order.map { ($0, $0.path(in: home)) }, codeFolders: Self.apart(folders))
         let start = time.now.date.wholeSecond
         scanState.progress = ScanProgress(order: order, reading: order.first)
         tell(.scan)
         scanState.task = Task {
-            await follow(steps, from: start)
+            await follow(steps, from: start, reading: folders)
             scanState.task = nil
         }
     }
@@ -108,7 +108,9 @@ extension Engine {
     }
 
     /// Takes in each step of a scan. One that ends without its projects was cut off: it leaves the last one.
-    private func follow(_ steps: AsyncStream<ScanStep>, from start: Date) async {
+    private func follow(
+        _ steps: AsyncStream<ScanStep>, from start: Date, reading folders: [String]
+    ) async {
         for await step in steps {
             guard var progress = scanState.progress else { break }
             switch step {
@@ -118,10 +120,10 @@ extension Engine {
                 scanState.progress = progress
                 tell(.scan)
             case .projects(let projects):
-                finish(
-                    DiskScan(
-                        start: start, end: time.now.date.wholeSecond, places: progress.read,
-                        projects: projects))
+                let scan = DiskScan(
+                    start: start, end: time.now.date.wholeSecond, places: progress.read,
+                    projects: projects, codeFolders: folders)
+                finish(scan)
             }
         }
         if scanState.progress != nil {

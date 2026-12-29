@@ -15,6 +15,8 @@ extension Record {
     private struct Found: Codable {
         let places: [KnownPlace: PlaceReading]
         let projects: [DependencyProject]
+        /// Not in the rows of an older Lantern.
+        let codeFolders: [String]?
     }
 
     /// Keeps a scan in the place of the one before.
@@ -22,7 +24,8 @@ extension Record {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
         encoder.outputFormatting = .sortedKeys
-        let found = Found(places: scan.places, projects: scan.projects)
+        let found = Found(
+            places: scan.places, projects: scan.projects, codeFolders: scan.codeFolders)
         let json = String(decoding: try encoder.encode(found), as: UTF8.self)
         try database.run(
             "INSERT OR REPLACE INTO scan VALUES (1, ?, ?, ?)", .int(scan.start.second),
@@ -38,6 +41,8 @@ extension Record {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
         guard let found = try? decoder.decode(Found.self, from: json) else { return nil }
-        return DiskScan(start: start, end: end, places: found.places, projects: found.projects)
+        return DiskScan(
+            start: start, end: end, places: found.places, projects: found.projects,
+            codeFolders: found.codeFolders)
     }
 }
