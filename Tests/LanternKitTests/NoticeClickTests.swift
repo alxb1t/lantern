@@ -85,6 +85,34 @@ func aClickChoosesThePeakWholeAlsoWhenItHasGrownSince() async throws {
     await shown.end()
 }
 
+/// The view was seen before the overload, and is seen again: its day of then is not the one to look in.
+@MainActor
+@Test(.timeLimit(.minutes(1)))
+func aClickBeforeTheViewHasItsNewDayStillChoosesThePeak() async throws {
+    let trial = try await NoticeTrial(busy: [600..<1_560])
+    await trial.run(until: 300)
+    let shown = Shown(trial.engine)
+    shown.follow()
+    try await shown.wait { _ in true }
+    await shown.end()
+    shown.session.leave()
+    await trial.run(until: 900)
+    let sent = try #require(trial.center.sent.first)
+    guard case .peak(let stretch) = sent.target else {
+        Issue.record("The notification opens no peak")
+        return
+    }
+
+    shown.follow()
+    // It follows, and waits for its day.
+    while shown.session.followers == 0 { await Task.yield() }
+    shown.session.open(peak: stretch)
+    let selection = try await shown.selection()
+
+    #expect(selection.title == "Peak, 11:10 to 11:15")
+    await shown.end()
+}
+
 @Test(.timeLimit(.minutes(1)))
 func aClickOnAPeakThatHasLeftTheChartChoosesNothing() async throws {
     let (trial, stretch) = try await told(until: 90_000)
