@@ -15,6 +15,8 @@ struct NoticeState {
     var sent: [String: Date]
     /// When the last overload was told, by `Moment.elapsed`: below zero when an engine before this one told it.
     var overloadSent: Duration?
+    /// The start of a level run that the record has shown to be of the told peak, so that it is asked once for a run.
+    var runOfToldPeak: Duration?
     var overload: Task<Void, Never>?
     var health: Task<Void, Never>?
 
@@ -66,17 +68,23 @@ extension Engine {
         }
     }
 
-    /// Nothing when no overload is to be told at this moment. The record is asked only when nothing else speaks against it.
+    /// Nothing when no overload is to be told at this moment. The record is asked only when nothing else speaks against it,
+    /// for it then reads every row with an overload.
     private func overloadToTell(at moment: Moment) -> Notice? {
-        guard let run = levelRun, run.level == .overloaded, let load = lastLoad?.load,
+        guard settings.now.tellsOfOverload,
+            let run = levelRun, run.level == .overloaded, let load = lastLoad?.load,
             let dataEnds, moment.awake < dataEnds,
             moment.elapsed - run.start >= Limits.overloadIsTold
         else { return nil }
         if let sent = notices.overloadSent {
             guard moment.elapsed - sent >= Limits.betweenOverloadNotices,
                 // Told since this run began: the same peak, whatever the clock on the wall was set to.
-                sent < run.start, !isOfThePeak(of: run, sent, at: moment)
+                sent < run.start, notices.runOfToldPeak != run.start
             else { return nil }
+            if isOfThePeak(of: run, sent, at: moment) {
+                notices.runOfToldPeak = run.start
+                return nil
+            }
         }
         return Notice(
             overload: load, lasted: moment.elapsed - run.start, heaviest: heaviest.first,

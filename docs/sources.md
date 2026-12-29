@@ -211,14 +211,16 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
 
 ## Notifications
 
-| what | state | asked and sent with | code | GitHub's Mac, this code | the operator's Mac, the probe |
+| value | state | read with | reader | GitHub's Mac, this code | the operator's Mac, the probe |
 |---|---|---|---|---|---|
-| whether the user lets Lantern notify, and the question | read in code | `UNUserNotificationCenter`: `getNotificationSettings`, `requestAuthorization` | `MacNoticeCenter`, `MacNoticeCenter.swift`; when to ask in `Notifier.swift` | never reached | iteration 8 |
-| a notification, and a click on it | sent by code | `UNUserNotificationCenter`: `add`, and its delegate | the same; the words in `NoticeWords.swift` | never reached | iteration 8 |
+| whether the user lets Lantern notify | read in code | `UNUserNotificationCenter`, `getNotificationSettings` | `MacNoticeCenter`, `MacNoticeCenter.swift` | never asked | iteration 8 |
 
+- **The same interface asks and sends:** `requestAuthorization` asks the user, at the first moment that a notification
+  would be sent (`Notifier.swift`); `add` sends one, without a sound; its delegate tells of a click, and gets back the
+  entries of `NoticeTarget`.
 - **Only an app in a bundle has them.** A test sends to a pretend centre, and a trial and a program without a bundle say
   what they would send. The real centre is first reached in iteration 8 (plan 07, D4).
-- When each was sent is in the record, so a new start sends nothing again.
+- When each was sent is in the record, so that a new start sends none again.
 
 ## What the engine costs
 
