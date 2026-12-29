@@ -82,3 +82,5 @@ list come to the screen with iterations 3 to 7.
 | Close and minimise the window while the sheet is open | macOS refuses the close by the button; nothing is left over |
 | Make the window as small as it goes, with many folders | The list scrolls, and `Done` stays in sight |
 | Turn Lantern's notifications off in System Settings, and come back to the open sheet; then on again (needs a first real notification: iteration 8) | Both switches are dimmed with `Turned off in System Settings` below them, and then work again |
+| In System Settings, take Lantern out of the login items with the minus; then start it again by hand (iteration 8) | It adds itself again, for the switch in Lantern is still on (plan 07, D1): to stay out, turn `Start at login` off in Lantern. Which state macOS gives after the minus is not known |
+| Press `Start at login` where macOS refuses it (seen only if a signature ad hoc is refused: iteration 8) | The switch stays as things are, and standard error says why |
