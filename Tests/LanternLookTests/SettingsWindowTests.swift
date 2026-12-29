@@ -38,14 +38,15 @@ private final class SheetTrial {
     var settings: Settings { engine.settings.now }
     var sheet: SettingsSheet? { window.settingsSheet }
 
-    func wait(until isSo: @MainActor () -> Bool) async throws {
-        while !isSo() { try await Task.sleep(for: .milliseconds(10)) }
+    /// Waits for what comes by itself, and says which did not come.
+    func wait(for name: String, until isSo: @MainActor () -> Bool) async throws {
+        try await send("Waiting for \(name)", until: isSo, by: {})
     }
 
     /// Opens the window on Load, and waits until it is there.
     func openWindow() async throws -> MainWindow {
         window.open(.load)
-        try await wait { window.window?.isVisible == true }
+        try await wait(for: "the window") { window.window?.isVisible == true }
         let main = try #require(window.window)
         main.setContentSize(NSSize(width: 760, height: 520))
         main.makeKey()
@@ -55,7 +56,7 @@ private final class SheetTrial {
     /// Opens the settings, and waits until the sheet is over the window.
     func openSheet() async throws -> SettingsSheet {
         window.openSettings()
-        try await wait { sheet != nil && window.window?.attachedSheet === sheet }
+        try await wait(for: "the sheet") { sheet != nil && window.window?.attachedSheet === sheet }
         let sheet = try #require(sheet)
         sheet.makeKey()
         return sheet
@@ -130,7 +131,7 @@ extension OnScreen.LanternWindowTests {
             "a click on Settings", until: { trial.sheet != nil },
             by: { try click(window, x: 78, y: 494) })
 
-        try await trial.wait { window.attachedSheet === trial.sheet }
+        try await trial.wait(for: "the sheet") { window.attachedSheet === trial.sheet }
         #expect(trial.sheet?.frame.size == CGSize(width: 420, height: 321))
         // The window under it still counts as seen.
         #expect(trial.window.isFollowing)
@@ -194,7 +195,7 @@ extension OnScreen.LanternWindowTests {
         defer { trial.end() }
         _ = try await trial.openWindow()
         let sheet = try await trial.openSheet()
-        try await trial.wait { sheet.firstResponder !== sheet }
+        try await trial.wait(for: "the keyboard") { sheet.firstResponder !== sheet }
 
         let first = sheet.firstResponder
         try await trial.send(
@@ -222,7 +223,7 @@ extension OnScreen.LanternWindowTests {
         try await trial.send(
             "a click on the minus", until: { trial.settings.codeFolders == [] },
             by: { try tap(sheet, x: 386, y: 243) })
-        try await trial.wait { sheet.frame.height == 321 }
+        try await trial.wait(for: "a lower sheet") { sheet.frame.height == 321 }
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -231,15 +232,17 @@ extension OnScreen.LanternWindowTests {
         defer { trial.end() }
         _ = try await trial.openWindow()
         let sheet = try await trial.openSheet()
-        try await trial.wait { trial.window.settingsContent?.areNoticesTurnedOff == true }
-        try await trial.wait { sheet.frame.height == 337 }
+        try await trial.wait(for: "the refusal") {
+            trial.window.settingsContent?.areNoticesTurnedOff == true
+        }
+        try await trial.wait(for: "the line below the switches") { sheet.frame.height == 337 }
 
         try tap(sheet, x: 382, y: 135)
         #expect(trial.settings.tellsOfOverload)
 
         trial.notices.allows = .allowed
         trial.window.appBecameActive()
-        try await trial.wait { sheet.frame.height == 321 }
+        try await trial.wait(for: "a lower sheet") { sheet.frame.height == 321 }
         try await trial.send(
             "a click on the switch", until: { !trial.settings.tellsOfOverload },
             by: { try tap(sheet, x: 382, y: 135) })
@@ -254,7 +257,7 @@ extension OnScreen.LanternWindowTests {
         #expect(sheet.frame.height == 480)
 
         window.setContentSize(NSSize(width: 680, height: 440))
-        try await trial.wait { sheet.frame.height == 400 }
+        try await trial.wait(for: "a lower sheet") { sheet.frame.height == 400 }
         try await trial.send(
             "a click on Done", until: { trial.isClosed }, by: { try tapDone(sheet) })
     }
