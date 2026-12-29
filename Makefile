@@ -3,7 +3,7 @@
 # come first, the slowest last.
 CHECKS := format build tests
 
-.PHONY: check app trial readings services health disk engine cost peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
+.PHONY: check app trial readings services health disk engine cost cost-app peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
 .NOTPARALLEL:
 
 check: $(CHECKS)
@@ -129,6 +129,20 @@ engine:
 # trial, and dearer by the minute: the start costs the most.
 cost:
 	swift run -c release cost $(MINUTES)
+
+# The same for the finished app: the bundle of a trial, with a record of its own, runs for 20 minutes without a window,
+# and the CPU time of it and of the tools it has started, and its memory, are read by its number. It is red above a
+# limit, and it stops only the app that it has started, however it ends. Its record stays in .build/trial/.
+# `make cost-app MINUTES=2` is a trial. For that long a second lantern stands in the menu bar.
+cost-app:
+	@$(MAKE) app BUNDLE_ID=$(BUNDLE_ID).trial IN=.build/trial
+	swift build -c release --product cost
+	@folder=$$(mktemp -d "$(CURDIR)/.build/trial/record.XXXXXX"); lantern=; \
+	trap '[ -z "$$lantern" ] || kill -9 $$lantern 2>/dev/null' EXIT; trap 'exit 1' HUP INT TERM; \
+	cost="$$(swift build -c release --show-bin-path)/cost"; export LANTERN_UNSEEN=1; \
+	LANTERN_FOLDER="$$folder" .build/trial/Lantern.app/Contents/MacOS/Lantern 2> "$$folder/said.txt" & lantern=$$!; \
+	"$$cost" --process $$lantern $(MINUTES) || { tail -n 5 "$$folder/said.txt"; exit 1; }; \
+	test -s "$$folder/lantern.db" || { echo "The app has kept no record, so what it cost says nothing"; exit 1; }
 
 # A real peak on this Mac, printed with its processes: busy loops, four more than the cores, run for 4 minutes, with an
 # engine of its own that keeps its record in a folder that is gone afterwards. It needs mains power, and does not start

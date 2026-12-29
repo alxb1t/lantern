@@ -144,6 +144,7 @@ let screens: [Picture] =
     + Picture.inBoth("popover-memory-critical", width: 320, height: 247) { _ in
         PopoverView(PopoverContent(short, clock: PopoverScene.clock))
     }
+    + Picture.inBoth("notifications", width: 460, height: 236) { Notifications(isDark: $0) }
     + windows
     + hogs
     + serviceStates

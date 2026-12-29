@@ -48,6 +48,7 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
     }
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
+        do { try login.appStarted() } catch { say("Lantern is not in the login items: \(error)") }
         let quit = { [weak self] in
             self?.popover?.close()
             self?.quit()
