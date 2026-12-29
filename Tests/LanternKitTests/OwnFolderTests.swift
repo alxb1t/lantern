@@ -134,6 +134,40 @@ private func changes(in folder: URL) throws -> [String: [Date]] {
     #expect(try everything(in: home.url).filter { outside($0.key) } == before)
 }
 
+/// Plan 07, D6: a folder that is removed goes from the list and the record only.
+@Test func aCodeFolderThatIsRemovedStaysOnTheDiskAsItWas() async throws {
+    let home = try TemporaryFolder()
+    for name in [
+        "Developer/loom/.git/HEAD", "Developer/loom/node_modules/thread",
+        "Looms/treadle/.git/HEAD", "Looms/treadle/node_modules/thread",
+    ] {
+        try home.write(Data("a thread".utf8), to: home.url.appending(path: name))
+    }
+    let folder = try DataFolder.url(environment: [:], home: home.url)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let own = "Library/Application Support/Lantern"
+    let outside = { (path: String) in !path.hasPrefix(own) }
+    let dates = try changes(in: home.url).filter { outside($0.key) }
+    let before = try everything(in: home.url).filter { outside($0.key) }
+
+    var mac = Mac.pretend(folders: FtsFolderScanner())
+    mac.home = home.url.path
+    do {
+        let engine = try Engine(mac: mac, folder: folder, time: PretendTime())
+        try await engine.add(codeFolders: ["\(home.url.path)/Looms"])
+        await engine.scan()
+        await engine.settle()
+        #expect(await engine.diskState.last?.projects.map(\.name).sorted() == ["loom", "treadle"])
+
+        try await engine.remove(codeFolder: "\(home.url.path)/Looms")
+
+        #expect(await engine.diskState.last?.projects.map(\.name) == ["loom"])
+    }
+
+    #expect(try changes(in: home.url).filter { outside($0.key) } == dates)
+    #expect(try everything(in: home.url).filter { outside($0.key) } == before)
+}
+
 /// What a file of the app's parts does on purpose, though the scan looks for it.
 private let writers = [
     "LanternKit/DataFolder.swift": ["createDirectory", "createFile"],

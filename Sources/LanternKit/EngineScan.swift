@@ -123,7 +123,9 @@ extension Engine {
                 let scan = DiskScan(
                     start: start, end: time.now.date.wholeSecond, places: progress.read,
                     projects: projects, codeFolders: folders)
-                finish(scan)
+                // A folder that was removed while it ran does not come back.
+                let now = settings.now.codeFolders ?? []
+                finish(scan.without(folders.filter { !now.contains($0) }, keeping: now))
             }
         }
         if scanState.progress != nil {
@@ -138,7 +140,8 @@ extension Engine {
         keep(scan)
     }
 
-    private func keep(_ scan: DiskScan) {
+    /// Takes it as the last one, also in the record.
+    func keep(_ scan: DiskScan) {
         scanState.last = scan
         tryToWrite { try record.keep(scan) }
         tell(.scan)

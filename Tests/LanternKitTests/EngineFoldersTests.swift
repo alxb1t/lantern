@@ -107,3 +107,79 @@ extension EngineTrial {
 
     #expect(DiskContent(state, now: date, home: home).dependencies?.unread == nil)
 }
+
+/// Projects in the usual folder, in one inside it, and in another one.
+private let nested = PretendFolderScanner(
+    [code: .read(FolderUse(bytes: 0, lastUsed: nil))],
+    projects: [
+        code: [project("\(code)/shuttle"), project("\(code)/threads/warp")],
+        looms: [project("\(looms)/treadle")],
+    ])
+
+/// Scanned, with the two folders in the list.
+private func twoFolders(_ scanner: any FolderScanner) async throws -> EngineTrial {
+    let trial = try await trial(scanner)
+    try await trial.engine.add(codeFolders: [looms])
+    await trial.scanNow()
+    return trial
+}
+
+@Test func aRemovedFolderIsGoneFromDiskAtOnceAndANewStartDoesNotBringItBack() async throws {
+    let folder = try TemporaryFolder()
+    let time = PretendTime()
+    do {
+        let first = try await EngineTrial(
+            in: folder, time: time, changing: { $0.folders = nested })
+        try await first.engine.add(codeFolders: [looms])
+        await first.scanNow()
+        #expect(await first.names == ["shuttle", "treadle", "warp"])
+        let changes = await first.engine.changes()
+
+        try await first.engine.remove(codeFolder: "\(looms)/")
+
+        #expect(first.engine.settings.now.codeFolders == [code])
+        #expect(await first.names == ["shuttle", "warp"])
+        #expect(await changes.untilNow().contains(.scan))
+        #expect(await first.dependencies?.count == "2 in 2 projects")
+    }
+
+    let second = try await EngineTrial(in: folder, time: time, changing: { $0.folders = nested })
+    #expect(await second.names == ["shuttle", "warp"])
+}
+
+@Test func projectsThatLieInAnotherFolderOfTheListStay() async throws {
+    let trial = try await twoFolders(nested)
+    try await trial.engine.add(codeFolders: ["\(code)/threads"])
+
+    try await trial.engine.remove(codeFolder: code)
+
+    #expect(await trial.names == ["treadle", "warp"])
+    // It was read through the one that went.
+    #expect(await trial.dependencies?.unread == nil)
+}
+
+@Test func aFolderRemovedAndAddedAgainIsNotReadYet() async throws {
+    let trial = try await twoFolders(pretend)
+
+    try await trial.engine.remove(codeFolder: looms)
+    try await trial.engine.add(codeFolders: [looms])
+
+    #expect(await trial.dependencies?.unread == "~/Looms is not read yet. Rescan reads it now.")
+}
+
+@Test(.timeLimit(.minutes(2)))
+func aScanThatRunsAsAFolderIsRemovedDoesNotBringItsProjectsBack() async throws {
+    let scanner = GateScanner(nested, holding: [looms])
+    defer { scanner.open() }
+    let trial = try await trial(scanner)
+    try await trial.engine.add(codeFolders: [looms])
+    await trial.engine.scan()
+    _ = await scanner.arrival()
+
+    try await trial.engine.remove(codeFolder: looms)
+    scanner.letGo(looms)
+    await trial.engine.settle()
+
+    #expect(await trial.names == ["shuttle", "warp"])
+    #expect(await trial.engine.diskState.last?.codeFolders == [code])
+}

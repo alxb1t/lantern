@@ -18,6 +18,26 @@ enum CodeFolder {
 }
 
 extension DiskScan {
+    /// The scan as it is without these folders, which are no longer in the list: `folders` are those that are. A project
+    /// that lies in one of the list stays.
+    func without(_ removed: [String], keeping folders: [String]) -> DiskScan {
+        func liesInOne(_ path: String, of these: [String]) -> Bool {
+            these.contains { CodeFolder.lies(path, in: $0) }
+        }
+        var scan = self
+        scan.projects.removeAll {
+            liesInOne($0.path, of: removed) && !liesInOne($0.path, of: folders)
+        }
+        if let read = codeFolders {
+            let gone = read.filter(removed.contains)
+            // One that was read with a folder that went stays read, for its projects are still here.
+            scan.codeFolders =
+                read.filter { !removed.contains($0) }
+                + folders.filter { !read.contains($0) && liesInOne($0, of: gone) }
+        }
+        return scan
+    }
+
     /// Those of these folders that it has not read, by itself or with one around it. None for a scan that does not say
     /// what it has read.
     func unread(of folders: [String]) -> [String] {
@@ -35,5 +55,9 @@ extension Settings {
             folders.append(folder)
         }
         codeFolders = folders
+    }
+
+    mutating func remove(codeFolder: String) {
+        codeFolders?.removeAll { $0 == CodeFolder.plain(codeFolder) }
     }
 }
