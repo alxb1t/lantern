@@ -26,6 +26,12 @@ private final class Shown {
         following = Task { [session] in await session.follow() }
     }
 
+    /// Clicks as soon as the view is followed, and before anything else of the main thread has had its turn.
+    func clickWhileNoDayHasCome(on stretch: DateInterval) async {
+        while !session.isFollowed { await Task.yield() }
+        session.open(peak: stretch)
+    }
+
     func wait(until isSo: (LoadContent) -> Bool) async throws {
         while !(content.map(isSo) ?? false) { try await Task.sleep(for: .milliseconds(5)) }
     }
@@ -40,6 +46,25 @@ private final class Shown {
         following?.cancel()
         await following?.value
     }
+}
+
+/// Holds the engine at work until it is opened.
+private final class Gate: Sendable {
+    private let semaphore = DispatchSemaphore(value: 0)
+    private let held = Counter()
+
+    var isHeld: Bool { held.value > 0 }
+
+    func wait() {
+        held.add()
+        semaphore.wait()
+    }
+
+    func open() { semaphore.signal() }
+}
+
+extension Engine {
+    fileprivate func hold(at gate: Gate) { gate.wait() }
 }
 
 /// The engine after it has run to this second, and the target of what it has told.
@@ -112,5 +137,35 @@ func aClickThatTheViewWasLeftAfterChoosesNothingLater() async throws {
     try await shown.wait { _ in true }
 
     #expect(await shown.title == nil)
+    await shown.end()
+}
+
+/// The view was open before, is opened again, and the click comes before its new day has: the old day, which has not
+/// got the peak, is not asked.
+@Test(.timeLimit(.minutes(1)))
+func aClickWaitsForTheNewDayOfAViewThatIsOpenedAgain() async throws {
+    let trial = try await NoticeTrial(busy: [600..<1_560])
+    await trial.run(until: 300)
+    let shown = await Shown(trial.engine)
+    await shown.follow()
+    try await shown.wait { _ in true }
+    await shown.end()
+    await trial.run(until: 900)
+    guard case .peak(let stretch) = try #require(await trial.sent.first).target else {
+        Issue.record("The notification opens no peak")
+        return
+    }
+
+    // The engine is busy, so that the view cannot get its day.
+    let gate = Gate()
+    let held = Task { await trial.engine.hold(at: gate) }
+    while !gate.isHeld { await Task.yield() }
+    await shown.follow()
+    await shown.clickWhileNoDayHasCome(on: stretch)
+    gate.open()
+    await held.value
+    let selection = try await shown.selection()
+
+    #expect(selection.title == "Peak, 11:10 to 11:15")
     await shown.end()
 }
