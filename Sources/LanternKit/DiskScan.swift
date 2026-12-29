@@ -79,15 +79,19 @@ public struct DiskScan: Codable, Equatable, Sendable {
     public let end: Date
     /// Each of the known places.
     public var places: [KnownPlace: PlaceReading]
-    public let projects: [DependencyProject]
+    public var projects: [DependencyProject]
+    /// The code folders that it has read, as full paths. Nothing for a scan of an older Lantern, which does not say.
+    public var codeFolders: [String]?
 
     public init(
-        start: Date, end: Date, places: [KnownPlace: PlaceReading], projects: [DependencyProject]
+        start: Date, end: Date, places: [KnownPlace: PlaceReading], projects: [DependencyProject],
+        codeFolders: [String]? = nil
     ) {
         self.start = start
         self.end = end
         self.places = places
         self.projects = projects
+        self.codeFolders = codeFolders
     }
 }
 

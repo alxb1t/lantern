@@ -53,6 +53,10 @@ private final class Trial {
         memory = WindowMemory(folder: other?.folder ?? folder)
         window = LanternWindow(
             engine: AppEngine { engine }, memory: memory, actions: actions,
+            settings: SettingsSources(
+                store: engine.settings,
+                login: StartAtLogin(PretendLoginItems(), settings: engine.settings, bundle: ""),
+                notices: PretendNoticeCenter(), chooser: PretendFolderChooser()),
             say: { [words] in words.all.append($0) })
     }
 
