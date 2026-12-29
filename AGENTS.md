@@ -26,7 +26,7 @@ the machine and shows its load, its resource hogs, its disk and its health. This
 | `Sources/disk/` | `make disk`: the known places that macOS does not guard, scanned at the lowest priority and set against `du -sk`, which the Makefile runs after the scan; red above 5%, and when a place was not allowed. It writes only into `.build/`. No part of the app |
 | `Sources/engine/` | `make engine`: the engine by itself, with a line for each minute that it records. The engine and its record are in `LanternKit`: `Engine` answers what a screen asks |
 | `Sources/peak/` | `make peak`: busy loops, copies of itself, make a real peak, and it is printed with its processes; about 10 minutes. No part of the app, and never of `make check` |
-| `Sources/cost/` | `make cost`: what the engine costs in 20 minutes, red above the limit; `MINUTES=2` for a trial |
+| `Sources/cost/` | `make cost`: what the engine costs in 20 minutes, red above the limit; `make cost-app`: the same for the finished app, a trial's bundle that runs without a window, read by its number; `MINUTES=2` for a trial. No part of the app |
 | `Tests/` | a test target per part |
 | `.claude/skills/` | the harness: `/build <NN>` builds one iteration, `/build-all` builds them all in order, `/cloud-trial` tells what a cloud session can do, `/mac-pass` runs on the MacBook what the cloud could not |
 
