@@ -209,6 +209,17 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
 - **Crashes.** macOS moves a report into `Retired`, a folder below. A crash is `"bug_type":"309"`; a report of a hang is
   left out.
 
+## Notifications
+
+| what | state | asked and sent with | code | GitHub's Mac, this code | the operator's Mac, the probe |
+|---|---|---|---|---|---|
+| whether the user lets Lantern notify, and the question | read in code | `UNUserNotificationCenter`: `getNotificationSettings`, `requestAuthorization` | `MacNoticeCenter`, `MacNoticeCenter.swift`; when to ask in `Notifier.swift` | never reached | iteration 8 |
+| a notification, and a click on it | sent by code | `UNUserNotificationCenter`: `add`, and its delegate | the same; the words in `NoticeWords.swift` | never reached | iteration 8 |
+
+- **Only an app in a bundle has them.** A test sends to a pretend centre, and a trial and a program without a bundle say
+  what they would send. The real centre is first reached in iteration 8 (plan 07, D4).
+- When each was sent is in the record, so a new start sends nothing again.
+
 ## What the engine costs
 
 | value | state | read with | reader | GitHub's Mac, this code | the operator's Mac, the probe |
