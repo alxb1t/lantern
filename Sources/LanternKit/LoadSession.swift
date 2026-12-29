@@ -21,11 +21,9 @@ public final class LoadSession {
     /// The peak of a notification that was clicked on, until a day is there to find it on.
     private var clicked: LoadChoice?
     /// How many are following: a day is up to date only while one is.
-    private var followers = 0
-    /// Whether the day has arrived since the view is followed. Until then it is the one of the last time.
-    private var isDayCurrent = false
-    /// Whether a view is followed at this moment.
-    var isFollowed: Bool { followers > 0 }
+    private(set) var followers = 0
+    /// Whether the day is one that was read for who follows now: before that it may be of the time before.
+    private var isUpToDate = false
     /// The number of the last question. An answer to one before it is too late.
     private var asked = 0
     private var asking: [Int: Task<Void, Never>] = [:]
@@ -65,17 +63,15 @@ public final class LoadSession {
             return tell()
         }
         followers += 1
-        defer {
-            followers -= 1
-            if followers == 0 { isDayCurrent = false }
-        }
+        defer { followers -= 1 }
+        isUpToDate = false
         let changes = await engine.changes()
         let first = await engine.loadDay
         let firstNow = await engine.now
         guard !Task.isCancelled else { return }
         now = firstNow
+        isUpToDate = true
         arrive(first)
-        isDayCurrent = true
         tell()
         for await change in changes {
             let isRecorded: Bool
@@ -107,10 +103,10 @@ public final class LoadSession {
     }
 
     /// Chooses the peak that lies in this stretch, whole, as a click on a notification does: now while the view is
-    /// followed and has its day, and else as soon as it is there. One that has left the chart chooses nothing.
+    /// followed, and else as soon as its day is there. One that has left the chart chooses nothing.
     public func open(peak stretch: DateInterval) {
         clicked = LoadChoice(stretch: stretch, isPeak: true)
-        guard isDayCurrent, let day else { return }
+        guard followers > 0, isUpToDate, let day else { return }
         arrive(day)
         tell()
     }

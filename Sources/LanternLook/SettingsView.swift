@@ -43,6 +43,9 @@ public struct SettingsView: View {
         case add, done
     }
 
+    /// How far a focus ring reaches beyond what it is round.
+    private static let ringReach =
+        Dimension.focusRingOffset.points + Dimension.focusRingWidth.points
     static let title = "Settings"
     private static let notificationsTitle = "Notifications"
     private static let foldersTitle = "Folders that hold my code projects"
@@ -92,6 +95,19 @@ public struct SettingsView: View {
             if key?.type == .keyDown, key?.specialKey == .tab || key?.specialKey == .backTab {
                 isKeyboardUsed = true
             }
+        }
+        // A switch that is disabled gives up the keyboard, and Tab would then begin nowhere.
+        .onChange(of: [content.isLoginTurnedOff, content.areNoticesTurnedOff]) {
+            if let stop = focus, !isDisabled(stop) { return }
+            focus = .add
+        }
+    }
+
+    private func isDisabled(_ stop: Stop) -> Bool {
+        switch stop {
+        case .login: content.isLoginTurnedOff
+        case .overload, .health: content.areNoticesTurnedOff
+        case .folder, .add, .done: false
         }
     }
 
@@ -175,13 +191,18 @@ public struct SettingsView: View {
                             row(of: folder).id(folder.path)
                         }
                     }
+                    // The ring round a minus reaches beyond its row, and the list cuts off what reaches beyond it.
+                    .padding(.trailing, Self.ringReach)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                // A bar that takes room, as with a mouse, would move the minus of each row.
+                .scrollIndicators(.never)
                 .onChange(of: focus) {
                     if case .folder(let path) = focus { scroll.scrollTo(path) }
                 }
             }
             .frame(height: SettingsLook.listRoom(content, inWindow: model.windowHeight))
+            .padding(.trailing, -Self.ringReach)
         }
     }
 
@@ -197,14 +218,18 @@ public struct SettingsView: View {
                 .truncationMode(.middle)
                 .help(folder.path)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            SymbolButton(.removeFolder(folder.name)) { press(.removeFolder(folder.path)) }
-                .focusable(false)
-                .focusRing(hasRing(.folder(folder.path)), radius: .radiusControl)
-                .part(.folder(folder.path), $focus) { key in
-                    guard key == .space else { return false }
-                    takeOff(folder)
-                    return true
-                }
+            SymbolButton(.removeFolder(folder.name)) {
+                // The row goes, and the keyboard would go with it if it is there.
+                focus = .add
+                press(.removeFolder(folder.path))
+            }
+            .focusable(false)
+            .focusRing(hasRing(.folder(folder.path)), radius: .radiusControl)
+            .part(.folder(folder.path), $focus) { key in
+                guard key == .space else { return false }
+                takeOff(folder)
+                return true
+            }
         }
         .frame(height: SettingsLook.folderRow)
     }

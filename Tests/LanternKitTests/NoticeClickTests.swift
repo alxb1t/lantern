@@ -28,7 +28,7 @@ private final class Shown {
 
     /// Clicks as soon as the view is followed, and before anything else of the main thread has had its turn.
     func clickWhileNoDayHasCome(on stretch: DateInterval) async {
-        while !session.isFollowed { await Task.yield() }
+        while session.followers == 0 { await Task.yield() }
         session.open(peak: stretch)
     }
 

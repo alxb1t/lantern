@@ -28,6 +28,12 @@ public struct FtsFolderScanner: FolderScanner {
         var status = stat()
         return lstat(path, &status) == 0 && status.st_mode & S_IFMT == S_IFDIR
     }
+
+    public func opens(_ path: String) -> Bool {
+        guard isFolder(path), let list = opendir(path) else { return false }
+        closedir(list)
+        return true
+    }
 }
 
 /// What one walk or more add up.

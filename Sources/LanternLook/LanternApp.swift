@@ -7,7 +7,7 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
     private let engine: AppEngine
     private let say: @MainActor (String) -> Void
     private let memory: WindowMemory
-    private let window: LanternWindow
+    let window: LanternWindow
     private let oneCopy: OneCopy?
     private let notices: any NoticeCenter
     private let login: StartAtLogin
@@ -111,7 +111,7 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
     }
 
     /// The one place through which the popover, the menus and a second start open the window.
-    private func open(_ destination: Destination) {
+    func open(_ destination: Destination) {
         popover?.close()
         switch destination {
         case .view(let view): window.open(view)
