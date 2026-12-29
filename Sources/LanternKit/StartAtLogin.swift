@@ -47,7 +47,7 @@ public final class StartAtLogin {
     /// the same, the login items are set, and then this throws the reason.
     public func set(_ isOn: Bool) throws {
         let written = Result { try settings.change { $0.startsAtLogin = isOn } }
-        try isOn ? add() : remove()
+        try isOn ? add() : takeOut()
         try written.get()
     }
 
@@ -57,7 +57,7 @@ public final class StartAtLogin {
         try items.register()
     }
 
-    private func remove() throws {
+    private func takeOut() throws {
         guard isInApplications, items.state != .absent else { return }
         try items.unregister()
     }
