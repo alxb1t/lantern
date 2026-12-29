@@ -46,8 +46,9 @@ extension DiskScan {
             // One that was read with a folder that went stays read, for its projects are still here.
             scan.codeFolders =
                 read.filter { !removed.contains($0) }
-                + folders.filter {
-                    !read.contains($0) && !unreadableFolders.contains($0) && liesInOne($0, of: gone)
+                + folders.filter { folder in
+                    !read.contains(folder) && !unreadableFolders.contains(folder)
+                        && gone.contains { CodeFolder.isReached(folder, from: $0) }
                 }
         }
         scan.unreadableFolders.removeAll(where: removed.contains)

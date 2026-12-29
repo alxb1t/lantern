@@ -257,6 +257,8 @@ private func words(_ trial: EngineTrial) async -> String? { await trial.dependen
     // Its walk stays on one volume: one added since is not read with it.
     try await trial.engine.add(codeFolders: ["/Volumes/spool"])
     #expect(await words(trial) == "/Volumes/spool is not read yet. Rescan reads it now.")
+    try await trial.engine.remove(codeFolder: "/")
+    #expect(await words(trial) == "/Volumes/spool is not read yet. Rescan reads it now.")
 }
 
 /// The record could not be written as the folder went, or the list was changed without an engine.

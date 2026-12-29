@@ -36,6 +36,8 @@ public struct SettingsView: View {
     @FocusState private var focus: Stop?
     /// The ring shows where the keyboard is, once it is used.
     @State private var isKeyboardUsed = false
+    /// How often a click on a switch changed nothing.
+    @State private var refusals = 0
 
     private enum Stop: Hashable {
         case login, overload, health
@@ -138,7 +140,8 @@ public struct SettingsView: View {
             // The switch says it to VoiceOver.
             Text(label).accessibilityHidden(true)
             Spacer(minLength: Space.six.points)
-            OnOffSwitch(label, isOn: Binding(get: { isOn }, set: { press(step($0)) }))
+            OnOffSwitch(label, isOn: Binding(get: { isOn }, set: { click(step($0)) }))
+                .id(refusals)
                 .focusable(false)
                 .disabled(!isEnabled)
                 .focusRing(hasRing(stop), radius: .radiusControl)
@@ -267,6 +270,14 @@ public struct SettingsView: View {
     }
 
     private func hasRing(_ stop: Stop) -> Bool { isKeyboardUsed && focus == stop }
+
+    /// A click has moved the control already. When macOS refuses what it asks for, all stays as it was and nothing would
+    /// draw the control anew: it is made again, as things are.
+    private func click(_ step: SettingsStep) {
+        let before = content
+        press(step)
+        if content == before { refusals += 1 }
+    }
 
     /// A press of the pointer: the ring goes.
     private func press(_ step: SettingsStep) {
