@@ -125,12 +125,12 @@ private func number(in data: Data, at start: Int, bytes: Int) -> Int {
     try await folder.engineIsGone()
     // The version stands in the bytes 60 to 63 of an SQLite file.
     var record = try Data(contentsOf: folder.url.appending(path: "lantern.db"))
-    #expect(record[60..<64] == Data([0, 0, 0, 4]))
-    record[63] = 5
+    #expect(record[60..<64] == Data([0, 0, 0, 5]))
+    record[63] = 6
     try folder.write(record, to: folder.url.appending(path: "lantern.db"))
     let before = try contents(of: folder.url)
 
-    await #expect(throws: RecordError.newer(version: 5)) { try await trial(in: folder) }
+    await #expect(throws: RecordError.newer(version: 6)) { try await trial(in: folder) }
 
     #expect(try contents(of: folder.url) == before)
 }

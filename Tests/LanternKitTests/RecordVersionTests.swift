@@ -68,6 +68,9 @@ private let versionThree =
         "PRAGMA user_version = 3",
     ]
 
+/// Version 4 added no table: a day of the health gained a figure.
+private let versionFour = versionThree + ["PRAGMA user_version = 4"]
+
 /// Each row of those tables, as text.
 private func rows(of database: Database) throws -> [String] {
     let tables = [
@@ -111,7 +114,7 @@ private func rows(of database: Database) throws -> [String] {
 
     let database = try Database(file: file)
     #expect(try rows(of: database) == before)
-    #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [4])
+    #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [5])
 }
 
 @Test func aRecordOfTheSecondVersionIsCarriedOverWhole() throws {
@@ -135,7 +138,7 @@ private func rows(of database: Database) throws -> [String] {
     let database = try Database(file: file)
     #expect(try rows(of: database) == before)
     #expect(try database.rows("SELECT runs FROM service_count") { $0.int(0) } == counts)
-    #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [4])
+    #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [5])
 }
 
 /// Version 4 adds no table: a day gains a figure (plan 06, D4).
@@ -160,7 +163,37 @@ private func rows(of database: Database) throws -> [String] {
     let database = try Database(file: file)
     #expect(try rows(of: database) == before)
     #expect(try database.rows("SELECT ends FROM scan") { $0.int(0) } == [1_798_714_060])
-    #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [4])
+    #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [5])
+}
+
+/// Version 5 adds what was sent of the notifications.
+@Test func aRecordOfTheFourthVersionIsCarriedOverWholeAndGainsWhatWasSent() throws {
+    let folder = try TemporaryFolder()
+    let file = folder.url.appending(path: "lantern.db")
+    try folder.write(Data(), to: file)
+    let before: [String]
+    do {
+        let database = try Database(file: file)
+        for statement in versionFour { try database.run(statement) }
+        before = try rows(of: database)
+    }
+
+    do {
+        let record = try Record(folder: folder.url)
+        #expect(try record.notices() == [:])
+        try record.keepNotice("overload", sent: Date(second: 1_798_714_900))
+        try record.keepNotice("heat", sent: Date(second: 1_798_714_901))
+        try record.keepNotice("overload", sent: Date(second: 1_798_718_500))
+        try record.forgetNotice("heat")
+    }
+
+    do {
+        let record = try Record(folder: folder.url)
+        #expect(try record.notices() == ["overload": Date(second: 1_798_718_500)])
+    }
+    let database = try Database(file: file)
+    #expect(try rows(of: database) == before)
+    #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [5])
 }
 
 /// The step to the next version, cut off in the middle: half of it stands in the file, with the journal of what it wrote
@@ -206,5 +239,5 @@ private func rows(of database: Database) throws -> [String] {
 
     let database = try Database(file: folder.url.appending(path: names[0]))
     #expect(try rows(of: database) == before)
-    #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [4])
+    #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [5])
 }
