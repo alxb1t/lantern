@@ -105,6 +105,16 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         follow()
     }
 
+    /// What a click on a notification opens. For a peak that is Load, with the peak chosen.
+    func open(clicked target: NoticeTarget) {
+        switch target {
+        case .health: open(.health)
+        case .peak(let stretch):
+            open(.load)
+            loadSession.open(peak: stretch)
+        }
+    }
+
     /// The app is the active one again, seen or not.
     func appBecameActive() { diskSession.appBecameActive() }
 

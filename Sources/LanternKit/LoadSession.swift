@@ -18,6 +18,10 @@ public final class LoadSession {
     private var answer: LoadAnswer?
     /// The load that the chart showed for the choice when it was made.
     private var seen: Double?
+    /// The peak of a notification that was clicked on, until a day is there to find it on.
+    private var clicked: LoadChoice?
+    /// How many are following: a day is up to date only while one is.
+    private var followers = 0
     /// The number of the last question. An answer to one before it is too late.
     private var asked = 0
     private var asking: [Int: Task<Void, Never>] = [:]
@@ -56,6 +60,8 @@ public final class LoadSession {
             arrive(LoadDay(at: Date()))
             return tell()
         }
+        followers += 1
+        defer { followers -= 1 }
         let changes = await engine.changes()
         let first = await engine.loadDay
         let firstNow = await engine.now
@@ -84,6 +90,7 @@ public final class LoadSession {
     public func take(_ step: LoadStep) {
         guard let day else { return }
         let next = day.choice(after: step, from: choice)
+        clicked = nil
         guard next != choice else { return }
         choice = next
         seen = next.flatMap { day.load(of: $0) }
@@ -91,10 +98,20 @@ public final class LoadSession {
         tell()
     }
 
+    /// Chooses the peak that lies in this stretch, whole, as a click on a notification does: now while the view is
+    /// followed, and else as soon as its day is there. One that has left the chart chooses nothing.
+    public func open(peak stretch: DateInterval) {
+        clicked = LoadChoice(stretch: stretch, isPeak: true)
+        guard followers > 0, let day else { return }
+        arrive(day)
+        tell()
+    }
+
     /// The view is left, or the window closes: the choice is not remembered, and nothing that was said is taken to be
     /// on screen still. Who showed it drops it.
     public func leave() {
         take(.clear)
+        clicked = nil
         shown = nil
     }
 
@@ -103,11 +120,14 @@ public final class LoadSession {
         while let task = asking.values.first { await task.value }
     }
 
-    /// A new day: the choice stays at its time, and what ran then may be more than it was.
+    /// A new day: the choice stays at its time, and what ran then may be more than it was. A click that waited for a day
+    /// takes the place of the choice.
     private func arrive(_ new: LoadDay) {
         day = new
-        guard let choice else { return }
-        self.choice = new.kept(choice)
+        guard let wanted = clicked ?? choice else { return }
+        choice = new.kept(wanted)
+        if clicked != nil { seen = choice.flatMap { new.load(of: $0) } }
+        clicked = nil
         askAgain()
     }
 

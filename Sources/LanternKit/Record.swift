@@ -26,7 +26,7 @@ public enum RecordError: Error, Equatable, CustomStringConvertible {
 /// of power can take is the last minutes, never the file.
 final class Record {
     static let fileName = "lantern.db"
-    static let version = 4
+    static let version = 5
 
     let database: Database
     /// The number that stands for each name in the rows.
@@ -87,7 +87,7 @@ final class Record {
     /// The tables that each version has added, the first version first: a file gets those of the versions after its own.
     /// Version 4 has no table of its own: each day of the health gained the hours of the memory's pressure (plan 06, D4),
     /// and an older Lantern would write the day without them.
-    private static let steps = [tables, countTables, scanTables, []]
+    private static let steps = [tables, countTables, scanTables, [], noticeTables]
 
     /// The tables of version 1. `starts`, `ends`, `minute`, `over_from` and `over_until` are whole seconds since 1970, `cpu` and `measured` are
     /// in milliseconds, and `memory` is in kilobytes.
