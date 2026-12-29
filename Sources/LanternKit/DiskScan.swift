@@ -55,6 +55,12 @@ public protocol FolderScanner: Sendable {
     func projects(in codeFolder: String, goesOn: () -> Bool) -> [DependencyProject]?
     /// Whether a folder is there, and no link to one.
     func isFolder(_ path: String) -> Bool
+    /// Whether a code folder can be opened: it is such a folder, and its list can be read.
+    func opens(_ path: String) -> Bool
+}
+
+extension FolderScanner {
+    public func opens(_ path: String) -> Bool { true }
 }
 
 /// What a scan found in one of the known places.
@@ -79,15 +85,22 @@ public struct DiskScan: Codable, Equatable, Sendable {
     public let end: Date
     /// Each of the known places.
     public var places: [KnownPlace: PlaceReading]
-    public let projects: [DependencyProject]
+    public var projects: [DependencyProject]
+    /// The code folders that it has read, as full paths. Nothing for a scan of an older Lantern, which does not say.
+    public var codeFolders: [String]?
+    /// The code folders that it could not open: they are not among those that it has read.
+    public var unreadableFolders: [String]
 
     public init(
-        start: Date, end: Date, places: [KnownPlace: PlaceReading], projects: [DependencyProject]
+        start: Date, end: Date, places: [KnownPlace: PlaceReading], projects: [DependencyProject],
+        codeFolders: [String]? = nil, unreadableFolders: [String] = []
     ) {
         self.start = start
         self.end = end
         self.places = places
         self.projects = projects
+        self.codeFolders = codeFolders
+        self.unreadableFolders = unreadableFolders
     }
 }
 

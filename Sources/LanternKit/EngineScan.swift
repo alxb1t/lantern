@@ -2,8 +2,6 @@ import Foundation
 
 /// What the engine keeps of the disk between two questions.
 struct ScanState {
-    /// The folders in which projects are looked for. Nothing until they are looked for.
-    var codeFolders: [String]?
     /// The last full scan.
     var last: DiskScan?
     /// Nothing while no scan runs.
@@ -24,7 +22,7 @@ extension Engine {
     public var diskState: DiskState {
         DiskState(
             disk: Answer(health.disk?.value, isAsked: isHealthAsked),
-            codeFolders: scanState.codeFolders ?? [],
+            codeFolders: settings.now.codeFolders ?? [],
             last: scanState.last, progress: scanState.progress)
     }
 
@@ -38,14 +36,14 @@ extension Engine {
         lookForCodeFolders()
         // In the order in which the view shows them, so that they change from the top on.
         let order = DiskContent.order(last: scanState.last, progress: nil)
+        let folders = settings.now.codeFolders ?? []
         let steps = scanRun.steps(
-            places: order.map { ($0, $0.path(in: home)) },
-            codeFolders: Self.apart(scanState.codeFolders ?? []))
+            places: order.map { ($0, $0.path(in: home)) }, codeFolders: folders)
         let start = time.now.date.wholeSecond
         scanState.progress = ScanProgress(order: order, reading: order.first)
         tell(.scan)
         scanState.task = Task {
-            await follow(steps, from: start)
+            await follow(steps, from: start, reading: folders)
             scanState.task = nil
         }
     }
@@ -110,7 +108,9 @@ extension Engine {
     }
 
     /// Takes in each step of a scan. One that ends without its projects was cut off: it leaves the last one.
-    private func follow(_ steps: AsyncStream<ScanStep>, from start: Date) async {
+    private func follow(
+        _ steps: AsyncStream<ScanStep>, from start: Date, reading folders: [String]
+    ) async {
         for await step in steps {
             guard var progress = scanState.progress else { break }
             switch step {
@@ -119,11 +119,15 @@ extension Engine {
                 progress.reading = progress.order.first { progress.read[$0] == nil }
                 scanState.progress = progress
                 tell(.scan)
-            case .projects(let projects):
-                finish(
-                    DiskScan(
-                        start: start, end: time.now.date.wholeSecond, places: progress.read,
-                        projects: projects))
+            case .projects(let projects, let unreadable):
+                let scan = DiskScan(
+                    start: start, end: time.now.date.wholeSecond, places: progress.read,
+                    projects: projects,
+                    codeFolders: folders.filter { !unreadable.contains($0) },
+                    unreadableFolders: unreadable)
+                // A folder that was removed while it ran does not come back.
+                let now = settings.now.codeFolders ?? []
+                finish(scan.without(folders.filter { !now.contains($0) }, keeping: now))
             }
         }
         if scanState.progress != nil {
@@ -138,18 +142,11 @@ extension Engine {
         keep(scan)
     }
 
-    private func keep(_ scan: DiskScan) {
+    /// Takes it as the last one, also in the record.
+    func keep(_ scan: DiskScan) {
         scanState.last = scan
         tryToWrite { try record.keep(scan) }
         tell(.scan)
-    }
-
-    /// Each of these folders once, without those that lie in another one of them.
-    private static func apart(_ folders: [String]) -> [String] {
-        var seen: Set<String> = []
-        return folders.filter { folder in
-            seen.insert(folder).inserted && !folders.contains { folder.hasPrefix($0 + "/") }
-        }
     }
 
     private var scanRun: ScanRun {
@@ -158,10 +155,9 @@ extension Engine {
 
     /// Looks for the usual code folders, when the settings do not say which there are: once.
     func lookForCodeFolders() {
-        guard scanState.codeFolders == nil else { return }
+        guard settings.now.codeFolders == nil else { return }
         let found = Settings.usualCodeFolders.sorted().map { "\(home)/\($0)" }
             .filter { folders.isFolder($0) }
-        scanState.codeFolders = found
-        tryToWrite { try Settings.keep(codeFolders: found, in: folder) }
+        tryToWrite { try settings.change { $0.codeFolders = found } }
     }
 }

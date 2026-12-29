@@ -283,6 +283,25 @@ func aFolderWithoutItsMarkerIsNoDependencyFolder(name: String) throws {
 
     #expect(scanner.projects(in: "\(tree.path)/closed") { true } == [])
     #expect(scanner.projects(in: "\(tree.path)/missing") { true } == [])
+    #expect(!scanner.opens("\(tree.path)/closed"))
+    #expect(!scanner.opens("\(tree.path)/missing"))
+}
+
+/// The walk follows no link, also at its start: the chooser gives a chosen one as what it leads to.
+@Test func aCodeFolderThatIsALinkIsNotOpenedAndTheChooserResolvesIt() throws {
+    let tree = try FolderTree()
+    try tree.makeFolder("looms")
+    try FileManager.default.createSymbolicLink(
+        atPath: "\(tree.path)/link", withDestinationPath: "\(tree.path)/looms")
+    let scanner = FtsFolderScanner()
+
+    #expect(scanner.opens("\(tree.path)/looms"))
+    #expect(!scanner.opens("\(tree.path)/link"))
+
+    let resolved = CodeFolder.resolved(
+        URL(filePath: "\(tree.path)/link/", directoryHint: .isDirectory))
+    #expect(resolved.hasSuffix("/looms"))
+    #expect(scanner.opens(resolved))
 }
 
 /// Before the walk, in it, and inside a dependency folder.

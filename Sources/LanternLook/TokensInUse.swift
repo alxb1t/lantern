@@ -30,6 +30,14 @@ extension Color {
     public init(_ token: ColourToken) { self.init(nsColor: .token(token)) }
 }
 
+extension LinearGradient {
+    /// A ground, from its top to its bottom.
+    init(_ token: GradientToken) {
+        self.init(
+            colors: [Color(token.top), Color(token.bottom)], startPoint: .top, endPoint: .bottom)
+    }
+}
+
 extension Font {
     /// The type of the design, with figures of one width.
     public static func token(_ token: TypeToken) -> Font {

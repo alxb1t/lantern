@@ -7,8 +7,10 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
     private let engine: AppEngine
     private let say: @MainActor (String) -> Void
     private let memory: WindowMemory
-    private let window: LanternWindow
+    let window: LanternWindow
     private let oneCopy: OneCopy?
+    private let notices: any NoticeCenter
+    private let login: StartAtLogin
     private var icon: StatusIcon?
     private var popover: IconPopover?
     private var menu: AppMenu?
@@ -23,20 +25,32 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
     /// hand. `folder` is that of the app's data. In a trial its window can be unseen. As the one `copy` it answers the
     /// others.
     public init(
-        engine: AppEngine, folder: URL?, actions: any FileActions, isWindowUnseen: Bool = false,
+        engine: AppEngine, folder: URL?, actions: any FileActions, notices: any NoticeCenter,
+        loginItems: any LoginItems, chooser: any FolderChooser, isWindowUnseen: Bool = false,
         copy: OneCopy? = nil,
         say: @escaping @MainActor (String) -> Void
     ) {
         self.engine = engine
         oneCopy = copy
         self.say = say
+        self.notices = notices
+        // Without an engine the settings are still there.
+        let settings = engine.engine?.settings ?? SettingsStore(folder: folder)
+        let login = StartAtLogin(loginItems, settings: settings, bundle: Bundle.main.bundlePath)
+        self.login = login
         let memory = WindowMemory(folder: folder, say: say)
         self.memory = memory
         window = LanternWindow(
-            engine: engine, memory: memory, actions: actions, isUnseen: isWindowUnseen, say: say)
+            engine: engine, memory: memory, actions: actions,
+            settings: SettingsSources(
+                store: settings, login: login, notices: notices, chooser: chooser),
+            isUnseen: isWindowUnseen, say: say)
     }
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
+        do { try login.appStarted() } catch {
+            say("The login items could not be changed: \(error)")
+        }
         let quit = { [weak self] in
             self?.popover?.close()
             self?.quit()
@@ -54,11 +68,20 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
         let menu = AppMenu(open: open, quit: quit)
         self.menu = menu
         NSApplication.shared.mainMenu = menu.menu
+        // In this method, for a click on a notification may be what has started the app: macOS tells of it after.
+        notices.listen { [weak self] target in
+            self?.popover?.close()
+            self?.window.open(clicked: target)
+        }
         // An app without a window may be put to a nap, in which its readings come late. The Mac still sleeps when it wants.
         noNap = ProcessInfo.processInfo.beginActivity(
             options: .userInitiatedAllowingIdleSystemSleep, reason: "The load is read each minute")
 
-        let work = Task { [engine, say] in
+        let work = Task { [engine, say, notices] in
+            // Before the engine runs, so that the first round can tell.
+            if let opened = engine.engine {
+                await opened.sendNotices(through: Notifier(notices, settings: opened.settings))
+            }
             await engine.run(
                 show: {
                     icon.show($0)
@@ -88,12 +111,12 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
     }
 
     /// The one place through which the popover, the menus and a second start open the window.
-    private func open(_ destination: Destination) {
+    func open(_ destination: Destination) {
         popover?.close()
         switch destination {
         case .view(let view): window.open(view)
-        // The settings are a sheet over the window, which iteration 7 makes (plan 02, D12).
-        case .lastView, .settings: window.open()
+        case .lastView: window.open()
+        case .settings: window.openSettings()
         }
     }
 
@@ -108,6 +131,8 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
     /// Ends the engine, and when it has put all in order the app. The app's own controls call this, and not `terminate`:
     /// that one waits for the engine in a loop of its own, and called from a task it would wait for good.
     func quit() {
+        // macOS does not let an app end with a sheet that waits for an answer.
+        window.closeSettings()
         work?.cancel()
     }
 

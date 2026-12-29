@@ -133,7 +133,7 @@ extension EngineTrial {
 @Test func aDailyScanThatCannotBeWrittenDoesNotBeginAgainAtEachRow() async throws {
     let trial = try Trial()
     let code = "\(Mac.pretendHome)/Developer"
-    try Settings.keep(codeFolders: [code], in: trial.folder.url)
+    try SettingsStore(folder: trial.folder.url).change { $0.codeFolders = [code] }
     do {
         let first = try await trial.engine()
         await first.clickRescan()

@@ -115,6 +115,17 @@ if case .read(let read) = short.health, let memory = read.memory {
         Health(battery: read.battery, memory: Dated(critical, date: memory.date)))
 }
 
+/// The settings sheet over the window with Load.
+let settings: [Picture] = SettingsScene.allCases.flatMap { scene in
+    let load = LoadScene.now
+    let content = WindowContent(load.overview, clock: PopoverScene.clock)
+    let sheet = SettingsView(scene.content, windowHeight: 520)
+    return Picture.ofSheet(
+        scene.frame, sheetHeight: sheet.height,
+        under: WindowView(content, view: .load, load: load.content)
+    ) { sheet }
+}
+
 /// All that is built so far: a new screen is added here.
 let screens: [Picture] =
     Picture.inBoth("icon-looks", width: 760, height: 250) { IconLooks(isDark: $0) }
@@ -133,6 +144,7 @@ let screens: [Picture] =
     + Picture.inBoth("popover-memory-critical", width: 320, height: 247) { _ in
         PopoverView(PopoverContent(short, clock: PopoverScene.clock))
     }
+    + Picture.inBoth("notifications", width: 460, height: 236) { Notifications(isDark: $0) }
     + windows
     + hogs
     + serviceStates
@@ -140,6 +152,7 @@ let screens: [Picture] =
     + narrowDisk + narrowScan
     + health + narrowHealth
     + smallest
+    + settings
     // The parts that the later views are made of.
     + Picture.inBoth("component-row", width: 740, height: 644) { _ in ComponentRows() }
     + Picture.inBoth("component-controls", width: 740, height: 880) { _ in ComponentControls() }

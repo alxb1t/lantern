@@ -35,10 +35,11 @@ public struct CostReport: Sendable {
     /// What a change of a service takes in the record, measured on a pretend month (`docs/sources.md`).
     private static let bytesOfAChange = 15
 
-    private var isCPUOver: Bool { cost.cpuTime / time > Limits.cost }
-    private var isMemoryOver: Bool { cost.mostMemoryBytes > Limits.memoryBytes }
+    private var limits: AgainstLimits {
+        AgainstLimits(cpuShare: cost.cpuTime / time, mostMemoryBytes: cost.mostMemoryBytes)
+    }
 
-    public var isUnderTheLimits: Bool { !isCPUOver && !isMemoryOver }
+    public var isUnderTheLimits: Bool { limits.isUnder }
 
     /// The figures and the verdict, in words.
     public var text: String {
@@ -54,7 +55,7 @@ public struct CostReport: Sendable {
             readings  load \(readings.loads.count), processes \(readings.processes), \
             services \(readings.services), health \(readings.health)
             record    \(growth)
-            \(verdict)
+            \(limits.verdict)
             """
     }
 
@@ -73,8 +74,20 @@ public struct CostReport: Sendable {
             + "\(Int(Limits.rowsAreKept / .seconds(86_400))) days, about "
             + BytesInWords.onDisk(Int(changes) * Self.bytesOfAChange)
     }
+}
 
-    private var verdict: String {
+/// What something has cost, held against the two limits (plan 01, D3).
+struct AgainstLimits {
+    /// Of one core.
+    let cpuShare: Double
+    let mostMemoryBytes: Int
+
+    private var isCPUOver: Bool { cpuShare > Limits.cost }
+    private var isMemoryOver: Bool { mostMemoryBytes > Limits.memoryBytes }
+
+    var isUnder: Bool { !isCPUOver && !isMemoryOver }
+
+    var verdict: String {
         let over = (isCPUOver ? ["of the CPU"] : []) + (isMemoryOver ? ["of the memory"] : [])
         return over.isEmpty
             ? "Under both limits." : "Over the limit " + over.joined(separator: " and ") + "."

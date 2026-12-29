@@ -13,7 +13,8 @@ public actor Engine {
     private let healthAskers: HealthAskers
     /// The free space, which is asked with each reading of the load: the health asks by itself, for its record.
     private let freeSpace: Asker<Disk>
-    let folder: URL
+    /// What the user can set. The screens share it.
+    public nonisolated let settings: SettingsStore
     let folders: any FolderScanner
     /// The CPU time that the scans used, and what says it of a thread.
     let scanCost = ScanCost()
@@ -34,19 +35,21 @@ public actor Engine {
     /// Whether a screen was open since the last look at the cost.
     private var hadScreen = false
     private var stretch: Stretch
-    private var lastTick: Moment
+    private(set) var lastTick: Moment
     /// The last sleep, as long as no row came after it.
     private var lastSleep: DateInterval?
     private var pause: Task<Void, any Error>?
     private var listeners: [UUID: AsyncStream<Change>.Continuation] = [:]
 
-    private var lastLoad: (date: Date, load: Load)?
+    private(set) var lastLoad: (date: Date, load: Load)?
     /// Since when the load has its level. Nothing after a time that nobody saw.
-    private var levelRun: LevelRun?
+    private(set) var levelRun: LevelRun?
     /// Until when that is good enough to show, by `Moment.awake`. Nothing when it is not any more.
-    private var dataEnds: Duration?
+    private(set) var dataEnds: Duration?
     /// What used the CPU between the last two readings of the processes.
-    private var heaviest: [ProcessUse] = []
+    private(set) var heaviest: [ProcessUse] = []
+    /// What is told to the user.
+    var notices: NoticeState
 
     /// What the engine knows of the disk, but for its free space.
     var scanState = ScanState()
@@ -89,7 +92,7 @@ public actor Engine {
         freeSpace = Asker(mac.disk, patience: patience ?? Limits.patience)
         ownCost = Asker(mac.cost, patience: patience ?? Limits.patience)
         home = mac.home
-        self.folder = folder
+        settings = SettingsStore(folder: folder)
         folders = mac.folders
         self.scanClock = scanClock
         serviceDetail = mac.serviceDetail
@@ -106,8 +109,10 @@ public actor Engine {
         stretch = Stretch(start: start)
         lastTick = start
         levelRun = try record.levelRun(at: start)
-        scanState.codeFolders = Settings.codeFolders(in: folder)
-        scanState.last = try record.lastScan()
+        let lastScan = try record.lastScan()
+        let listed = settings.now.codeFolders
+        scanState.last = listed.map { lastScan?.within($0) } ?? lastScan
+        notices = NoticeState(sent: try record.notices(), at: start)
     }
 
     // MARK: The work
@@ -120,6 +125,7 @@ public actor Engine {
         // whose task is not cancelled has only run out of pretend time.
         if Task.isCancelled { scanState.isEnding = true }
         for task in beside.values { task.cancel() }
+        notices.cancel()
         scanState.task?.cancel()
         scanState.again?.cancel()
         await settle()
@@ -128,6 +134,9 @@ public actor Engine {
     /// Waits until nothing is at work beside the round.
     func settle() async {
         for task in beside.values { await task.value }
+        // After the errands, for the health is told of by the one that has read it.
+        await notices.overload?.value
+        await notices.health?.value
         await scanState.task?.value
         await scanState.again?.value
     }
@@ -190,6 +199,7 @@ public actor Engine {
             levelRun = nil
             tell(.noData)
         }
+        noticeOverload()
     }
 
     /// Looks at what the engine costs, and has the schedule give way when that is too much, or no more.
@@ -360,6 +370,7 @@ public actor Engine {
         isHealthAsked = true
         tellFreeSpace()
         tell(.health)
+        noticeHealth()
     }
 
     /// The battery and the SSD are asked through a slow tool: once a day (plan 00, D3).

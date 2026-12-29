@@ -21,9 +21,15 @@ if let name = Bundle.main.bundleIdentifier {
     }
 }
 
+// A trial, and any start with a data folder of its own, stands apart from the user: it has macOS ask them nothing
+// (plan 07, D4), and it leaves their login items alone, for its settings are not theirs.
+let isApart = copy == nil || ProcessInfo.processInfo.environment[DataFolder.variable] != nil
+
 let lantern = LanternApp(
     engine: AppEngine { try Engine(mac: .real, folder: DataFolder.url()) },
     folder: try? DataFolder.url(), actions: MacFileActions(),
+    notices: isApart ? SpokenNoticeCenter(say: say) : MacNoticeCenter(say: say),
+    loginItems: isApart ? UntouchedLoginItems() : MacLoginItems(), chooser: MacFolderChooser(),
     // `make trial` sets it: nobody is to see the window of a trial.
     isWindowUnseen: ProcessInfo.processInfo.environment["LANTERN_UNSEEN"] != nil, copy: copy,
     say: say)

@@ -21,6 +21,11 @@ private let exceptions = [
         "NSWorkspace.shared.activateFileViewerSelecting", "NSPasteboard.general.clearContents",
         "NSPasteboard.general.setString", "NSWorkspace.shared.open",
     ],
+    // Lantern's own entry in the login items (plan 07, D1).
+    "LanternLook/MacLoginItems.swift": [
+        "SMAppService.mainApp.status", "SMAppService.mainApp.register",
+        "SMAppService.mainApp.unregister",
+    ],
 ]
 
 @Test func theThreeToolsAreAClosedSet() {

@@ -101,6 +101,9 @@ extension View {
     }
 
     /// Makes this one stop for the keyboard, unless it cannot be used. It says of a key whether it was for it.
+    ///
+    /// Space and Return press once: held down they do nothing more, for what a press opens or takes away hands the
+    /// keyboard on, and the next one would press that too.
     func part<Part: Hashable>(
         _ part: Part, _ focus: FocusState<Part?>.Binding, isEnabled: Bool = true,
         take: @escaping (KeyEquivalent) -> Bool
@@ -110,7 +113,11 @@ extension View {
             .focusEffectDisabled()
             .onKeyPress(phases: [.down, .repeat]) { press in
                 let held = press.modifiers.intersection([.command, .control, .option, .shift])
-                return held.isEmpty && take(press.key) ? .handled : .ignored
+                guard held.isEmpty else { return .ignored }
+                if press.phase == .repeat, press.key == .space || press.key == .return {
+                    return .handled
+                }
+                return take(press.key) ? .handled : .ignored
             }
     }
 }

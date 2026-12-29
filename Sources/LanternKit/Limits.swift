@@ -13,6 +13,13 @@ public enum Limits {
     /// A shorter peak is not marked.
     static let shortestPeak = Duration.seconds(120)
 
+    // The notifications.
+
+    /// An overload is told when the load was above the cores without a break for so long.
+    static let overloadIsTold = Duration.seconds(300)
+    /// And no sooner than this after the one that was told before it (plan 07, D2).
+    static let betweenOverloadNotices = Duration.seconds(3_600)
+
     // The states *watch* and *warn* of the rest.
 
     /// The free part of the disk: below this.

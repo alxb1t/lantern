@@ -13,6 +13,9 @@ extension DiskContent {
         public let message: String?
         /// Whether a button opens the settings, where the code folders are set.
         public let offersSettings: Bool
+        /// Says that code folders of the list could not be read, or are not read yet, so that their projects are not
+        /// here.
+        public let unread: String?
 
         public static let title = "Dependency folders"
         public static let sortTitle = "Sort by"
@@ -21,9 +24,11 @@ extension DiskContent {
         static let shortest = 3
 
         init(
-            _ projects: [DependencyProject], codeFolders: [String], sort: DiskSort, isLong: Bool,
-            now: Date, clock: ClockStyle
+            _ projects: [DependencyProject], codeFolders: [String], unread: [String],
+            unreadable: [String], home: String, sort: DiskSort, isLong: Bool, now: Date,
+            clock: ClockStyle
         ) {
+            self.unread = Self.words(forUnread: unread, unreadable: unreadable, home: home)
             self.sort = sort
             offersSettings = codeFolders.isEmpty
             guard !codeFolders.isEmpty, !projects.isEmpty else {
@@ -52,6 +57,29 @@ extension DiskContent {
             let shown = isLong ? ranked : Array(ranked.prefix(Self.shortest))
             rows = shown.map { Project($0, now: now, clock: clock) }
             more = shown.count < ranked.count ? "Show \(ranked.count - shown.count) more" : nil
+        }
+
+        /// Of those that are not read: first what the scan could not open, and then what it has not tried.
+        private static func words(
+            forUnread folders: [String], unreadable: [String], home: String
+        ) -> String? {
+            func name(_ folder: String) -> String { CodeFolder.name(of: folder, home: home) }
+            let shut = folders.filter(unreadable.contains)
+            let waiting = folders.filter { !unreadable.contains($0) }
+            var sentences: [String] = []
+            if let first = shut.first {
+                sentences.append(
+                    shut.count == 1
+                        ? "\(name(first)) could not be read."
+                        : "\(shut.count) code folders could not be read.")
+            }
+            if let first = waiting.first {
+                sentences.append(
+                    waiting.count == 1
+                        ? "\(name(first)) is not read yet. Rescan reads it now."
+                        : "\(waiting.count) code folders are not read yet. Rescan reads them now.")
+            }
+            return sentences.isEmpty ? nil : sentences.joined(separator: " ")
         }
     }
 

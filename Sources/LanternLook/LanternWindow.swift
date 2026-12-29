@@ -1,6 +1,14 @@
 import AppKit
 import LanternKit
 
+/// What the settings sheet needs beside the engine.
+struct SettingsSources {
+    let store: SettingsStore
+    let login: StartAtLogin
+    let notices: any NoticeCenter
+    let chooser: any FolderChooser
+}
+
 /// The one window of the app: when it opens, where it stands, and what it asks of the engine.
 ///
 /// While nobody can see it, for it is closed, in the Dock, on another space or wholly under other windows, it draws nothing and
@@ -12,6 +20,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     private let actions: any FileActions
     private let isUnseen: Bool
     private let say: @MainActor (String) -> Void
+    private let settings: SettingsSources
 
     private var model: WindowModel?
     /// The same one from the first time that it is opened to the end of the app.
@@ -56,6 +65,18 @@ final class LanternWindow: NSObject, NSWindowDelegate {
             self?.healthContent = $0
             self?.model?.health = $0
         })
+    /// What the settings sheet shows, while it is open.
+    private(set) var settingsContent: SettingsContent?
+    /// The same one for the life of the app.
+    private(set) lazy var settingsSession = SettingsSession(
+        self.engine, settings: self.settings.store, login: self.settings.login,
+        notices: self.settings.notices, chooser: self.settings.chooser, say: self.say,
+        show: { [weak self] in self?.showSettings($0) })
+    /// The sheet over the window, while it is there.
+    private(set) var settingsSheet: SettingsSheet?
+    private var settingsModel: SettingsModel?
+    /// The sheet comes down when the window is there.
+    private var isSettingsAwaited = false
     /// From the call that opens it until it is closed.
     private(set) var isOpen = false
     /// It comes to the front when there is something to show.
@@ -67,9 +88,11 @@ final class LanternWindow: NSObject, NSWindowDelegate {
 
     /// For a trial it can be `isUnseen`: it opens, but nobody sees it, and it takes neither the pointer nor the keyboard.
     init(
-        engine: AppEngine, memory: WindowMemory, actions: any FileActions, isUnseen: Bool = false,
+        engine: AppEngine, memory: WindowMemory, actions: any FileActions,
+        settings: SettingsSources, isUnseen: Bool = false,
         say: @escaping @MainActor (String) -> Void = { _ in }
     ) {
+        self.settings = settings
         self.engine = engine
         self.memory = memory
         self.actions = actions
@@ -89,8 +112,10 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     var takesKeys: Bool { isOpen && (isAwaited || window?.isMiniaturized == false) }
 
     /// Opens it on this view, or else on the one that it showed last. When it is open already, it comes to the front.
+    /// Who asks for a view wants to see it, so a settings sheet, which would hide it, goes.
     func open(_ view: Topic? = nil) {
         if let view {
+            closeSettings()
             memory.remember { $0.view = view }
             // What had the keyboard in the view that is left goes with it: the sidebar takes it, as after a close.
             if isOpen, let model, model.view != view { model.openingsAgain += 1 }
@@ -105,8 +130,82 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         follow()
     }
 
+    /// What a click on a notification opens. For a peak that is Load, with the peak chosen.
+    func open(clicked target: NoticeTarget) {
+        switch target {
+        case .health: open(.health)
+        case .peak(let stretch):
+            open(.load)
+            loadSession.open(peak: stretch)
+        }
+    }
+
+    /// Lays the settings sheet over the window, which is opened first when it is closed. Asked for again while the sheet
+    /// is there, it stays.
+    func openSettings() {
+        isSettingsAwaited = true
+        open()
+    }
+
+    /// Takes the sheet away, and the folder chooser over it. Without a sheet it does nothing.
+    func closeSettings() {
+        isSettingsAwaited = false
+        guard let sheet = settingsSheet else { return }
+        settingsSheet = nil
+        settingsModel = nil
+        settingsContent = nil
+        settingsSession.close()
+        // The chooser of macOS is closed in its own way: ended from outside, it may never give its answer.
+        if let chooser = sheet.attachedSheet {
+            if let panel = chooser as? NSSavePanel {
+                panel.cancel(nil)
+            } else {
+                sheet.endSheet(chooser, returnCode: .cancel)
+            }
+        }
+        window?.endSheet(sheet)
+        sheet.orderOut(nil)
+    }
+
+    private func presentSettings() {
+        isSettingsAwaited = false
+        guard let window, settingsSheet == nil else { return }
+        // It says at once what there is, so that the sheet comes down with it.
+        settingsSession.open()
+        guard let content = settingsContent else { return }
+        let model = SettingsModel(
+            content, windowHeight: window.frame.height,
+            take: { [weak self] in self?.settingsSession.take($0) },
+            done: { [weak self] in self?.closeSettings() })
+        let sheet = SettingsSheet(
+            SettingsView(model), height: model.height,
+            done: { [weak self] in self?.closeSettings() })
+        if isUnseen {
+            sheet.alphaValue = 0
+            sheet.ignoresMouseEvents = true
+        }
+        settingsModel = model
+        settingsSheet = sheet
+        window.beginSheet(sheet, completionHandler: nil)
+    }
+
+    private func showSettings(_ content: SettingsContent) {
+        settingsContent = content
+        settingsModel?.content = content
+        fitSettings()
+    }
+
+    private func fitSettings() {
+        guard let window, let settingsModel else { return }
+        settingsModel.windowHeight = window.frame.height
+        settingsSheet?.fit(height: settingsModel.height)
+    }
+
     /// The app is the active one again, seen or not.
-    func appBecameActive() { diskSession.appBecameActive() }
+    func appBecameActive() {
+        diskSession.appBecameActive()
+        settingsSession.appBecameActive()
+    }
 
     private func follow() {
         guard following == nil else { return }
@@ -187,8 +286,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
                 memory.remember { $0.view = view }
                 self?.followView()
             },
-            // The settings are a sheet over the window: iteration 7 opens it here.
-            openSettings: {},
+            openSettings: { [weak self] in self?.openSettings() },
             takeStep: { [weak self] in self?.loadSession.take($0) },
             takeList: { [weak self] in self?.hogsSession.choose($0) },
             takePeriod: { [weak self] in self?.hogsSession.choose($0) },
@@ -226,12 +324,18 @@ final class LanternWindow: NSObject, NSWindowDelegate {
             window.makeKeyAndOrderFront(nil)
             // Also when macOS leaves another app the active one, as after a second start.
             window.orderFrontRegardless()
+            // A sheet has the keyboard in place of its window, and one over a sheet in place of that: the folder
+            // chooser over the settings.
+            var front: NSWindow = window
+            while let sheet = front.attachedSheet { front = sheet }
+            if front !== window { front.makeKey() }
         }
         if wasClosed {
             wasClosed = false
             model.openingsAgain += 1
         }
         say("The window shows \(model.view.name)")
+        if isSettingsAwaited { presentSettings() }
     }
 
     // What macOS tells of it.
@@ -248,6 +352,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        closeSettings()
         isOpen = false
         wasClosed = true
         isAwaited = false
@@ -261,7 +366,10 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     }
 
     func windowDidMove(_ notification: Notification) { rememberFrame() }
-    func windowDidResize(_ notification: Notification) { rememberFrame() }
+    func windowDidResize(_ notification: Notification) {
+        rememberFrame()
+        fitSettings()
+    }
 
     func windowWillEnterFullScreen(_ notification: Notification) { isFullScreen = true }
     func windowDidFailToEnterFullScreen(_ window: NSWindow) { isFullScreen = false }

@@ -9,6 +9,22 @@ struct DiskProjectsHeading: View {
     let reached: () -> Void
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            title
+            if let unread = dependencies.unread {
+                Text(unread)
+                    .font(.token(.caption))
+                    .foregroundStyle(Color(ColourToken.textSecondary))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .frame(height: TypeToken.caption.line)
+            }
+        }
+        .padding(.top, Space.eight.points)
+        .padding(.bottom, Space.two.points)
+    }
+
+    private var title: some View {
         HStack(spacing: Space.four.points) {
             Group {
                 Text(DiskContent.Dependencies.title).fontWeight(.semibold)
@@ -31,8 +47,6 @@ struct DiskProjectsHeading: View {
             }
         }
         .lineLimit(1)
-        .padding(.top, Space.eight.points)
-        .padding(.bottom, Space.two.points)
     }
 }
 
@@ -95,16 +109,7 @@ struct DiskProjects: View {
     /// The small drawing, and under it the line and its button.
     private func empty(_ message: String) -> some View {
         VStack(alignment: .leading, spacing: Space.five.points) {
-            ZStack(alignment: .topLeading) {
-                ForEach(LanternDrawing.onGround.indices, id: \.self) { place in
-                    PartShape(part: LanternDrawing.onGround[place])
-                        .fill(Color(ColourToken.drawingLine))
-                }
-            }
-            .frame(
-                width: LanternDrawing.groundSize.width, height: LanternDrawing.groundSize.height
-            )
-            .accessibilityHidden(true)
+            GroundDrawingView()
             HStack(spacing: Space.six.points) {
                 Text(message)
                     .font(.token(.row))

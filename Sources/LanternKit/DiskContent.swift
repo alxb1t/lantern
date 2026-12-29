@@ -145,8 +145,10 @@ public struct DiskContent: Equatable, Sendable {
         noFigure = state.disk == .notAvailable ? "not available" : "reading"
         dependencies = last.map {
             Dependencies(
-                $0.projects, codeFolders: state.codeFolders, sort: sort, isLong: isLong, now: now,
-                clock: clock)
+                $0.projects, codeFolders: state.codeFolders,
+                unread: progress == nil ? $0.unread(of: state.codeFolders) : [],
+                unreadable: $0.unreadableFolders, home: home,
+                sort: sort, isLong: isLong, now: now, clock: clock)
         }
     }
 }
