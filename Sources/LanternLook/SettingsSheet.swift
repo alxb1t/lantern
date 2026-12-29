@@ -38,11 +38,13 @@ final class SettingsSheet: NSWindow {
     }
 
     /// Return and Escape are `Done`, and Tab goes through the stops, as in the main window. While the folder chooser is
-    /// over it the keys are not its own.
+    /// over it the keys are not its own. A key that is held down goes on with Tab alone: the Return that opened the
+    /// sheet would close it, and Space would take one folder after the other.
     override func sendEvent(_ event: NSEvent) {
         guard event.type == .keyDown, attachedSheet == nil,
             event.modifierFlags.isDisjoint(with: [.command, .control, .option])
         else { return super.sendEvent(event) }
+        if event.isARepeat, event.specialKey != .tab, event.specialKey != .backTab { return }
         switch event.specialKey {
         case .carriageReturn, .enter: done()
         case .tab: selectNextKeyView(nil)

@@ -112,8 +112,10 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     var takesKeys: Bool { isOpen && (isAwaited || window?.isMiniaturized == false) }
 
     /// Opens it on this view, or else on the one that it showed last. When it is open already, it comes to the front.
+    /// Who asks for a view wants to see it, so a settings sheet, which would hide it, goes.
     func open(_ view: Topic? = nil) {
         if let view {
+            closeSettings()
             memory.remember { $0.view = view }
             // What had the keyboard in the view that is left goes with it: the sidebar takes it, as after a close.
             if isOpen, let model, model.view != view { model.openingsAgain += 1 }
@@ -128,10 +130,8 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         follow()
     }
 
-    /// What a click on a notification opens. For a peak that is Load, with the peak chosen. The settings sheet would hide
-    /// it, so it goes.
+    /// What a click on a notification opens. For a peak that is Load, with the peak chosen.
     func open(clicked target: NoticeTarget) {
-        closeSettings()
         switch target {
         case .health: open(.health)
         case .peak(let stretch):
@@ -155,7 +155,14 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         settingsModel = nil
         settingsContent = nil
         settingsSession.close()
-        if let chooser = sheet.attachedSheet { sheet.endSheet(chooser, returnCode: .cancel) }
+        // The chooser of macOS is closed in its own way: ended from outside, it may never give its answer.
+        if let chooser = sheet.attachedSheet {
+            if let panel = chooser as? NSSavePanel {
+                panel.cancel(nil)
+            } else {
+                sheet.endSheet(chooser, returnCode: .cancel)
+            }
+        }
         window?.endSheet(sheet)
         sheet.orderOut(nil)
     }
@@ -317,8 +324,11 @@ final class LanternWindow: NSObject, NSWindowDelegate {
             window.makeKeyAndOrderFront(nil)
             // Also when macOS leaves another app the active one, as after a second start.
             window.orderFrontRegardless()
-            // A sheet has the keyboard in place of its window.
-            window.attachedSheet?.makeKey()
+            // A sheet has the keyboard in place of its window, and one over a sheet in place of that: the folder
+            // chooser over the settings.
+            var front: NSWindow = window
+            while let sheet = front.attachedSheet { front = sheet }
+            if front !== window { front.makeKey() }
         }
         if wasClosed {
             wasClosed = false

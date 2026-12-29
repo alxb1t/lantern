@@ -96,6 +96,25 @@ extension OnScreen {
             try await trial.chosenPeak()
         }
 
+        /// The sheet would hide what the notification tells of.
+        @Test(.timeLimit(.minutes(1)))
+        func aClickOnANotificationTakesTheSettingsSheetAway() async throws {
+            let trial = try await Trial()
+            defer { trial.end() }
+            trial.window.openSettings()
+            while trial.window.settingsSheet == nil
+                || trial.window.window?.attachedSheet !== trial.window.settingsSheet
+            {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+
+            try trial.click(.overload)
+
+            #expect(trial.window.settingsSheet == nil)
+            try await trial.chosenPeak()
+            #expect(trial.window.window?.attachedSheet == nil)
+        }
+
         @Test(.timeLimit(.minutes(1)))
         func aClickOnAWarningOfTheHealthOpensTheWindowOnHealth() async throws {
             let trial = try await Trial()
