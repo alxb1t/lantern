@@ -5,7 +5,7 @@ import Synchronization
 /// say that it is done.
 enum ScanStep: Sendable {
     case place(KnownPlace, FolderAnswer)
-    case projects([DependencyProject])
+    case projects([DependencyProject], unreadable: [String])
 }
 
 /// The CPU time that the threads of the scans used, as they say it while they run.
@@ -62,7 +62,20 @@ struct ScanRun: Sendable {
             }
             guard let codeFolders else { return }
             var projects: [DependencyProject] = []
-            for folder in codeFolders {
+            var read: [String] = []
+            var unreadable: [String] = []
+            // Those around before those inside them, and else in the order of the list.
+            func around(_ folder: String) -> Int {
+                codeFolders.count { $0 != folder && CodeFolder.isReached(folder, from: $0) }
+            }
+            for folder in codeFolders.sorted(by: { around($0) < around($1) }) {
+                // What a walk before has been through is not read again. One inside a folder that could not be opened
+                // is read by itself.
+                if read.contains(where: { CodeFolder.isReached(folder, from: $0) }) { continue }
+                guard scanner.opens(folder) else {
+                    unreadable.append(folder)
+                    continue
+                }
                 // Nothing when the search was cut off, also by an error: the scan then ends without a result, and the last
                 // one stays. A place has a row to say that it was not read, but projects would be gone from their list
                 // without a word. Only short memory makes `fts` give up here, and that passes: the walk opens each
@@ -71,12 +84,29 @@ struct ScanRun: Sendable {
                 guard let found = scanner.projects(in: folder, goesOn: goesOn), goesOn() else {
                     return
                 }
+                read.append(folder)
                 projects += found
             }
-            giver.yield(.projects(projects))
+            giver.yield(.projects(Self.once(projects), unreadable: unreadable))
         }
         thread.name = "lantern.scan"
         thread.start()
         return steps
+    }
+
+    /// Each project once, by its path: the walk from the root of the disk finds those of the other folders too. The
+    /// larger one stays, for the walk from further up may not get to the bottom of it.
+    private static func once(_ projects: [DependencyProject]) -> [DependencyProject] {
+        var all: [DependencyProject] = []
+        var places: [String: Int] = [:]
+        for project in projects {
+            if let place = places[project.path] {
+                if project.bytes > all[place].bytes { all[place] = project }
+            } else {
+                places[project.path] = all.count
+                all.append(project)
+            }
+        }
+        return all
     }
 }

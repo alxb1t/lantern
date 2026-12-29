@@ -109,7 +109,9 @@ public actor Engine {
         stretch = Stretch(start: start)
         lastTick = start
         levelRun = try record.levelRun(at: start)
-        scanState.last = try record.lastScan()
+        let lastScan = try record.lastScan()
+        let listed = settings.now.codeFolders
+        scanState.last = listed.map { lastScan?.within($0) } ?? lastScan
         notices = NoticeState(sent: try record.notices(), at: start)
     }
 

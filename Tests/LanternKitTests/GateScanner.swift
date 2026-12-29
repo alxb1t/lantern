@@ -84,4 +84,6 @@ final class GateScanner: FolderScanner {
     }
 
     func isFolder(_ path: String) -> Bool { current.isFolder(path) }
+
+    func opens(_ path: String) -> Bool { current.opens(path) }
 }

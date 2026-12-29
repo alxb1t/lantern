@@ -21,6 +21,6 @@ public struct MacFolderChooser: FolderChooser {
         } else {
             answer = await panel.begin()
         }
-        return answer == .OK ? panel.urls.map { $0.path(percentEncoded: false) } : []
+        return answer == .OK ? panel.urls.map(CodeFolder.resolved) : []
     }
 }
