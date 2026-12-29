@@ -1,0 +1,156 @@
+import Foundation
+
+// When the engine tells the user: the rules of `docs/design/SPEC.md`, section 6, with plan 07.
+//
+// What is to be told goes beside the round, for macOS may first ask the user, who may answer hours later. There is never
+// more than one of a kind under way.
+
+/// What the engine keeps of the notifications between two looks.
+struct NoticeState {
+    static let overloadName = "overload"
+
+    /// Without one nothing is told, and nothing is marked as sent.
+    var sender: (any NoticeSender)?
+    /// When each was sent, by the name under which the record has it.
+    var sent: [String: Date]
+    /// When the last overload was told, by `Moment.elapsed`: below zero when an engine before this one told it.
+    var overloadSent: Duration?
+    var overload: Task<Void, Never>?
+    var health: Task<Void, Never>?
+
+    /// With what the record has, for an engine that starts at this moment. A date that lies ahead, for the clock was set
+    /// back, counts as now.
+    init(sent: [String: Date], at start: Moment) {
+        self.sent = sent
+        overloadSent = sent[Self.overloadName].map {
+            start.elapsed - .seconds(max(0, start.date.timeIntervalSince($0)))
+        }
+    }
+
+    func cancel() {
+        overload?.cancel()
+        health?.cancel()
+    }
+}
+
+extension Engine {
+    /// Has the engine tell the user from now on. The app calls it once, before the engine runs.
+    public func sendNotices(through sender: any NoticeSender) {
+        notices.sender = sender
+    }
+
+    /// Looks whether an overload is to be told, at the end of each round.
+    func noticeOverload() {
+        guard let sender = notices.sender, notices.overload == nil,
+            overloadToTell(at: time.now) != nil
+        else { return }
+        notices.overload = Task {
+            await tellOverload(through: sender)
+            notices.overload = nil
+        }
+    }
+
+    private func tellOverload(through sender: any NoticeSender) async {
+        // A second time when the user has just allowed them: with what there is to tell then.
+        for _ in 0..<2 {
+            guard let notice = overloadToTell(at: time.now) else { return }
+            switch await sender.send(notice) {
+            case .sent:
+                let moment = time.now
+                notices.overloadSent = moment.elapsed
+                keepSent(NoticeState.overloadName, at: moment.date)
+                return
+            case .notSent: return
+            case .lookAgain: continue
+            }
+        }
+    }
+
+    /// Nothing when no overload is to be told at this moment. The record is asked only when nothing else speaks against it.
+    private func overloadToTell(at moment: Moment) -> Notice? {
+        guard let run = levelRun, run.level == .overloaded, let load = lastLoad?.load,
+            let dataEnds, moment.awake < dataEnds,
+            moment.elapsed - run.start >= Limits.overloadIsTold
+        else { return nil }
+        if let sent = notices.overloadSent {
+            guard moment.elapsed - sent >= Limits.betweenOverloadNotices,
+                // Told since this run began: the same peak, whatever the clock on the wall was set to.
+                sent < run.start, !isOfThePeak(of: run, sent, at: moment)
+            else { return nil }
+        }
+        return Notice(
+            overload: load, lasted: moment.elapsed - run.start, heaviest: heaviest.first,
+            stretch: DateInterval(start: run.began(by: moment), end: moment.date))
+    }
+
+    /// Whether this time, by `Moment.elapsed`, lies in the peak of the record that goes on with this run: a peak goes on
+    /// over a short dip. Without such a peak in the record, as inside a row of 5 minutes, it begins with the run.
+    private func isOfThePeak(of run: LevelRun, _ sent: Duration, at moment: Moment) -> Bool {
+        let began = run.began(by: moment)
+        let before = DateInterval(
+            start: began - Limits.peakIsOver / .seconds(1), end: .distantFuture)
+        let recorded = (try? peaks(in: before))?.first?.stretch.start
+        let start = min(recorded ?? began, began)
+        return moment.date - (moment.elapsed - sent) / .seconds(1) >= start
+    }
+
+    /// Looks whether a warning of the health is to be told, after each reading of it.
+    func noticeHealth() {
+        guard let sender = notices.sender else { return }
+        forgetWhatIsWell()
+        guard notices.health == nil, warningToTell(but: []) != nil else { return }
+        notices.health = Task {
+            await tellHealth(through: sender)
+            notices.health = nil
+        }
+    }
+
+    private func tellHealth(through sender: any NoticeSender) async {
+        var tried: Set<HealthWarning> = []
+        var hasLookedAgain = false
+        while !Task.isCancelled, let warning = warningToTell(but: tried) {
+            switch await sender.send(Notice(warning, of: health)) {
+            case .sent: keepSent(warning.rawValue, at: time.now.date)
+            case .notSent: tried.insert(warning)
+            case .lookAgain:
+                if hasLookedAgain { tried.insert(warning) }
+                hasLookedAgain = true
+            }
+        }
+    }
+
+    /// The first value that is at *warn* and was not told, but for these.
+    private func warningToTell(but tried: Set<HealthWarning>) -> HealthWarning? {
+        HealthWarning.allCases.first {
+            health.warns($0) == true && notices.sent[$0.rawValue] == nil && !tried.contains($0)
+        }
+    }
+
+    /// A value that is *ok* or *watch* again will be told when it next warns. One that cannot be read changes nothing.
+    private func forgetWhatIsWell() {
+        for warning in HealthWarning.allCases
+        where health.warns(warning) == false && notices.sent[warning.rawValue] != nil {
+            notices.sent[warning.rawValue] = nil
+            tryToWrite { try record.forgetNotice(warning.rawValue) }
+        }
+    }
+
+    /// The engine knows it also when it cannot be written.
+    private func keepSent(_ name: String, at date: Date) {
+        notices.sent[name] = date
+        tryToWrite { try record.keepNotice(name, sent: date) }
+    }
+}
+
+extension Health {
+    /// Whether this value is at *warn*. Nothing when it cannot be read.
+    fileprivate func warns(_ warning: HealthWarning) -> Bool? {
+        switch warning {
+        case .battery: (battery?.value).map { $0.status == .warn }
+        case .selfTest: (drive?.value).flatMap { $0.selfTest == nil ? nil : $0.hasFailed }
+        case .wear: (drive?.value.log).map { $0.percentageUsed >= Limits.warnWearPercent }
+        case .heat: (heat?.value).map { $0.state.status == .warn }
+        case .memory: (memory?.value.pressure).map { $0.status == .warn }
+        }
+    }
+}
