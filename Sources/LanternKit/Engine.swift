@@ -35,7 +35,7 @@ public actor Engine {
     /// Whether a screen was open since the last look at the cost.
     private var hadScreen = false
     private var stretch: Stretch
-    private var lastTick: Moment
+    private(set) var lastTick: Moment
     /// The last sleep, as long as no row came after it.
     private var lastSleep: DateInterval?
     private var pause: Task<Void, any Error>?

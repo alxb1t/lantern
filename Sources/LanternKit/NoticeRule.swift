@@ -43,7 +43,8 @@ extension Engine {
 
     /// Looks whether an overload is to be told, at the end of each round.
     func noticeOverload() {
-        guard let sender = notices.sender, notices.overload == nil,
+        // A quit in the middle of the round: nothing is told any more.
+        guard !Task.isCancelled, let sender = notices.sender, notices.overload == nil,
             overloadToTell(at: time.now) != nil
         else { return }
         notices.overload = Task {
@@ -74,6 +75,8 @@ extension Engine {
         guard settings.now.tellsOfOverload,
             let run = levelRun, run.level == .overloaded, let load = lastLoad?.load,
             let dataEnds, moment.awake < dataEnds,
+            // Asleep since the round began: what was read is not of now, and the next round counts anew.
+            moment.asleep(since: lastTick) <= Limits.noSleep,
             moment.elapsed - run.start >= Limits.overloadIsTold
         else { return nil }
         if let sent = notices.overloadSent {
