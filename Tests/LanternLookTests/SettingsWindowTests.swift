@@ -12,6 +12,7 @@ private final class SheetTrial {
     let engine: Engine
     let notices: PretendNoticeCenter
     let chooser = PretendFolderChooser()
+    let login = PretendLoginItems()
     let window: LanternWindow
 
     init(notices: NoticePermission = .allowed, folders: Int = 0) throws {
@@ -28,7 +29,7 @@ private final class SheetTrial {
         window = LanternWindow(
             engine: AppEngine { engine }, memory: WindowMemory(folder: folder),
             actions: PretendFileActions(),
-            settings: .pretend(engine, notices: self.notices, chooser: chooser))
+            settings: .pretend(engine, notices: self.notices, chooser: chooser, login: login))
     }
 
     var settings: Settings { engine.settings.now }
@@ -204,6 +205,45 @@ extension OnScreen.LanternWindowTests {
 
         #expect(trial.window.settingsContent?.tellsOfOverload == false)
         #expect(trial.settings.tellsOfHealth)
+    }
+
+    /// The system's switches of the sheet, from the top down.
+    private func switches(_ sheet: NSWindow) -> [NSSwitch] {
+        func all(_ view: NSView) -> [NSSwitch] {
+            (view as? NSSwitch).map { [$0] } ?? view.subviews.flatMap(all)
+        }
+        return all(sheet.contentView ?? NSView()).sorted {
+            $0.convert($0.bounds, to: nil).maxY > $1.convert($1.bounds, to: nil).maxY
+        }
+    }
+
+    /// The control has moved under the pointer by then: it goes back to what is so.
+    @Test(.timeLimit(.minutes(1)))
+    func aSwitchThatMacOSRefusesGoesBack() async throws {
+        let trial = try SheetTrial()
+        defer { trial.end() }
+        trial.login.refuses = true
+        _ = try await trial.openWindow()
+        let sheet = try await trial.openSheet()
+        try await trial.wait(for: "the three switches") { switches(sheet).count == 3 }
+        #expect(switches(sheet).map(\.state) == [.off, .on, .on])
+
+        try await trial.send(
+            "a click on Start at login", until: { !trial.login.asked.isEmpty },
+            by: { try tap(sheet, x: 382, y: 62) })
+
+        try await trial.wait(for: "the switch to go back") {
+            switches(sheet).map(\.state) == [.off, .on, .on]
+        }
+        // It takes the next click, and stays when macOS does what is asked for.
+        trial.login.refuses = false
+        try await trial.send(
+            "the next click", until: { trial.login.state == .present },
+            by: { try tap(sheet, x: 382, y: 62) })
+        #expect(trial.window.settingsContent?.startsAtLogin == true)
+        try await trial.wait(for: "the switch to be on") {
+            switches(sheet).map(\.state) == [.on, .on, .on]
+        }
     }
 
     /// The first look has the keyboard on the first switch, without a ring: Tab goes on to the next one.
