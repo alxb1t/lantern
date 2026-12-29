@@ -1,0 +1,258 @@
+import Foundation
+import LanternPretend
+import Testing
+
+@testable import LanternKit
+
+private let home = Mac.pretendHome
+private let code = "\(home)/Developer"
+private let looms = "\(home)/Looms"
+
+private let folders = PretendFolderScanner(
+    [code: .read(FolderUse(bytes: 0, lastUsed: nil))],
+    projects: [
+        looms: [DependencyProject(path: "\(looms)/treadle", folders: 1, bytes: 9, lastTouched: nil)]
+    ])
+
+/// A switch for the login items that only notes what it was asked.
+@MainActor
+private final class PretendLoginSwitch: LoginSwitch {
+    var isOn = true
+    var isTurnedOff = false
+    var fails = false
+    private(set) var asked: [Bool] = []
+
+    func set(_ isOn: Bool) throws {
+        asked.append(isOn)
+        if fails { throw CocoaError(.featureUnsupported) }
+        self.isOn = isOn
+    }
+}
+
+/// The settings sheet on a pretend Mac, with a data folder of its own.
+@MainActor
+private final class Sheet {
+    let folder: TemporaryFolder
+    let engine: Engine?
+    let settings: SettingsStore
+    let login = PretendLoginSwitch()
+    let notices: PretendNoticeCenter
+    let chooser = PretendFolderChooser()
+    private(set) var said: [String] = []
+    private(set) var shown: [SettingsContent] = []
+    private(set) var session: SettingsSession!
+
+    /// Without an engine the settings are kept all the same.
+    init(
+        in folder: TemporaryFolder? = nil, hasEngine: Bool = true,
+        notices: NoticePermission = .allowed
+    ) throws {
+        let folder = try folder ?? TemporaryFolder()
+        self.folder = folder
+        var mac = Mac.pretend()
+        mac.folders = folders
+        let engine = hasEngine ? try Engine(mac: mac, folder: folder.url) : nil
+        self.engine = engine
+        settings = engine?.settings ?? SettingsStore(folder: folder.url)
+        self.notices = PretendNoticeCenter(notices)
+        session = SettingsSession(
+            AppEngine {
+                guard let engine else { throw CocoaError(.featureUnsupported) }
+                return engine
+            }, settings: settings, login: login, notices: self.notices, chooser: chooser,
+            say: { [weak self] in self?.said.append($0) },
+            show: { [weak self] in self?.shown.append($0) })
+    }
+
+    var content: SettingsContent? { shown.last }
+    var names: [String] { content?.folders.map(\.name) ?? [] }
+
+    func open() async -> Sheet {
+        session.open()
+        await session.settled()
+        return self
+    }
+
+    func take(_ step: SettingsStep) async {
+        session.take(step)
+        await session.settled()
+    }
+
+    func comeBack() async {
+        session.appBecameActive()
+        await session.settled()
+    }
+}
+
+@MainActor @Test func atAFirstStartAllIsOnAndOnlyAddFolderStandsUnderTheHeading() async throws {
+    let sheet = try await Sheet().open()
+
+    #expect(sheet.content == SettingsContent())
+}
+
+@MainActor @Test func eachSwitchOfTheNotificationsHoldsAtOnceAndAfterANewStart() async throws {
+    let folder = try TemporaryFolder()
+    let first = try await Sheet(in: folder, hasEngine: false).open()
+
+    await first.take(.tellOfOverload(false))
+    #expect(first.content?.tellsOfOverload == false)
+    #expect(first.content?.tellsOfHealth == true)
+    await first.take(.tellOfHealth(false))
+    #expect(first.content?.tellsOfHealth == false)
+
+    let second = try await Sheet(in: folder, hasEngine: false).open()
+    #expect(second.content?.tellsOfOverload == false)
+    #expect(second.content?.tellsOfHealth == false)
+    await second.take(.tellOfOverload(true))
+
+    let third = try await Sheet(in: folder, hasEngine: false).open()
+    #expect(third.content?.tellsOfOverload == true)
+    #expect(third.content?.tellsOfHealth == false)
+}
+
+@MainActor @Test func anEntryThatThisLanternDoesNotKnowStaysInTheFile() async throws {
+    let folder = try TemporaryFolder()
+    let file = folder.url.appending(path: "settings.json")
+    try folder.write(Data(#"{"colour": "green"}"#.utf8), to: file)
+    let sheet = try await Sheet(in: folder).open()
+
+    await sheet.take(.tellOfHealth(false))
+
+    let written = try JSONSerialization.jsonObject(with: Data(contentsOf: file))
+    #expect((written as? [String: Any])?["colour"] as? String == "green")
+}
+
+@MainActor @Test func aChangeThatCannotBeWrittenHoldsAndIsSaid() async throws {
+    let folder = try TemporaryFolder()
+    // A file where the folder of the data should be: nothing can be written in it.
+    let file = folder.url.appending(path: "taken")
+    try folder.write(Data(), to: file)
+    var said: [String] = []
+    var content: SettingsContent?
+    let session = SettingsSession(
+        AppEngine { throw CocoaError(.featureUnsupported) },
+        settings: SettingsStore(folder: file), login: PretendLoginSwitch(),
+        notices: PretendNoticeCenter(), chooser: PretendFolderChooser([looms]),
+        say: { said.append($0) }, show: { content = $0 })
+    session.open()
+
+    session.take(.tellOfOverload(false))
+    session.take(.addFolder)
+    await session.settled()
+
+    #expect(content?.tellsOfOverload == false)
+    #expect(content?.folders.map(\.path) == [looms])
+    #expect(said.count == 2)
+    #expect(said.allSatisfy { $0.hasPrefix("The settings could not be written: ") })
+}
+
+@MainActor @Test func theSwitchOfTheStartAtLoginAsksForItAndAnErrorIsSaid() async throws {
+    let sheet = try await Sheet().open()
+
+    await sheet.take(.startAtLogin(false))
+    #expect(sheet.login.asked == [false])
+    #expect(sheet.content?.startsAtLogin == false)
+
+    sheet.login.fails = true
+    await sheet.take(.startAtLogin(true))
+    #expect(sheet.login.asked == [false, true])
+    #expect(sheet.content?.startsAtLogin == false)
+    #expect(sheet.said.first?.hasPrefix("The login items could not be changed: ") == true)
+}
+
+@MainActor @Test func whereMacOSKeepsItOutOfTheLoginItemsTheSwitchIsOffAndSaysSo() async throws {
+    let sheet = try Sheet()
+    sheet.login.isTurnedOff = true
+    _ = await sheet.open()
+
+    #expect(sheet.content?.isLoginTurnedOff == true)
+    #expect(sheet.content?.startsAtLogin == false)
+
+    // Allowed again in System Settings, and back.
+    sheet.login.isTurnedOff = false
+    await sheet.comeBack()
+    #expect(sheet.content?.isLoginTurnedOff == false)
+    #expect(sheet.content?.startsAtLogin == true)
+}
+
+@MainActor
+@Test func refusedByMacOSTheSwitchesAreDisabledAndAllowedAgainTheyAreEnabled() async throws {
+    let sheet = try await Sheet(notices: .refused).open()
+
+    #expect(sheet.content?.areNoticesTurnedOff == true)
+    // They keep what they show.
+    #expect(sheet.content?.tellsOfOverload == true)
+    #expect(sheet.content?.tellsOfHealth == true)
+
+    sheet.notices.allows = .allowed
+    await sheet.comeBack()
+    #expect(sheet.content?.areNoticesTurnedOff == false)
+
+    sheet.notices.allows = .refused
+    await sheet.comeBack()
+    #expect(sheet.content?.areNoticesTurnedOff == true)
+    // The sheet never has macOS ask: that is for the first notification.
+    #expect(sheet.notices.asked == 0)
+}
+
+@MainActor @Test func notAskedYetTheSwitchesAreEnabledAndNobodyIsAsked() async throws {
+    let sheet = try await Sheet(notices: .notAsked).open()
+
+    #expect(sheet.content?.areNoticesTurnedOff == false)
+    #expect(sheet.notices.asked == 0)
+}
+
+@MainActor @Test func aClosedSheetSaysNothing() async throws {
+    let sheet = try await Sheet().open()
+    sheet.session.close()
+    let before = sheet.shown.count
+
+    sheet.notices.allows = .refused
+    await sheet.comeBack()
+
+    #expect(sheet.shown.count == before)
+}
+
+@MainActor @Test func addFolderTakesWhatIsChosenAndTheNextScanReadsIt() async throws {
+    let sheet = try await Sheet().open()
+    sheet.chooser.choice = ["\(looms)/", "/Volumes/spool"]
+
+    await sheet.take(.addFolder)
+
+    // The usual folder that this Mac has was there before the first choice.
+    #expect(sheet.names == ["~/Developer", "~/Looms", "/Volumes/spool"])
+    #expect(sheet.content?.folders.map(\.path) == [code, looms, "/Volumes/spool"])
+    #expect(sheet.chooser.opened == 1)
+    let engine = try #require(sheet.engine)
+    await engine.scan()
+    await engine.settle()
+    #expect(await engine.diskState.last?.projects.map(\.name) == ["treadle"])
+
+    await sheet.take(.removeFolder(looms))
+
+    #expect(sheet.names == ["~/Developer", "/Volumes/spool"])
+    #expect(await engine.diskState.last?.projects == [])
+}
+
+@MainActor @Test func theChooserIsNotOpenedOverItself() async throws {
+    let sheet = try await Sheet().open()
+
+    sheet.session.take(.addFolder)
+    sheet.session.take(.addFolder)
+    await sheet.session.settled()
+
+    #expect(sheet.chooser.opened == 1)
+}
+
+@MainActor @Test func withoutAnEngineTheSheetWorksAllTheSame() async throws {
+    let folder = try TemporaryFolder()
+    let sheet = try await Sheet(in: folder, hasEngine: false).open()
+    sheet.chooser.choice = ["\(looms)/", code]
+
+    await sheet.take(.addFolder)
+    await sheet.take(.removeFolder(code))
+
+    #expect(sheet.content?.folders.map(\.path) == [looms])
+    let again = try await Sheet(in: folder, hasEngine: false).open()
+    #expect(again.content?.folders.map(\.path) == [looms])
+}

@@ -181,6 +181,7 @@ private let writers = [
     // Their `remove` takes a folder off the list of the code folders (plan 07, D6), and no file from the disk.
     "LanternKit/CodeFolders.swift": ["remove("],
     "LanternKit/EngineFolders.swift": ["remove("],
+    "LanternKit/SettingsSession.swift": ["remove("],
 ]
 
 /// The test above sees one run of the engine. This one sees all of the code, for the names of the usual ways to
