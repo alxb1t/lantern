@@ -28,11 +28,7 @@ private final class SheetTrial {
         window = LanternWindow(
             engine: AppEngine { engine }, memory: WindowMemory(folder: folder),
             actions: PretendFileActions(),
-            settings: SettingsSources(
-                store: engine.settings,
-                login: StartAtLogin(
-                    PretendLoginItems(), settings: engine.settings,
-                    bundle: "/Applications/Lantern.app"), notices: self.notices, chooser: chooser))
+            settings: .pretend(engine, notices: self.notices, chooser: chooser))
     }
 
     var settings: Settings { engine.settings.now }

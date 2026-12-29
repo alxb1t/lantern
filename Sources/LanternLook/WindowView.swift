@@ -38,10 +38,7 @@ public struct WindowView: View {
                     .focusSection()
             }
             .background {
-                LinearGradient(
-                    colors: [
-                        Color(GradientToken.groundSky.top), Color(GradientToken.groundSky.bottom),
-                    ], startPoint: .top, endPoint: .bottom)
+                LinearGradient(.groundSky)
             }
         }
         .foregroundStyle(Color(ColourToken.textPrimary))

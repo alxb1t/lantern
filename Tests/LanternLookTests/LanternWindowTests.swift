@@ -29,6 +29,20 @@ func keepTheTestsGoing() {
     }
 }
 
+extension SettingsSources {
+    /// Those of a trial of the window: what is outside Lantern is pretend.
+    @MainActor static func pretend(
+        _ engine: Engine, notices: PretendNoticeCenter? = nil,
+        chooser: PretendFolderChooser? = nil
+    ) -> SettingsSources {
+        SettingsSources(
+            store: engine.settings,
+            login: StartAtLogin(
+                PretendLoginItems(), settings: engine.settings, bundle: "/Applications/Lantern.app"),
+            notices: notices ?? PretendNoticeCenter(), chooser: chooser ?? PretendFolderChooser())
+    }
+}
+
 /// A window of the app with a folder of its own, on a pretend Mac.
 @MainActor
 private final class Trial {
@@ -53,10 +67,7 @@ private final class Trial {
         memory = WindowMemory(folder: other?.folder ?? folder)
         window = LanternWindow(
             engine: AppEngine { engine }, memory: memory, actions: actions,
-            settings: SettingsSources(
-                store: engine.settings,
-                login: StartAtLogin(PretendLoginItems(), settings: engine.settings, bundle: ""),
-                notices: PretendNoticeCenter(), chooser: PretendFolderChooser()),
+            settings: .pretend(engine),
             say: { [words] in words.all.append($0) })
     }
 

@@ -122,33 +122,21 @@ func aPathThatOnlyBeginsAlikeIsNoApplicationsFolder(bundle: String) throws {
     #expect(trial.start.isOn)
 }
 
-/// Login items that take nothing.
-@MainActor
-private final class RefusingItems: LoginItems {
-    struct Refused: Error {}
-
-    var state: LoginState
-
-    init(_ state: LoginState) { self.state = state }
-
-    func register() throws { throw Refused() }
-    func unregister() throws { throw Refused() }
-}
-
 @MainActor
 @Test func anErrorIsThrownAndTheSettingHolds() throws {
     let folder = try TemporaryFolder()
     let settings = SettingsStore(folder: folder.url)
     func start(_ state: LoginState) -> StartAtLogin {
-        StartAtLogin(
-            RefusingItems(state), settings: settings, bundle: "/Applications/Lantern.app",
-            home: home)
+        let items = PretendLoginItems(state)
+        items.refuses = true
+        return StartAtLogin(
+            items, settings: settings, bundle: "/Applications/Lantern.app", home: home)
     }
 
-    #expect(throws: RefusingItems.Refused.self) { try start(.absent).appStarted() }
-    #expect(throws: RefusingItems.Refused.self) { try start(.present).set(false) }
+    #expect(throws: PretendLoginItems.Refused.self) { try start(.absent).appStarted() }
+    #expect(throws: PretendLoginItems.Refused.self) { try start(.present).set(false) }
     #expect(!start(.present).isOn)
-    #expect(throws: RefusingItems.Refused.self) { try start(.absent).set(true) }
+    #expect(throws: PretendLoginItems.Refused.self) { try start(.absent).set(true) }
     #expect(SettingsStore(folder: folder.url).now.startsAtLogin)
 }
 

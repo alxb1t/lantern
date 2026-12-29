@@ -14,28 +14,13 @@ private let folders = PretendFolderScanner(
         looms: [DependencyProject(path: "\(looms)/treadle", folders: 1, bytes: 9, lastTouched: nil)]
     ])
 
-/// A switch for the login items that only notes what it was asked.
-@MainActor
-private final class PretendLoginSwitch: LoginSwitch {
-    var isOn = true
-    var isTurnedOff = false
-    var fails = false
-    private(set) var asked: [Bool] = []
-
-    func set(_ isOn: Bool) throws {
-        asked.append(isOn)
-        if fails { throw CocoaError(.featureUnsupported) }
-        self.isOn = isOn
-    }
-}
-
 /// The settings sheet on a pretend Mac, with a data folder of its own.
 @MainActor
 private final class Sheet {
     let folder: TemporaryFolder
     let engine: Engine?
     let settings: SettingsStore
-    let login = PretendLoginSwitch()
+    let loginItems = PretendLoginItems()
     let notices: PretendNoticeCenter
     let chooser = PretendFolderChooser()
     private(set) var said: [String] = []
@@ -59,7 +44,10 @@ private final class Sheet {
             AppEngine {
                 guard let engine else { throw CocoaError(.featureUnsupported) }
                 return engine
-            }, settings: settings, login: login, notices: self.notices, chooser: chooser,
+            }, settings: settings,
+            login: StartAtLogin(
+                loginItems, settings: settings, bundle: "/Applications/Lantern.app"),
+            notices: self.notices, chooser: chooser,
             say: { [weak self] in self?.said.append($0) },
             show: { [weak self] in self?.shown.append($0) })
     }
@@ -129,9 +117,10 @@ private final class Sheet {
     try folder.write(Data(), to: file)
     var said: [String] = []
     var content: SettingsContent?
+    let settings = SettingsStore(folder: file)
     let session = SettingsSession(
-        AppEngine { throw CocoaError(.featureUnsupported) },
-        settings: SettingsStore(folder: file), login: PretendLoginSwitch(),
+        AppEngine { throw CocoaError(.featureUnsupported) }, settings: settings,
+        login: StartAtLogin(PretendLoginItems(), settings: settings, bundle: ""),
         notices: PretendNoticeCenter(), chooser: PretendFolderChooser([looms]),
         say: { said.append($0) }, show: { content = $0 })
     session.open()
@@ -148,28 +137,30 @@ private final class Sheet {
 
 @MainActor @Test func theSwitchOfTheStartAtLoginAsksForItAndAnErrorIsSaid() async throws {
     let sheet = try await Sheet().open()
+    sheet.loginItems.state = .present
 
     await sheet.take(.startAtLogin(false))
-    #expect(sheet.login.asked == [false])
+    #expect(sheet.loginItems.asked == ["unregister"])
     #expect(sheet.content?.startsAtLogin == false)
 
-    sheet.login.fails = true
+    sheet.loginItems.refuses = true
     await sheet.take(.startAtLogin(true))
-    #expect(sheet.login.asked == [false, true])
-    #expect(sheet.content?.startsAtLogin == false)
+    #expect(sheet.loginItems.asked == ["unregister", "register"])
+    // The setting holds, as `StartAtLogin` has it.
+    #expect(sheet.content?.startsAtLogin == true)
     #expect(sheet.said.first?.hasPrefix("The login items could not be changed: ") == true)
 }
 
 @MainActor @Test func whereMacOSKeepsItOutOfTheLoginItemsTheSwitchIsOffAndSaysSo() async throws {
     let sheet = try Sheet()
-    sheet.login.isTurnedOff = true
+    sheet.loginItems.state = .turnedOff
     _ = await sheet.open()
 
     #expect(sheet.content?.isLoginTurnedOff == true)
     #expect(sheet.content?.startsAtLogin == false)
 
     // Allowed again in System Settings, and back.
-    sheet.login.isTurnedOff = false
+    sheet.loginItems.state = .present
     await sheet.comeBack()
     #expect(sheet.content?.isLoginTurnedOff == false)
     #expect(sheet.content?.startsAtLogin == true)

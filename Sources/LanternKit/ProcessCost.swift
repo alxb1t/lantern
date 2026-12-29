@@ -2,14 +2,8 @@
 public struct ProcessUsage: Equatable, Sendable {
     /// How long ago it began, without the time asleep.
     public let age: Duration
-    /// The CPU time of the process itself.
-    public let own: Duration
-    /// That of the processes it started, each once it has ended.
-    public let children: Duration
-    /// The memory it holds now, as Activity Monitor shows it.
-    public let memoryBytes: Int
-    /// The most it has held.
-    public let mostMemoryBytes: Int
+    /// What it has cost in that time. Its tools are all the processes it started, each once it has ended.
+    public let cost: Cost
 }
 
 /// How long a tick of the mach clock is: so many nanoseconds are `numer` over `denom`. It is 125 over 3 on a Mac with
@@ -31,30 +25,26 @@ public struct AppCostReport: Sendable {
 
     public init(_ usage: ProcessUsage) { self.usage = usage }
 
-    private var share: Double { (usage.own + usage.children) / usage.age }
-    private var isCPUOver: Bool { share > Limits.cost }
-    private var isMemoryOver: Bool { usage.mostMemoryBytes > Limits.memoryBytes }
+    private var limits: AgainstLimits {
+        AgainstLimits(
+            cpuShare: usage.cost.cpuTime / usage.age, mostMemoryBytes: usage.cost.mostMemoryBytes)
+    }
 
-    public var isUnderTheLimits: Bool { !isCPUOver && !isMemoryOver }
+    public var isUnderTheLimits: Bool { limits.isUnder }
 
     /// The figures and the verdict, in words.
     public var text: String {
-        """
-        The app ran for \(usage.age.inWords) from its start, without a window, with a record of its own.
-        CPU       \(share.ofOneCore): \((usage.own / usage.age).percent) its own, \
-        \((usage.children / usage.age).percent) of the tools it started; the limit is \(Limits.cost.percent)
-        memory    \(BytesInWords.inMemory(usage.mostMemoryBytes)) at its highest, \
-        \(BytesInWords.inMemory(usage.memoryBytes)) at the end; the limit is \
-        \(BytesInWords.inMemory(Limits.memoryBytes))
-        measured  all since the process began, the start of the app too, which costs the most: a shorter \
-        run is dearer by the minute. No scan of the disk is in it: the first waits for a click.
-        \(verdict)
-        """
-    }
-
-    private var verdict: String {
-        let over = (isCPUOver ? ["of the CPU"] : []) + (isMemoryOver ? ["of the memory"] : [])
-        return over.isEmpty
-            ? "Under both limits." : "Over the limit " + over.joined(separator: " and ") + "."
+        let cost = usage.cost
+        return """
+            The app ran for \(usage.age.inWords) from its start, without a window, with a record of its own.
+            CPU       \((cost.cpuTime / usage.age).ofOneCore): \((cost.own / usage.age).percent) its own, \
+            \((cost.tools / usage.age).percent) of the tools it started; the limit is \(Limits.cost.percent)
+            memory    \(BytesInWords.inMemory(cost.mostMemoryBytes)) at its highest, \
+            \(BytesInWords.inMemory(cost.memoryBytes)) at the end; the limit is \
+            \(BytesInWords.inMemory(Limits.memoryBytes))
+            measured  all since the process began, the start of the app too, which costs the most: a shorter \
+            run is dearer by the minute. No scan of the disk is in it: the first waits for a click.
+            \(limits.verdict)
+            """
     }
 }

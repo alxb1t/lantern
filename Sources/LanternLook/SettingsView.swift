@@ -81,13 +81,8 @@ public struct SettingsView: View {
         .font(.token(.body))
         .foregroundStyle(Color(ColourToken.textPrimary))
         .background {
-            LinearGradient(
-                colors: [
-                    Color(GradientToken.groundPopover.top),
-                    Color(GradientToken.groundPopover.bottom),
-                ], startPoint: .top, endPoint: .bottom
-            )
-            .ignoresSafeArea()
+            LinearGradient(.groundPopover)
+                .ignoresSafeArea()
         }
         // The keyboard is in the sheet from the start, without a ring, so that Tab goes on from there.
         .onAppear { focus = content.isLoginTurnedOff ? .add : .login }
@@ -231,16 +226,7 @@ public struct SettingsView: View {
     /// The small drawing at the left, its ground line level with the lower edge of `Done`.
     private var foot: some View {
         HStack(alignment: .bottom, spacing: 0) {
-            ZStack(alignment: .topLeading) {
-                ForEach(LanternDrawing.onGround.indices, id: \.self) { place in
-                    PartShape(part: LanternDrawing.onGround[place])
-                        .fill(Color(ColourToken.drawingLine))
-                }
-            }
-            .frame(
-                width: LanternDrawing.groundSize.width, height: LanternDrawing.groundSize.height
-            )
-            .accessibilityHidden(true)
+            GroundDrawingView()
             Spacer(minLength: 0)
             ProminentButton("Done", press: model.done)
                 .focusable(false)

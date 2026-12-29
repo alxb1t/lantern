@@ -33,7 +33,11 @@ public final class PretendNoticeCenter: NoticeCenter {
 /// Login items that no Mac has.
 @MainActor
 public final class PretendLoginItems: LoginItems {
+    public struct Refused: Error {}
+
     public var state: LoginState
+    /// Whether they take nothing: what is asked for then throws `Refused`.
+    public var refuses = false
     /// What was asked for, in order.
     public private(set) var asked: [String] = []
 
@@ -41,10 +45,12 @@ public final class PretendLoginItems: LoginItems {
 
     public func register() throws {
         asked.append("register")
+        if refuses { throw Refused() }
         state = .present
     }
     public func unregister() throws {
         asked.append("unregister")
+        if refuses { throw Refused() }
         state = .absent
     }
 }

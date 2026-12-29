@@ -21,9 +21,10 @@ public struct ProcessUsageReader: Sendable {
         let age = mach_absolute_time() - info.ri_proc_start_abstime
         return ProcessUsage(
             age: timebase.duration(of: age),
-            own: timebase.duration(of: info.ri_user_time + info.ri_system_time),
-            children: timebase.duration(of: info.ri_child_user_time + info.ri_child_system_time),
-            memoryBytes: Int(info.ri_phys_footprint),
-            mostMemoryBytes: Int(info.ri_lifetime_max_phys_footprint))
+            cost: Cost(
+                own: timebase.duration(of: info.ri_user_time + info.ri_system_time),
+                tools: timebase.duration(of: info.ri_child_user_time + info.ri_child_system_time),
+                memoryBytes: Int(info.ri_phys_footprint),
+                mostMemoryBytes: Int(info.ri_lifetime_max_phys_footprint)))
     }
 }

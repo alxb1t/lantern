@@ -20,8 +20,9 @@ private func report(
 ) -> AppCostReport {
     AppCostReport(
         ProcessUsage(
-            age: age, own: own, children: children, memoryBytes: memory,
-            mostMemoryBytes: mostMemory))
+            age: age,
+            cost: Cost(
+                own: own, tools: children, memoryBytes: memory, mostMemoryBytes: mostMemory)))
 }
 
 @Test func theAppAndItsToolsCountOverTheTimeSinceItsStart() {

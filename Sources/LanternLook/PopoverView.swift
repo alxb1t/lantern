@@ -94,12 +94,8 @@ public struct PopoverView: View {
 
     /// Where the popover is larger than this, as under its arrow, it has the colour of the top.
     private var ground: some View {
-        LinearGradient(
-            colors: [
-                Color(GradientToken.groundPopover.top), Color(GradientToken.groundPopover.bottom),
-            ], startPoint: .top, endPoint: .bottom
-        )
-        .background { Color(GradientToken.groundPopover.top).ignoresSafeArea() }
+        LinearGradient(.groundPopover)
+            .background { Color(GradientToken.groundPopover.top).ignoresSafeArea() }
     }
 }
 

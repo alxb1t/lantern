@@ -20,10 +20,10 @@ struct LiveProcessCost {
         let usage = try #require(ProcessUsageReader().read(getpid()))
         let after = try #require(OwnCostReader().read().value)
 
-        #expect(usage.own > before.own * 8 / 10)
-        #expect(usage.own < after.own * 12 / 10)
-        #expect(usage.children > before.tools * 8 / 10 - .milliseconds(5))
-        #expect(usage.children < after.tools * 12 / 10 + .milliseconds(5))
+        #expect(usage.cost.own > before.own * 8 / 10)
+        #expect(usage.cost.own < after.own * 12 / 10)
+        #expect(usage.cost.tools > before.tools * 8 / 10 - .milliseconds(5))
+        #expect(usage.cost.tools < after.tools * 12 / 10 + .milliseconds(5))
     }
 
     @Test func theAgeAndTheMemoryAreThoseOfAProcess() throws {
@@ -31,8 +31,8 @@ struct LiveProcessCost {
 
         #expect(usage.age > .zero)
         #expect(usage.age < .seconds(ProcessInfo.processInfo.systemUptime + 60))
-        #expect(usage.memoryBytes > 100_000 && usage.memoryBytes < 1_000_000_000_000)
-        #expect(usage.mostMemoryBytes >= usage.memoryBytes)
+        #expect(usage.cost.memoryBytes > 100_000 && usage.cost.memoryBytes < 1_000_000_000_000)
+        #expect(usage.cost.mostMemoryBytes >= usage.cost.memoryBytes)
     }
 
     @Test func thereIsNothingOfAProcessThatIsNotThere() {

@@ -1,25 +1,12 @@
 import Foundation
 
-/// The switch of the start at login, as the settings sheet uses it.
-@MainActor
-public protocol LoginSwitch: AnyObject {
-    /// What the switch shows.
-    var isOn: Bool { get }
-    /// Whether macOS keeps it off, whatever the switch says.
-    var isTurnedOff: Bool { get }
-    /// The user presses it.
-    func set(_ isOn: Bool) throws
-}
-
-extension StartAtLogin: LoginSwitch {}
-
 /// The settings sheet for as long as the app lives: it says what the sheet shows each time that this is new, while the
 /// sheet is open, and does what is done there.
 @MainActor
 public final class SettingsSession {
     private let engine: Engine?
     private let settings: SettingsStore
-    private let login: any LoginSwitch
+    private let login: StartAtLogin
     private let notices: any NoticeCenter
     private let chooser: any FolderChooser
     private let home: String
@@ -38,7 +25,7 @@ public final class SettingsSession {
 
     /// `settings` are those of the engine, when there is one.
     public init(
-        _ app: AppEngine, settings: SettingsStore, login: any LoginSwitch,
+        _ app: AppEngine, settings: SettingsStore, login: StartAtLogin,
         notices: any NoticeCenter, chooser: any FolderChooser,
         say: @escaping @MainActor (String) -> Void,
         show: @escaping @MainActor (SettingsContent) -> Void
@@ -78,11 +65,9 @@ public final class SettingsSession {
             }
             tell()
         case .tellOfOverload(let isOn):
-            write { try settings.change { $0.tellsOfOverload = isOn } }
-            tell()
+            change { $0.tellsOfOverload = isOn }
         case .tellOfHealth(let isOn):
-            write { try settings.change { $0.tellsOfHealth = isOn } }
-            tell()
+            change { $0.tellsOfHealth = isOn }
         case .addFolder:
             addFolder()
         case .removeFolder(let folder):
@@ -132,8 +117,9 @@ public final class SettingsSession {
         tell()
     }
 
-    private func write(_ change: () throws -> Void) {
-        do { try change() } catch { sayNotWritten(error) }
+    private func change(_ change: (inout Settings) -> Void) {
+        do { try settings.change(change) } catch { sayNotWritten(error) }
+        tell()
     }
 
     private func sayNotWritten(_ error: any Error) {

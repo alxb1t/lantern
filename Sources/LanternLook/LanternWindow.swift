@@ -4,7 +4,7 @@ import LanternKit
 /// What the settings sheet needs beside the engine.
 struct SettingsSources {
     let store: SettingsStore
-    let login: any LoginSwitch
+    let login: StartAtLogin
     let notices: any NoticeCenter
     let chooser: any FolderChooser
 }
