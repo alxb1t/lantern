@@ -40,6 +40,9 @@ struct Picture {
         }
     }
 
+    /// How far below the top of the window a sheet stands, as in the frames.
+    private static let sheetTop = 48.0
+
     /// The window with a sheet over it, as the frames of the settings have it. In the app macOS dims the window, and
     /// draws the corners, the outline and the shadow of the sheet. A window that is never shown gets none of them, so the
     /// dimming and the corner are those of the frames, drawn here, and there is no outline and no shadow.
@@ -48,7 +51,9 @@ struct Picture {
         @ViewBuilder _ sheet: () -> Sheet
     ) -> [Picture] {
         let view = AnyView(sheet())
-        return ofWindow(name, height: 520, window).map { picture in
+        // Those of the frames are 520 high. A sheet that reaches further has a higher one, to be seen whole.
+        let height = max(520, sheetTop + sheetHeight + 8)
+        return ofWindow(name, height: height, window).map { picture in
             var picture = picture
             picture.sheet = (view, sheetHeight)
             return picture
@@ -66,10 +71,10 @@ struct Picture {
         let front = try image(of: over.drawn(), size: over.size)
         let both = ZStack(alignment: .topLeading) {
             Image(nsImage: window)
-            Color.black.opacity(0.45)
+            Color.black.opacity(isDark ? 0.45 : 0.22)
             Image(nsImage: front)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .circular))
-                .offset(x: 170, y: 48)
+                .offset(x: 170, y: Self.sheetTop)
         }
         .frame(width: size.width, height: size.height)
         return try Picture(name: name, size: size, isDark: isDark, view: AnyView(both)).drawn()
