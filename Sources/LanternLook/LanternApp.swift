@@ -9,6 +9,8 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
     private let memory: WindowMemory
     private let window: LanternWindow
     private let oneCopy: OneCopy?
+    private let notices: any NoticeCenter
+    private let login: StartAtLogin
     private var icon: StatusIcon?
     private var popover: IconPopover?
     private var menu: AppMenu?
@@ -23,13 +25,18 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
     /// hand. `folder` is that of the app's data. In a trial its window can be unseen. As the one `copy` it answers the
     /// others.
     public init(
-        engine: AppEngine, folder: URL?, actions: any FileActions, isWindowUnseen: Bool = false,
+        engine: AppEngine, folder: URL?, actions: any FileActions, notices: any NoticeCenter,
+        loginItems: any LoginItems, chooser: any FolderChooser, isWindowUnseen: Bool = false,
         copy: OneCopy? = nil,
         say: @escaping @MainActor (String) -> Void
     ) {
         self.engine = engine
         oneCopy = copy
         self.say = say
+        self.notices = notices
+        // Without an engine the settings are still there.
+        let settings = engine.engine?.settings ?? SettingsStore(folder: folder)
+        login = StartAtLogin(loginItems, settings: settings, bundle: Bundle.main.bundlePath)
         let memory = WindowMemory(folder: folder, say: say)
         self.memory = memory
         window = LanternWindow(

@@ -1,0 +1,65 @@
+import LanternKit
+
+/// Notifications that nobody sees. The user of the pretend Mac answers as the test says.
+@MainActor
+public final class PretendNoticeCenter: NoticeCenter {
+    public var allows: NoticePermission
+    /// What the user answers when they are asked.
+    public var answer = true
+    public private(set) var sent: [Notice] = []
+    /// How often the user was asked.
+    public private(set) var asked = 0
+    private var open: @MainActor (NoticeTarget) -> Void = { _ in }
+
+    public init(_ allows: NoticePermission = .allowed) { self.allows = allows }
+
+    public func permission() async -> NoticePermission { allows }
+    public func ask() async -> Bool {
+        asked += 1
+        allows = answer ? .allowed : .refused
+        return answer
+    }
+    public func send(_ notice: Notice) async -> Bool {
+        guard allows == .allowed else { return false }
+        sent.append(notice)
+        return true
+    }
+    public func listen(_ open: @escaping @MainActor (NoticeTarget) -> Void) { self.open = open }
+
+    /// The user clicks on it.
+    public func click(_ notice: Notice) { open(notice.target) }
+}
+
+/// Login items that no Mac has.
+@MainActor
+public final class PretendLoginItems: LoginItems {
+    public var state: LoginState
+    /// What was asked for, in order.
+    public private(set) var asked: [String] = []
+
+    public init(_ state: LoginState = .absent) { self.state = state }
+
+    public func register() throws {
+        asked.append("register")
+        state = .present
+    }
+    public func unregister() throws {
+        asked.append("unregister")
+        state = .absent
+    }
+}
+
+/// A folder chooser that nobody sees: the user has made their choice before.
+@MainActor
+public final class PretendFolderChooser: FolderChooser {
+    public var choice: [String]
+    /// How often it was opened.
+    public private(set) var opened = 0
+
+    public init(_ choice: [String] = []) { self.choice = choice }
+
+    public func choose() async -> [String] {
+        opened += 1
+        return choice
+    }
+}

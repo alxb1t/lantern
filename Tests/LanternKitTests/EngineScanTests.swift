@@ -156,7 +156,7 @@ func aSecondClickWhileItScansDoesNothing() async throws {
     let folder = try TemporaryFolder()
     let outer = "\(Mac.pretendHome)/Code"
     let folders = [code, outer, "\(outer)/inner", outer, "\(outer)-old"]
-    try Settings.keep(codeFolders: folders, in: folder.url)
+    try SettingsStore(folder: folder.url).change { $0.codeFolders = folders }
     let scanner = GateScanner(pretend)
     let trial = try await trial(scanner, in: folder)
 

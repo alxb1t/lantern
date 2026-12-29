@@ -13,7 +13,8 @@ public actor Engine {
     private let healthAskers: HealthAskers
     /// The free space, which is asked with each reading of the load: the health asks by itself, for its record.
     private let freeSpace: Asker<Disk>
-    let folder: URL
+    /// What the user can set. The screens share it.
+    public nonisolated let settings: SettingsStore
     let folders: any FolderScanner
     /// The CPU time that the scans used, and what says it of a thread.
     let scanCost = ScanCost()
@@ -89,7 +90,7 @@ public actor Engine {
         freeSpace = Asker(mac.disk, patience: patience ?? Limits.patience)
         ownCost = Asker(mac.cost, patience: patience ?? Limits.patience)
         home = mac.home
-        self.folder = folder
+        settings = SettingsStore(folder: folder)
         folders = mac.folders
         self.scanClock = scanClock
         serviceDetail = mac.serviceDetail
@@ -106,7 +107,6 @@ public actor Engine {
         stretch = Stretch(start: start)
         lastTick = start
         levelRun = try record.levelRun(at: start)
-        scanState.codeFolders = Settings.codeFolders(in: folder)
         scanState.last = try record.lastScan()
     }
 

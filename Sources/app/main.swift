@@ -24,6 +24,10 @@ if let name = Bundle.main.bundleIdentifier {
 let lantern = LanternApp(
     engine: AppEngine { try Engine(mac: .real, folder: DataFolder.url()) },
     folder: try? DataFolder.url(), actions: MacFileActions(),
+    // A trial has a data folder of its own, and never has macOS ask the user something (plan 07, D4).
+    notices: copy == nil || ProcessInfo.processInfo.environment[DataFolder.variable] != nil
+        ? SpokenNoticeCenter(say: say) : MacNoticeCenter(),
+    loginItems: MacLoginItems(), chooser: MacFolderChooser(),
     // `make trial` sets it: nobody is to see the window of a trial.
     isWindowUnseen: ProcessInfo.processInfo.environment["LANTERN_UNSEEN"] != nil, copy: copy,
     say: say)
