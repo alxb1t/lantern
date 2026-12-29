@@ -15,6 +15,17 @@ public protocol LoginItems: AnyObject {
     func unregister() throws
 }
 
+/// The login items of an app with a data folder of its own, such as a trial's: its settings are not the user's, so it
+/// finds no entry and changes none.
+@MainActor
+public final class UntouchedLoginItems: LoginItems {
+    public init() {}
+
+    public var state: LoginState { .absent }
+    public func register() throws {}
+    public func unregister() throws {}
+}
+
 /// Starts Lantern at login, the one thing that it sets on the Mac (plan 07, D1). It touches the login items only when
 /// the app runs from an Applications folder: a copy in a build folder never does.
 @MainActor
@@ -33,14 +44,22 @@ public final class StartAtLogin {
         isInApplications = Self.isInApplications(bundle, home: home)
     }
 
-    /// What the switch shows.
-    public var isOn: Bool { settings.now.startsAtLogin }
+    /// What the switch shows: in an Applications folder whether Lantern is in the login items, for macOS may refuse what
+    /// is asked for, and elsewhere the setting.
+    public var isOn: Bool {
+        isInApplications ? items.state == .present : settings.now.startsAtLogin
+    }
     /// Whether macOS keeps it off, whatever the switch says.
     public var isTurnedOff: Bool { items.state == .turnedOff }
 
-    /// Called at each start of the app.
+    /// Called at each start of the app. It goes by the setting, so what macOS refused is tried again. One that is turned
+    /// off is not touched.
     public func appStarted() throws {
-        if isOn { try add() }
+        if settings.now.startsAtLogin {
+            try add()
+        } else if items.state == .present {
+            try takeOut()
+        }
     }
 
     /// The user presses the switch. It acts on the login items at once. When the setting cannot be written it holds all

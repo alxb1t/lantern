@@ -73,7 +73,10 @@ private final class Sheet {
 }
 
 @MainActor @Test func atAFirstStartAllIsOnAndOnlyAddFolderStandsUnderTheHeading() async throws {
-    let sheet = try await Sheet().open()
+    let sheet = try Sheet()
+    // As the app has added itself at its start.
+    sheet.loginItems.state = .present
+    _ = await sheet.open()
 
     #expect(sheet.content == SettingsContent())
 }
@@ -146,9 +149,15 @@ private final class Sheet {
     sheet.loginItems.refuses = true
     await sheet.take(.startAtLogin(true))
     #expect(sheet.loginItems.asked == ["unregister", "register"])
-    // The setting holds, as `StartAtLogin` has it.
-    #expect(sheet.content?.startsAtLogin == true)
+    // Refused: the switch shows what is so.
+    #expect(sheet.content?.startsAtLogin == false)
     #expect(sheet.said.first?.hasPrefix("The login items could not be changed: ") == true)
+
+    sheet.loginItems.refuses = false
+    await sheet.take(.startAtLogin(true))
+    sheet.loginItems.refuses = true
+    await sheet.take(.startAtLogin(false))
+    #expect(sheet.content?.startsAtLogin == true)
 }
 
 @MainActor @Test func whereMacOSKeepsItOutOfTheLoginItemsTheSwitchIsOffAndSaysSo() async throws {
