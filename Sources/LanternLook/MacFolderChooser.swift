@@ -13,6 +13,8 @@ public struct MacFolderChooser: FolderChooser {
         panel.canCreateDirectories = false
         panel.allowsMultipleSelection = true
         panel.prompt = "Add"
+        // The app can be quit while it is there.
+        panel.preventsApplicationTerminationWhenModal = false
         let answer: NSApplication.ModalResponse
         if let window = NSApplication.shared.keyWindow {
             answer = await panel.beginSheetModal(for: window)

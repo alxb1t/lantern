@@ -12,6 +12,8 @@ struct Picture {
     private let view: AnyView
     /// Whether it is that of the window, with its three buttons.
     private var isWindow = false
+    /// The settings sheet over the window, when there is one.
+    private var sheet: (view: AnyView, height: Double)?
 
     struct NotDrawn: Error {}
 
@@ -28,8 +30,8 @@ struct Picture {
     }
 
     /// The window of the app, in both. It is as wide as it opens if no other width is given, and as high as its frame.
-    static func ofWindow(
-        _ name: String, width: Double = 760, height: Double, _ view: WindowView
+    static func ofWindow<Screen: View>(
+        _ name: String, width: Double = 760, height: Double, _ view: Screen
     ) -> [Picture] {
         inBoth(name, width: width, height: height) { _ in view }.map { picture in
             var picture = picture
@@ -38,8 +40,49 @@ struct Picture {
         }
     }
 
-    /// Hosts the view in a window that is never shown, and gives what it draws there, with two pixels a point, as a PNG.
+    /// The window with a sheet over it, as the frames of the settings have it. In the app macOS dims the window, and
+    /// draws the corners, the outline and the shadow of the sheet. A window that is never shown gets none of them, so the
+    /// dimming and the corner are those of the frames, drawn here, and there is no outline and no shadow.
+    static func ofSheet<Sheet: View>(
+        _ name: String, sheetHeight: Double, under window: WindowView,
+        @ViewBuilder _ sheet: () -> Sheet
+    ) -> [Picture] {
+        let view = AnyView(sheet())
+        return ofWindow(name, height: 520, window).map { picture in
+            var picture = picture
+            picture.sheet = (view, sheetHeight)
+            return picture
+        }
+    }
+
+    /// What the view is drawn as, with its sheet when it has one.
     func draw() throws -> Data {
+        let under = try drawn()
+        guard let sheet else { return under }
+        let over = Picture(
+            name: name, size: NSSize(width: 420, height: sheet.height), isDark: isDark,
+            view: sheet.view)
+        let window = try image(of: under, size: size)
+        let front = try image(of: over.drawn(), size: over.size)
+        let both = ZStack(alignment: .topLeading) {
+            Image(nsImage: window)
+            Color.black.opacity(0.45)
+            Image(nsImage: front)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .circular))
+                .offset(x: 170, y: 48)
+        }
+        .frame(width: size.width, height: size.height)
+        return try Picture(name: name, size: size, isDark: isDark, view: AnyView(both)).drawn()
+    }
+
+    private func image(of png: Data, size: NSSize) throws -> NSImage {
+        guard let picture = NSImage(data: png) else { throw NotDrawn() }
+        picture.size = size
+        return picture
+    }
+
+    /// Hosts the view in a window that is never shown, and gives what it draws there, with two pixels a point, as a PNG.
+    private func drawn() throws -> Data {
         let window: NSWindow =
             isWindow ? SharpMainWindow(view) : SharpWindow(view, size: size)
         window.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)

@@ -36,11 +36,15 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
         self.notices = notices
         // Without an engine the settings are still there.
         let settings = engine.engine?.settings ?? SettingsStore(folder: folder)
-        login = StartAtLogin(loginItems, settings: settings, bundle: Bundle.main.bundlePath)
+        let login = StartAtLogin(loginItems, settings: settings, bundle: Bundle.main.bundlePath)
+        self.login = login
         let memory = WindowMemory(folder: folder, say: say)
         self.memory = memory
         window = LanternWindow(
-            engine: engine, memory: memory, actions: actions, isUnseen: isWindowUnseen, say: say)
+            engine: engine, memory: memory, actions: actions,
+            settings: SettingsSources(
+                store: settings, login: login, notices: notices, chooser: chooser),
+            isUnseen: isWindowUnseen, say: say)
     }
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
@@ -99,8 +103,8 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
         popover?.close()
         switch destination {
         case .view(let view): window.open(view)
-        // The settings are a sheet over the window, which iteration 7 makes (plan 02, D12).
-        case .lastView, .settings: window.open()
+        case .lastView: window.open()
+        case .settings: window.openSettings()
         }
     }
 
@@ -115,6 +119,8 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
     /// Ends the engine, and when it has put all in order the app. The app's own controls call this, and not `terminate`:
     /// that one waits for the engine in a loop of its own, and called from a task it would wait for good.
     func quit() {
+        // macOS does not let an app end with a sheet that waits for an answer.
+        window.closeSettings()
         work?.cancel()
     }
 
