@@ -360,7 +360,7 @@ extension OnScreen.LanternWindowTests {
             engine: AppEngine { engine }, folder: trial.folder,
             actions: PretendFileActions(), notices: PretendNoticeCenter(),
             loginItems: PretendLoginItems(), chooser: PretendFolderChooser(),
-            isWindowUnseen: true, say: { _ in })
+            appearance: PretendAppAppearance(), isWindowUnseen: true, say: { _ in })
         defer { app.window.window?.close() }
 
         app.open(.settings)

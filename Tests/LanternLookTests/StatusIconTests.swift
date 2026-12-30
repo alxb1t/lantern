@@ -48,3 +48,45 @@ func aRightClickAsksForTheMenu(
 
     #expect(click.asksForMenu == asks)
 }
+
+extension OnScreen {
+    @MainActor @Suite struct StatusIconTests {
+        /// Plan 09, row 4: macOS colours the icon for its bar, which may be dark over a light app. So the real icon in
+        /// the real bar is given no appearance, and does not go with the app from dark to light and back.
+        @Test(.timeLimit(.minutes(1)))
+        func theIconInTheMenuBarIsNotGivenTheChoiceOfTheApp() async throws {
+            NSApplication.shared.setActivationPolicy(.accessory)
+            let icon = StatusIcon(click: { _ in }, willShowMenu: {}, open: {}, quit: {})
+            icon.show(MenuBarIcon(look: .calm))
+            let button = try #require(icon.button)
+            // A window of the app, which nobody sees: it says when the app has what was chosen.
+            let witness = NSWindow(
+                contentRect: CGRect(x: 0, y: 0, width: 10, height: 10), styleMask: .borderless,
+                backing: .buffered, defer: true)
+            witness.isReleasedWhenClosed = false
+            let chosen = ChosenAppearance(MacAppAppearance(), settings: SettingsStore(folder: nil))
+            defer { NSApplication.shared.appearance = nil }
+
+            let ofTheApp: [NSAppearance.Name?] = [.darkAqua, .aqua, .darkAqua]
+            var ofTheIcon: [NSAppearance.Name?] = []
+            for (choice, name) in zip([Appearance.dark, .light, .dark], ofTheApp) {
+                try chosen.set(choice)
+                try await wait(for: "\(choice) window of the app") {
+                    witness.effectiveAppearance.bestMatch(from: lightOrDark) == name
+                }
+
+                #expect(button.appearance == nil)
+                #expect(button.image?.isTemplate == true)
+                ofTheIcon.append(button.effectiveAppearance.bestMatch(from: lightOrDark))
+            }
+
+            // macOS may tell the icon of its bar a moment late, once. Twice it changes only with the app.
+            #expect(
+                ofTheIcon != ofTheApp,
+                """
+                The icon went with the app. Its window: \(String(describing: button.window)), with \
+                \(String(describing: button.window?.appearance?.name.rawValue))
+                """)
+        }
+    }
+}

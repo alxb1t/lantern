@@ -23,11 +23,11 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
 
     /// It says what the icon and the window show and what goes wrong: that is for a trial, and for who starts the app by
     /// hand. `folder` is that of the app's data. In a trial its window can be unseen. As the one `copy` it answers the
-    /// others.
+    /// others. From here on its `appearance` is the one that was chosen (plan 09).
     public init(
         engine: AppEngine, folder: URL?, actions: any FileActions, notices: any NoticeCenter,
-        loginItems: any LoginItems, chooser: any FolderChooser, isWindowUnseen: Bool = false,
-        copy: OneCopy? = nil,
+        loginItems: any LoginItems, chooser: any FolderChooser, appearance: any AppAppearance,
+        isWindowUnseen: Bool = false, copy: OneCopy? = nil,
         say: @escaping @MainActor (String) -> Void
     ) {
         self.engine = engine
@@ -43,7 +43,9 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
         window = LanternWindow(
             engine: engine, memory: memory, actions: actions,
             settings: SettingsSources(
-                store: settings, login: login, notices: notices, chooser: chooser),
+                store: settings, login: login,
+                appearance: ChosenAppearance(appearance, settings: settings), notices: notices,
+                chooser: chooser),
             isUnseen: isWindowUnseen, say: say)
     }
 

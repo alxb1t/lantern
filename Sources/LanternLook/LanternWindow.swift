@@ -5,6 +5,7 @@ import LanternKit
 struct SettingsSources {
     let store: SettingsStore
     let login: StartAtLogin
+    let appearance: ChosenAppearance
     let notices: any NoticeCenter
     let chooser: any FolderChooser
 }
@@ -70,7 +71,8 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     /// The same one for the life of the app.
     private(set) lazy var settingsSession = SettingsSession(
         self.engine, settings: self.settings.store, login: self.settings.login,
-        notices: self.settings.notices, chooser: self.settings.chooser, say: self.say,
+        appearance: self.settings.appearance, notices: self.settings.notices,
+        chooser: self.settings.chooser, say: self.say,
         show: { [weak self] in self?.showSettings($0) })
     /// The sheet over the window, while it is there.
     private(set) var settingsSheet: SettingsSheet?

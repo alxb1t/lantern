@@ -110,6 +110,43 @@ extension OnScreen {
             }
         }
 
+        /// Plan 09: it takes what the app holds, and not the appearance of the menu bar. Dark and light are both held, and
+        /// one of them is not what the Mac of the test is set to.
+        @Test(.timeLimit(.minutes(1)))
+        func itTakesTheChoiceOfTheAppAtOnce() async throws {
+            let icon = try Icon()
+            defer { icon.window.close() }
+            let chosen = ChosenAppearance(MacAppAppearance(), settings: SettingsStore(folder: nil))
+            defer { NSApplication.shared.appearance = nil }
+            // Chosen before it opens.
+            try chosen.set(.dark)
+            let window = try await icon.open()
+            defer { icon.popover.close() }
+            let content = try #require(window.contentView)
+
+            for (choice, name) in [
+                (Appearance.dark, NSAppearance.Name.darkAqua), (.light, .aqua), (.dark, .darkAqua),
+            ] {
+                try chosen.set(choice)
+
+                try await wait(for: "\(choice) popover") {
+                    window.effectiveAppearance.bestMatch(from: lightOrDark) == name
+                }
+                try await wait(for: "ground of the popover in \(choice)") {
+                    try hasDrawn(
+                        .groundPopoverTop, in: name, at: (Int(content.bounds.width) / 2, 2),
+                        of: content)
+                }
+            }
+
+            // Back to Auto, and it follows macOS again.
+            try chosen.set(.auto)
+            try await wait(for: "popover in the appearance of macOS") {
+                window.effectiveAppearance.bestMatch(from: lightOrDark)
+                    == NSApplication.shared.effectiveAppearance.bestMatch(from: lightOrDark)
+            }
+        }
+
         /// Test 5 of the design's section 14, for the popover: its own ground, in place of the material of the system.
         @Test(.timeLimit(.minutes(1)))
         func itHasItsOwnGroundUpToItsEdge() async throws {

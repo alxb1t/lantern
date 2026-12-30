@@ -30,6 +30,9 @@ final class StatusIcon: NSObject {
         item.button?.show(icon)
     }
 
+    /// What stands in the menu bar, for a test.
+    var button: NSStatusBarButton? { item.button }
+
     @objc private func clicked() {
         guard let button = item.button else { return }
         guard let event = NSApplication.shared.currentEvent, event.asksForMenu else {

@@ -40,6 +40,7 @@ extension SettingsSources {
             login: StartAtLogin(
                 login ?? PretendLoginItems(), settings: engine.settings,
                 bundle: "/Applications/Lantern.app"),
+            appearance: ChosenAppearance(PretendAppAppearance(), settings: engine.settings),
             notices: notices ?? PretendNoticeCenter(), chooser: chooser ?? PretendFolderChooser())
     }
 }
