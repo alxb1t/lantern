@@ -69,3 +69,27 @@ public final class PretendFolderChooser: FolderChooser {
         return choice
     }
 }
+
+/// The appearance of an app that no screen shows, under a macOS that the test sets.
+@MainActor
+public final class PretendAppAppearance: AppAppearance {
+    /// What macOS is set to. It tells when *Increase contrast* goes on or off, as macOS does.
+    public var system: ShownAppearance {
+        didSet {
+            guard system.isHighContrast != oldValue.isHighContrast else { return }
+            for tell in listeners { tell() }
+        }
+    }
+    /// What the app was given last.
+    public private(set) var held: ShownAppearance?
+    private var listeners: [@MainActor () -> Void] = []
+
+    public init(_ system: ShownAppearance = .light) { self.system = system }
+
+    /// What a window of the app is seen in.
+    public var shown: ShownAppearance { held ?? system }
+
+    public var isHighContrast: Bool { system.isHighContrast }
+    public func hold(_ appearance: ShownAppearance?) { held = appearance }
+    public func listen(_ changed: @escaping @MainActor () -> Void) { listeners.append(changed) }
+}
