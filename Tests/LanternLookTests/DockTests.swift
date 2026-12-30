@@ -48,9 +48,9 @@ private final class AppTrial {
     #expect(trial.dock.asked.isEmpty)
 }
 
-/// The review of plan 09, finding 6. macOS answers whether it has changed the kind of the app. Where it refuses, no icon
-/// comes, or none goes, and the app says so, as it says what else goes wrong. The test asks macOS nothing: the answer is
-/// its own.
+/// Plan 09, D11: the app changes its kind while it runs, and macOS answers whether it has done so. Where it refuses, no
+/// icon comes, or none goes, and the app says so, as it says what else goes wrong. The test asks macOS nothing: the
+/// answer is its own.
 @MainActor @Test func whereMacOSRefusesTheKindOfTheAppTheRealDockSaysSo() {
     var said: [String] = []
     var asked: [NSApplication.ActivationPolicy] = []
@@ -84,10 +84,10 @@ private final class AppTrial {
     #expect(asked == [.regular, .accessory, .regular, .accessory])
 }
 
-/// The review of plan 09, finding 1. With its icon in the Dock, Lantern is hidden as any app is, with its window open.
-/// A click on the lantern brings the app back, and the window with it, for the keys of the popover. That window does
-/// not take the keys when the popover is put away: the app is hidden again, as it was found, and the app that had the
-/// keyboard has it back. Where the app was not hidden, all is as before (D15).
+/// Plan 09, D9 and D15. With its icon in the Dock, Lantern is hidden as any app is, with its window open. A click on the
+/// lantern brings the app back, and the window with it, for the keys of the popover. That window does not take the
+/// keys when the popover is put away: the app is hidden again, as it was found, and the app that had the keyboard has
+/// it back. Where the app was not hidden, all is as before (D15).
 @Test func putAwayOverAnAppThatWasHiddenThePopoverGivesTheKeyboardBackWhateverIsOpen() {
     #expect(PopoverEnd.putAway.givesKeyboardBack(hasWindow: true, wasHidden: true))
     #expect(PopoverEnd.putAway.givesKeyboardBack(hasWindow: false, wasHidden: true))
@@ -103,6 +103,76 @@ private final class AppTrial {
                     == end.givesKeyboardBack(hasWindow: hasWindow))
         }
     }
+}
+
+/// The same for the usual end of a popover, a click in another app. An app that was hidden when the popover opened is
+/// hidden again: its window, which came back with it, is not left on the screen behind the app that was clicked. To hide
+/// an app that is left takes the keyboard from nobody. Where the app was not hidden, the click changes nothing (D15).
+@Test func leftByAClickInAnotherAppThePopoverHidesAnAppThatWasHiddenAgain() {
+    #expect(PopoverEnd.clickInAnotherApp.givesKeyboardBack(hasWindow: true, wasHidden: true))
+    #expect(PopoverEnd.clickInAnotherApp.givesKeyboardBack(hasWindow: false, wasHidden: true))
+
+    for hasWindow in [true, false] {
+        #expect(!PopoverEnd.clickInAnotherApp.givesKeyboardBack(hasWindow: hasWindow))
+        #expect(
+            !PopoverEnd.clickInAnotherApp.givesKeyboardBack(hasWindow: hasWindow, wasHidden: false))
+    }
+}
+
+/// A popover that never comes to the screen: it has no engine and nothing to stand under. The test calls what a click
+/// and macOS would, and says in place of macOS whether the app is hidden.
+@MainActor
+private func unseenPopover(over mac: HiddenOrNot, hasWindow: Bool) -> IconPopover {
+    struct NoEngine: Error {}
+    return IconPopover(
+        engine: AppEngine { throw NoEngine() }, open: { _ in }, quit: {},
+        hasWindow: { hasWindow }, isHidden: { mac.askWhetherHidden() },
+        bringBack: { mac.bringBack() }, giveBack: { mac.keyboardGivenBack += 1 })
+}
+
+/// Plan 09, D15, over an app that was hidden. As it opens, the popover asks whether the app is hidden before it brings
+/// the app back: asked after, an app that is back would never count as one that was hidden, and would stay on the
+/// screen when the popover is put away.
+@MainActor @Test func thePopoverAsksWhetherTheAppIsHiddenBeforeItBringsTheAppBack() {
+    let mac = HiddenOrNot()
+    mac.isHidden = true
+    let popover = unseenPopover(over: mac, hasWindow: true)
+
+    popover.bringAppBack()
+    #expect(mac.asked == ["is it hidden", "bring it back"])
+    #expect(!mac.isHidden)
+
+    // Put away, it hides the app that it found hidden, though a window is open.
+    popover.giveKeyboardBack()
+    #expect(mac.keyboardGivenBack == 1)
+    // That was for the one opening.
+    popover.giveKeyboardBack()
+    #expect(mac.keyboardGivenBack == 1)
+}
+
+/// macOS tells the popover of a click in another app, and that ends it. Over an app that was hidden it hides the app
+/// again; over one that was not, the keyboard is given back to nobody, as before (plan 09, D15). The popover is open
+/// from the click on the lantern, and comes to the screen only when the engine has answered: here it is ended before
+/// that, and the view that it would stand under is gone at once, so nothing is shown.
+@MainActor @Test func aClickInAnotherAppEndsThePopoverAndHidesAnAppThatWasHiddenAgain() {
+    let mac = HiddenOrNot()
+    let popover = unseenPopover(over: mac, hasWindow: true)
+    /// A click on the lantern over an app that is hidden or not, what the popover does first as it opens, and then
+    /// a click in another app.
+    func openAndClickElsewhere(hidden: Bool) {
+        mac.isHidden = hidden
+        popover.toggle(under: NSView())
+        popover.bringAppBack()
+        #expect(popover.isOpen)
+        popover.clickedInAnotherApp()
+        #expect(!popover.isOpen)
+    }
+
+    openAndClickElsewhere(hidden: true)
+    #expect(mac.keyboardGivenBack == 1)
+
+    openAndClickElsewhere(hidden: false)
+    #expect(mac.keyboardGivenBack == 1)
 }
 
 extension OnScreen {
@@ -209,11 +279,12 @@ extension OnScreen {
             #expect(trial.dock.asked == ["show"])
         }
 
-        /// The review of plan 09, finding 1, with the popover and the window as the app makes them, but for what the
-        /// test says in place of macOS: whether the app is hidden, and the keyboard. The popover asks whether the app is
-        /// hidden as it opens, for it brings the app back then, and its window with it. Put away, it hides an app that
-        /// was hidden again, though a window is open. That holds for the one opening, and only where the popover is put
-        /// away.
+        /// Plan 09, D9 and D15: an app that was hidden with its window open, with the popover and the window as the app
+        /// makes them, but for what the test says in place of macOS: whether the app is hidden, that it is so no longer
+        /// once the popover has brought it back, and the keyboard. The popover asks whether the app is hidden as it
+        /// opens, before it brings the app back, and its window with it. Put away, it hides an app that was hidden
+        /// again, though a window is open, and so it does when another app is clicked. That holds for the one opening,
+        /// and not where a window of ours or the menu comes next.
         @Test(.timeLimit(.minutes(1)))
         func putAwayOverTheWindowOfAnAppThatWasHiddenThePopoverHidesTheAppAgain() async throws {
             let trial = try AppTrial()
@@ -225,11 +296,14 @@ extension OnScreen {
             let popover = IconPopover(
                 engine: AppEngine { [engine = trial.engine] in engine },
                 open: { app.open($0) }, quit: {},
-                hasWindow: { app.window.takesKeys }, isHidden: { mac.isHidden },
-                giveBack: { mac.keyboardGivenBack += 1 })
+                hasWindow: { app.window.takesKeys }, isHidden: { mac.askWhetherHidden() },
+                bringBack: {
+                    mac.bringBack()
+                    IconPopover.bringRealAppBack()
+                }, giveBack: { mac.keyboardGivenBack += 1 })
             defer { popover.close() }
             /// A click on the lantern, over an app that is hidden or not, and once the popover is there, what ends it.
-            /// By then the popover has brought the app back: it is hidden no longer. Where macOS has closed the
+            /// By then the popover has brought the app back, and it is hidden no longer. Where macOS has closed the
             /// popover before its end, as for a click in another app, all is done once more.
             func open(
                 _ name: String, hidden: Bool, then end: @MainActor () -> Void
@@ -237,7 +311,6 @@ extension OnScreen {
                 var isEnded = false
                 try await wait(for: "the popover \(name), opened and ended") {
                     if popover.window?.isVisible == true, popover.isOpen {
-                        mac.isHidden = false
                         end()
                         isEnded = true
                     } else if !popover.isOpen, popover.window == nil {
@@ -275,6 +348,12 @@ extension OnScreen {
             #expect(mac.keyboardGivenBack == 1)
             popover.giveKeyboardBack()
             #expect(mac.keyboardGivenBack == 1)
+
+            // Hidden, and then another app is clicked, of which macOS tells the popover: the app is hidden again.
+            try await open("that a click in another app ends", hidden: true) {
+                popover.clickedInAnotherApp()
+            }
+            #expect(mac.keyboardGivenBack == 2)
             // And the popover asked the Dock for nothing in all this.
             #expect(trial.dock.asked == ["show"])
         }
@@ -354,11 +433,24 @@ extension OnScreen {
     }
 }
 
-/// What a test says in place of macOS: whether the app is hidden, and how often it was given the keyboard to hand back.
+/// What a test says in place of macOS: whether the app is hidden, which it is no longer once it is brought back, and
+/// how often it was given the keyboard to hand back.
 @MainActor
 private final class HiddenOrNot {
     var isHidden = false
     var keyboardGivenBack = 0
+    /// What was asked of it, in that order.
+    private(set) var asked: [String] = []
+
+    func askWhetherHidden() -> Bool {
+        asked.append("is it hidden")
+        return isHidden
+    }
+
+    func bringBack() {
+        asked.append("bring it back")
+        isHidden = false
+    }
 }
 
 /// A window of the test with a button in it, in the place of the icon in the menu bar.

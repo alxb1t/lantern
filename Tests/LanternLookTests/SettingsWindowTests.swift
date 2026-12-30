@@ -333,9 +333,10 @@ extension OnScreen.LanternWindowTests {
         #expect(trial.settings.appearance == .dark)
     }
 
-    /// The review of plan 09, finding 7. macOS turns Lantern out of the login items while the sheet is open with the
-    /// keyboard on `Start at login`, where the first look has it. The keyboard goes on to the control of the appearance,
-    /// as at a first look of that state, and Tab from there to the notifications.
+    /// Plan 09, *Done when*: the keyboard reaches the control of the appearance between `Start at login` and the
+    /// first switch of the notifications. macOS turns Lantern out of the login items while the sheet is open with the
+    /// keyboard on `Start at login`, where the first look has it. The keyboard goes on to the control of the
+    /// appearance, as at a first look of that state, and Tab from there to the notifications.
     @Test(.timeLimit(.minutes(1)))
     func aLoginThatIsTurnedOffUnderTheKeyboardHandsItOnToTheAppearance() async throws {
         let trial = try SheetTrial()

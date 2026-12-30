@@ -41,9 +41,10 @@ private final class LaidOut {
     }
 }
 
-/// The review of plan 09, finding 7. A switch that macOS disables while the keyboard is on it hands the keyboard on to
-/// the next stop that is sure to take it. After `Start at login` that is the control of the appearance, where a first
-/// look of the same state has it too, and not `Add folder`, past the appearance and the notifications.
+/// Plan 09, *Done when*: the keyboard reaches the control of the appearance between `Start at login` and the first
+/// switch of the notifications. A switch that macOS disables while the keyboard is on it hands the keyboard on to the
+/// next stop that is sure to take it. After `Start at login` that is the control of the appearance, where a first look
+/// of the same state has it too, and not `Add folder`, past the appearance and the notifications.
 @Test func aSwitchThatIsDisabledUnderTheKeyboardHandsItOnToTheNextStop() {
     typealias Stop = SettingsView.Stop
 
