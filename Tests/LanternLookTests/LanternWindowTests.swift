@@ -33,14 +33,16 @@ extension SettingsSources {
     /// Those of a trial of the window: what is outside Lantern is pretend.
     @MainActor static func pretend(
         _ engine: Engine, notices: PretendNoticeCenter? = nil,
-        chooser: PretendFolderChooser? = nil, login: PretendLoginItems? = nil
+        chooser: PretendFolderChooser? = nil, login: PretendLoginItems? = nil,
+        appearance: PretendAppAppearance? = nil
     ) -> SettingsSources {
         SettingsSources(
             store: engine.settings,
             login: StartAtLogin(
                 login ?? PretendLoginItems(), settings: engine.settings,
                 bundle: "/Applications/Lantern.app"),
-            appearance: ChosenAppearance(PretendAppAppearance(), settings: engine.settings),
+            appearance: ChosenAppearance(
+                appearance ?? PretendAppAppearance(), settings: engine.settings),
             notices: notices ?? PretendNoticeCenter(), chooser: chooser ?? PretendFolderChooser())
     }
 }

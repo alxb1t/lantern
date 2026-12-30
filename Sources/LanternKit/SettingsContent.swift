@@ -23,6 +23,8 @@ public struct SettingsContent: Equatable, Sendable {
     public var areNoticesTurnedOff: Bool
     public var folders: [Folder]
 
+    /// Of the row of the appearance: the word of System Settings.
+    public static let appearanceTitle = "Appearance"
     public static let turnedOff = "Turned off in System Settings"
 
     public init(

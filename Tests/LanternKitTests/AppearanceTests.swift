@@ -16,6 +16,12 @@ private func entries(in folder: TemporaryFolder) throws -> [String: Any] {
     return try #require(written as? [String: Any])
 }
 
+/// Plan 09, D1 and D3: the word of System Settings, and the choices in the order of their segments.
+@Test func theSheetNamesTheRowAndItsThreeChoicesInOrder() {
+    #expect(SettingsContent.appearanceTitle == "Appearance")
+    #expect(Appearance.allCases.map(\.name) == ["Auto", "Light", "Dark"])
+}
+
 @Test func atAFirstStartAndWithAFileFromBeforeTheChoiceIsAuto() throws {
     let folder = try TemporaryFolder()
 

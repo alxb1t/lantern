@@ -3,6 +3,15 @@ public enum Appearance: String, CaseIterable, Sendable {
     /// The words stand in the settings file: they never change.
     case auto, light, dark
 
+    /// As its segment in the settings sheet reads.
+    public var name: String {
+        switch self {
+        case .auto: "Auto"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
+    }
+
     /// Nothing where it follows macOS.
     var isDark: Bool? {
         switch self {

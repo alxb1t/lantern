@@ -13,6 +13,8 @@ private final class SheetTrial {
     let notices: PretendNoticeCenter
     let chooser = PretendFolderChooser()
     let login = PretendLoginItems()
+    /// The app's, under a macOS that is dark.
+    let appearance = PretendAppAppearance(.dark)
     let window: LanternWindow
 
     init(notices: NoticePermission = .allowed, folders: Int = 0) throws {
@@ -29,7 +31,9 @@ private final class SheetTrial {
         window = LanternWindow(
             engine: AppEngine { engine }, memory: WindowMemory(folder: folder),
             actions: PretendFileActions(),
-            settings: .pretend(engine, notices: self.notices, chooser: chooser, login: login))
+            settings: .pretend(
+                engine, notices: self.notices, chooser: chooser, login: login,
+                appearance: appearance))
     }
 
     var settings: Settings { engine.settings.now }
@@ -151,7 +155,7 @@ extension OnScreen.LanternWindowTests {
             by: { try click(window, x: 78, y: 494) })
 
         try await trial.wait(for: "the sheet") { window.attachedSheet === trial.sheet }
-        #expect(trial.sheet?.frame.size == CGSize(width: 420, height: 321))
+        #expect(trial.sheet?.frame.size == CGSize(width: 420, height: 360))
         // The window under it still counts as seen.
         #expect(trial.window.isFollowing)
     }
@@ -201,7 +205,7 @@ extension OnScreen.LanternWindowTests {
 
         try await trial.send(
             "a click on the switch of the overload", until: { !trial.settings.tellsOfOverload },
-            by: { try tap(sheet, x: 382, y: 135) })
+            by: { try tap(sheet, x: 382, y: 174) })
 
         #expect(trial.window.settingsContent?.tellsOfOverload == false)
         #expect(trial.settings.tellsOfHealth)
@@ -246,23 +250,105 @@ extension OnScreen.LanternWindowTests {
         }
     }
 
-    /// The first look has the keyboard on the first switch, without a ring: Tab goes on to the next one.
+    /// The first look has the keyboard on the first switch, without a ring: Tab goes on to the appearance, and from
+    /// there to the next switch.
     @Test(.timeLimit(.minutes(1)))
     func tabAndSpaceChangeASwitch() async throws {
         let trial = try SheetTrial()
         defer { trial.end() }
         _ = try await trial.openWindow()
         let sheet = try await trial.openSheet()
-        try await trial.wait(for: "the keyboard") { sheet.firstResponder !== sheet }
 
-        let first = sheet.firstResponder
-        try await trial.send(
-            "Tab", until: { sheet.firstResponder !== first },
-            by: { try press(sheet, "\t", code: 48) })
+        try await tab(2, in: sheet, trial)
         try await trial.send(
             "Space on the second switch", until: { !trial.settings.tellsOfOverload },
             by: { try press(sheet, " ", code: 49) })
         #expect(trial.settings.tellsOfHealth)
+        #expect(trial.settings.startsAtLogin)
+        #expect(trial.settings.appearance == .auto)
+    }
+
+    /// Plan 09: the keyboard reaches the control between `Start at login` and the first switch of the notifications.
+    /// There Left and Right choose, and stay at the first and at the last, so a key that is sent twice changes nothing
+    /// more.
+    @Test(.timeLimit(.minutes(1)))
+    func tabReachesTheAppearanceAfterStartAtLoginAndLeftAndRightChooseThere() async throws {
+        let trial = try SheetTrial()
+        defer { trial.end() }
+        _ = try await trial.openWindow()
+        let sheet = try await trial.openSheet()
+        #expect(trial.appearance.held == nil)
+
+        try await tab(1, in: sheet, trial)
+        try await trial.send(
+            "Right on the appearance", until: { trial.settings.appearance == .dark },
+            by: { try press(sheet, "\u{F703}", code: 124) })
+        #expect(trial.window.settingsContent?.appearance == .dark)
+        #expect(trial.appearance.held == .dark)
+        try await trial.send(
+            "Left on the appearance", until: { trial.settings.appearance == .auto },
+            by: { try press(sheet, "\u{F702}", code: 123) })
+        #expect(trial.appearance.held == nil)
+        // Space is no key of this stop, and the switches beside it are left as they were.
+        try press(sheet, " ", code: 49)
+        #expect(trial.settings.appearance == .auto)
+        #expect(trial.settings.startsAtLogin)
+        #expect(trial.settings.tellsOfOverload)
+
+        try await tab(1, in: sheet, trial)
+        try await trial.send(
+            "Space on the first switch of the notifications",
+            until: { !trial.settings.tellsOfOverload },
+            by: { try press(sheet, " ", code: 49) })
+        #expect(trial.settings.appearance == .auto)
+        #expect(trial.settings.startsAtLogin)
+    }
+
+    /// The last third of the control is `Dark`, and its middle `Light`. The app is given the choice at once, and the
+    /// keyboard goes along with the click: Left goes on from there.
+    @Test(.timeLimit(.minutes(1)))
+    func aClickOnASegmentChangesTheAppearanceAtOnce() async throws {
+        let trial = try SheetTrial()
+        defer { trial.end() }
+        _ = try await trial.openWindow()
+        let sheet = try await trial.openSheet()
+        try await trial.wait(for: "the control of the appearance") {
+            segments("Appearance", in: sheet) != nil
+        }
+        let control = try #require(segments("Appearance", in: sheet))
+        #expect(
+            (0..<control.segmentCount).map { control.label(forSegment: $0) ?? "" }
+                == ["Auto", "Light", "Dark"])
+        #expect(control.selectedSegment == 0)
+        // It stands in its row, between the first switch and the second, once macOS has laid the sheet out.
+        try await trial.wait(for: "the control in its row, 102 down and up to 398") {
+            let box = control.convert(control.bounds, to: nil)
+            return abs(sheet.frame.height - box.midY - 102) <= 1 && abs(box.maxX - 398) <= 1
+        }
+
+        try await trial.send(
+            "a click on Light", until: { trial.settings.appearance == .light },
+            by: { try click(control, across: 0.5) })
+        #expect(trial.window.settingsContent?.appearance == .light)
+        #expect(trial.appearance.shown == .light)
+        try await trial.wait(for: "the control on Light") { control.selectedSegment == 1 }
+
+        try await trial.send(
+            "a click on Dark", until: { trial.settings.appearance == .dark },
+            by: { try click(control, across: 0.9) })
+        #expect(trial.appearance.shown == .dark)
+        trial.appearance.system = .light
+        #expect(trial.appearance.shown == .dark)
+
+        try await trial.send(
+            "Left after the click", until: { trial.settings.appearance == .auto },
+            by: { try press(sheet, "\u{F702}", code: 123) })
+        #expect(trial.appearance.held == nil)
+        #expect(trial.appearance.shown == .light)
+        try await trial.wait(for: "the control on Auto") { control.selectedSegment == 0 }
+        // The other settings are as they were.
+        #expect(trial.settings.startsAtLogin)
+        #expect(trial.settings.tellsOfOverload && trial.settings.tellsOfHealth)
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -275,13 +361,13 @@ extension OnScreen.LanternWindowTests {
 
         try await trial.send(
             "a click on Add folder", until: { trial.window.settingsContent?.folders.count == 1 },
-            by: { try tap(sheet, x: 70, y: 244) })
-        #expect(sheet.frame.height == 353)
+            by: { try tap(sheet, x: 70, y: 283) })
+        #expect(sheet.frame.height == 392)
 
         try await trial.send(
             "a click on the minus", until: { trial.settings.codeFolders == [] },
-            by: { try tap(sheet, x: 386, y: 243) })
-        try await trial.wait(for: "a lower sheet") { sheet.frame.height == 321 }
+            by: { try tap(sheet, x: 386, y: 282) })
+        try await trial.wait(for: "a lower sheet") { sheet.frame.height == 360 }
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -293,17 +379,17 @@ extension OnScreen.LanternWindowTests {
         try await trial.wait(for: "the refusal") {
             trial.window.settingsContent?.areNoticesTurnedOff == true
         }
-        try await trial.wait(for: "the line below the switches") { sheet.frame.height == 337 }
+        try await trial.wait(for: "the line below the switches") { sheet.frame.height == 376 }
 
-        try tap(sheet, x: 382, y: 135)
+        try tap(sheet, x: 382, y: 174)
         #expect(trial.settings.tellsOfOverload)
 
         trial.notices.allows = .allowed
         trial.window.appBecameActive()
-        try await trial.wait(for: "a lower sheet") { sheet.frame.height == 321 }
+        try await trial.wait(for: "a lower sheet") { sheet.frame.height == 360 }
         try await trial.send(
             "a click on the switch", until: { !trial.settings.tellsOfOverload },
-            by: { try tap(sheet, x: 382, y: 135) })
+            by: { try tap(sheet, x: 382, y: 174) })
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -434,7 +520,7 @@ extension OnScreen.LanternWindowTests {
         defer { trial.end() }
         _ = try await trial.openWindow()
         let sheet = try await trial.openSheet()
-        try await tab(3, in: sheet, trial)
+        try await tab(4, in: sheet, trial)
 
         // Once each time: a second press would take the next one.
         for left in [2, 1] {
@@ -453,10 +539,10 @@ extension OnScreen.LanternWindowTests {
         defer { trial.end() }
         _ = try await trial.openWindow()
         let sheet = try await trial.openSheet()
-        try await tab(3, in: sheet, trial)
+        try await tab(4, in: sheet, trial)
 
         // Once: a second click would take the next one.
-        try tap(sheet, x: 386, y: 243)
+        try tap(sheet, x: 386, y: 282)
         try await trial.wait(for: "one folder") { trial.settings.codeFolders?.count == 1 }
         try await trial.send(
             "Space on Add folder", until: { trial.chooser.opened > 0 },
@@ -470,11 +556,11 @@ extension OnScreen.LanternWindowTests {
         defer { trial.end() }
         _ = try await trial.openWindow()
         let sheet = try await trial.openSheet()
-        try await tab(1, in: sheet, trial)
+        try await tab(2, in: sheet, trial)
 
         trial.notices.allows = .refused
         trial.window.appBecameActive()
-        try await trial.wait(for: "the line below the switches") { sheet.frame.height == 337 }
+        try await trial.wait(for: "the line below the switches") { sheet.frame.height == 376 }
 
         try await trial.send(
             "Space on Add folder", until: { trial.chooser.opened > 0 },
