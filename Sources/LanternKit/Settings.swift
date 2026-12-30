@@ -5,6 +5,8 @@ import Synchronization
 public struct Settings: Equatable, Sendable {
     /// Whether macOS starts Lantern when the user logs in.
     public var startsAtLogin = true
+    /// Whether the app follows macOS, or holds light or dark.
+    public var appearance = Appearance.auto
     /// The two kinds of notifications.
     public var tellsOfOverload = true
     public var tellsOfHealth = true
@@ -28,6 +30,7 @@ public final class SettingsStore: Sendable {
     /// The names stand in the file: they never change.
     fileprivate enum Name {
         static let startsAtLogin = "startsAtLogin"
+        static let appearance = "appearance"
         static let tellsOfOverload = "tellsOfOverload"
         static let tellsOfHealth = "tellsOfHealth"
         static let codeFolders = "codeFolders"
@@ -59,6 +62,7 @@ public final class SettingsStore: Sendable {
     private static func write(_ settings: Settings, in folder: URL) throws {
         var entries = entries(in: folder)
         entries[Name.startsAtLogin] = settings.startsAtLogin
+        entries[Name.appearance] = settings.appearance.rawValue
         entries[Name.tellsOfOverload] = settings.tellsOfOverload
         entries[Name.tellsOfHealth] = settings.tellsOfHealth
         entries[Name.codeFolders] = settings.codeFolders
@@ -78,6 +82,9 @@ extension Settings {
     fileprivate init(_ entries: [String: Any]) {
         typealias Name = SettingsStore.Name
         startsAtLogin = entries[Name.startsAtLogin] as? Bool ?? startsAtLogin
+        appearance =
+            (entries[Name.appearance] as? String).flatMap(Appearance.init(rawValue:))
+            ?? appearance
         tellsOfOverload = entries[Name.tellsOfOverload] as? Bool ?? tellsOfOverload
         tellsOfHealth = entries[Name.tellsOfHealth] as? Bool ?? tellsOfHealth
         codeFolders = entries[Name.codeFolders] as? [String]
