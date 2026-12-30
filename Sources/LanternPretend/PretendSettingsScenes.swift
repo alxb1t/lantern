@@ -1,7 +1,7 @@
 import LanternKit
 
-/// The states of the settings sheet that are drawn: the two of the design's frames, each with the figures of its frame,
-/// and one that has none, with both refusals and more folders than the sheet has room for.
+/// The states of the settings sheet that are drawn, each with the figures of its frame: the two that the design came
+/// with, and one whose frame plan 09 added, with both refusals and more folders than the sheet has room for.
 public enum SettingsScene: String, CaseIterable, Sendable {
     case on = "settings"
     case offAndEmpty = "settings-off-and-empty"

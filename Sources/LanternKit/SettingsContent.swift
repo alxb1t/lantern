@@ -15,20 +15,26 @@ public struct SettingsContent: Equatable, Sendable {
     public var startsAtLogin: Bool
     /// macOS keeps Lantern out of the login items: the switch is off and disabled.
     public var isLoginTurnedOff: Bool
+    /// What is chosen of `Auto`, `Light` and `Dark`.
+    public var appearance: Appearance
     public var tellsOfOverload: Bool
     public var tellsOfHealth: Bool
     /// macOS sends none of Lantern's notifications: both switches are disabled.
     public var areNoticesTurnedOff: Bool
     public var folders: [Folder]
 
+    /// Of the row of the appearance: the word of System Settings.
+    public static let appearanceTitle = "Appearance"
     public static let turnedOff = "Turned off in System Settings"
 
     public init(
-        startsAtLogin: Bool = true, isLoginTurnedOff: Bool = false, tellsOfOverload: Bool = true,
-        tellsOfHealth: Bool = true, areNoticesTurnedOff: Bool = false, folders: [Folder] = []
+        startsAtLogin: Bool = true, isLoginTurnedOff: Bool = false,
+        appearance: Appearance = .auto, tellsOfOverload: Bool = true, tellsOfHealth: Bool = true,
+        areNoticesTurnedOff: Bool = false, folders: [Folder] = []
     ) {
         self.startsAtLogin = startsAtLogin
         self.isLoginTurnedOff = isLoginTurnedOff
+        self.appearance = appearance
         self.tellsOfOverload = tellsOfOverload
         self.tellsOfHealth = tellsOfHealth
         self.areNoticesTurnedOff = areNoticesTurnedOff
@@ -39,6 +45,7 @@ public struct SettingsContent: Equatable, Sendable {
 /// What the user does in the settings sheet.
 public enum SettingsStep: Equatable, Sendable {
     case startAtLogin(Bool)
+    case appearance(Appearance)
     case tellOfOverload(Bool)
     case tellOfHealth(Bool)
     case addFolder

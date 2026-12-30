@@ -26,6 +26,13 @@ private let exceptions = [
         "SMAppService.mainApp.status", "SMAppService.mainApp.register",
         "SMAppService.mainApp.unregister",
     ],
+    // Whether *Increase contrast* is on, and when that changes (plan 09, D6). Both only read: nothing is opened.
+    "LanternLook/MacAppAppearance.swift": [
+        "NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast",
+        "NSWorkspace.shared.notificationCenter.addObserver",
+        "NSWorkspace.shared.notificationCenter.removeObserver",
+        "NSWorkspace.accessibilityDisplayOptionsDidChangeNotification",
+    ],
 ]
 
 @Test func theThreeToolsAreAClosedSet() {

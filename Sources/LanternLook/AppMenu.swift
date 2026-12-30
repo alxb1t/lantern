@@ -1,8 +1,9 @@
 import AppKit
 import LanternKit
 
-/// The menu bar of the app. An app without a Dock icon shows none, but the keys of its entries work while one of its windows is
-/// in front.
+/// The menu bar of the app. macOS shows it while the icon of the app is in the Dock, which is while the window is open
+/// (plan 09, D14). An app without an icon there shows none, but the keys of its entries work while one of its windows
+/// is in front.
 @MainActor
 final class AppMenu: NSObject {
     let menu = NSMenu()

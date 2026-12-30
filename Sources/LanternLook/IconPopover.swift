@@ -13,6 +13,10 @@ final class IconPopover: NSObject, NSPopoverDelegate {
     private let quit: () -> Void
     /// Whether a window of the app takes the keys when the popover is put away.
     private let hasWindow: @MainActor () -> Bool
+    /// Whether the app is hidden.
+    private let isHidden: @MainActor () -> Bool
+    /// Brings the app back where it was hidden, and makes it the active one.
+    private let bringBack: @MainActor () -> Void
     private let giveBack: @MainActor () -> Void
 
     private let popover = NSPopover()
@@ -26,19 +30,26 @@ final class IconPopover: NSObject, NSPopoverDelegate {
     private var clicksOutside: Any?
     /// Sees macOS go from light to dark and back, while it is open.
     private var appearanceWatch: NSKeyValueObservation?
+    /// The app was hidden when the popover opened, and is on the screen again for the popover alone.
+    private var wasHidden = false
 
     /// `giveBack` gives the keyboard back to the app that had it: to hide the app does that, and the lantern stays in the menu
     /// bar. It does not ask first whether Lantern is the active app, for that is so only a little after `show` has asked for it.
-    /// A test says so only.
+    /// A test says so only. So it is with `isHidden` and `bringBack`, which the popover calls as it opens, in that order:
+    /// a test says in place of macOS that the app is hidden, and that it is so no longer once it is back.
     init(
         engine: AppEngine, open: @escaping (Destination) -> Void, quit: @escaping () -> Void,
         hasWindow: @escaping @MainActor () -> Bool = { false },
+        isHidden: @escaping @MainActor () -> Bool = { NSApplication.shared.isHidden },
+        bringBack: @escaping @MainActor () -> Void = { IconPopover.bringRealAppBack() },
         giveBack: @escaping @MainActor () -> Void = { NSApplication.shared.hide(nil) }
     ) {
         self.engine = engine
         self.open = open
         self.quit = quit
         self.hasWindow = hasWindow
+        self.isHidden = isHidden
+        self.bringBack = bringBack
         self.giveBack = giveBack
         super.init()
         popover.behavior = .applicationDefined
@@ -77,7 +88,10 @@ final class IconPopover: NSObject, NSPopoverDelegate {
 
     /// Also for the menu of the icon, once it is gone: it was put away too.
     func giveKeyboardBack(after end: PopoverEnd = .putAway) {
-        if end.givesKeyboardBack(hasWindow: hasWindow()) { giveBack() }
+        // That the app was hidden holds for the one opening: whatever comes next finds the app as this end leaves it.
+        let wasHidden = self.wasHidden
+        self.wasHidden = false
+        if end.givesKeyboardBack(hasWindow: hasWindow(), wasHidden: wasHidden) { giveBack() }
     }
 
     /// It has gone from the screen, after `close` or by macOS. By then a click may have opened it again.
@@ -114,10 +128,7 @@ final class IconPopover: NSObject, NSPopoverDelegate {
             }
         }
 
-        // The keys go to the window in front, and that is one of the app that is active. It was hidden when it gave the keyboard
-        // back the last time.
-        NSApplication.shared.unhideWithoutActivation()
-        NSApplication.shared.activate()
+        bringAppBack()
         popover.show(relativeTo: icon.bounds, of: icon, preferredEdge: .minY)
         // Another macOS may have an arrow of another size.
         let size = PopoverView.size.with(keys.safeAreaInsets)
@@ -127,20 +138,44 @@ final class IconPopover: NSObject, NSPopoverDelegate {
             window.makeKey()
             window.makeFirstResponder(keys)
             NotificationCenter.default.addObserver(
-                self, selector: #selector(somethingElseIsInFront),
+                self, selector: #selector(lostTheKeys),
                 name: NSWindow.didResignKeyNotification, object: window)
         }
         clicksOutside = NSEvent.addGlobalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.somethingElseIsInFront() }
+            MainActor.assumeIsolated { self?.clickedInAnotherApp() }
         }
     }
 
+    /// The first thing as the popover opens. The keys go to the window in front, and that is one of the app that is
+    /// active. It was hidden when it gave the keyboard back the last time. Or the user has hidden it, with its window
+    /// open: that window comes back with the app. So what was so is asked first: an app that is back is hidden no longer.
+    /// Not private, for a test.
+    func bringAppBack() {
+        wasHidden = isHidden()
+        bringBack()
+    }
+
+    /// What `bringBack` does in the app.
+    static func bringRealAppBack() {
+        NSApplication.shared.unhideWithoutActivation()
+        NSApplication.shared.activate()
+    }
+
+    /// The monitor of the clicks has seen one. macOS tells such a monitor of no click that goes to Lantern itself, so it
+    /// was in another app, and never on a window of ours. Not private, for a test.
+    func clickedInAnotherApp() { somethingElseIsInFront(.clickInAnotherApp) }
+
+    /// The window of the popover has lost the keys: to a window of ours, or with the whole app to another one. Which of
+    /// the two is not asked, so nothing is hidden. After a click in another app macOS tells of both, and whichever comes
+    /// first ends the popover.
+    @objc private func lostTheKeys() { somethingElseIsInFront(.other) }
+
     /// A press on the icon is left to the click that it ends with.
-    @objc private func somethingElseIsInFront() {
+    private func somethingElseIsInFront(_ end: PopoverEnd) {
         guard NSEvent.pressedMouseButtons == 0 || !isPointerOnIcon else { return }
-        close()
+        close(end)
     }
 
     private var isPointerOnIcon: Bool {

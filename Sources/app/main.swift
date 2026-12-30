@@ -30,6 +30,11 @@ let lantern = LanternApp(
     folder: try? DataFolder.url(), actions: MacFileActions(),
     notices: isApart ? SpokenNoticeCenter(say: say) : MacNoticeCenter(say: say),
     loginItems: isApart ? UntouchedLoginItems() : MacLoginItems(), chooser: MacFolderChooser(),
+    // Also of a trial: the appearance is the app's own, and the choice that of its data folder.
+    appearance: MacAppAppearance(),
+    // The icon is there while the window is open. A trial, whose window nobody sees, never asks for it. Where macOS
+    // refuses it, that is said.
+    dock: MacDock(say: say),
     // `make trial` sets it: nobody is to see the window of a trial.
     isWindowUnseen: ProcessInfo.processInfo.environment["LANTERN_UNSEEN"] != nil, copy: copy,
     say: say)

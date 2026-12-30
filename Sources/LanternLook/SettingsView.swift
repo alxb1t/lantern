@@ -29,8 +29,9 @@ final class SettingsModel {
 /// The settings sheet as it is drawn, on its own ground: `docs/design/SPEC.md`, section 7. macOS draws its outline and
 /// its shadow.
 ///
-/// Each switch and each button is a stop of the keyboard, in the order in which they stand. There Space presses. Return
-/// and Escape are the sheet's: they close it.
+/// Each switch, the control of the appearance and each button is a stop of the keyboard, in the order in which they
+/// stand. There Space presses, and Left and Right change the appearance. Return and Escape are the sheet's: they close
+/// it.
 public struct SettingsView: View {
     private let model: SettingsModel
     @FocusState private var focus: Stop?
@@ -39,10 +40,20 @@ public struct SettingsView: View {
     /// How often a click on a switch changed nothing.
     @State private var refusals = 0
 
-    private enum Stop: Hashable {
-        case login, overload, health
+    /// Where the keyboard can be in the sheet.
+    enum Stop: Hashable {
+        case login, appearance, overload, health
         case folder(String)
         case add, done
+
+        /// Where the keyboard goes when the switch that it was on is disabled, as macOS turns Lantern out of the login
+        /// items or its notifications off: to the next stop that is sure to take it. From `Start at login` that is the
+        /// appearance, where a first look of that state has it too; from the notifications it is `Add folder`. Where
+        /// macOS has taken the keyboard from the switch already, and it is nowhere, what has changed tells which switch
+        /// that was.
+        static func next(afterDisabled stop: Stop?, isLoginNewlyOff: Bool) -> Stop {
+            stop == .login || (stop == nil && isLoginNewlyOff) ? .appearance : .add
+        }
     }
 
     /// How far a focus ring reaches beyond what it is round.
@@ -90,7 +101,7 @@ public struct SettingsView: View {
                 .ignoresSafeArea()
         }
         // The keyboard is in the sheet from the start, without a ring, so that Tab goes on from there.
-        .onAppear { focus = content.isLoginTurnedOff ? .add : .login }
+        .onAppear { focus = content.isLoginTurnedOff ? .appearance : .login }
         // A ring only when Tab has moved the keyboard: a sheet may be opened by a key, too.
         .onChange(of: focus) {
             let key = NSApplication.shared.currentEvent
@@ -99,9 +110,10 @@ public struct SettingsView: View {
             }
         }
         // A switch that is disabled gives up the keyboard, and Tab would then begin nowhere.
-        .onChange(of: [content.isLoginTurnedOff, content.areNoticesTurnedOff]) {
+        .onChange(of: [content.isLoginTurnedOff, content.areNoticesTurnedOff]) { before, now in
             if let stop = focus, !isDisabled(stop) { return }
-            focus = .add
+            focus = .next(
+                afterDisabled: focus, isLoginNewlyOff: now.first == true && before.first == false)
         }
     }
 
@@ -109,7 +121,7 @@ public struct SettingsView: View {
         switch stop {
         case .login: content.isLoginTurnedOff
         case .overload, .health: content.areNoticesTurnedOff
-        case .folder, .add, .done: false
+        case .appearance, .folder, .add, .done: false
         }
     }
 
@@ -118,7 +130,9 @@ public struct SettingsView: View {
             "Start at login", .login, isOn: content.startsAtLogin,
             isEnabled: !content.isLoginTurnedOff
         ) { .startAtLogin($0) }
-        if content.isLoginTurnedOff { note }
+        if content.isLoginTurnedOff { note.padding(.bottom, SettingsLook.belowNote) }
+        hairline
+        appearance
         heading(Self.notificationsTitle)
         row(
             "Sustained overload", .overload, isOn: content.tellsOfOverload,
@@ -155,6 +169,43 @@ public struct SettingsView: View {
                     }
                     .accessibilityHidden(true)
                 }
+        }
+        .lineLimit(1)
+        .frame(height: SettingsLook.row)
+    }
+
+    /// The system's segmented control at the right of its row (plan 09, D3). It is one stop, as a switch of a view is.
+    private var appearance: some View {
+        HStack(spacing: 0) {
+            // The control says it to VoiceOver.
+            Text(SettingsContent.appearanceTitle).accessibilityHidden(true)
+            Spacer(minLength: Space.six.points)
+            SegmentedSwitch(
+                SettingsContent.appearanceTitle, choices: Appearance.allCases,
+                selection: Binding(get: { content.appearance }, set: { click(on: $0) }),
+                name: \.name
+            )
+            .focusable(false)
+            .focusRing(hasRing(.appearance), radius: .radiusControl)
+            // The stop stands behind the control: the view of AppKit that draws it takes no keyboard.
+            .background {
+                Color.clear.part(.appearance, $focus) { key in
+                    let choices = Appearance.allCases
+                    let next: Appearance?
+                    switch key {
+                    case .leftArrow: next = choices.next(to: content.appearance, by: -1)
+                    case .rightArrow: next = choices.next(to: content.appearance, by: 1)
+                    default: return false
+                    }
+                    isKeyboardUsed = true
+                    if let next { model.take(.appearance(next)) }
+                    return true
+                }
+                // With the keyboard at it, VoiceOver is at it too: it says what the control says.
+                .accessibilityElement()
+                .accessibilityLabel(SettingsContent.appearanceTitle)
+                .accessibilityValue(content.appearance.name)
+            }
         }
         .lineLimit(1)
         .frame(height: SettingsLook.row)
@@ -277,6 +328,12 @@ public struct SettingsView: View {
         let before = content
         press(step)
         if content == before { refusals += 1 }
+    }
+
+    /// A click on a segment takes the keyboard along, without a ring, as in a view: Left and Right go on from there.
+    private func click(on choice: Appearance) {
+        focus = .appearance
+        press(.appearance(choice))
     }
 
     /// A press of the pointer: the ring goes.
