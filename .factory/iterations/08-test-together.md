@@ -34,7 +34,7 @@ brief's *Done when*, measure the day's cost, and check that nothing was changed 
 
 ## Facts
 
-- The brief's *Done when* has eight lines: the icon after login and no Dock icon; the processes of an earlier peak;
+- The brief's *Done when* has eight lines: the icon after login and no Dock icon until the window is opened (plan 09); the processes of an earlier peak;
   a failing service listed as failing; disk sizes within 5% of `du` and the day each project was last touched; the
   battery as System Information shows it; one notification for a sustained overload; nothing changed outside the
   app's folder and no connection; the day's cost.

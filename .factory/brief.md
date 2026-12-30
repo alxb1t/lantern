@@ -44,7 +44,7 @@ more line and one control in a row; this version fills neither.
 ```
 00 Readings ▶ 01 Engine ▶ 02 Shell ▶ 03 Load ▶ 04 Hogs ▶ 05 Disk ▶ 06 Health ▶ 07 Quiet
  (the trial)                                                                      │
-                             08 Test together, with the operator ◀ 09 Appearance ◀┘
+                    08 Test together, with the operator ◀ 09 Appearance and Dock ◀┘
 ```
 
 An arrow means "must be on `main` first". They are built one at a time. **The engine comes before any screen:**
@@ -61,7 +61,7 @@ first the critical part is proven to work, then the rest is built around it.
 | 06 | **Health** | the five values, their daily history and their trends, the first day | the battery reads as System Information shows it |
 | 07 | **Quiet** | the two notifications, the settings, start at login, on battery, the mark on the icon, no data | one notification for an overload, not a stream |
 | 08 | **Test together** | the operator installs the app and uses it for a day; its cost over that day; that nothing is changed and no connection is opened | *Done when*, below. No session builds this one |
-| 09 | **Appearance** | a choice in Settings between `Auto`, `Light` and `Dark`; asked for by the operator on 2026-12-30, and built before 08 | the app holds an appearance of its own, or follows macOS |
+| 09 | **Appearance and Dock** | a choice in Settings between `Auto`, `Light` and `Dark`, and an icon in the Dock while the window is open; both asked for by the operator on 2026-12-30, and built before 08 | the app holds an appearance of its own, or follows macOS |
 
 The plan of each is in `.factory/iterations/`. All are planned before the first is built. Where a plan rests on a
 reading that 00 has still to prove in code, it says what is built when the Mac gives the value and what is built when
@@ -104,14 +104,14 @@ it does not.
 | A3 | the history is one SQLite file: minute samples kept 30 days, daily health values kept for good | trends need years of daily values, peaks need a day of minutes |
 | A4 | the processes are read every minute, faster only while a view is open; the rates are set by measuring | the app must not become a hog itself |
 | A5 | the disk scan runs once a day, on mains power, at low priority; *Rescan* starts one by hand | a walk over hundreds of dependency folders is the heaviest thing the app does |
-| A6 | it starts at login and has no Dock icon | always on, never in the way |
+| A6 | it starts at login and has a Dock icon only while its window is open (plan 09, D9, by the operator on 2026-12-30; before that: none at all) | always on, never in the way; the open window is found as the window of any app |
 | A7 | a state (*ok*, *watch*, *warn*) comes from fixed rules and thresholds, with no judgement | there is no judge in this version |
 | A8 | one Swift package, no third-party code, no Xcode project: a part with no looks, a part that is seen, and the app. SQLite is the system's | a test can open a window of the part that is seen |
 | A9 | what wins: an iteration's plan, then `docs/design/SPEC.md`, then `tokens.json`, then the HTML frames | the plans settle what the design left open |
 
 ## Done when
 
-- After login the icon shows the load, and there is no Dock icon.
+- After login the icon shows the load, and there is no Dock icon until the window is opened.
 - The Load view names the top processes for a peak from earlier in the day.
 - Hogs lists a service that fails on each run as failing.
 - Disk sizes match `du` within 5%, and each project with dependency folders shows the day it was last touched.
