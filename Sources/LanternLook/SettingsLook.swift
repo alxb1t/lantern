@@ -18,7 +18,10 @@ enum SettingsLook {
     static let addHeight = 22.0
     static let aboveDone = 14.0
     static let doneHeight = 24.0
-    /// How much of the height of the window the sheet leaves, at the least.
+    /// How much of the height of the window the sheet leaves, for as long as the list of the folders can give way. The
+    /// list keeps one row. So in the smallest window, of 440, a sheet with a line that says why a switch is disabled
+    /// leaves less: 26 with that of the login, 32 with that of the notifications, 10 with both (plan 09, D17). It stays
+    /// inside the window, and in any window from 470 on the 40 hold.
     static let margin = 40.0
 
     static var heading: Double { aboveHeading + TypeToken.caption.line + belowHeading }

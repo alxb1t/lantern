@@ -41,6 +41,23 @@ private final class LaidOut {
     }
 }
 
+/// The review of plan 09, finding 7. A switch that macOS disables while the keyboard is on it hands the keyboard on to
+/// the next stop that is sure to take it. After `Start at login` that is the control of the appearance, where a first
+/// look of the same state has it too, and not `Add folder`, past the appearance and the notifications.
+@Test func aSwitchThatIsDisabledUnderTheKeyboardHandsItOnToTheNextStop() {
+    typealias Stop = SettingsView.Stop
+
+    #expect(Stop.next(afterDisabled: .login, isLoginNewlyOff: true) == .appearance)
+    // macOS may have taken the keyboard from the switch before the sheet hears of it.
+    #expect(Stop.next(afterDisabled: nil, isLoginNewlyOff: true) == .appearance)
+    // From the notifications on it is as it was (plan 07).
+    #expect(Stop.next(afterDisabled: .overload, isLoginNewlyOff: false) == .add)
+    #expect(Stop.next(afterDisabled: .health, isLoginNewlyOff: false) == .add)
+    #expect(Stop.next(afterDisabled: nil, isLoginNewlyOff: false) == .add)
+    // Both at once, with the keyboard on a switch of the notifications: the login was not what it was on.
+    #expect(Stop.next(afterDisabled: .overload, isLoginNewlyOff: true) == .add)
+}
+
 /// Plan 09, D3: the row `Appearance` under `Start at login`, with the system's segmented control at its right.
 @MainActor
 @Test(.timeLimit(.minutes(1)), arguments: Appearance.allCases)

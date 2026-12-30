@@ -40,10 +40,20 @@ public struct SettingsView: View {
     /// How often a click on a switch changed nothing.
     @State private var refusals = 0
 
-    private enum Stop: Hashable {
+    /// Where the keyboard can be in the sheet.
+    enum Stop: Hashable {
         case login, appearance, overload, health
         case folder(String)
         case add, done
+
+        /// Where the keyboard goes when the switch that it was on is disabled, as macOS turns Lantern out of the login
+        /// items or its notifications off: to the next stop that is sure to take it. From `Start at login` that is the
+        /// appearance, where a first look of that state has it too; from the notifications it is `Add folder`. Where
+        /// macOS has taken the keyboard from the switch already, and it is nowhere, what has changed tells which switch
+        /// that was.
+        static func next(afterDisabled stop: Stop?, isLoginNewlyOff: Bool) -> Stop {
+            stop == .login || (stop == nil && isLoginNewlyOff) ? .appearance : .add
+        }
     }
 
     /// How far a focus ring reaches beyond what it is round.
@@ -100,9 +110,10 @@ public struct SettingsView: View {
             }
         }
         // A switch that is disabled gives up the keyboard, and Tab would then begin nowhere.
-        .onChange(of: [content.isLoginTurnedOff, content.areNoticesTurnedOff]) {
+        .onChange(of: [content.isLoginTurnedOff, content.areNoticesTurnedOff]) { before, now in
             if let stop = focus, !isDisabled(stop) { return }
-            focus = .add
+            focus = .next(
+                afterDisabled: focus, isLoginNewlyOff: now.first == true && before.first == false)
         }
     }
 

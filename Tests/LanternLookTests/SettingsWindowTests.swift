@@ -333,6 +333,38 @@ extension OnScreen.LanternWindowTests {
         #expect(trial.settings.appearance == .dark)
     }
 
+    /// The review of plan 09, finding 7. macOS turns Lantern out of the login items while the sheet is open with the
+    /// keyboard on `Start at login`, where the first look has it. The keyboard goes on to the control of the appearance,
+    /// as at a first look of that state, and Tab from there to the notifications.
+    @Test(.timeLimit(.minutes(1)))
+    func aLoginThatIsTurnedOffUnderTheKeyboardHandsItOnToTheAppearance() async throws {
+        let trial = try SheetTrial()
+        defer { trial.end() }
+        _ = try await trial.openWindow()
+        let sheet = try await trial.openSheet()
+        try await trial.wait(for: "the keyboard") { sheet.firstResponder !== sheet }
+
+        trial.login.state = .turnedOff
+        trial.window.appBecameActive()
+        try await trial.wait(for: "the sheet with the line of the refusal") {
+            sheet.frame.height == 382
+        }
+        #expect(trial.window.settingsContent?.isLoginTurnedOff == true)
+
+        try await trial.send(
+            "Right on the appearance", until: { trial.settings.appearance == .dark },
+            by: { try press(sheet, "\u{F703}", code: 124) })
+        #expect(trial.chooser.opened == 0)
+
+        try await tab(1, in: sheet, trial)
+        try await trial.send(
+            "Space on the first switch of the notifications",
+            until: { !trial.settings.tellsOfOverload },
+            by: { try press(sheet, " ", code: 49) })
+        #expect(trial.settings.appearance == .dark)
+        #expect(trial.chooser.opened == 0)
+    }
+
     /// The last third of the control is `Dark`, and its middle `Light`. The app is given the choice at once, and the
     /// keyboard goes along with the click: Left goes on from there.
     @Test(.timeLimit(.minutes(1)))
@@ -475,7 +507,8 @@ extension OnScreen.LanternWindowTests {
             engine: AppEngine { engine }, folder: trial.folder,
             actions: PretendFileActions(), notices: PretendNoticeCenter(),
             loginItems: PretendLoginItems(), chooser: PretendFolderChooser(),
-            appearance: PretendAppAppearance(), isWindowUnseen: true, say: { _ in })
+            appearance: PretendAppAppearance(), dock: PretendDock(), isWindowUnseen: true,
+            say: { _ in })
         defer { app.window.window?.close() }
 
         app.open(.settings)

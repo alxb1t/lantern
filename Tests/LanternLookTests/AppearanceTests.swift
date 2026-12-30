@@ -27,8 +27,8 @@ private func app(
     LanternApp(
         engine: engine, folder: folder, actions: PretendFileActions(),
         notices: PretendNoticeCenter(), loginItems: PretendLoginItems(),
-        chooser: PretendFolderChooser(), appearance: appearance, isWindowUnseen: true,
-        say: { _ in })
+        chooser: PretendFolderChooser(), appearance: appearance, dock: PretendDock(),
+        isWindowUnseen: true, say: { _ in })
 }
 
 /// What a test has waited for in vain.

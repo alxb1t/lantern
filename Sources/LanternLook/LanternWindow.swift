@@ -12,7 +12,7 @@ struct SettingsSources {
 
 /// The one window of the app: when it opens, where it stands, and what it asks of the engine.
 ///
-/// While nobody can see it, for it is closed, in the Dock, on another space or wholly under other windows, it draws nothing and
+/// While nobody can see it, for it is closed, minimised, on another space or wholly under other windows, it draws nothing and
 /// asks for nothing, and the engine reads as without a screen.
 @MainActor
 final class LanternWindow: NSObject, NSWindowDelegate {
@@ -119,7 +119,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     var isFollowingHealth: Bool { followingViews[.health] != nil }
     /// The known place under the pointer in the Disk view.
     var pointed: KnownPlace? { model?.pointed }
-    /// Whether it takes the keys when the popover is put away: it is open and not in the Dock. One that is still awaited
+    /// Whether it takes the keys when the popover is put away: it is open and not minimised. One that is still awaited
     /// counts, for it comes to the front.
     var takesKeys: Bool { isOpen && (isAwaited || window?.isMiniaturized == false) }
 

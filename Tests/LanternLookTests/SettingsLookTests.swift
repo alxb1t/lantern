@@ -62,3 +62,25 @@ private func folders(_ count: Int) -> [SettingsContent.Folder] {
         SettingsLook.height(SettingsContent(folders: folders(30)), inWindow: smallest)
             == smallest - SettingsLook.margin)
 }
+
+/// Plan 09, D17, in the figures that stand beside `SettingsLook.margin`: what each line of refusal takes from the 40 in
+/// the smallest window, where the list is down to its one row, and that the 40 hold from a window of 470 on.
+@Test(arguments: [(true, false, 26.0), (false, true, 32), (true, true, 10)])
+func inTheSmallestWindowALineOfRefusalTakesFromThe40AndFrom470OnTheyHold(
+    isLoginTurnedOff: Bool, areNoticesTurnedOff: Bool, left: Double
+) {
+    let smallest = Dimension.windowMinimumHeight.points
+    let refused = SettingsContent(
+        isLoginTurnedOff: isLoginTurnedOff, areNoticesTurnedOff: areNoticesTurnedOff,
+        folders: folders(30))
+
+    #expect(smallest - SettingsLook.height(refused, inWindow: smallest) == left)
+    #expect(SettingsLook.listRoom(refused, inWindow: smallest) == SettingsLook.folderRow)
+    for window in [470.0, 471, 520, 900] {
+        #expect(SettingsLook.height(refused, inWindow: window) == window - SettingsLook.margin)
+    }
+    // With both lines 470 is the least for it: a point lower, the list is at its one row and a point of the 40 is gone.
+    if isLoginTurnedOff, areNoticesTurnedOff {
+        #expect(SettingsLook.height(refused, inWindow: 469) == 430)
+    }
+}
