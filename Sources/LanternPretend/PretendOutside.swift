@@ -93,3 +93,23 @@ public final class PretendAppAppearance: AppAppearance {
     public func hold(_ appearance: ShownAppearance?) { held = appearance }
     public func listen(_ changed: @escaping @MainActor () -> Void) { listeners.append(changed) }
 }
+
+/// A Dock that no screen shows.
+@MainActor
+public final class PretendDock: Dock {
+    /// Whether the icon of the app is in it.
+    public private(set) var hasIcon = false
+    /// What was asked for, in order.
+    public private(set) var asked: [String] = []
+
+    public init() {}
+
+    public func showIcon() {
+        asked.append("show")
+        hasIcon = true
+    }
+    public func hideIcon() {
+        asked.append("hide")
+        hasIcon = false
+    }
+}

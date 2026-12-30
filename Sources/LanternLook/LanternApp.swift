@@ -23,11 +23,12 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
 
     /// It says what the icon and the window show and what goes wrong: that is for a trial, and for who starts the app by
     /// hand. `folder` is that of the app's data. In a trial its window can be unseen. As the one `copy` it answers the
-    /// others. From here on its `appearance` is the one that was chosen (plan 09).
+    /// others. From here on its `appearance` is the one that was chosen (plan 09). Its icon is in the `dock` while its
+    /// window is open; without a dock it never asks for one.
     public init(
         engine: AppEngine, folder: URL?, actions: any FileActions, notices: any NoticeCenter,
         loginItems: any LoginItems, chooser: any FolderChooser, appearance: any AppAppearance,
-        isWindowUnseen: Bool = false, copy: OneCopy? = nil,
+        dock: (any Dock)? = nil, isWindowUnseen: Bool = false, copy: OneCopy? = nil,
         say: @escaping @MainActor (String) -> Void
     ) {
         self.engine = engine
@@ -46,7 +47,7 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
                 store: settings, login: login,
                 appearance: ChosenAppearance(appearance, settings: settings), notices: notices,
                 chooser: chooser),
-            isUnseen: isWindowUnseen, say: say)
+            dock: dock, isUnseen: isWindowUnseen, say: say)
     }
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
@@ -122,7 +123,8 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// macOS starts no second copy of a bundle that runs: it tells the first.
+    /// macOS starts no second copy of a bundle that runs: it tells the first. It tells the same of a click on the icon
+    /// in the Dock, which brings the window to the front (plan 09, D13).
     public func applicationShouldHandleReopen(
         _ sender: NSApplication, hasVisibleWindows: Bool
     ) -> Bool {
@@ -138,9 +140,12 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
         work?.cancel()
     }
 
+    /// macOS asks the app to end: at a logout, and for `Quit` in the menu that the Dock gives the icon (plan 09, D13).
+    /// The sheet goes first, as in `quit`.
     public func applicationShouldTerminate(
         _ sender: NSApplication
     ) -> NSApplication.TerminateReply {
+        window.closeSettings()
         guard let work, !isEngineOver else { return .terminateNow }
         isAskedToEnd = true
         work.cancel()

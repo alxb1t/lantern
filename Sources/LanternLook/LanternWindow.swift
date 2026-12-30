@@ -22,6 +22,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     private let isUnseen: Bool
     private let say: @MainActor (String) -> Void
     private let settings: SettingsSources
+    private let dock: (any Dock)?
 
     private var model: WindowModel?
     /// The same one from the first time that it is opened to the end of the app.
@@ -79,8 +80,14 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     private var settingsModel: SettingsModel?
     /// The sheet comes down when the window is there.
     private var isSettingsAwaited = false
-    /// From the call that opens it until it is closed.
-    private(set) var isOpen = false
+    /// From the call that opens it until it is closed. For that long the icon of the app is in the Dock (plan 09, D9):
+    /// a minimised window is open, and so is one on another space.
+    private(set) var isOpen = false {
+        didSet {
+            guard isOpen != oldValue else { return }
+            if isOpen { dock?.showIcon() } else { dock?.hideIcon() }
+        }
+    }
     /// It comes to the front when there is something to show.
     private var isAwaited = false
     /// Closed, and not yet at the front again.
@@ -89,12 +96,15 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     private var isFullScreen = false
 
     /// For a trial it can be `isUnseen`: it opens, but nobody sees it, and it takes neither the pointer nor the keyboard.
+    /// Without a `dock`, and unseen, it never asks for an icon there.
     init(
         engine: AppEngine, memory: WindowMemory, actions: any FileActions,
-        settings: SettingsSources, isUnseen: Bool = false,
+        settings: SettingsSources, dock: (any Dock)? = nil, isUnseen: Bool = false,
         say: @escaping @MainActor (String) -> Void = { _ in }
     ) {
         self.settings = settings
+        // What nobody sees has no icon either (plan 09, D12).
+        self.dock = isUnseen ? nil : dock
         self.engine = engine
         self.memory = memory
         self.actions = actions
