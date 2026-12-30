@@ -4,7 +4,7 @@
 brief's *Done when*, measure the day's cost, and check that nothing was changed and no connection was opened.**
 
 - **Where:** done with the operator, on the MacBook. No session builds this one: `/build-all` leaves it out.
-- **Needs on `main`:** 0 to 7, and every line of `docs/mac-pass.md` with a result.
+- **Needs on `main`:** 0 to 7 and 9, and every line of `docs/mac-pass.md` with a result.
 - **Design:** the whole of `docs/design/SPEC.md`, and `docs/look.md` for what only a real screen shows.
 
 ## What is done
@@ -14,7 +14,7 @@ brief's *Done when*, measure the day's cost, and check that nothing was changed 
 | 1 | **Sitting 1, about 30 minutes.** The operator runs `make app` and moves `Lantern.app` to Applications, starts it, and sees the login item reported by macOS. On Disk, a click on `Rescan` and the answers to the prompts of macOS. The look list of `docs/look.md` is gone through on the real screen. A witness is started (D3) | the prompts and the login item need the operator's hand |
 | 2 | **A working day.** Ordinary work with at least one long build, and 20 minutes on battery. Lantern is left alone | peaks, the daily scan, the trends and the cost need hours of real use |
 | 3 | **Sitting 2, about an hour.** Each line of the brief's *Done when* is checked, with the command or the place that shows it. The day's cost is read. The witness's record is read. Findings are written down | the brief's promise, checked by two |
-| 4 | the findings become the plan of an iteration 9, by a b1tplan, built in one run (D2) | the app does not change under the test |
+| 4 | the findings become the plan of an iteration 10, by a b1tplan, built in one run (D2) | the app does not change under the test |
 | 5 | after a day without a finding that breaks a line of *Done when*: the tag `v0.1.0`, pushed from the MacBook, and a README that says how to build the app (D4) | a version to return to |
 
 ## Decisions
@@ -22,12 +22,12 @@ brief's *Done when*, measure the day's cost, and check that nothing was changed 
 | | decision | by |
 |---|---|---|
 | D1 | two sittings with a working day between them | operator |
-| D2 | a finding is noted with what was seen, and is not mended during the test. The findings together become iteration 9 | operator |
+| D2 | a finding is noted with what was seen, and is not mended during the test. The findings together become iteration 10 | operator |
 | D3 | "changes nothing, opens no connection" is proven without a password: a witness reads, every 10 minutes over the day, the files the app has open and its sockets, and the tests of each iteration stand beside it | operator |
 | D4 | the tag is `v0.1.0`. No app is offered for download: it is signed ad hoc, and macOS would block the copy on another Mac | operator |
 | D5 | the witness is a shell loop that the session of sitting 1 writes and starts in a terminal the operator leaves open. Each round it writes one line to a file in `.build/`: the time, the app's CPU time so far and its memory from `ps`, the files it has open for writing from `lsof`, and its sockets | agent |
 | D6 | the day's cost is the CPU time the app gained between the first and the last line of the witness, set against the time between them, and the highest memory of any line. The limit is the brief's: under 1% of one core and under 60 MB | agent |
-| D7 | a finding is a fault only against a line of a plan's *Done when*, of the brief, or of the design. A new wish goes to the operator's own notes, not into iteration 9 | agent |
+| D7 | a finding is a fault only against a line of a plan's *Done when*, of the brief, or of the design. A new wish goes to the operator's own notes, not into iteration 10 | agent |
 | D8 | the session of each sitting reads and measures. It does not install the app, answer a prompt, or change a setting of the Mac: the operator does | agent |
 | D9 | the witness samples. A write between two rounds is not seen by it; the tests that prove "writes nothing outside its folder" in iterations 1, 5 and 7 cover that | agent |
 | D10 | the tag is pushed from the MacBook: a cloud session cannot push a tag | agent |

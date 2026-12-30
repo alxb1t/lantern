@@ -44,7 +44,7 @@ more line and one control in a row; this version fills neither.
 ```
 00 Readings ▶ 01 Engine ▶ 02 Shell ▶ 03 Load ▶ 04 Hogs ▶ 05 Disk ▶ 06 Health ▶ 07 Quiet
  (the trial)                                                                      │
-                                               08 Test together, with the operator ◀┘
+                             08 Test together, with the operator ◀ 09 Appearance ◀┘
 ```
 
 An arrow means "must be on `main` first". They are built one at a time. **The engine comes before any screen:**
@@ -61,6 +61,7 @@ first the critical part is proven to work, then the rest is built around it.
 | 06 | **Health** | the five values, their daily history and their trends, the first day | the battery reads as System Information shows it |
 | 07 | **Quiet** | the two notifications, the settings, start at login, on battery, the mark on the icon, no data | one notification for an overload, not a stream |
 | 08 | **Test together** | the operator installs the app and uses it for a day; its cost over that day; that nothing is changed and no connection is opened | *Done when*, below. No session builds this one |
+| 09 | **Appearance** | a choice in Settings between `Auto`, `Light` and `Dark`; asked for by the operator on 2026-12-30, and built before 08 | the app holds an appearance of its own, or follows macOS |
 
 The plan of each is in `.factory/iterations/`. All are planned before the first is built. Where a plan rests on a
 reading that 00 has still to prove in code, it says what is built when the Mac gives the value and what is built when
