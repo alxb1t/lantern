@@ -21,6 +21,8 @@ private final class Sheet {
     let engine: Engine?
     let settings: SettingsStore
     let loginItems = PretendLoginItems()
+    /// The app's, under a macOS that is dark.
+    let appearance = PretendAppAppearance(.dark)
     let notices: PretendNoticeCenter
     let chooser = PretendFolderChooser()
     private(set) var said: [String] = []
@@ -38,6 +40,7 @@ private final class Sheet {
         mac.folders = folders
         let engine = hasEngine ? try Engine(mac: mac, folder: folder.url) : nil
         self.engine = engine
+        if let engine { folder.engine = engine }
         settings = engine?.settings ?? SettingsStore(folder: folder.url)
         self.notices = PretendNoticeCenter(notices)
         session = SettingsSession(
@@ -47,6 +50,7 @@ private final class Sheet {
             }, settings: settings,
             login: StartAtLogin(
                 loginItems, settings: settings, bundle: "/Applications/Lantern.app"),
+            appearance: ChosenAppearance(appearance, settings: settings),
             notices: self.notices, chooser: chooser,
             say: { [weak self] in self?.said.append($0) },
             show: { [weak self] in self?.shown.append($0) })
@@ -101,6 +105,33 @@ private final class Sheet {
     #expect(third.content?.tellsOfHealth == false)
 }
 
+/// Plan 09: under a macOS that is dark.
+@MainActor
+@Test(arguments: [true, false])
+func theChoiceOfTheAppearanceHoldsAtOnceAndAfterANewStart(hasEngine: Bool) async throws {
+    let folder = try TemporaryFolder()
+    do {
+        let first = try await Sheet(in: folder, hasEngine: hasEngine).open()
+        #expect(first.content?.appearance == .auto)
+        #expect(first.appearance.shown == .dark)
+
+        await first.take(.appearance(.light))
+
+        #expect(first.content?.appearance == .light)
+        #expect(first.appearance.shown == .light)
+        #expect(first.said == [])
+    }
+    try await folder.engineIsGone()
+
+    let second = try await Sheet(in: folder, hasEngine: hasEngine).open()
+    #expect(second.content?.appearance == .light)
+    #expect(second.appearance.shown == .light)
+
+    await second.take(.appearance(.auto))
+    #expect(second.content?.appearance == .auto)
+    #expect(second.appearance.shown == .dark)
+}
+
 @MainActor @Test func anEntryThatThisLanternDoesNotKnowStaysInTheFile() async throws {
     let folder = try TemporaryFolder()
     let file = folder.url.appending(path: "settings.json")
@@ -121,20 +152,25 @@ private final class Sheet {
     var said: [String] = []
     var content: SettingsContent?
     let settings = SettingsStore(folder: file)
+    let appearance = PretendAppAppearance(.light)
     let session = SettingsSession(
         AppEngine { throw CocoaError(.featureUnsupported) }, settings: settings,
         login: StartAtLogin(PretendLoginItems(), settings: settings, bundle: ""),
+        appearance: ChosenAppearance(appearance, settings: settings),
         notices: PretendNoticeCenter(), chooser: PretendFolderChooser([looms]),
         say: { said.append($0) }, show: { content = $0 })
     session.open()
 
     session.take(.tellOfOverload(false))
+    session.take(.appearance(.dark))
     session.take(.addFolder)
     await session.settled()
 
     #expect(content?.tellsOfOverload == false)
+    #expect(content?.appearance == .dark)
+    #expect(appearance.shown == .dark)
     #expect(content?.folders.map(\.path) == [looms])
-    #expect(said.count == 2)
+    #expect(said.count == 3)
     #expect(said.allSatisfy { $0.hasPrefix("The settings could not be written: ") })
 }
 

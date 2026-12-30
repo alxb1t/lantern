@@ -5,13 +5,14 @@ import LanternKit
 struct SettingsSources {
     let store: SettingsStore
     let login: StartAtLogin
+    let appearance: ChosenAppearance
     let notices: any NoticeCenter
     let chooser: any FolderChooser
 }
 
 /// The one window of the app: when it opens, where it stands, and what it asks of the engine.
 ///
-/// While nobody can see it, for it is closed, in the Dock, on another space or wholly under other windows, it draws nothing and
+/// While nobody can see it, for it is closed, minimised, on another space or wholly under other windows, it draws nothing and
 /// asks for nothing, and the engine reads as without a screen.
 @MainActor
 final class LanternWindow: NSObject, NSWindowDelegate {
@@ -21,6 +22,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     private let isUnseen: Bool
     private let say: @MainActor (String) -> Void
     private let settings: SettingsSources
+    private let dock: (any Dock)?
 
     private var model: WindowModel?
     /// The same one from the first time that it is opened to the end of the app.
@@ -70,15 +72,22 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     /// The same one for the life of the app.
     private(set) lazy var settingsSession = SettingsSession(
         self.engine, settings: self.settings.store, login: self.settings.login,
-        notices: self.settings.notices, chooser: self.settings.chooser, say: self.say,
+        appearance: self.settings.appearance, notices: self.settings.notices,
+        chooser: self.settings.chooser, say: self.say,
         show: { [weak self] in self?.showSettings($0) })
     /// The sheet over the window, while it is there.
     private(set) var settingsSheet: SettingsSheet?
     private var settingsModel: SettingsModel?
     /// The sheet comes down when the window is there.
     private var isSettingsAwaited = false
-    /// From the call that opens it until it is closed.
-    private(set) var isOpen = false
+    /// From the call that opens it until it is closed. For that long the icon of the app is in the Dock (plan 09, D9):
+    /// a minimised window is open, and so is one on another space.
+    private(set) var isOpen = false {
+        didSet {
+            guard isOpen != oldValue else { return }
+            if isOpen { dock?.showIcon() } else { dock?.hideIcon() }
+        }
+    }
     /// It comes to the front when there is something to show.
     private var isAwaited = false
     /// Closed, and not yet at the front again.
@@ -87,12 +96,15 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     private var isFullScreen = false
 
     /// For a trial it can be `isUnseen`: it opens, but nobody sees it, and it takes neither the pointer nor the keyboard.
+    /// Without a `dock`, and unseen, it never asks for an icon there.
     init(
         engine: AppEngine, memory: WindowMemory, actions: any FileActions,
-        settings: SettingsSources, isUnseen: Bool = false,
+        settings: SettingsSources, dock: (any Dock)? = nil, isUnseen: Bool = false,
         say: @escaping @MainActor (String) -> Void = { _ in }
     ) {
         self.settings = settings
+        // What nobody sees has no icon either (plan 09, D12).
+        self.dock = isUnseen ? nil : dock
         self.engine = engine
         self.memory = memory
         self.actions = actions
@@ -107,7 +119,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     var isFollowingHealth: Bool { followingViews[.health] != nil }
     /// The known place under the pointer in the Disk view.
     var pointed: KnownPlace? { model?.pointed }
-    /// Whether it takes the keys when the popover is put away: it is open and not in the Dock. One that is still awaited
+    /// Whether it takes the keys when the popover is put away: it is open and not minimised. One that is still awaited
     /// counts, for it comes to the front.
     var takesKeys: Bool { isOpen && (isAwaited || window?.isMiniaturized == false) }
 

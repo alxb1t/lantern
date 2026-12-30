@@ -66,6 +66,7 @@ Each name has `html/<name>.dark.html` and `html/<name>.light.html`, and the same
 | `health-warn-and-not-available` | the battery at *warn*; the SSD *not available* | 5.4 |
 | `settings` | the settings sheet, with the drawing | 7, 15 |
 | `settings-off-and-empty` | both notifications off, no code folders set | 7 |
+| `settings-refused` | `Start at login` and the notifications turned off by macOS, and more folders than the sheet has room for | 7 |
 | `notifications` | the two notifications. macOS draws these; only the texts and the icon are ours | 6 |
 | `component-row` | the row: its states, what it can hold, the room kept for later | 10 |
 | `component-controls` | sidebar item, switches, buttons, state marks, with their states | 10 |

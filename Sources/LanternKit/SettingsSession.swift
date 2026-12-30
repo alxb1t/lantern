@@ -7,6 +7,7 @@ public final class SettingsSession {
     private let engine: Engine?
     private let settings: SettingsStore
     private let login: StartAtLogin
+    private let appearance: ChosenAppearance
     private let notices: any NoticeCenter
     private let chooser: any FolderChooser
     private let home: String
@@ -26,7 +27,7 @@ public final class SettingsSession {
     /// `settings` are those of the engine, when there is one.
     public init(
         _ app: AppEngine, settings: SettingsStore, login: StartAtLogin,
-        notices: any NoticeCenter, chooser: any FolderChooser,
+        appearance: ChosenAppearance, notices: any NoticeCenter, chooser: any FolderChooser,
         say: @escaping @MainActor (String) -> Void,
         show: @escaping @MainActor (SettingsContent) -> Void
     ) {
@@ -34,6 +35,7 @@ public final class SettingsSession {
         home = app.engine?.home ?? NSHomeDirectory()
         self.settings = settings
         self.login = login
+        self.appearance = appearance
         self.notices = notices
         self.chooser = chooser
         self.say = say
@@ -63,6 +65,9 @@ public final class SettingsSession {
             do { try login.set(isOn) } catch {
                 say("The login items could not be changed: \(error)")
             }
+            tell()
+        case .appearance(let choice):
+            do { try appearance.set(choice) } catch { sayNotWritten(error) }
             tell()
         case .tellOfOverload(let isOn):
             change { $0.tellsOfOverload = isOn }
@@ -152,7 +157,8 @@ public final class SettingsSession {
         let isTurnedOff = login.isTurnedOff
         let content = SettingsContent(
             startsAtLogin: !isTurnedOff && login.isOn, isLoginTurnedOff: isTurnedOff,
-            tellsOfOverload: now.tellsOfOverload, tellsOfHealth: now.tellsOfHealth,
+            appearance: now.appearance, tellsOfOverload: now.tellsOfOverload,
+            tellsOfHealth: now.tellsOfHealth,
             areNoticesTurnedOff: areNoticesRefused,
             folders: (now.codeFolders ?? []).map {
                 SettingsContent.Folder(path: $0, name: CodeFolder.name(of: $0, home: home))

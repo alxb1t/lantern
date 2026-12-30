@@ -217,10 +217,17 @@ struct HeaderSwitch<Choice: Hashable & Sendable>: View {
         choose(choice)
     }
 
-    /// At the first and at the last it stays.
     private func step(_ by: Int) {
-        guard let place = choices.firstIndex(of: chosen) else { return }
-        let next = min(max(place + by, 0), choices.count - 1)
-        if next != place { choose(choices[next]) }
+        if let next = choices.next(to: chosen, by: by) { choose(next) }
+    }
+}
+
+extension Array where Element: Equatable {
+    /// The choice so many places on from the one that is chosen, as Left and Right go along a segmented control. None
+    /// where it would be the same one: at the first and at the last it stays.
+    func next(to chosen: Element, by places: Int) -> Element? {
+        guard let place = firstIndex(of: chosen) else { return nil }
+        let next = Swift.min(Swift.max(place + places, 0), count - 1)
+        return next == place ? nil : self[next]
     }
 }

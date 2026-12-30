@@ -2,7 +2,7 @@ import Foundation
 import LanternKit
 import Testing
 
-@Test func theAppNamesItselfAndHasNoDockIcon() throws {
+@Test func theAppNamesItselfAndStartsWithoutADockIcon() throws {
     let file = packageFolder.appending(path: "Sources/app/Info.plist")
     let info = try #require(
         try PropertyListSerialization.propertyList(from: Data(contentsOf: file), format: nil)
