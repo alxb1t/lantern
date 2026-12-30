@@ -41,6 +41,8 @@ other two hold whatever macOS is set to. And an icon in the Dock for as long as 
 | D13 | a click on the icon in the Dock brings the window to the front. The menu that the Dock gives the icon is the system's; its `Quit` ends Lantern as `Quit Lantern` does | agent |
 | D14 | while the icon is in the Dock, macOS shows the menu bar of the app: it is the one the app has had since iteration 2, unchanged | agent |
 | D15 | what the keys do stays as it is: with the window open, the popover put away leaves the keys with the window; with no window, it gives them back to the app that had them | agent |
+| D16 | a line that says why a switch is disabled, `Turned off in System Settings`, has 6 pt under it where a row follows: without them it stood on the hairline over `Appearance`. A sheet with the login turned off is so 45 higher than before, not 39 | agent |
+| D17 | in the smallest window, of 440, the sheet with a line of refusal no longer leaves 40 of the window: it leaves 10 with both lines. It stays inside the window, and the list of the folders keeps one row. In any higher window the 40 hold | agent |
 
 ## Facts
 
@@ -82,7 +84,9 @@ other two hold whatever macOS is set to. And an icon in the Dock for as long as 
   from the moment the window is closed. Opened again, it has one again. A test proves each.
 - The popover, opened and put away with no window, brings no icon. A minimised window keeps it.
 - With a window that is not seen, as a trial has it, the Dock is never asked for an icon.
-- The tests of the keys and of the popover from iterations 2 to 7 are green as they are: none is changed to fit.
+- The tests of the keys and of the popover from iterations 2 to 7 are green as they are: none is changed to fit the
+  icon in the Dock. Those of the sheet's keys have one more stop of Tab, the control of the appearance, as the point
+  of the row asks.
 - Section 1 of `SPEC.md` says when the icon is in the Dock. `docs/look.md` names what iteration 8 looks at: the
   icon comes and goes with the window, the app is in Command-Tab while it is there, a click on the icon brings the
   window forward, the menu bar of the app, and whether the app in front loses the keys when the icon comes or goes.
