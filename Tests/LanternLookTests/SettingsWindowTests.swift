@@ -304,6 +304,35 @@ extension OnScreen.LanternWindowTests {
         #expect(trial.settings.startsAtLogin)
     }
 
+    /// macOS keeps Lantern out of the login items: the first switch takes no keyboard, so the first look has it on the
+    /// control of the appearance, and Tab goes on from there to the notifications.
+    @Test(.timeLimit(.minutes(1)))
+    func underALoginThatIsTurnedOffTheKeyboardBeginsAtTheAppearance() async throws {
+        let trial = try SheetTrial()
+        defer { trial.end() }
+        trial.login.state = .turnedOff
+        _ = try await trial.openWindow()
+        let sheet = try await trial.openSheet()
+        #expect(trial.window.settingsContent?.isLoginTurnedOff == true)
+        // The line of the refusal, with its 6 below, makes the sheet 22 higher.
+        try await trial.wait(for: "the sheet with the line of the refusal") {
+            sheet.frame.height == 382
+        }
+        try await trial.wait(for: "the keyboard") { sheet.firstResponder !== sheet }
+
+        try await trial.send(
+            "Right at the first look", until: { trial.settings.appearance == .dark },
+            by: { try press(sheet, "\u{F703}", code: 124) })
+        #expect(trial.login.asked.isEmpty)
+
+        try await tab(1, in: sheet, trial)
+        try await trial.send(
+            "Space on the first switch of the notifications",
+            until: { !trial.settings.tellsOfOverload },
+            by: { try press(sheet, " ", code: 49) })
+        #expect(trial.settings.appearance == .dark)
+    }
+
     /// The last third of the control is `Dark`, and its middle `Light`. The app is given the choice at once, and the
     /// keyboard goes along with the click: Left goes on from there.
     @Test(.timeLimit(.minutes(1)))

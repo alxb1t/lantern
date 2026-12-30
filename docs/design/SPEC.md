@@ -281,11 +281,12 @@ Ask for permission to send notifications at the first moment one would be sent, 
 
 ## 7. Settings
 
-A sheet over the window, 420 wide, on `ground.popover`, with the title `Settings`. Its rows are 38 high, with a hairline in `line.hair` between the rows of a group. `Start at login` stands alone; then the heading `Notifications`, in `type.caption` and `text.secondary`, with its two switches; then the heading `Folders that hold my code projects` with its list, each folder as a path with a minus button, and `Add folder`. The small drawing stands at the bottom left, in line with `Done` (section 15). macOS draws the sheet's outline and shadow.
+A sheet over the window, 420 wide, on `ground.popover`, with the title `Settings`. Its rows are 38 high, with a hairline in `line.hair` between the rows of a group. `Start at login` and `Appearance` are the first group, without a heading; `Appearance` has the system's segmented control at its right, with `Auto`, `Light` and `Dark` (section 10, Controls). Then the heading `Notifications`, in `type.caption` and `text.secondary`, with its two switches; then the heading `Folders that hold my code projects` with its list, each folder as a path with a minus button, and `Add folder`. The small drawing stands at the bottom left, in line with `Done` (section 15). macOS draws the sheet's outline and shadow.
 
 | Setting | Default |
 |---|---|
 | Start at login | on |
+| Appearance | `Auto`: the app follows macOS from light to dark. `Light` and `Dark` hold that appearance whatever macOS is set to |
 | Sustained overload | on |
 | Health warning | on |
 | Folders that hold my code projects | empty; `Add folder` opens the folder chooser; the minus removes a folder from this list only |
@@ -293,6 +294,10 @@ A sheet over the window, 420 wide, on `ground.popover`, with the title `Settings
 With no folders set, the list is empty and only `Add folder` stands under the heading. Frame: `settings-off-and-empty`, which also shows both notifications off.
 
 Changes apply at once. `Done`, Return or Escape closes the sheet. `Done` is the prominent button, and the switches are the system's (section 10, Controls). If macOS has notifications turned off for Lantern, both switches are disabled, with `Turned off in System Settings` below them.
+
+A choice of the appearance shows at once in the window, the popover and the sheet, and holds after a restart. The menu bar icon is left to macOS in every choice: it is a template image, and macOS colours it for the bar. *Increase contrast* holds in all three choices (section 9). The keyboard reaches the control between `Start at login` and the first switch of the notifications; there Left and Right choose.
+
+If macOS keeps Lantern out of the login items, `Start at login` is off and disabled, with the same line below it; under that line stand 6 pt and then the hairline over `Appearance`. In a window that has not the room for all folders, the list scrolls and `Done` stays in sight. Frame: `settings-refused`, which shows both refusals and eight folders under a window of 520, drawn 536 high so that the sheet is seen whole.
 
 ## 8. Reading schedule
 
@@ -483,7 +488,7 @@ All controls are the system's. The build draws none of them by hand.
 | push button: `Rescan`, `Clear`, `Add folder`, `Show in Finder`, `Copy path`, `Open System Settings`, `Settings` | the system's push button, with a symbol where the frame shows one | `surface.raised` with the border `line.control` |
 | prominent button: `Done` | the system's push button in its prominent style (`.borderedProminent`), tinted with `control.fill` | filled with `control.fill`, label in `control.on` |
 | switch | the system's switch, tinted with `control.fill` | on: `control.fill`; off: `line.scale`; the knob is `control.on` in both |
-| list switch, period switch, sort switch | the system's segmented control. SwiftUI gives no way to colour it on macOS (section 14, tests) | track `surface.track`, the chosen part `surface.raised` |
+| list switch, period switch, sort switch, the appearance in the settings | the system's segmented control. SwiftUI gives no way to colour it on macOS (section 14, tests) | track `surface.track`, the chosen part `surface.raised` |
 | `Show 23 more`, `Open Lantern` | a borderless button, text in `accent` | text in `accent` |
 | symbol button: settings, `‹`, `›`, minus, the two symbols in a row | a borderless button with one symbol, 24 × 24 | the symbol in `text.secondary`; in a row under the pointer, `text.primary` |
 
@@ -572,7 +577,7 @@ The key and the bar sit on one panel with padding 11, 12, 12; inside it the bar 
 - A chart is read as one sentence, for example: `Load, last 24 hours. Two peaks: 13.2 at 21:08, 18.9 at 10:41.` The arrow keys then read each bar.
 - With *Reduce motion* on, the lantern's light changes at once, the scan symbol stands still and the progress line moves in steps (section 10, Motion).
 - State is always given by a word or a mark as well as a colour.
-- A symbol button has a label: `Settings`, `Previous peak`, `Next peak`, `Show in Finder`, `Copy path`, `Remove ~/Code`. A switch has the label of its row. The switches of the views have the labels `List`, `Period` and `Sort by`; the sidebar is `Views`.
+- A symbol button has a label: `Settings`, `Previous peak`, `Next peak`, `Show in Finder`, `Copy path`, `Remove ~/Code`. A switch has the label of its row. The switches of the views have the labels `List`, `Period` and `Sort by`, and that of the settings sheet `Appearance`; the sidebar is `Views`.
 - The small charts have labels: `Load, last hour` in the popover, `CPU use by hour` or `CPU use by 8 hours` in a row of Hogs, `Peak, load 18.9` on the number of a peak. The disk bar reads `Disk: 374 GB used, of which known places 70 GB; 86 GB free`; before the first scan, `Disk: 374 GB used; 86 GB free`.
 - The lantern sign has an accessibility label for each look (section 10). When the popover opens, the line of words is read first.
 - Every text colour reaches 4.5:1 on every ground, fill and panel, in both appearances (section 9).

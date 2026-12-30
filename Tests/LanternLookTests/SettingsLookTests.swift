@@ -1,4 +1,5 @@
 import LanternKit
+import LanternPretend
 import Testing
 
 @testable import LanternLook
@@ -24,6 +25,16 @@ private func folders(_ count: Int) -> [SettingsContent.Folder] {
     #expect(SettingsLook.height(login, inWindow: 520) == 360 + 16 + 6)
     #expect(SettingsLook.height(notices, inWindow: 520) == 360 + 16)
     #expect(SettingsLook.height(both, inWindow: 520) == 360 + 16 + 6 + 16)
+}
+
+/// The frame `settings-refused`: under a window of 520 the sheet goes from 48 to 528, and of its eight folders the list
+/// has room for 82 points, which is two rows and half of the third.
+@Test func withBothRefusalsAndEightFoldersTheSheetIsAsInItsFrame() {
+    let refused = SettingsScene.refused.content
+
+    #expect(refused.folders.count == 8)
+    #expect(SettingsLook.height(refused, inWindow: 520) == 480)
+    #expect(SettingsLook.listRoom(refused, inWindow: 520) == 82)
 }
 
 @Test func withManyFoldersTheListGivesWaySoThatDoneStaysInSight() {
