@@ -10,7 +10,9 @@ The figures in the frames, and in the examples of this file, are sample data. Se
 
 Lantern shows load, hogs, disk and health. It never changes the Mac. It has no control that cleans, quits, deletes or stops anything.
 
-It has four parts: the menu bar icon, the popover, the window, and two notifications. There is no Dock icon (`LSUIElement`). It starts at login. Closing the window does not quit the app.
+It has four parts: the menu bar icon, the popover, the window, and two notifications. It starts at login. Closing the window does not quit the app: the lantern stays in the menu bar.
+
+**The icon in the Dock.** The app icon is in the Dock while the window is open, and at no other time. The app starts without it (`LSUIElement`), and the popover alone brings none. It comes when the window opens and goes when the window is closed. A minimised window is open, and so is one on another space: the icon stays. A click on it brings the window to the front. While it is there the app is in Command-Tab, macOS shows the app's menu bar, and the menu of the icon is the system's: its `Quit` ends Lantern as `Quit Lantern` does.
 
 Text on screen is a name, a number or a state. The one exception is the line of words at the top of the popover (section 4). Do not add tips, greetings or advice.
 
