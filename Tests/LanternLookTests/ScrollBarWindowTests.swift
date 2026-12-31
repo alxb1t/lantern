@@ -239,13 +239,14 @@ extension OnScreen.LanternWindowTests {
         try await trial.wait("a bar that takes room") {
             scroll.contentView.frame.width < scroll.frame.width
         }
-        let longer = try await trial.settled("the ring beside a bar") {
-            try trial.ringEnd(at: 250)
+        // The ring moves a turn or more after the bar has come, so it is waited for where it belongs.
+        let edge = width - (scroll.frame.width - scroll.contentView.frame.width)
+        try await trial.wait("the ring left of the bar") {
+            let end = try trial.ringEnd(at: 250)
+            return end > width - 60 && end <= edge
         }
 
         #expect(abs(fits - (width - 6)) < 2)
-        #expect(longer > width - 60)
-        #expect(longer <= width - (scroll.frame.width - scroll.contentView.frame.width))
     }
 
     /// The real reading: what a bar takes, and that it is told when macOS says that another kind is set. The test posts
