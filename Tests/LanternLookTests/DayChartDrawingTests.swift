@@ -54,14 +54,14 @@ func theDayChartIsThatOfItsFrame(scene: LoadScene, isDark: Bool) throws {
         #expect(one == other, "\(one.colour) \(one.places) for \(other.colour) \(other.places)")
     }
 
-    // The line of the cores, the baseline and the ticks.
+    // The line of the limit, the baseline and the ticks.
     let lines = drawing.parts.filter { !isFilled($0.part) }
     let designLines = zip(frame.colours, frame.parts).filter { !isFilled($0.1) }
     #expect(lines.map { inWords($0.part) } == designLines.map { inWords($0.1) })
     #expect(lines.map(colour) == designLines.map(\.0))
 }
 
-/// The words of the axis, of the line of the cores and of the peaks stand where the frame has them.
+/// The words of the axis, of the line of the limit and of the peaks stand where the frame has them.
 @Test(arguments: LoadScene.allCases)
 func theWordsOfTheChartStandWhereTheFrameHasThem(scene: LoadScene) throws {
     let page = try page(scene.frame, isDark: true)
@@ -126,7 +126,7 @@ private func boxes(_ drawing: DayChartDrawing) -> [CGRect] {
     let low = boxes(DayChartDrawing(chart([bar(0, 20)]), width: 564))
     let high = boxes(DayChartDrawing(chart([bar(0, 40), bar(1, 20)]), width: 564))
 
-    // The bar of 20 is cut in two at the line of the cores.
+    // The bar of 20 is cut in two at the line of the limit.
     #expect(low.map(\.minY) == [72, 18])
     #expect(high.map(\.minY) == [99, 18, 99, 72])
 }

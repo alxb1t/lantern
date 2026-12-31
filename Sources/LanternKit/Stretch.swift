@@ -7,7 +7,8 @@ struct Stretch {
     private(set) var lastReading: Moment
     /// The highest load.
     private var load: Load?
-    /// When the load was first read above the cores, and when it was first read below them again.
+    /// When the load was first read above the limit of the overload, and when it was first read below it
+    /// again.
     private var overload: (start: Duration, end: Duration?)?
     var usage = Usage()
 
@@ -16,7 +17,7 @@ struct Stretch {
         lastReading = start
     }
 
-    /// The stretch that comes right after another. A load that was above the cores at the end of that is so at the
+    /// The stretch that comes right after another. A load that was above the limit at the end of that is so at the
     /// start of this.
     init(start: Moment, after last: Stretch) {
         self.init(start: start)
@@ -28,7 +29,7 @@ struct Stretch {
     mutating func add(_ load: Load, at moment: Moment) {
         lastReading = moment
         if load.oneMinute >= self.load?.oneMinute ?? 0 { self.load = load }
-        if load.level == .overloaded {
+        if load.level.isOverloaded {
             overload = (overload?.start ?? moment.elapsed, nil)
         } else if let last = overload, last.end == nil {
             overload = (last.start, moment.elapsed)

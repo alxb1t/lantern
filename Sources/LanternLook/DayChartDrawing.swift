@@ -5,7 +5,7 @@ import LanternKit
 /// 144 bars of ten minutes, whatever the width: the bars grow with it.
 struct DayChartDrawing {
     static let height = 146.0
-    /// Right of the plot, where the line of the cores has its name.
+    /// Right of the plot, where the line of the limit has its name.
     static let roomAtRight = 45.6
     /// From the baseline to the highest load of the scale.
     static let plotHeight = 108.0
@@ -26,7 +26,7 @@ struct DayChartDrawing {
 
     /// The bars and lines, the lowest first.
     private(set) var parts: [ColouredPart] = []
-    /// The words of the axis and of the line of the cores.
+    /// The words of the axis and of the line of the limit.
     private(set) var words: [Words] = []
     /// The numbers over the peaks, the oldest first.
     private(set) var peaks: [PeakNumber] = []
@@ -74,19 +74,17 @@ struct DayChartDrawing {
     init(_ chart: DayChart, width: Double) {
         let plot = max(width - Self.roomAtRight, 0)
         self.plot = plot
-        // The line of the cores is as high on every Mac, for the scale ends at twice the cores, until a load is higher.
-        let cores = Double(chart.cores ?? 10)
-        let unit = Self.plotHeight / max(2 * cores, chart.loads.compactMap(\.self).max() ?? 0)
-        let line = Self.base - cores * unit
+        let unit = Self.plotHeight / chart.scale.top
+        let line = Self.base - chart.scale.limit * unit
 
         // Under the bars.
         if let chosen = chart.chosen { addBand(chosen) }
         addBars(chart, unit: unit, line: line)
-        if let count = chart.cores {
+        if let name = chart.scale.lineWords {
             parts.append(Self.line(from: CGPoint(0, line + 0.5), to: CGPoint(plot, line + 0.5)))
             words.append(
                 Words(
-                    text: "\(count) cores",
+                    text: name,
                     box: CGRect(x: width - 60, y: line - 5.5, width: 60, height: 12),
                     side: .trailing))
         }
@@ -142,7 +140,7 @@ struct DayChartDrawing {
                     part: .box(x, Self.base - below, barWidth, below),
                     colour: isNow ? .textPrimary : isAside ? .chartSoft : .chartInk))
             if bar > below {
-                // Work waited.
+                // Overloaded.
                 parts.append(
                     ColouredPart(
                         part: .box(x, Self.base - bar, barWidth, bar - below),

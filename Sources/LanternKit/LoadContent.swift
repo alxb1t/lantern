@@ -78,7 +78,7 @@ public struct LoadContent: Equatable, Sendable {
             return Figure(
                 number: DayChart.words(forLoad: now.load.oneMinute),
                 level: level.words,
-                mark: level == .overloaded ? level.status : nil,
+                mark: level.isOverloaded ? level.status : nil,
                 words: "load now, against \(now.load.cores) cores")
         }
         chart = DayChart(day, clock: clock, choice: choice)

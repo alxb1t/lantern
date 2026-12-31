@@ -95,7 +95,8 @@ final class Record {
         [
             // The names of processes and of apps, each once.
             "CREATE TABLE name (id INTEGER PRIMARY KEY, text TEXT NOT NULL UNIQUE)",
-            // `over_from` and `over_until` are the time in it with the load above the cores, when there was one.
+            // `over_from` and `over_until` are the time in it with the load above the limit of the overload, when there
+            // was one.
             // `measured` is the time over which the CPU time of its processes was gained: that of the row, unless a
             // reading of the processes was missed.
             """

@@ -23,11 +23,16 @@ public enum LoadLevel: Int, Comparable, Sendable {
     case overloaded
 
     init(_ load: Double, cores: Int) {
-        let ofTheCores = load / Double(cores)
         self =
-            ofTheCores > Limits.overloadedLoad
-            ? .overloaded : ofTheCores >= Limits.busyLoad ? .busy : .calm
+            load > Self.overloadLimit(cores: cores)
+            ? .overloaded : load / Double(cores) >= Limits.busyLoad ? .busy : .calm
     }
+
+    /// The limit of the overload as a load of a Mac with so many cores. It is worked out here alone (plan 10, D8).
+    static func overloadLimit(cores: Int) -> Double { Limits.overloadedLoad * Double(cores) }
+
+    /// Whether a load of this level is overloaded. All that asks goes by it (plan 10, D7).
+    var isOverloaded: Bool { self == .overloaded }
 
     /// The word for it on a screen.
     var words: String {

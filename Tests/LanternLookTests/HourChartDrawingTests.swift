@@ -89,7 +89,7 @@ func theHourChartIsThatOfItsFrame(scene: PopoverScene, isDark: Bool) throws {
     #expect(drawn.count == expected.count)
     for mark in expected { #expect(drawn.contains { $0 == mark }, "\(mark)") }
 
-    // The line of the cores and the base are the last, over all.
+    // The line of the limit and the base are the last, over all.
     let lines = try #require(parts.last)
     #expect(inWords(lines.part) == inWords(try #require(design.parts.last)))
     #expect(written(isDark ? lines.colour.dark : lines.colour.light) == design.colours.last)
@@ -106,11 +106,12 @@ private func boxes(_ loads: [Double?], cores: Int = 10) -> [CGRect] {
     #expect(boxes([2, nil, 4]).map(\.minX) == [0, 56])
 }
 
-@Test func aBarIsCutOffAtTheTop() {
-    // One at the scale's end, and one far above it: each in two parts.
-    let bars = boxes([20, 60, 1])
-    #expect(bars.map(\.minY) == [13.5, 1, 13.5, 1, 24.75])
-    #expect(bars.map(\.height) == [12.5, 12.5, 12.5, 12.5, 1.25])
+/// Above twice the cores it grows to its highest bar, as that of the day does (plan 10, D5).
+@Test func theScaleOfTheHourGrows() {
+    // A plot of 25 for a load of 40: each of the two high bars is cut in two at the line.
+    let bars = boxes([20, 40, 1])
+    #expect(bars.map(\.minY) == [19.75, 13.5, 19.75, 1, 25.375])
+    #expect(bars.map(\.height) == [6.25, 6.25, 6.25, 18.75, 0.625])
 }
 
 @Test func theScaleGoesWithTheCores() {

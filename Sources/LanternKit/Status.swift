@@ -9,7 +9,7 @@ public enum Status: Int, Comparable, CaseIterable, Sendable {
 }
 
 extension LoadLevel {
-    public var status: Status { self == .overloaded ? .watch : .ok }
+    public var status: Status { isOverloaded ? .watch : .ok }
 }
 
 extension Disk {

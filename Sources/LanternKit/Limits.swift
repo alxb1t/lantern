@@ -5,17 +5,17 @@ public enum Limits {
 
     /// From here on the load is busy.
     public static let busyLoad = 0.6
-    /// Above this it is overloaded: work waits for a core.
+    /// Above this it is overloaded.
     public static let overloadedLoad = 1.0
 
-    /// A peak is over when the load was not seen above the cores for so long.
+    /// A peak is over when the load was not seen above the limit of the overload for so long.
     static let peakIsOver = Duration.seconds(300)
     /// A shorter peak is not marked.
     static let shortestPeak = Duration.seconds(120)
 
     // The notifications.
 
-    /// An overload is told when the load was above the cores without a break for so long.
+    /// An overload is told when the load was above that limit without a break for so long.
     static let overloadIsTold = Duration.seconds(300)
     /// And no sooner than this after the one that was told before it (plan 07, D2).
     static let betweenOverloadNotices = Duration.seconds(3_600)

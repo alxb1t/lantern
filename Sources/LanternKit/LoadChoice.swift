@@ -90,9 +90,9 @@ extension LoadDay {
             : peaksOnChart.first { $0.stretch.start > began }
     }
 
-    /// A peak has the bars that it covers, and one that it touches that rises above the cores. Of two the higher one.
+    /// A peak has the bars that it covers, and one that it touches that is overloaded. Of two the higher one.
     private func choiceOfClick(at place: Int) -> LoadChoice {
-        let above = cores.map { (loads[place] ?? 0) > Double($0) } ?? false
+        let above = cores.map { LoadLevel(loads[place] ?? 0, cores: $0).isOverloaded } ?? false
         let there = peaksOnChart.filter {
             bars(of: Self.choice(of: $0))?.contains(place) == true
                 || above && covers(place, of: $0.stretch) > 0

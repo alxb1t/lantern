@@ -39,11 +39,11 @@ private func levelAtTheEnd(of rows: [Minute]) -> (LoadLevel, Date)? {
             else { break }
             // While the load is calm it is read at the end of each row: there a busy time was first seen.
             guard row.levelAtEnd == level else {
-                return (level, level == .overloaded ? next.start : next.end)
+                return (level, level.isOverloaded ? next.start : next.end)
             }
         }
         if let overload = row.overload {
-            if level != .overloaded { return (level, overload.end) }
+            if !level.isOverloaded { return (level, overload.end) }
             if overload.start > row.start { return (level, overload.start) }
         }
         next = row

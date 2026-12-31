@@ -4,12 +4,11 @@ import Foundation
 public struct LoadBars: Equatable, Sendable {
     /// The highest load that was read in the time of each bar. Nothing where there is no row.
     public let loads: [Double?]
-    /// A load above this number means that work waited.
-    public let cores: Int
+    public let scale: LoadScale
 
     public init(loads: [Double?], cores: Int) {
         self.loads = loads
-        self.cores = cores
+        scale = LoadScale(cores: cores, loads: loads)
     }
 
     /// The bars begin at full steps of the clock, so that a row stays in its bar until the bar has moved out.

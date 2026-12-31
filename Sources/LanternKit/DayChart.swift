@@ -6,8 +6,7 @@ public struct DayChart: Equatable, Sendable {
     public let loads: [Double?]
     /// Whether the last bar is now.
     public let isLit: Bool
-    /// Nothing when nothing is known of the Mac: then there is no line of them.
-    public let cores: Int?
+    public let scale: LoadScale
     /// The oldest first.
     public let peaks: [PeakMark]
     /// The hours of the clock on the axis, the oldest first.
@@ -55,7 +54,7 @@ public struct DayChart: Equatable, Sendable {
         self.clock = clock
         loads = day.loads
         isLit = day.isLit
-        cores = day.cores
+        scale = LoadScale(cores: day.cores, loads: day.loads)
         let shown = day.peaks.compactMap { peak in
             Self.highestBar(of: peak, in: day).map { (peak, $0) }
         }
