@@ -133,3 +133,15 @@ private func chosen(_ peak: Peak) -> LoadChoice {
     #expect(day(later: -600).kept(bar(143)) == nil)
     #expect(day(later: -540).kept(bar(143)) == bar(143))
 }
+
+/// A click on a notification asks for a peak by its stretch. Where the day has none there, as of a record from before
+/// the limit moved, it is ten minutes as any other, unless the load of its bars is overloaded.
+@Test func aPeakThatIsNotThereStaysOneOnlyUnderAnOverloadedLoad() {
+    let asked = chosen(peak(5_460, 6_660))
+
+    #expect(day([9: 12, 10: 12, 11: 12]).kept(asked) == bar(10))
+    #expect(day().kept(asked) == bar(10))
+    #expect(day([9: 12, 10: 140]).kept(asked) == asked)
+    #expect(day([9: 130, 10: 130]).kept(asked) == bar(10))
+    #expect(day([10: 12], later: LoadDay.length).kept(asked) == nil)
+}

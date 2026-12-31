@@ -9,6 +9,8 @@ import SwiftUI
 struct LoadView: View {
     let content: LoadContent
     var take: (LoadStep) -> Void = { _ in }
+    /// The room that a scroll bar of this Mac takes when it shows.
+    var barRoom = 0.0
     @FocusState private var focus: Part?
     /// The ring shows where the keyboard is, once it is used.
     @State private var isKeyboardUsed = false
@@ -62,6 +64,7 @@ struct LoadView: View {
                 }
                 .viewPadding()
                 .asWide(as: outside.size.width)
+                .roomAtRight(place, bar: barRoom)
             }
             .keyScrolled($scroll, $place)
         }
@@ -104,7 +107,7 @@ struct LoadView: View {
                 // Escape, wherever the keyboard is.
                 .keyboardShortcut(.cancelAction)
                 .focusable(false)
-                .focusRing(hasRing(.clear), radius: .radiusControl)
+                .focusRingAtEdge(hasRing(.clear), radius: .radiusControl)
                 .part(.clear, $focus) { key in press(key, .clear) }
         }
         .lineLimit(1)

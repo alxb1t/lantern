@@ -39,7 +39,7 @@ public struct LoadContent: Equatable, Sendable {
     public struct Selection: Equatable, Sendable {
         /// The time: `Peak, 10:41 to 10:57`.
         public let title: String
-        /// Such as `16 min, up to 18.9`, `load 2.4` or `The Mac was asleep.`
+        /// Such as `16 min, up to 189`, `load 2.4` or `The Mac was asleep.`
         public let detail: String
         /// That of a peak: its mark and the word stand in the line.
         public let isOverloaded: Bool

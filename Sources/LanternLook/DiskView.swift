@@ -15,6 +15,8 @@ struct DiskView: View {
     let setPointed: (KnownPlace?) -> Void
     let take: (DiskStep) -> Void
     let openSettings: () -> Void
+    /// The room that a scroll bar of this Mac takes when it shows.
+    let barRoom: Double
     @FocusState private var focus: Part?
     /// The ring shows where the keyboard is, once it is used.
     @State private var isKeyboardUsed = false
@@ -69,6 +71,7 @@ struct DiskView: View {
                     }
                     .viewPadding()
                     .asWide(as: outside.size.width)
+                    .roomAtRight(extent, bar: barRoom)
                     .id(Mark.top)
                 }
                 .keyScrolled($position, $extent)

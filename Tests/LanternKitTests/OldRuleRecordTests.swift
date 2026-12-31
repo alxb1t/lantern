@@ -106,3 +106,38 @@ private let oldAndNew =
 
     #expect(try await trial.minutes().allSatisfy { $0.overload == nil })
 }
+
+/// The notification of the old rule may still stand in the Notification Centre: its click finds no peak.
+@Test func aClickOnANotificationOfTheOldRuleChoosesNoPeak() async throws {
+    let trial = try await trial(on: (0..<10).map { row(Double($0) * 60, unbacked) })
+    let day = await trial.engine.loadDay
+    let asked = LoadChoice(
+        stretch: DateInterval(start: noticeMorning(), end: noticeMorning(600)), isPeak: true)
+
+    let choice = try #require(day.kept(asked))
+
+    let content = LoadContent(day, nil, clock: PopoverScene.clock, choice: choice)
+    let selection = try #require(content.selection)
+    #expect(!choice.isPeak)
+    #expect(!selection.isOverloaded)
+    #expect(!selection.title.hasPrefix("Peak"))
+}
+
+/// The end of an overload is read after a row that was overloaded to its end. After one whose overload ended within
+/// it, what a row of the old rule says is not read.
+@Test func theEndAfterAnOverloadThatHadEndedIsNotRead() async throws {
+    let rows = [row(0, backed, over: 0...58), row(60, unbacked, over: 60...90)]
+
+    let trial = try await trial(on: rows)
+
+    #expect(try await trial.minutes().map { $0.overload != nil } == [true, false])
+}
+
+/// Nor is a stretch that begins within its row the end of the one before.
+@Test func aStretchThatBeginsWithinItsRowEndsNoneBeforeIt() async throws {
+    let rows = [row(0, backed), row(60, unbacked, over: 63...90)]
+
+    let trial = try await trial(on: rows)
+
+    #expect(try await trial.minutes().map { $0.overload != nil } == [true, false])
+}

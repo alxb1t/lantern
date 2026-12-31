@@ -45,7 +45,7 @@ public enum ColourToken: String, CaseIterable, Sendable {
     case fillSelected = "fill.selected"
     /// Between rows and regions.
     case lineHair = "line.hair"
-    /// Chart baseline, the 10-core line, bar outline.
+    /// Chart baseline, the line of the overload, bar outline.
     case lineScale = "line.scale"
     /// Push button border.
     case lineControl = "line.control"

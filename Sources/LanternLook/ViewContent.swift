@@ -13,7 +13,7 @@ struct ViewContent: View {
         switch model.view {
         case .load:
             if let load = model.load {
-                LoadView(content: load, take: model.takeStep)
+                LoadView(content: load, take: model.takeStep, barRoom: model.barRoom)
             } else {
                 Color.clear
             }
@@ -27,7 +27,8 @@ struct ViewContent: View {
             if let disk = model.disk {
                 DiskView(
                     content: disk, pointed: model.pointed, setPointed: { model.pointed = $0 },
-                    take: model.takeDisk, openSettings: model.pressSettings)
+                    take: model.takeDisk, openSettings: model.pressSettings,
+                    barRoom: model.barRoom)
             } else {
                 Color.clear
             }
@@ -57,6 +58,11 @@ extension View {
             .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
     }
 
+    /// For what stands in a scroll view: tells what reaches out of it at the right how much room is left there.
+    func roomAtRight(_ place: ScrollPlace, bar: Double) -> some View {
+        environment(\.roomAtRight, place.roomAtRight(ofBar: bar))
+    }
+
     /// For a scroll view that the keyboard scrolls: keeps where it stands.
     func keyScrolled(_ position: Binding<ScrollPosition>, _ place: Binding<ScrollPlace>)
         -> some View
@@ -70,6 +76,18 @@ extension View {
             } action: { _, new in
                 place.wrappedValue = new
             }
+    }
+}
+
+private struct RoomAtRight: EnvironmentKey {
+    static let defaultValue = Double.infinity
+}
+
+extension EnvironmentValues {
+    /// Set by a view that scrolls: how far something may reach out of its content at the right and be seen whole.
+    var roomAtRight: Double {
+        get { self[RoomAtRight.self] }
+        set { self[RoomAtRight.self] = newValue }
     }
 }
 
@@ -194,7 +212,7 @@ struct HeaderSwitch<Choice: Hashable & Sendable>: View {
             name: name
         )
         .focusable(false)
-        .focusRing(isKeyboardUsed && focus != nil, radius: .radiusControl)
+        .focusRingAtEdge(isKeyboardUsed && focus != nil, radius: .radiusControl)
         // The stop stands behind the control: the view of AppKit that draws it takes no keyboard, and as a stop it was
         // passed by.
         .background {

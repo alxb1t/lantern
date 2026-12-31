@@ -14,16 +14,38 @@ extension View {
     }
 
     /// The ring round a button that the keyboard is at. The radius is that of the button.
-    func focusRing(_ isShown: Bool, radius: Dimension) -> some View {
+    /// `room` is what is left for it at the right, where that is less than it takes: it then comes closer there.
+    func focusRing(_ isShown: Bool, radius: Dimension, room: Double = .infinity) -> some View {
         let width = Dimension.focusRingWidth.points
         // To the middle of the line.
         let distance = Dimension.focusRingOffset.points + width / 2
+        let atRight = min(distance, room - width / 2)
         return overlay {
             if isShown {
                 RoundedRectangle(cornerRadius: radius.points + distance, style: .circular)
                     .stroke(Color(ColourToken.accent), lineWidth: width)
-                    .padding(-distance)
+                    .padding(
+                        EdgeInsets(
+                            top: -distance, leading: -distance, bottom: -distance,
+                            trailing: -atRight))
             }
         }
+    }
+}
+
+extension View {
+    /// The ring of what stands at the right edge of a view that scrolls: beside a bar that takes room it stays whole.
+    func focusRingAtEdge(_ isShown: Bool, radius: Dimension) -> some View {
+        modifier(RingAtEdge(isShown: isShown, radius: radius))
+    }
+}
+
+private struct RingAtEdge: ViewModifier {
+    let isShown: Bool
+    let radius: Dimension
+    @Environment(\.roomAtRight) private var room
+
+    func body(content: Content) -> some View {
+        content.focusRing(isShown, radius: radius, room: room)
     }
 }

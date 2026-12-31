@@ -43,8 +43,14 @@ extension PeakReport {
     /// The name of the program, and so of its loops.
     public static let program = "peak"
 
-    /// Four more than the load above which this Mac is overloaded: each loop adds one to the load.
-    static func usualLoops(cores: Int) -> Int { Int(LoadLevel.overloadLimit(cores: cores)) + 4 }
+    /// So many loops for each unit of the load of the limit. Each loop adds one to the load, but the load over one
+    /// minute climbs towards their number by `1 - e^(-t/60)` only. A peak needs 120 s above the limit and the loops
+    /// run for 240 s: with a few more than the limit it gets there too late, with a quarter more after 100 s.
+    static let loopsPerLimit = 1.25
+
+    static func usualLoops(cores: Int) -> Int {
+        Int((LoadLevel.overloadLimit(cores: cores) * loopsPerLimit).rounded(.up))
+    }
 
     /// The load of the limit, as it is written in the words of the run.
     private static func limitWords(cores: Int) -> String {
@@ -55,7 +61,7 @@ extension PeakReport {
     /// ended, and gives it. No loop runs any more afterwards, however it ends. It throws when its task is cancelled
     /// before the end. The folder is left to the caller, who made it.
     ///
-    /// Without a `count` there are four loops more than the limit of the overload, as a load. `say` is told at the
+    /// Without a `count` there are a quarter more loops than the limit of the overload, as a load. `say` is told at the
     /// start what will be done. On battery it throws `OnBattery` and starts nothing; a Mac that does not say how it is
     /// powered goes on.
     public static func measure(
@@ -138,7 +144,9 @@ extension PeakReport {
             }
             return "No peak came: the load is to be above \(Self.limitWords(cores: cores)) for "
                 + "\(Limits.shortestPeak.inWords), and the highest that was read is "
-                + "\(highestLoad.oneDecimal). More loops may lift it: make peak LOOPS=\(loops + cores)"
+                + "\(highestLoad.oneDecimal). More loops may lift it: make peak LOOPS="
+                // Never fewer than it starts by itself, with which an idle Mac gets there.
+                + "\(max(loops + cores, Self.usualLoops(cores: cores)))"
         }
         if peak.goesOn {
             return

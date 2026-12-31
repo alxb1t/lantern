@@ -59,7 +59,7 @@ struct DayChartView: View {
             .allowsWindowActivationEvents(true)
         }
         .frame(height: DayChartDrawing.height)
-        .focusRing(isFocused, radius: .radiusControl)
+        .focusRingAtEdge(isFocused, radius: .radiusControl)
     }
 
     /// The number over a peak, on its pill when that peak is chosen.

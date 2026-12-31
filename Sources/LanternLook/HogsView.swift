@@ -14,7 +14,8 @@ struct HogsView: View {
     var body: some View {
         switch content.list {
         case .processes: Processes(list: content.processes, barRoom: barRoom)
-        case .services: ServicesView(services: content.services, take: take)
+        case .services:
+            ServicesView(services: content.services, take: take, barRoom: barRoom)
         }
     }
 }

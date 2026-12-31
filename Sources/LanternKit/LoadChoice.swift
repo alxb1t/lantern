@@ -63,13 +63,19 @@ extension LoadDay {
 
     /// The same choice on this day, which is mostly a later one than that on which it was made. A peak has its new end.
     /// Nothing when it has left the chart, or when the clock was set back and it begins at or after the chart's end.
+    ///
+    /// A click on a notification may ask for a peak that there is not, as one from before the limit moved (plan 10,
+    /// D9). It stays a peak only under an overloaded load, and is else ten minutes as any other.
     public func kept(_ choice: LoadChoice) -> LoadChoice? {
         guard choice.stretch.end > start, choice.stretch.start < end else { return nil }
         guard choice.isPeak else { return choice }
         let same = peaks.first {
             $0.stretch.start < choice.stretch.end && $0.stretch.end > choice.stretch.start
         }
-        return same.map(Self.choice(of:)) ?? choice
+        if let same { return Self.choice(of: same) }
+        if bars(of: choice)?.contains(where: isOverloaded(at:)) == true { return choice }
+        let ten = bars(of: LoadChoice(stretch: choice.stretch, isPeak: false))
+        return ten.map { choiceOfBar($0.lowerBound) }
     }
 
     /// The peak that is chosen, by when it began.
@@ -92,12 +98,16 @@ extension LoadDay {
 
     /// A peak has the bars that it covers, and one that it touches that is overloaded. Of two the higher one.
     private func choiceOfClick(at place: Int) -> LoadChoice {
-        let above = cores.map { LoadLevel(loads[place] ?? 0, cores: $0).isOverloaded } ?? false
+        let above = isOverloaded(at: place)
         let there = peaksOnChart.filter {
             bars(of: Self.choice(of: $0))?.contains(place) == true
                 || above && covers(place, of: $0.stretch) > 0
         }
         return there.max { $0.load < $1.load }.map(Self.choice(of:)) ?? choiceOfBar(place)
+    }
+
+    private func isOverloaded(at place: Int) -> Bool {
+        cores.map { LoadLevel(loads[place] ?? 0, cores: $0).isOverloaded } ?? false
     }
 
     /// The bar beside the first or the last one of the choice, and without a choice the last of the chart.

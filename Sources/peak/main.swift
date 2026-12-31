@@ -29,9 +29,9 @@ if arguments.first == Copies.argument {
 }
 
 let loops = arguments.first.map { Int($0) ?? 0 }
-if let loops, !(1...500).contains(loops) {
+if let loops, !(1...1_000).contains(loops) {
     say(
-        "LOOPS is to be a number from 1 to 500, and it is \"\(arguments[0])\"", to: .standardError)
+        "LOOPS is to be a number from 1 to 1000, and it is \"\(arguments[0])\"", to: .standardError)
     exit(1)
 }
 do {
