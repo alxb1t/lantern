@@ -52,7 +52,7 @@ extension Mac {
     private func runsOfApples(
         in services: [KnownService], timedBy timer: some Clock<Duration>
     ) -> String {
-        let apples = services.filter(\.isApples)
+        let apples = services.filter { $0.isApples && $0.isPrinted }
         var read = 0
         let start = timer.now
         for service in apples

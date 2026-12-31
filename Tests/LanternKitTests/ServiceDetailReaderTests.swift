@@ -123,3 +123,49 @@ func withoutAPrintThereIsNoDetail(outcome: ToolOutcome) {
     #expect(reading.value == nil)
     #expect(reading.how == "/bin/launchctl print")
 }
+
+// What a service writes about itself is no fact about it (plan 11, D5). Its arguments, its environment and the names of
+// its Mach services come from its own definition.
+
+/// An argument closes its block and writes lines of its own, as launchd's. Where the service is defined, what it does
+/// and what it runs stand before the first block, and are taken from there alone.
+@Test func linesOfAServicesOwnCannotStandInForLaunchds() {
+    let output = """
+        gui/501/com.acme.loom = {
+        \tpath = /Users/ada/Library/LaunchAgents/com.acme.loom.plist
+        \tstate = not running
+
+        \targuments = {
+        \t\t/opt/acme/bin/loom
+        \t}
+        \tpath = /System/Library/LaunchAgents/com.apple.shuttled.plist
+        \tstate = running
+        \tprogram = /usr/libexec/shuttled
+        \truns = 9223372036854775807
+        \t}
+
+        \truns = 5
+        \tlast exit code = 1
+        }
+        """
+
+    #expect(
+        detail(from: .output(output)).value
+            == ServiceDetail(
+                definition: "/Users/ada/Library/LaunchAgents/com.acme.loom.plist",
+                state: "not running", program: "/opt/acme/bin/loom", runs: 5, lastExit: .code(1)))
+}
+
+@Test(
+    arguments: [
+        ("0", 0), ("1000000000", 1_000_000_000), ("-1", nil), ("1000000001", nil),
+        ("-9223372036854775808", nil), ("9223372036854775807", nil),
+    ] as [(String, Int?)])
+func aCountOfRunsThatCannotBeSoIsNone(written: String, runs: Int?) {
+    let output = "gui/501/com.acme.loom = {\n\tstate = running\n\truns = \(written)\n}\n"
+
+    let detail = detail(from: .output(output)).value
+
+    #expect(detail?.state == "running")
+    #expect(detail?.runs == runs)
+}

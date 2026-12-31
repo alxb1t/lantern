@@ -1,3 +1,4 @@
+import Foundation
 import Synchronization
 
 /// What tells one service from all others: a label can be in more than one domain.
@@ -16,6 +17,14 @@ extension Service {
 
     /// No proof that it is Apple's: anybody can give a service such a label. Only the file that defines it tells.
     var hasLabelOfApples: Bool { label.hasPrefix("com.apple.") }
+
+    var isPrinted: Bool { Self.isPrinted([label, program ?? ""] + arguments) }
+
+    /// A service with a line break in its label, its program or an argument is not printed at all: launchd would write
+    /// it as it is, and the print would hold lines that are the service's own.
+    static func isPrinted(_ words: [String]) -> Bool {
+        !words.contains { $0.unicodeScalars.contains(where: CharacterSet.newlines.contains) }
+    }
 }
 
 /// All services, at one reading.
@@ -87,7 +96,7 @@ final class ServiceListReader: Reader {
     private func dueChecks(of services: [Service]) -> Set<ServiceID> {
         let checks = checks.withLock(\.self)
         let open = services.enumerated().filter { _, service in
-            service.hasLabelOfApples && checks.apples[service.id] == nil
+            service.hasLabelOfApples && service.isPrinted && checks.apples[service.id] == nil
                 && !checks.others.contains(service.id)
         }
         let inTurn = open.sorted { one, other in
@@ -108,14 +117,15 @@ final class ServiceListReader: Reader {
             return ServiceList.Entry(service: service, owner: .apple, detail: known)
         }
         let isExpectedToBeApples = service.hasLabelOfApples && !isOther
-        if isExpectedToBeApples, !isDue {
+        if isExpectedToBeApples, service.isPrinted, !isDue {
             return ServiceList.Entry(service: service, owner: .apple, detail: nil)
         }
-        let detail = detail.read(service.label, in: service.domain).value
+        let detail =
+            service.isPrinted ? detail.read(service.label, in: service.domain).value : nil
         guard let detail, detail.definition?.hasPrefix("/System/Library/") == true else {
             if isExpectedToBeApples {
-                // A print that fails is no check.
-                guard detail != nil else {
+                // A print that fails is no check. One that is never printed is not Apple's.
+                guard detail != nil || !service.isPrinted else {
                     checks.withLock { $0.failed[service.id, default: 0] += 1 }
                     return ServiceList.Entry(service: service, owner: .apple, detail: nil)
                 }

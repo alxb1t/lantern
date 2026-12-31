@@ -111,8 +111,9 @@ extension Mac {
     /// The service to show in detail: one with a label that is not Apple's where there is one, then the first of the
     /// list, for a run count that says something.
     private func sample(of services: [Service]) -> Service? {
-        let others = services.filter { !$0.hasLabelOfApples }
-        return inOrder(others.isEmpty ? services : others).first?.service
+        let printed = services.filter(\.isPrinted)
+        let others = printed.filter { !$0.hasLabelOfApples }
+        return inOrder(others.isEmpty ? printed : others).first?.service
     }
 
     /// Those first that ended with an error or by a signal, then those that run, then the idle ones.

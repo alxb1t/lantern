@@ -44,6 +44,12 @@ public struct LaunchctlServiceReader: ServiceDetailReader {
 }
 
 extension ServiceDetail {
+    /// What launchd writes before the first block of a print. The arguments, the environment and the names in the
+    /// blocks are the service's own, and could close a block and write such a line after it: it does not count there.
+    private static let beforeTheBlocks: Set<Substring> = ["path", "state", "program"]
+    /// What a count of runs can be: a service that started each second for thirty years.
+    private static let counts = 0...1_000_000_000
+
     /// Reads the service's own lines, `name = value`, and the first of its arguments.
     fileprivate init?(print: String) {
         let lines = print.split(separator: "\n")
@@ -54,6 +60,7 @@ extension ServiceDetail {
         var fields: [Substring: Substring] = [:]
         var firstArgument: Substring?
         var block: Substring?
+        var isPastABlock = false
         for line in lines.dropFirst() {
             if let name = block {
                 if line == margin + "}" {
@@ -64,7 +71,12 @@ extension ServiceDetail {
             } else if let equals = line.firstRange(of: " = ") {
                 let name = line[..<equals.lowerBound].dropFirst(margin.count)
                 let value = line[equals.upperBound...]
-                if value == "{" { block = name } else { fields[name] = value }
+                if value == "{" {
+                    block = name
+                    isPastABlock = true
+                } else if !isPastABlock || !Self.beforeTheBlocks.contains(name) {
+                    fields[name] = value
+                }
             }
         }
         // What launchd writes in place of a service names no state.
@@ -74,7 +86,9 @@ extension ServiceDetail {
             definition: fields["path"].flatMap { $0.hasPrefix("/") ? String($0) : nil },
             state: String(state),
             program: (fields["program"] ?? firstArgument).map(String.init),
-            runs: fields["runs"].flatMap { Int($0) },
+            runs: fields["runs"].flatMap { Int($0) }.flatMap {
+                Self.counts.contains($0) ? $0 : nil
+            },
             lastExit: LastExit(
                 code: fields["last exit code"], signal: fields["last terminating signal"]))
     }

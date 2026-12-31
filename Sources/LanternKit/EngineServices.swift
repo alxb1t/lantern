@@ -7,7 +7,7 @@ extension Engine {
     public func definition(of id: ServiceID) async -> ServiceDefinition? {
         guard let known = service(id) else { return nil }
         var path = known.definition
-        if path == nil, known.isApples {
+        if path == nil, known.isApples, known.isPrinted {
             path = await ask(definitionAsker, for: id)?.definition
         }
         // macOS would ask before a file in a guarded folder is opened.
@@ -19,7 +19,7 @@ extension Engine {
     /// The print of one service of Apple's, with its count of runs: they are not read each minute (plan 04, D6). Ask
     /// for one after the other. Nothing also while the one before is not answered.
     public func runs(of id: ServiceID) async -> ServiceDetail? {
-        guard service(id) != nil else { return nil }
+        guard service(id)?.isPrinted == true else { return nil }
         return await ask(runsAsker, for: id)
     }
 

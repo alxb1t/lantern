@@ -58,37 +58,46 @@ struct ServiceTally: Equatable {
     }
 
     private static func ended(of runs: Int, isRunning: Bool) -> Int {
-        max(0, isRunning ? runs - 1 : runs)
+        max(0, isRunning && runs > 0 ? runs - 1 : runs)
     }
 
     /// Takes what a print says now. `isSeen` is whether the reading before was a moment ago: then what has run since
-    /// was seen (plan 04, D3).
+    /// was seen (plan 04, D3). It takes nothing, and says so, when a count cannot be summed.
+    @discardableResult
     mutating func take(
         runs: Int, isRunning: Bool, lastExit: LastExit, at date: Date, isSeen: Bool
-    ) {
+    ) -> Bool {
         // A lower count is a new one, since a login: all of it is new.
         let isAnew = runs < reported
-        // How a run ended that went on at the login, nobody knows.
-        if isAnew, let last = counts.lastRun, last.result == nil { counts.lastRun = nil }
-        let growth = isAnew ? runs : runs - reported
         let endedNow = Self.ended(of: runs, isRunning: isRunning)
         let endedBefore = isAnew ? 0 : reportedEnded
-        let ended = max(0, endedNow - endedBefore)
+        let (growth, isGrowthTooMuch) = runs.subtractingReportingOverflow(isAnew ? 0 : reported)
+        let (difference, isEndedTooMuch) = endedNow.subtractingReportingOverflow(endedBefore)
+        let ended = max(0, difference)
+        let (allRuns, areRunsTooMuch) = counts.runs.addingReportingOverflow(growth)
+        let (seenRuns, areSeenTooMuch) = counts.seenRuns.addingReportingOverflow(ended)
+        let (failedRuns, areFailedTooMuch) = counts.failedRuns.addingReportingOverflow(ended)
+        guard !isGrowthTooMuch, !isEndedTooMuch, !areRunsTooMuch, !areSeenTooMuch, !areFailedTooMuch
+        else { return false }
+
+        // How a run ended that went on at the login, nobody knows.
+        if isAnew, let last = counts.lastRun, last.result == nil { counts.lastRun = nil }
         reported = runs
         reportedEnded = max(endedNow, endedBefore)
-        counts.runs += growth
-        guard growth > 0 || ended > 0 else { return }
+        counts.runs = allRuns
+        guard growth > 0 || ended > 0 else { return true }
         guard isSeen else {
             counts.lastRun = nil
-            return
+            return true
         }
         // macOS says how the last one ended, and the others count as it did.
-        counts.seenRuns += ended
-        if lastExit.isFailure { counts.failedRuns += ended }
+        counts.seenRuns = seenRuns
+        if lastExit.isFailure { counts.failedRuns = failedRuns }
         if growth > 0 {
             counts.lastRun = ServiceRun(at: date.wholeSecond, result: isRunning ? nil : lastExit)
         } else if let last = counts.lastRun, last.result == nil {
             counts.lastRun?.result = lastExit
         }
+        return true
     }
 }
