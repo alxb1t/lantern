@@ -107,7 +107,17 @@ private func services(
                         lastExit: .code(0), program: "/usr/libexec/shuttled", arguments: [],
                         startsOnDemand: true)
                 })
+            let checked = Mutex<Set<String>>([])
             mac.serviceDetail = PretendServiceDetailReader { label, _ in
+                // Each of Apple's is printed once, at the first reading, to see that the system defines it. That is no
+                // question for its runs.
+                if label.hasPrefix("com.apple."),
+                    checked.withLock({ $0.insert(label).inserted })
+                {
+                    return ServiceDetail(
+                        definition: "/System/Library/LaunchDaemons/\(label).plist",
+                        state: "not running", program: nil, runs: 4, lastExit: .code(0))
+                }
                 asked.add(label)
                 guard answers(label) else { return nil }
                 if label == loom.label {

@@ -226,14 +226,16 @@ func noSignatureIsReadThatIsNotNeeded(
     #expect(asked.all == [])
 }
 
+/// By the file that defines it, whatever its label: a label of Apple's alone makes nothing Apple's (plan 11, D3).
 @Test func aServiceOfApplesIsApples() async throws {
     let asked = Asked()
     let arguments = ["\(home)/bin/loom"]
+    let system = "/System/Library/LaunchAgents"
 
     #expect(
-        try await owner(of: arguments, label: "com.apple.shuttled", asked: asked) == .apple)
-    #expect(
-        try await owner(of: arguments, definedIn: "/System/Library/LaunchAgents", asked: asked)
-            == .apple)
+        try await owner(
+            of: arguments, label: "com.apple.shuttled", definedIn: system, asked: asked) == .apple)
+    #expect(try await owner(of: arguments, definedIn: system, asked: asked) == .apple)
     #expect(asked.all == [])
+    #expect(try await owner(of: arguments, label: "com.apple.shuttled") == .mine)
 }

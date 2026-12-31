@@ -182,9 +182,9 @@ extension EngineTrial {
                 service("com.apple.spindled", .system, id: Int32(600 + minute)),
             ]
         },
-        detail: { _, _, _ in
+        detail: { _, label, _ in
             asked.add()
-            return nil
+            return detail(runs: 3, in: "/System/Library/LaunchDaemons/\(label).plist")
         }
     ).trial()
 
@@ -195,7 +195,8 @@ extension EngineTrial {
         await trial.states(of: "com.apple.shuttled", minutes: 3)
             == [.crashLooping, .running, .running])
     #expect(await trial.service("com.apple.spindled")?.state == .running)
-    #expect(asked.value == 0)
+    // Each was printed once, to see that the system defines it.
+    #expect(asked.value == 2)
 }
 
 /// What says who made a service is the place of the file that defines it. It is asked for once.

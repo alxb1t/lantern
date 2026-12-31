@@ -108,7 +108,7 @@ extension Mac {
             + ([row("state", "id", "of", "label")] + rows).joined(separator: "\n")
     }
 
-    /// The service to show in detail: one that is not Apple's where there is one, then the first of the
+    /// The service to show in detail: one with a label that is not Apple's where there is one, then the first of the
     /// list, for a run count that says something.
     private func sample(of services: [Service]) -> Service? {
         let others = services.filter { !$0.hasLabelOfApples }

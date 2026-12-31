@@ -18,6 +18,7 @@ private func service(
 }
 
 private func file(of label: String) -> String {
+    if label.hasPrefix("com.apple.") { return "/System/Library/LaunchDaemons/\(label).plist" }
     let folder = label == "com.acme.commit" ? home + "/Library" : "/Library"
     return "\(folder)/LaunchAgents/\(label).plist"
 }
@@ -69,6 +70,28 @@ private func mac(failing: Bool = true, asked: Counter = Counter()) -> Mac {
             Mine            1
             Other software  2
             Apple           2
+            """)
+}
+
+/// The list is read once, and it then checks every label of Apple's: its groups count no service as Apple's for
+/// its label alone.
+@Test func theGroupsOfOneReadingGoByTheFilesOfAll() {
+    var mac = Mac.pretend(
+        userServices: (100..<150).map { service("com.apple.shuttled\($0)") }, systemServices: [])
+    mac.serviceDetail = PretendServiceDetailReader { label, _ in
+        let folder = label == "com.apple.shuttled149" ? "\(home)/Library" : "/System/Library"
+        return ServiceDetail(
+            definition: "\(folder)/LaunchAgents/\(label).plist", state: "not running",
+            program: nil, runs: 1, lastExit: nil)
+    }
+
+    #expect(
+        mac.servicesReport(clock: clock) == """
+            50 services, none failing
+
+            Mine            0
+            Other software  1
+            Apple           49
             """)
 }
 

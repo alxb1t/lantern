@@ -10,7 +10,8 @@ extension Mac {
         clock: ClockStyle, withRunsOfApples: Bool = false,
         timedBy timer: some Clock<Duration> = ContinuousClock()
     ) -> String {
-        guard let list = ServiceListReader(self).read().value else {
+        // One reading is all there is: it checks every label of Apple's, or the groups would count by the labels.
+        guard let list = ServiceListReader(self, checksAtAReading: .max).read().value else {
             return "The services are not available"
         }
         var known = KnownServices(changes: [], lastSeen: nil)

@@ -14,7 +14,7 @@ public struct ServiceID: Hashable, Sendable {
 extension Service {
     var id: ServiceID { ServiceID(label: label, domain: domain) }
 
-    /// Some of Apple's have another label: only the file that defines them tells.
+    /// No proof that it is Apple's: anybody can give a service such a label. Only the file that defines it tells.
     var hasLabelOfApples: Bool { label.hasPrefix("com.apple.") }
 }
 
@@ -37,14 +37,25 @@ struct ServiceList {
 /// Reads all services, and prints those that are not Apple's, one after the other: only a print has the run count.
 /// It tells who installed each.
 ///
-/// Apple's are those with a label of Apple's, and those that a file of the system defines. Which file that is only a
-/// print tells, so each of the others is printed at least once, and Apple's no second time.
+/// Apple's are those that a file of the system defines, and no others. Which file that is only a print tells, so each
+/// service is printed at least once, and Apple's no second time. Most of Apple's have a label of Apple's: a service
+/// with one is expected to be Apple's and stands with them until it has been printed, a few of them at each reading.
 final class ServiceListReader: Reader {
+    /// What the prints have told, kept for the life of the app.
+    private struct Checks {
+        /// Those that were found to be Apple's.
+        var apples: [ServiceID: ServiceDetail] = [:]
+        /// Those with a label of Apple's that were found not to be: services as any other.
+        var others: Set<ServiceID> = []
+        /// How often the print of one that is not checked yet gave nothing.
+        var failed: [ServiceID: Int] = [:]
+    }
+
     private let user: any Reader<[Service]>
     private let system: any Reader<[Service]>
     private let detail: any ServiceDetailReader
-    /// The services with another label that were found to be Apple's.
-    private let apples = Mutex<[ServiceID: ServiceDetail]>([:])
+    private let checks = Mutex(Checks())
+    private let checksAtAReading: Int
     private let signature: any SignatureReader
     private let rule: OwnerRule
     /// Whether a developer has signed a program: each is asked for until there is an answer.
@@ -52,30 +63,64 @@ final class ServiceListReader: Reader {
     /// Who installed each service, as its last print told: a print that fails changes nothing.
     private let owners = Mutex<[ServiceID: ServiceOwner]>([:])
 
-    init(_ mac: Mac) {
+    init(_ mac: Mac, checksAtAReading: Int = Limits.checksAtAReading) {
         user = mac.userServices
         system = mac.systemServices
         detail = mac.serviceDetail
+        self.checksAtAReading = checksAtAReading
         signature = mac.signature
         rule = OwnerRule(home: mac.home)
     }
 
     func read() -> Reading<ServiceList> {
         let (user, system) = (user.read(), system.read())
+        let due = dueChecks(of: (user.value ?? []) + (system.value ?? []))
+        let entry = { self.entry(of: $0, isDue: due.contains($0.id)) }
         let list = ServiceList(
             user: user.value.map { $0.map(entry) }, system: system.value.map { $0.map(entry) })
         return Reading(list.user == nil && list.system == nil ? nil : list, how: user.how)
     }
 
-    private func entry(of service: Service) -> ServiceList.Entry {
-        if service.hasLabelOfApples {
-            return ServiceList.Entry(service: service, owner: .apple, detail: nil)
+    /// Those with a label of Apple's that are printed at this reading to check them: first those whose print has
+    /// failed the least often, so that none keeps another waiting, and of those the user's before the system's, for
+    /// a service is added there without a password.
+    private func dueChecks(of services: [Service]) -> Set<ServiceID> {
+        let checks = checks.withLock(\.self)
+        let open = services.enumerated().filter { _, service in
+            service.hasLabelOfApples && checks.apples[service.id] == nil
+                && !checks.others.contains(service.id)
         }
-        if let known = apples.withLock({ $0[service.id] }) {
+        let inTurn = open.sorted { one, other in
+            (checks.failed[one.element.id] ?? 0, one.element.domain == .system ? 1 : 0, one.offset)
+                < (
+                    checks.failed[other.element.id] ?? 0, other.element.domain == .system ? 1 : 0,
+                    other.offset
+                )
+        }
+        return Set(inTurn.prefix(checksAtAReading).map(\.element.id))
+    }
+
+    private func entry(of service: Service, isDue: Bool) -> ServiceList.Entry {
+        let (known, isOther) = checks.withLock {
+            ($0.apples[service.id], $0.others.contains(service.id))
+        }
+        if let known {
             return ServiceList.Entry(service: service, owner: .apple, detail: known)
+        }
+        let isExpectedToBeApples = service.hasLabelOfApples && !isOther
+        if isExpectedToBeApples, !isDue {
+            return ServiceList.Entry(service: service, owner: .apple, detail: nil)
         }
         let detail = detail.read(service.label, in: service.domain).value
         guard let detail, detail.definition?.hasPrefix("/System/Library/") == true else {
+            if isExpectedToBeApples {
+                // A print that fails is no check.
+                guard detail != nil else {
+                    checks.withLock { $0.failed[service.id, default: 0] += 1 }
+                    return ServiceList.Entry(service: service, owner: .apple, detail: nil)
+                }
+                checks.withLock { _ = $0.others.insert(service.id) }
+            }
             return ServiceList.Entry(
                 service: service, owner: owner(of: service, detail), detail: detail)
         }
@@ -83,7 +128,7 @@ final class ServiceListReader: Reader {
         let kept = ServiceDetail(
             definition: detail.definition, state: nil, program: detail.program, runs: nil,
             lastExit: nil)
-        apples.withLock { $0[service.id] = kept }
+        checks.withLock { $0.apples[service.id] = kept }
         return ServiceList.Entry(service: service, owner: .apple, detail: kept)
     }
 
