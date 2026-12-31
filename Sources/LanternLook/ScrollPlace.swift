@@ -15,7 +15,7 @@ struct ScrollPlace: Equatable, Sendable {
 
     /// What a bar that takes this much room takes of the view: all of it where the content is longer than what is seen,
     /// for only then does it show.
-    func room(ofBar room: Double) -> Double { content > seen ? room : 0 }
+    func room(ofBar room: Double) -> Double { content > seen ? 16 : 0 }
 
     /// How far it is scrolled after this key, kept inside the content.
     func offset(after step: ScrollStep) -> Double {

@@ -927,6 +927,18 @@ extension OnScreen {
             }
         }
 
+        /// A pump in which something held the main thread is an issue that says so under its name (plan 10, *The
+        /// window test*). The work holds it for five times the time of the pump, so that a slow Mac changes nothing.
+        @Test(.timeLimit(.minutes(1)))
+        func aPumpThatTookTooLongIsAnIssueWithItsName() {
+            keepTheTestsGoing()
+            withKnownIssue {
+                inOwnLoop(for: 0.1, named: "a held loop") { Thread.sleep(forTimeInterval: 0.5) }
+            } matching: { issue in
+                issue.comments.contains { $0.rawValue.hasPrefix("The pump for a held loop took ") }
+            }
+        }
+
         /// A click of the pointer here, counted from the top left of the window.
         func click(_ window: NSWindow, x: Double, y: Double) throws {
             for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {

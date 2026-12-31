@@ -155,22 +155,62 @@ private final class ListTrial {
     /// From the left of the window: where the right side of the ring that the keyboard draws ends, at this height, or 0
     /// without a ring.
     func ringEnd(at height: Double) throws -> Double {
+        try ringSide(at: height).end
+    }
+
+    /// The right side of the ring at this height: where it ends, and how wide what is seen of it is. 0 without a ring.
+    func ringSide(at height: Double) throws -> (end: Double, width: Double) {
         let (picture, scale) = try picture()
+        let y = Int(height * scale)
+        var x = picture.pixelsWide - 1
+        let left = Int((width - 60) * scale)
+        while x > left, !isAccent(picture, x, y) { x -= 1 }
+        guard x > left else { return (0, 0) }
+        let end = x + 1
+        while x > left, isAccent(picture, x, y) { x -= 1 }
+        return (Double(end) / scale, Double(end - x - 1) / scale)
+    }
+
+    /// The height of the middle of the ring that is round a row of a list, or 0 without one. It is found by the left
+    /// side of the ring, which stands where the ground of a flush row begins.
+    func rowRingMiddle() throws -> Double {
+        let (picture, scale) = try picture()
+        let x = Int(
+            (Dimension.sidebarWidth.points + Dimension.contentPaddingSide.points
+                - Space.four.points + 1) * scale)
+        let ringed = (Int(60 * scale)..<Int(430 * scale)).filter { isAccent(picture, x, $0) }
+        guard let first = ringed.first, let last = ringed.last else { return 0 }
+        return Double(first + last) / 2 / scale
+    }
+
+    private func isAccent(_ picture: NSBitmapImageRep, _ x: Int, _ y: Int) -> Bool {
+        guard let colour = picture.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return false }
         let value = ColourToken.accent.value(in: .aqua)
         let accent = [16, 8, 0].map { Double((value >> $0) & 0xFF) / 255 }
-        let y = Int(height * scale)
-        for x in stride(from: picture.pixelsWide - 1, to: Int((width - 60) * scale), by: -1) {
-            guard let colour = picture.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
-            let parts = [colour.redComponent, colour.greenComponent, colour.blueComponent]
-            if zip(parts, accent).allSatisfy({ abs(Double($0) - $1) < 0.12 }) {
-                return Double(x + 1) / scale
-            }
-        }
-        return 0
+        let parts = [colour.redComponent, colour.greenComponent, colour.blueComponent]
+        return zip(parts, accent).allSatisfy { abs(Double($0) - $1) < 0.12 }
     }
 }
 
 extension OnScreen.LanternWindowTests {
+    /// Takes the keyboard with Tab past these stops, the first of which has it once the window is there.
+    private func tab(_ trial: ListTrial, past stops: [String]) async throws {
+        let window = trial.window
+        // The sidebar takes the keyboard soon after the window is there.
+        try await trial.wait("the sidebar with the keyboard") { window.firstResponder !== window }
+        for stop in stops {
+            let before = window.firstResponder
+            let end = ContinuousClock.now + .seconds(8)
+            while window.firstResponder === before {
+                guard ContinuousClock.now < end else {
+                    throw RanOut(description: "Tab from \(stop) does nothing")
+                }
+                try press(window, "\t", code: 48)
+                try await Task.sleep(for: .milliseconds(50))
+            }
+        }
+    }
+
     /// With a bar that takes room, what stands from the right stays where it is, whether the bar shows or not (plan 10,
     /// D15). The content is the same, and the window is made so low that it is longer than the window.
     @Test(.timeLimit(.minutes(1)), arguments: ListedView.allCases)
@@ -208,24 +248,12 @@ extension OnScreen.LanternWindowTests {
         trial.model.barRoom = room
         let scroll = try await trial.scrollView()
         trial.takeRoom(scroll)
-        // The sidebar takes the keyboard soon after the window is there.
-        try await trial.wait("the sidebar with the keyboard") { window.firstResponder !== window }
         // To the list: in Hogs past the two switches, in Health at once.
         let stops =
             list == .processes
             ? ["the views", "the settings", "the list switch", "the period switch"]
             : ["the views", "the settings"]
-        for stop in stops {
-            let before = window.firstResponder
-            let end = ContinuousClock.now + .seconds(8)
-            while window.firstResponder === before {
-                guard ContinuousClock.now < end else {
-                    throw RanOut(description: "Tab from \(stop) does nothing")
-                }
-                try press(window, "\t", code: 48)
-                try await Task.sleep(for: .milliseconds(50))
-            }
-        }
+        try await tab(trial, past: stops)
         try press(window, "\u{F701}", code: 125)
         try await trial.wait("a ring") { try trial.ringEnd(at: 250) > 0 }
         let fits = try await trial.settled("the ring where all fits") { try trial.ringEnd(at: 250) }
@@ -242,6 +270,104 @@ extension OnScreen.LanternWindowTests {
         }
 
         #expect(abs(fits - (width - 6)) < 2)
+    }
+
+    /// The ground and the ring of a row of Services reach out of the content, into the padding: beside a bar that
+    /// takes room they end left of it (plan 10, D17), and the ring keeps its right side.
+    @Test(.timeLimit(.minutes(1)))
+    func theRingOfARowOfServicesEndsLeftOfABar() async throws {
+        let trial = ListTrial(.services)
+        defer { trial.window.close() }
+        trial.model.barRoom = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
+        let scroll = try await trial.scrollView()
+        trial.takeRoom(scroll)
+        try await tab(trial, past: ["the views", "the settings", "the list switch"])
+        try press(trial.window, "\u{F701}", code: 125)
+        try await trial.wait("a ring") { try trial.rowRingMiddle() > 0 }
+        let middle = try await trial.settled("the ringed row") { try trial.rowRingMiddle() }
+        let fits = try await trial.settled("the ring where all fits") {
+            try trial.ringEnd(at: middle)
+        }
+
+        trial.resize(height: low)
+        try await trial.wait("a bar that takes room") {
+            scroll.contentView.frame.width < scroll.frame.width
+        }
+        let edge = width - (scroll.frame.width - scroll.contentView.frame.width)
+        try await trial.wait("the right side of the ring, left of the bar") {
+            let end = try trial.ringEnd(at: middle)
+            return end > width - 30 && end <= edge
+        }
+
+        // Without a bar it reaches out as far as ever.
+        let reached = width - Dimension.contentPaddingSide.points + Space.four.points
+        #expect(abs(fits - reached) < 2, "\(fits)")
+    }
+
+    /// The ring round the chart of Load reaches out of the content too: beside a bar that takes room it is whole.
+    @Test(.timeLimit(.minutes(1)))
+    func theRingOfTheChartIsWholeBesideABar() async throws {
+        let trial = ListTrial(.load)
+        defer { trial.window.close() }
+        trial.model.barRoom = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
+        let scroll = try await trial.scrollView()
+        trial.takeRoom(scroll)
+        try await tab(trial, past: ["the views", "the settings"])
+        try press(trial.window, "\u{F702}", code: 123)
+        let edgeOfContent = width - Dimension.contentPaddingSide.points
+        try await trial.wait("a ring") { try trial.ringEnd(at: 170) > edgeOfContent }
+        let fits = try await trial.settled("the ring where all fits") {
+            try trial.ringSide(at: 170).width
+        }
+
+        trial.resize(height: low)
+        try await trial.wait("a bar that takes room") {
+            scroll.contentView.frame.width < scroll.frame.width
+        }
+        let edge = width - (scroll.frame.width - scroll.contentView.frame.width)
+        try await trial.wait("the whole ring, left of the bar") {
+            let side = try trial.ringSide(at: 170)
+            return side.end > edgeOfContent && side.end <= edge && side.width >= fits
+        }
+    }
+
+    /// With the kind of bar that lies over the content nothing is moved: the content is as wide as the view, and the
+    /// last column and the ring of a list stand where they stand without a bar (plan 10, *The lists*).
+    @Test(.timeLimit(.minutes(1)), arguments: ListedView.allCases)
+    func aBarThatLiesOverMovesNothing(_ list: ListedView) async throws {
+        let trial = ListTrial(list)
+        defer { trial.window.close() }
+        let scroll = try await trial.scrollView()
+        scroll.autohidesScrollers = true
+        scroll.scrollerStyle = .overlay
+        trial.window.layoutIfNeeded()
+        let hasRing = list == .processes || list == .health
+        if hasRing {
+            let switches = ["the list switch", "the period switch"]
+            try await tab(
+                trial,
+                past: ["the views", "the settings"] + (list == .processes ? switches : []))
+            try press(trial.window, "\u{F701}", code: 125)
+            try await trial.wait("a ring") { try trial.ringEnd(at: 250) > 0 }
+        }
+        func columns() throws -> [Double] { try list.bands.map { try trial.lastColumn($0) } }
+        let fits = try await trial.settled("the columns where all fits", columns)
+
+        trial.resize(height: low)
+        try await trial.wait("a content longer than the window") {
+            (scroll.documentView?.frame.height ?? 0) > scroll.contentView.frame.height
+        }
+        let longer = try await trial.settled("the columns of the longer content", columns)
+
+        #expect(scroll.scrollerStyle == .overlay)
+        #expect(scroll.contentView.frame.width == scroll.frame.width)
+        #expect(longer == fits)
+        // The bar may lie over the ring while it is seen.
+        if hasRing {
+            try await trial.wait("the ring at its place") {
+                abs(try trial.ringEnd(at: 250) - (width - Space.three.points)) < 2
+            }
+        }
     }
 
     /// The real reading: what a bar takes, and that it is told when macOS says that another kind is set. The test posts
