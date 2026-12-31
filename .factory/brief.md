@@ -62,6 +62,19 @@ first the critical part is proven to work, then the rest is built around it.
 | 07 | **Quiet** | the two notifications, the settings, start at login, on battery, the mark on the icon, no data | one notification for an overload, not a stream |
 | 08 | **Test together** | the operator installs the app and uses it for a day; its cost over that day; that nothing is changed and no connection is opened | *Done when*, below. No session builds this one |
 | 09 | **Appearance and Dock** | a choice in Settings between `Auto`, `Light` and `Dark`, and an icon in the Dock while the window is open; both asked for by the operator on 2026-12-30, and built before 08 | the app holds an appearance of its own, or follows macOS |
+| 10 | **The load's limits, the window and the lists** | `busy` from 6 times the cores and `overloaded` above 13; the window keeps 680 × 440; no column moves when a scroll bar comes; the window test that hung says where it stands | `overloaded` is said when the Mac is in real trouble |
+| 11 | **Security and the promise** | what a service, a file or another program hands to Lantern is not taken on trust; the hardened runtime; what the app leaves outside its folder is named and checked | the review's findings R1 and R2 are closed |
+| 12 | **Cost, correctness and concurrency** | the engine costs less, a closed window gives its memory back, the engine's trouble is said on screen, the end is bounded | R3, R4, R5-2 to R5-4, R7 are closed |
+| 13 | **Tests, build and release** | tests that fail for the right reason and never hang without a name; a Makefile that holds in any folder; the licence, the version `1.0.0`, `make dmg` | R8 and R11 are closed; a release can be made |
+| 14 | **Accessibility** | VoiceOver says what the screen shows, and the keyboard reaches it | R10 is closed |
+| 15 | **Less to carry** | what no screen reads goes, and what is written twice is written once | R9 is closed, with the same pictures |
+| 16 | **One place for each thing** | a value of the health, a view, a setting, a notification: one place to add each | R5-5 to R5-8, R5-10, R5-13 are closed, with the same pictures |
+| 17 | **Where things live** | files in folders by layer; the command line programs and what acts outside the app in targets of their own | R5-9, R5-11, R5-12 are closed, with the same pictures |
+| 18 | **Docs and README** | the design moved to `design/`; ten documents for whoever extends the code; a README to install from | a stranger can install it, and a newcomer finds where a change goes |
+
+10 to 18 come from the review of 2026-12-31: the whole code read along ten lines, 97 findings, each checked by a
+second reader. Every one is closed before the tag `v1.0.0`. They are built in order, 10 first; after 18 come one Mac
+pass and the second sitting of 08, on the operator's MacBook, and then the tag.
 
 The plan of each is in `.factory/iterations/`. All are planned before the first is built. Where a plan rests on a
 reading that 00 has still to prove in code, it says what is built when the Mac gives the value and what is built when
