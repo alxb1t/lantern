@@ -8,6 +8,7 @@ import Testing
 
 private nonisolated(unsafe) var isGuarded = false
 private nonisolated(unsafe) var restarts = 0
+private nonisolated(unsafe) var longestPump = 0.0
 
 /// AppKit may stop the loop of the main thread. The program that runs the tests is Swift's: it ends then, as with a
 /// success and without a word, and the tests after that moment never run. So it goes on with the loop here. The end of the
@@ -876,7 +877,7 @@ extension OnScreen {
 
         /// A click on a control, so far across it. It follows the pointer from the press to the release, which has to be
         /// waiting for it then: else the press never ends.
-        func click(_ control: NSView, across share: Double) throws {
+        func click(_ control: NSView, across share: Double, from: String = #function) throws {
             let window = try #require(control.window)
             let box = control.convert(control.bounds, to: nil)
             let point = CGPoint(x: box.minX + box.width * share, y: box.midY)
@@ -891,7 +892,8 @@ extension OnScreen {
             }
             nonisolated(unsafe) let down = try event(.leftMouseDown)
             nonisolated(unsafe) let up = try event(.leftMouseUp)
-            inOwnLoop(for: 0.5) {
+            let name = "a click on \(control.accessibilityLabel() ?? "a control") in \(from)"
+            inOwnLoop(for: 0.5, named: name) {
                 NSApplication.shared.postEvent(up, atStart: false)
                 window.sendEvent(down)
                 // Where nothing waited for it, it is sent as any other.
@@ -905,8 +907,13 @@ extension OnScreen {
 
         /// Does this in a loop of its own, and lets that run on for a while. While AppKit waits for the release of a click
         /// it stops the loop of the main thread, and what it does late for a click or a key may do so too. So that of the
-        /// tests is not the one that is stopped.
-        func inOwnLoop(for seconds: Double, _ work: @escaping @MainActor () -> Void) {
+        /// tests is not the one that is stopped. No limit of a test can end this: one that took much longer than it was
+        /// given says so under its name.
+        func inOwnLoop(
+            for seconds: Double, named name: String = #function,
+            _ work: @escaping @MainActor () -> Void
+        ) {
+            let began = ContinuousClock.now
             RunLoop.main.perform(inModes: [.default]) {
                 MainActor.assumeIsolated(work)
             }
@@ -914,6 +921,17 @@ extension OnScreen {
             repeat {
                 RunLoop.main.run(mode: .default, before: end)
             } while Date() < end
+            let took = ContinuousClock.now - began
+            let times = took / .seconds(seconds)
+            if times > longestPump || times > 1.5 {
+                longestPump = max(longestPump, times)
+                print("PUMP \(times) times its \(seconds) s: \(name)")
+                fflush(stdout)
+            }
+            if tookTooLong(took, for: .seconds(seconds)) {
+                Issue.record(
+                    "The pump for \(name) took \(took), more than twice its \(seconds) seconds")
+            }
         }
 
         /// A click of the pointer here, counted from the top left of the window.
@@ -942,10 +960,11 @@ extension OnScreen {
 
         func press(
             _ window: NSWindow, _ characters: String, code: UInt16,
-            _ held: NSEvent.ModifierFlags = []
+            _ held: NSEvent.ModifierFlags = [], from: String = #function
         ) throws {
             nonisolated(unsafe) let event = try key(window, characters, code: code, held)
-            inOwnLoop(for: 0.2) { window.sendEvent(event) }
+            let name = "\(keyName(code, shift: held.contains(.shift))) in \(from)"
+            inOwnLoop(for: 0.2, named: name) { window.sendEvent(event) }
         }
 
         /// In the Dock nobody looks at it, and the keys do not go to it.
