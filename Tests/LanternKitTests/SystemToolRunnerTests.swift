@@ -31,6 +31,30 @@ import Testing
     #expect(outcome.output?.utf8.count == 20_000 * 26)
 }
 
+/// A service's own definition decides how long its print is: what one tool may write has a limit too.
+@Test(arguments: [(Limits.mostToolOutput, false), (Limits.mostToolOutput + 1, true)])
+func aToolMayWriteSoMuchAndNotMore(bytes: Int, isTooMuch: Bool) throws {
+    let tools = try StandInTools(.launchctl, script: "head -c \(bytes) /dev/zero")
+
+    let outcome = tools.runner().run(.launchctlPrint(.system))
+
+    #expect((outcome == .late) == isTooMuch)
+    #expect(outcome.output?.utf8.count == (isTooMuch ? nil : bytes))
+}
+
+/// It is stopped at once, not when its time is up: the runner's limit is a minute here, and the tool never ends.
+@Test(.timeLimit(.minutes(2)))
+func aToolThatWritesWithoutEndIsNoOutputBeforeItsTimeIsUp() throws {
+    let tools = try StandInTools(.ps, script: "exec /usr/bin/yes 'a line without end'")
+    let limit = Duration.seconds(60)
+    let clock = SuspendingClock()
+    let start = clock.now
+
+    #expect(tools.runner(limit: limit).run(.ps) == .late)
+
+    #expect(start.duration(to: clock.now) < limit)
+}
+
 @Test(arguments: [("echo half; exit 113", Int32(113)), ("kill -9 $$", -9)])
 func aToolThatFailsSaysHow(script: String, code: Int32) throws {
     let tools = try StandInTools(.launchctl, script: script)

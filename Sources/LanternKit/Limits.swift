@@ -61,6 +61,10 @@ public enum Limits {
     /// The same for each value of the health.
     static let patienceWithHealth = Duration.seconds(30)
 
+    /// The most that one tool may write before it is stopped, as one that is late: 4 MB. What a print of a service
+    /// holds, the service's own definition decides.
+    static let mostToolOutput = 4 * 1_024 * 1_024
+
     // What Lantern itself may cost (plan 01, D3).
 
     /// The CPU, as a part of one core, on average over a day.
