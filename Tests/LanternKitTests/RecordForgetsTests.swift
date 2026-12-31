@@ -8,9 +8,9 @@ import Testing
 /// So many days before the morning of the pretend time.
 private func daysAgo(_ days: Int) -> Date { noticeMorning(Double(-days) * 86_400) }
 
-/// A record with a year of crashes: on each day one report, of which it keeps the count and the program.
-private func yearOfCrashes() throws -> (TemporaryFolder, Record) {
-    let folder = try TemporaryFolder()
+/// A record in this folder with a year of crashes: on each day one report, of which it keeps the count and the program.
+/// The test holds the folder as long as it has the record: macOS refuses a file that is gone.
+private func yearOfCrashes(in folder: TemporaryFolder) throws -> Record {
     let record = try Record(folder: folder.url)
     for days in 0..<365 {
         let report = CrashReport(process: "loom-\(days)", date: daysAgo(days), origin: .user)
@@ -19,7 +19,7 @@ private func yearOfCrashes() throws -> (TemporaryFolder, Record) {
             Dated(CrashCount(count: 1, newest: report), date: daysAgo(days)), as: .crashes, on: day)
         try record.keepCrashReports([(day, 1)])
     }
-    return (folder, record)
+    return record
 }
 
 private func year(of record: Record) throws -> [HealthDay] {
@@ -27,7 +27,9 @@ private func year(of record: Record) throws -> [HealthDay] {
 }
 
 @Test func aCrashOfMoreThan30DaysAgoHasItsCountAndNoName() throws {
-    let (_, record) = try yearOfCrashes()
+    let folder = try TemporaryFolder()
+    let record = try yearOfCrashes(in: folder)
+    defer { withExtendedLifetime(folder) {} }
     let before = try year(of: record)
 
     try record.clean(at: daysAgo(0))
@@ -44,7 +46,9 @@ private func year(of record: Record) throws -> [HealthDay] {
 
 /// A day whose value cannot be read is left as it is, and the clean goes on.
 @Test func aDamagedDayOfCrashesDoesNotStopTheClean() throws {
-    let (_, record) = try yearOfCrashes()
+    let folder = try TemporaryFolder()
+    let record = try yearOfCrashes(in: folder)
+    defer { withExtendedLifetime(folder) {} }
     try record.database.run(
         "UPDATE health SET value = 'no JSON' WHERE day = ?",
         .int(Day(daysAgo(100), in: .gmt).number))
