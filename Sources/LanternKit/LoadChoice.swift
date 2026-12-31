@@ -65,7 +65,8 @@ extension LoadDay {
     /// Nothing when it has left the chart, or when the clock was set back and it begins at or after the chart's end.
     ///
     /// A click on a notification may ask for a peak that there is not, as one from before the limit moved (plan 10,
-    /// D9). It stays a peak only under an overloaded load, and is else ten minutes as any other.
+    /// D9). Where rows lie under it and none of its bars is overloaded it is ten minutes as any other. Without a row
+    /// there, as on a day that could not be read, nothing speaks against it, and it stays.
     public func kept(_ choice: LoadChoice) -> LoadChoice? {
         guard choice.stretch.end > start, choice.stretch.start < end else { return nil }
         guard choice.isPeak else { return choice }
@@ -73,7 +74,9 @@ extension LoadDay {
             $0.stretch.start < choice.stretch.end && $0.stretch.end > choice.stretch.start
         }
         if let same { return Self.choice(of: same) }
-        if bars(of: choice)?.contains(where: isOverloaded(at:)) == true { return choice }
+        guard let under = bars(of: choice), under.contains(where: { hasRow[$0] }),
+            !under.contains(where: isOverloaded(at:))
+        else { return choice }
         let ten = bars(of: LoadChoice(stretch: choice.stretch, isPeak: false))
         return ten.map { choiceOfBar($0.lowerBound) }
     }

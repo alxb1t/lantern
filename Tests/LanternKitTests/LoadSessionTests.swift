@@ -62,6 +62,11 @@ extension Engine {
 
 extension Engine {
     fileprivate func keepSleep(_ stretch: DateInterval) throws { try record.add(asleep: stretch) }
+
+    /// The day cannot be read without the names of the processes. A row without any is still written.
+    fileprivate func renameNames(from old: String, to new: String) throws {
+        try record.database.run("ALTER TABLE \(old) RENAME TO \(new)")
+    }
 }
 
 /// What the view was told, in its order.
@@ -252,6 +257,31 @@ func theChoiceStaysAtItsTimeAndIsGoneWhenItHasLeftTheChart() async throws {
 
     await trial.engine.run(for: .seconds(600))
     try await trial.shown.wait { $0.selection == nil }
+    await trial.rest()
+}
+
+/// A row is written and the day after it cannot be read: that day says nothing of the peaks. The chosen one stays one,
+/// and the next day that is read has it.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func aChosenPeakStaysOneWhenTheDayCannotBeReadOnce() async throws {
+    let trial = try await Trial()
+    // The first row of a day is written after a cleaning, which needs the names too.
+    try await trial.run(for: 60)
+    await trial.take(.bar(bar(10, 45)))
+
+    try await trial.engine.engine.renameNames(from: "name", to: "gone")
+    try await trial.run(for: 60)
+    // The day was not read: it has no peak.
+    #expect(trial.shown.all.last?.chart.peaks == [])
+    #expect(trial.shown.selection?.title == "Peak, 10:41 to 10:57")
+
+    try await trial.engine.engine.renameNames(from: "gone", to: "name")
+    try await trial.run(for: 60)
+    #expect(trial.shown.all.last?.chart.peaks.map(\.isChosen) == [false, true])
+    #expect(trial.shown.selection?.title == "Peak, 10:41 to 10:57")
+    #expect(trial.shown.selection?.detail == "16 min, up to 189")
+    #expect(trial.shown.selection?.isOverloaded == true)
     await trial.rest()
 }
 
