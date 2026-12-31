@@ -8,7 +8,6 @@ import Testing
 
 private nonisolated(unsafe) var isGuarded = false
 private nonisolated(unsafe) var restarts = 0
-private nonisolated(unsafe) var longestPump = 0.0
 
 /// AppKit may stop the loop of the main thread. The program that runs the tests is Swift's: it ends then, as with a
 /// success and without a word, and the tests after that moment never run. So it goes on with the loop here. The end of the
@@ -922,12 +921,6 @@ extension OnScreen {
                 RunLoop.main.run(mode: .default, before: end)
             } while Date() < end
             let took = ContinuousClock.now - began
-            let times = took / .seconds(seconds)
-            if times > longestPump || times > 1.5 {
-                longestPump = max(longestPump, times)
-                print("PUMP \(times) times its \(seconds) s: \(name)")
-                fflush(stdout)
-            }
             if tookTooLong(took, for: .seconds(seconds)) {
                 Issue.record(
                     "The pump for \(name) took \(took), more than twice its \(seconds) seconds")

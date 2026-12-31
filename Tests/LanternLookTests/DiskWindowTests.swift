@@ -223,11 +223,7 @@ extension OnScreen.LanternWindowTests {
             try await trial.send(
                 "\(keyName(code)) for \(step)", within: limit,
                 until: { trial.steps.contains(step) },
-                by: {
-                    // Left out, to see the test say so.
-                    if case .showInFinder = step { return }
-                    try press(window, characters, code: code)
-                })
+                by: { try press(window, characters, code: code) })
         }
         func show(_ scene: DiskScene) async throws {
             trial.model.disk = scene.content
