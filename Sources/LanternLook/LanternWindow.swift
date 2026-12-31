@@ -387,9 +387,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
 
     /// A drag asks here before it gives the window a size, and gets none below the smallest (plan 10, D14).
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
-        let content = CGRect(origin: .zero, size: MainWindow.least)
-        let least = sender.frameRect(forContentRect: content).size
-        return MainWindow.held(frameSize, to: least)
+        MainWindow.held(frameSize, to: MainWindow.leastFrame(of: sender))
     }
 
     func windowDidMove(_ notification: Notification) { rememberFrame() }

@@ -1,5 +1,10 @@
 // The words and the arithmetic of the trials of a window: nothing here needs a window.
 
+/// A wait whose time is over ends its test with this: what did nothing, and what the window had then.
+struct RanOut: Error, CustomStringConvertible {
+    let description: String
+}
+
 /// Whether a pump of the loop took more than twice the time that it was given: something held the main thread then.
 func tookTooLong(_ took: Duration, for given: Duration) -> Bool { took > given * 2 }
 

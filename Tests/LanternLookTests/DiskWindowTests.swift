@@ -6,11 +6,6 @@ import Testing
 @testable import LanternKit
 @testable import LanternLook
 
-/// A wait whose time is over ends its test with this: what did nothing, and what the window had then.
-private struct RanOut: Error, CustomStringConvertible {
-    let description: String
-}
-
 /// The window of the app on the Disk view, with what a pretend scene says in it. It keeps what the user did.
 @MainActor
 private final class DiskTrial {

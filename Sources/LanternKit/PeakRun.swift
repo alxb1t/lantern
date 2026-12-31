@@ -55,8 +55,9 @@ extension PeakReport {
     /// ended, and gives it. No loop runs any more afterwards, however it ends. It throws when its task is cancelled
     /// before the end. The folder is left to the caller, who made it.
     ///
-    /// Without a `count` there are four loops more than the limit of the overload, as a load. `say` is told at the start what will be done. On
-    /// battery it throws `OnBattery` and starts nothing; a Mac that does not say how it is powered goes on.
+    /// Without a `count` there are four loops more than the limit of the overload, as a load. `say` is told at the
+    /// start what will be done. On battery it throws `OnBattery` and starts nothing; a Mac that does not say how it is
+    /// powered goes on.
     public static func measure(
         _ mac: Mac, loops: any BusyLoops, count: Int? = nil, in folder: URL,
         time: any EngineTime = SystemTime(), say: (String) -> Void = { _ in }

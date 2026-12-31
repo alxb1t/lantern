@@ -47,10 +47,12 @@ open class MainWindow: NSWindow {
 
     open override var minSize: NSSize {
         get { super.minSize }
-        set {
-            let least = frameRect(forContentRect: CGRect(origin: .zero, size: Self.least)).size
-            super.minSize = Self.held(newValue, to: least)
-        }
+        set { super.minSize = Self.held(newValue, to: Self.leastFrame(of: self)) }
+    }
+
+    /// The frame of this window when its content has the smallest size.
+    static func leastFrame(of window: NSWindow) -> NSSize {
+        window.frameRect(forContentRect: CGRect(origin: .zero, size: least)).size
     }
 
     /// The size, with each side that is shorter than that of `least` brought up to it.

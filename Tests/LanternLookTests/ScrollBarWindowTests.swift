@@ -41,11 +41,6 @@ enum ListedView: CaseIterable, Sendable {
     }
 }
 
-/// A wait whose time is over ends its test with this.
-private struct RanOut: Error, CustomStringConvertible {
-    let description: String
-}
-
 /// The window of the app on one list, drawn into a picture that says where things stand.
 @MainActor
 private final class ListTrial {
@@ -210,7 +205,7 @@ extension OnScreen.LanternWindowTests {
         defer { trial.window.close() }
         let window = trial.window
         let room = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
-        trial.model.barRoom = PretendScrollBars(room).room
+        trial.model.barRoom = room
         let scroll = try await trial.scrollView()
         trial.takeRoom(scroll)
         // The sidebar takes the keyboard soon after the window is there.

@@ -47,12 +47,10 @@ enum HourChartDrawing {
                         part: .box(x, base - bar, barWidth, bar - below), colour: .stateWatch))
             }
         }
-        var steps: [DrawnPart.Step] = [
-            .move(CGPoint(0, base + 0.5)), .line(CGPoint(width, base + 0.5)),
-        ]
-        if bars.scale.lineWords != nil {
-            steps.insert(
-                contentsOf: [.move(CGPoint(0, line)), .line(CGPoint(width, line))], at: 0)
+        // The line of the limit, when there is one, and the baseline.
+        let heights = (bars.scale.lineWords == nil ? [] : [line]) + [base + 0.5]
+        let steps: [DrawnPart.Step] = heights.flatMap {
+            [.move(CGPoint(0, $0)), .line(CGPoint(width, $0))]
         }
         let lines = DrawnPart(.outline(steps), .line(width: 1, hasRoundEnds: false))
         return parts + [ColouredPart(part: lines, colour: .chartInk)]

@@ -7,8 +7,7 @@ struct Stretch {
     private(set) var lastReading: Moment
     /// The highest load.
     private var load: Load?
-    /// When the load was first read above the limit of the overload, and when it was first read below it
-    /// again.
+    /// When the load was first read above the limit of the overload, and when it was first read below it again.
     private var overload: (start: Duration, end: Duration?)?
     var usage = Usage()
 
