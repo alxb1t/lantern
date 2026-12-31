@@ -1,0 +1,276 @@
+import AppKit
+import LanternPretend
+import SwiftUI
+import Testing
+
+@testable import LanternKit
+@testable import LanternLook
+
+private let width = 760.0
+/// The window in which the content of each list fits, and that in which each is longer.
+private let tall = 700.0
+private let low = 440.0
+
+/// The five lists of the window, each with a content of its pretend scene.
+enum ListedView: CaseIterable, Sendable {
+    case load, processes, services, disk, health
+
+    /// The heights that hold its columns: the chart of Load and the list under it, and else all under the header.
+    fileprivate var bands: [ClosedRange<Double>] {
+        self == .load ? [100...240, 255...438] : [50...438]
+    }
+
+    @MainActor fileprivate func model() -> WindowModel {
+        let (view, overview): (Topic, Overview) =
+            switch self {
+            case .load: (.load, LoadScene.now.overview)
+            case .processes: (.hogs, HogsScene.processes.overview)
+            case .services: (.hogs, HogsScene.services.overview)
+            case .disk: (.disk, DiskScene.noCodeFolders.overview)
+            case .health: (.health, HealthScene.now.overview)
+            }
+        let model = WindowModel(WindowContent(overview, clock: PopoverScene.clock), view: view)
+        switch self {
+        case .load: model.load = LoadScene.now.content
+        case .processes: model.hogs = HogsScene.processes.content
+        case .services: model.hogs = HogsScene.services.content
+        case .disk: model.disk = DiskScene.noCodeFolders.content
+        case .health: model.health = HealthScene.now.content
+        }
+        return model
+    }
+}
+
+/// A wait whose time is over ends its test with this.
+private struct RanOut: Error, CustomStringConvertible {
+    let description: String
+}
+
+/// The window of the app on one list, drawn into a picture that says where things stand.
+@MainActor
+private final class ListTrial {
+    let model: WindowModel
+    let window: MainWindow
+
+    init(_ list: ListedView) {
+        keepTheTestsGoing()
+        NSApplication.shared.setActivationPolicy(.accessory)
+        model = list.model()
+        window = MainWindow(WindowView(model))
+        window.appearance = NSAppearance(named: .aqua)
+        window.setContentSize(NSSize(width: width, height: tall))
+        NSApplication.shared.activate()
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+        window.layoutIfNeeded()
+    }
+
+    func resize(height: Double) {
+        window.setContentSize(NSSize(width: width, height: height))
+        window.layoutIfNeeded()
+    }
+
+    func wait(_ name: String, until isSo: @MainActor () throws -> Bool) async throws {
+        let limit = Duration.seconds(8)
+        let end = ContinuousClock.now + limit
+        while try !isSo() {
+            guard ContinuousClock.now < end else {
+                throw RanOut(
+                    description: """
+                        \(name): not so in \(limit). Window \(window.frame), keyboard: \
+                        \(String(describing: window.firstResponder))
+                        """)
+            }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    /// What this says, once it has said the same three times in a row: SwiftUI may need some turns to put all in its
+    /// place.
+    func settled<Value: Equatable>(
+        _ name: String, _ read: @MainActor () throws -> Value
+    ) async throws -> Value {
+        let limit = Duration.seconds(8)
+        let end = ContinuousClock.now + limit
+        var last = try read()
+        var times = 1
+        while times < 3 {
+            guard ContinuousClock.now < end else {
+                throw RanOut(description: "\(name) did not stand still in \(limit): \(last)")
+            }
+            try await Task.sleep(for: .milliseconds(100))
+            let next = try read()
+            times = next == last ? times + 1 : 1
+            last = next
+        }
+        return last
+    }
+
+    /// The scroll view of the window: that of the view, for the sidebar has none.
+    func scrollView() async throws -> NSScrollView {
+        func search(_ view: NSView) -> NSScrollView? {
+            if let scroll = view as? NSScrollView { return scroll }
+            return view.subviews.lazy.compactMap(search).first
+        }
+        try await wait("the scroll view") { window.contentView.flatMap(search) != nil }
+        return try #require(window.contentView.flatMap(search))
+    }
+
+    /// Gives this view a bar that takes room, as *Show scroll bars: Always* gives each. Only the view is told: no
+    /// setting of the Mac is changed.
+    func takeRoom(_ scroll: NSScrollView) {
+        scroll.autohidesScrollers = true
+        scroll.scrollerStyle = .legacy
+        window.layoutIfNeeded()
+    }
+
+    /// What is in the window, and how many of its pixels make a point.
+    private func picture() throws -> (NSBitmapImageRep, Double) {
+        let content = try #require(window.contentView)
+        content.layoutSubtreeIfNeeded()
+        let picture = try #require(content.bitmapImageRepForCachingDisplay(in: content.bounds))
+        content.cacheDisplay(in: content.bounds, to: picture)
+        return (picture, Double(picture.pixelsWide) / content.bounds.width)
+    }
+
+    /// From the left of the window: where the last thing that is drawn between these heights ends, left of the margin
+    /// where a bar stands. That is the end of the last column, for its hairline, its chart or its panel ends there.
+    /// Each row of pixels is held against its own ground, in the padding at the left.
+    func lastColumn(_ band: ClosedRange<Double>) throws -> Double {
+        let (picture, scale) = try picture()
+        let left = Int((Dimension.sidebarWidth.points + 4) * scale)
+        var last = left
+        var ground = [Int](repeating: 0, count: 5)
+        var pixel = ground
+        for y in Int(band.lowerBound * scale)..<Int(band.upperBound * scale) {
+            picture.getPixel(&ground, atX: left, y: y)
+            var x = Int((width - 18) * scale) - 1
+            while x > last {
+                picture.getPixel(&pixel, atX: x, y: y)
+                if zip(pixel, ground).reduce(0, { $0 + abs($1.0 - $1.1) }) > 12 {
+                    last = x
+                    break
+                }
+                x -= 1
+            }
+        }
+        return Double(last + 1) / scale
+    }
+
+    /// From the left of the window: where the right side of the ring that the keyboard draws ends, at this height, or 0
+    /// without a ring.
+    func ringEnd(at height: Double) throws -> Double {
+        let (picture, scale) = try picture()
+        let value = ColourToken.accent.value(in: .aqua)
+        let accent = [16, 8, 0].map { Double((value >> $0) & 0xFF) / 255 }
+        let y = Int(height * scale)
+        for x in stride(from: picture.pixelsWide - 1, to: Int((width - 60) * scale), by: -1) {
+            guard let colour = picture.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+            let parts = [colour.redComponent, colour.greenComponent, colour.blueComponent]
+            if zip(parts, accent).allSatisfy({ abs(Double($0) - $1) < 0.12 }) {
+                return Double(x + 1) / scale
+            }
+        }
+        return 0
+    }
+}
+
+extension OnScreen.LanternWindowTests {
+    /// With a bar that takes room, what stands from the right stays where it is, whether the bar shows or not (plan 10,
+    /// D15). The content is the same, and the window is made so low that it is longer than the window.
+    @Test(.timeLimit(.minutes(1)), arguments: ListedView.allCases)
+    func noColumnMovesWhenAScrollBarComes(_ list: ListedView) async throws {
+        let trial = ListTrial(list)
+        defer { trial.window.close() }
+        let scroll = try await trial.scrollView()
+        trial.takeRoom(scroll)
+        try await trial.wait("no bar where the content fits") {
+            scroll.contentView.frame.width == scroll.frame.width
+        }
+        func columns() throws -> [Double] { try list.bands.map { try trial.lastColumn($0) } }
+        let fits = try await trial.settled("the columns where all fits", columns)
+
+        trial.resize(height: low)
+        // Without this the test would say nothing.
+        try await trial.wait("a bar that takes room") {
+            scroll.contentView.frame.width < scroll.frame.width
+        }
+        let longer = try await trial.settled("the columns beside a bar", columns)
+
+        // Each ends at the padding of the window.
+        #expect(fits.allSatisfy { abs($0 - (width - 20)) < 3 }, "\(fits)")
+        #expect(longer == fits)
+    }
+
+    /// The ring round a whole list ends left of a bar that takes room and shows (plan 10, D17), and else stands 6 inside
+    /// the edge.
+    @Test(.timeLimit(.minutes(1)), arguments: [ListedView.processes, .health])
+    func theRingOfAListEndsLeftOfABar(_ list: ListedView) async throws {
+        let trial = ListTrial(list)
+        defer { trial.window.close() }
+        let window = trial.window
+        let room = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy)
+        trial.model.barRoom = PretendScrollBars(room).room
+        let scroll = try await trial.scrollView()
+        trial.takeRoom(scroll)
+        // The sidebar takes the keyboard soon after the window is there.
+        try await trial.wait("the sidebar with the keyboard") { window.firstResponder !== window }
+        // To the list: in Hogs past the two switches, in Health at once.
+        let stops =
+            list == .processes
+            ? ["the views", "the settings", "the list switch", "the period switch"]
+            : ["the views", "the settings"]
+        for stop in stops {
+            let before = window.firstResponder
+            let end = ContinuousClock.now + .seconds(8)
+            while window.firstResponder === before {
+                guard ContinuousClock.now < end else {
+                    throw RanOut(description: "Tab from \(stop) does nothing")
+                }
+                try press(window, "\t", code: 48)
+                try await Task.sleep(for: .milliseconds(50))
+            }
+        }
+        try press(window, "\u{F701}", code: 125)
+        try await trial.wait("a ring") { try trial.ringEnd(at: 250) > 0 }
+        let fits = try await trial.settled("the ring where all fits") { try trial.ringEnd(at: 250) }
+
+        trial.resize(height: low)
+        try await trial.wait("a bar that takes room") {
+            scroll.contentView.frame.width < scroll.frame.width
+        }
+        let longer = try await trial.settled("the ring beside a bar") {
+            try trial.ringEnd(at: 250)
+        }
+
+        #expect(abs(fits - (width - 6)) < 2)
+        #expect(longer > width - 60)
+        #expect(longer <= width - (scroll.frame.width - scroll.contentView.frame.width))
+    }
+
+    /// The window goes by the kind of scroll bar that the Mac has, also when the user sets another while it is open.
+    @Test(.timeLimit(.minutes(1)))
+    func theWindowGoesByTheKindOfScrollBarAlsoAsItChanges() async throws {
+        keepTheTestsGoing()
+        NSApplication.shared.setActivationPolicy(.accessory)
+        let folder = FileManager.default.temporaryDirectory.appending(
+            path: "lantern-test-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let engine = try Engine(mac: .pretend(), folder: folder)
+        let bars = PretendScrollBars(15)
+        let lantern = LanternWindow(
+            engine: AppEngine { engine }, memory: WindowMemory(folder: folder),
+            actions: PretendFileActions(), settings: .pretend(engine), scrollBars: bars)
+        defer { lantern.window?.close() }
+        lantern.open(.load)
+        let end = ContinuousClock.now + .seconds(8)
+        while lantern.window?.isVisible != true {
+            guard ContinuousClock.now < end else { throw RanOut(description: "No window") }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        #expect(lantern.barRoom == 15)
+        bars.room = 0
+        #expect(lantern.barRoom == 0)
+    }
+}

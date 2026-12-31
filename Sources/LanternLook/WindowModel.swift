@@ -16,6 +16,8 @@ final class WindowModel {
     var health: HealthContent?
     /// The known place under the pointer, in the bar or in the list.
     var pointed: KnownPlace?
+    /// The room that a scroll bar of this Mac takes when it shows: 0 for one that lies over the content.
+    var barRoom = 0.0
     /// How often the window has come up again after it was closed, or was opened on another view. The sidebar takes the
     /// keyboard each time.
     var openingsAgain = 0
