@@ -43,14 +43,19 @@ extension PeakReport {
     /// The name of the program, and so of its loops.
     public static let program = "peak"
 
-    /// So many more than the cores: then work waits.
-    static func usualLoops(cores: Int) -> Int { cores + 4 }
+    /// Four more than the load above which this Mac is overloaded: each loop adds one to the load.
+    static func usualLoops(cores: Int) -> Int { Int(LoadLevel.overloadLimit(cores: cores)) + 4 }
+
+    /// The load of the limit, as it is written in the words of the run.
+    private static func limitWords(cores: Int) -> String {
+        Load.words(for: LoadLevel.overloadLimit(cores: cores))
+    }
 
     /// Makes a peak with busy loops, on an engine of its own with a record in this folder, waits until the peak has
     /// ended, and gives it. No loop runs any more afterwards, however it ends. It throws when its task is cancelled
     /// before the end. The folder is left to the caller, who made it.
     ///
-    /// Without a `count` there are four loops more than the cores. `say` is told at the start what will be done. On
+    /// Without a `count` there are four loops more than the limit of the overload, as a load. `say` is told at the start what will be done. On
     /// battery it throws `OnBattery` and starts nothing; a Mac that does not say how it is powered goes on.
     public static func measure(
         _ mac: Mac, loops: any BusyLoops, count: Int? = nil, in folder: URL,
@@ -87,7 +92,7 @@ extension PeakReport {
             guard passed >= loopTime, let rows = try? await engine?.minutes(over: .day) else {
                 return false
             }
-            // Over when the load was not above the cores for as long as ends a peak, counted from the end of the
+            // Over when the load was not above the limit for as long as ends a peak, counted from the end of the
             // loops at the earliest: until then a peak may still come.
             let loopsEnd = time.now.date - (passed - loopTime) / .seconds(1)
             let lastAbove = rows.compactMap(\.overload?.end).max()
@@ -116,8 +121,9 @@ extension PeakReport {
     }
 
     static func opening(loops: Int, cores: Int) -> String {
-        "Starts \(loops) busy loops for \(loopTime.inWords), on a Mac with \(cores) cores, and watches with an "
-            + "engine of its own until the peak has ended. It needs mains power. It "
+        "Starts \(loops) busy loops for \(loopTime.inWords), on a Mac with \(cores) cores, overloaded above "
+            + "\(limitWords(cores: cores)), and watches with an engine of its own until the peak has ended. It needs "
+            + "mains power. It "
             + "takes about 10 min, or somewhat more when the load falls slowly. Ctrl-C ends it at once, with all its loops. Do nothing else heavy meanwhile."
     }
 
@@ -129,12 +135,13 @@ extension PeakReport {
                     "No peak came, and the Mac was on battery in the run: there the load is read only every 5 "
                     + "minutes. Plug it in, and run `make peak` again."
             }
-            return "No peak came: the load is to be above \(cores) for "
+            return "No peak came: the load is to be above \(Self.limitWords(cores: cores)) for "
                 + "\(Limits.shortestPeak.inWords), and the highest that was read is "
                 + "\(highestLoad.oneDecimal). More loops may lift it: make peak LOOPS=\(loops + cores)"
         }
         if peak.goesOn {
-            return "The load did not fall below the cores for \(Limits.peakIsOver.inWords), and "
+            return
+                "The load did not fall below the limit of the overload for \(Limits.peakIsOver.inWords), and "
                 + "the run has ended after \(Self.longest.inWords): something else keeps this Mac "
                 + "busy. Try again when it is quiet."
         }

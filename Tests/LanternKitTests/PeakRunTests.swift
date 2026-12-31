@@ -135,11 +135,24 @@ private struct PeakTrial {
     #expect(report.processes.map(\.name) == ["peak", "Shuttle"])
     #expect(report.processes.first?.app == "Shuttle")
     #expect(report.failure == nil)
-    // About 10 minutes: the loops, a minute for the load to fall, and five below the cores.
+    // About 10 minutes: the loops, a minute for the load to fall, and five below the limit.
     #expect((.seconds(540) ... .seconds(720)).contains(trial.time.now.elapsed))
 }
 
-@Test func aLoadThatNeverPassesTheCoresEndsWithAnErrorThatSaysSo() async throws {
+/// The loops and the words come from the limit of the overload (plan 10, row 9).
+@Test func theLoopsAreFourMoreThanTheLimitOfTheOverload() async throws {
+    #expect(PeakReport.usualLoops(cores: 10) == 14)
+    #expect(PeakReport.usualLoops(cores: 4) == Int(LoadLevel.overloadLimit(cores: 4)) + 4)
+    let trial = try PeakTrial()
+    var said: [String] = []
+
+    _ = try await trial.run(say: { said.append($0) })
+
+    #expect(trial.loops.count == PeakReport.usualLoops(cores: 10))
+    #expect(said.first?.contains("on a Mac with 10 cores, overloaded above 10.0,") == true)
+}
+
+@Test func aLoadThatNeverPassesTheLimitEndsWithAnErrorThatSaysSo() async throws {
     let trial = try PeakTrial()
 
     let report = try await trial.run(load: { _ in 9 }, count: 20)
@@ -147,7 +160,7 @@ private struct PeakTrial {
     #expect(trial.loops.count == 20)
     #expect(report.peak == nil)
     let failure = try #require(report.failure)
-    #expect(failure.contains("No peak came"))
+    #expect(failure.contains("No peak came: the load is to be above 10.0 for"))
     #expect(failure.contains("make peak LOOPS=30"))
     #expect((.seconds(540) ... .seconds(600)).contains(trial.time.now.elapsed))
 }

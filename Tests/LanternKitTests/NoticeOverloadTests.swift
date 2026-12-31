@@ -6,7 +6,7 @@ import Testing
 
 // The overload notification, through the engine on a pretend Mac: plan 07, *Done when*, and its decisions D2 and D8.
 
-/// Sixteen minutes above the cores, from this second on.
+/// Sixteen minutes above the limit, from this second on.
 private func sixteenMinutes(from start: Double) -> Range<Double> { start..<(start + 960) }
 
 @Test func anOverloadOfSixteenMinutesSendsOneNotificationFiveMinutesAfterItBegan() async throws {
@@ -81,7 +81,7 @@ private func sixteenMinutes(from start: Double) -> Range<Double> { start..<(star
 }
 
 /// The dip is to a busy load, which is read often also on battery: a calm one is read there only five minutes later,
-/// and then nobody saw the load above the cores for so long.
+/// and then nobody saw the load above the limit for so long.
 @Test(arguments: [true, false])
 func aPeakThatGoesOnOverAShortDipAndPastTheHourSendsNoSecond(onMains: Bool) async throws {
     let trial = try await NoticeTrial(

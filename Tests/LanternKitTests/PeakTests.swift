@@ -128,7 +128,7 @@ private func compilers(
     #expect(heaviest.map(\.cores) == heaviest.map(\.cores).sorted(by: >))
 }
 
-/// Two rows are above the cores, and the load was so for 90 seconds only.
+/// Two rows are above the limit, and the load was so for 90 seconds only.
 @Test func aPeakIsAsLongAsTheReadingsSay() async throws {
     let trial = try await EngineTrial(load: load(of: 19, 60..<150, 1_200..<1_330))
 
