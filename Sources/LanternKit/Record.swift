@@ -257,7 +257,8 @@ final class Record {
         ).first
     }
 
-    /// The rows in which the load was above the cores, the oldest first.
+    /// The rows that have a stretch of an overload written to them, the oldest first. A row from before the limit moved
+    /// may have one and give none.
     func overloadedMinutes(until end: Date) throws -> [Minute] {
         try database.rows(
             """
@@ -266,18 +267,35 @@ final class Record {
             """, .int(end.second), read: Self.minute)
     }
 
-    /// The columns that `minute` reads.
-    private static let selectMinutes =
-        "SELECT ends, seconds, load, cores, over_from, over_until FROM minute"
+    /// The columns that `minute` reads. The last one is the load of the row before, when the overload of this one begins
+    /// where that row ended and was still on there.
+    private static let selectMinutes = """
+        SELECT ends, seconds, load, cores, over_from, over_until,
+            (SELECT earlier.load FROM minute AS earlier
+             WHERE earlier.ends BETWEEN minute.over_from - \(clockStep) AND minute.over_from + \(clockStep)
+                AND minute.over_from <= minute.ends - minute.seconds AND earlier.ends < minute.ends
+                AND earlier.over_until = earlier.ends
+             ORDER BY earlier.ends DESC LIMIT 1)
+        FROM minute
+        """
+
+    private static let clockStep = Int(Limits.clockIsPutRight / .seconds(1))
 
     private static func minute(_ row: Statement) -> Minute {
         let end = Date(second: row.int(0))
         let start = end - Double(row.int(1))
+        let load = row.real(2)
+        let cores = row.int(3)
+        // What is written there is the answer of the limit of that time (plan 10, D9). It is read only when the load of
+        // the row is above the limit in force. An overload also ends in the row after its last one, which saw the load
+        // below the limit: that end is read when the row before it is such a one.
+        let isBacked =
+            LoadLevel(load, cores: cores).isOverloaded
+            || !row.isNull(6) && LoadLevel(row.real(6), cores: cores).isOverloaded
         let overload =
-            row.isNull(4)
+            row.isNull(4) || !isBacked
             ? nil : DateInterval(start: Date(second: row.int(4)), end: Date(second: row.int(5)))
-        return Minute(
-            start: start, end: end, load: row.real(2), cores: row.int(3), overload: overload)
+        return Minute(start: start, end: end, load: load, cores: cores, overload: overload)
     }
 
     /// The stretches in which the Mac slept, and which lie in this one or partly in it, the oldest first.
