@@ -282,7 +282,8 @@ extension OnScreen.LanternWindowTests {
         let scroll = try await trial.scrollView()
         trial.takeRoom(scroll)
         try await tab(trial, past: ["the views", "the settings", "the list switch"])
-        try press(trial.window, "\u{F701}", code: 125)
+        // Up at the first row stays there, and shows the ring round it.
+        try press(trial.window, "\u{F700}", code: 126)
         try await trial.wait("a ring") { try trial.rowRingMiddle() > 0 }
         let middle = try await trial.settled("the ringed row") { try trial.rowRingMiddle() }
         let fits = try await trial.settled("the ring where all fits") {
