@@ -1077,3 +1077,54 @@ extension OnScreen {
         }
     }
 }
+
+extension OnScreen.LanternWindowTests {
+    /// The window of the app keeps its smallest size when it is shown and laid out, at another view, and when it is opened
+    /// again (plan 10, D14).
+    @Test(.timeLimit(.minutes(1)))
+    func theWindowOfTheAppKeepsItsSmallestSize() async throws {
+        let trial = try Trial()
+        defer { trial.end() }
+        func check(_ step: String, _ window: MainWindow) async throws {
+            saySizes("app, \(step), before the layout", window)
+            window.layoutIfNeeded()
+            saySizes("app, \(step), laid out", window)
+            // SwiftUI may set something a turn later. A slower Mac can not turn this red.
+            try await Task.sleep(for: .milliseconds(500))
+            saySizes("app, \(step), some turns later", window)
+            #expect(window.contentMinSize == CGSize(width: 680, height: 440), "\(step)")
+            #expect(window.minSize == CGSize(width: 680, height: 440), "\(step)")
+        }
+
+        let window = try await trial.open(.load)
+        try await trial.wait { trial.window.loadContent != nil }
+        try await check("opened", window)
+        _ = try await trial.open(.disk)
+        try await trial.wait { trial.window.diskContent != nil }
+        try await check("another view", window)
+        window.performClose(nil)
+        _ = try await trial.open()
+        try await check("opened again", window)
+    }
+
+    /// Asked as a drag asks, through its delegate, the window answers with no less than its smallest content.
+    @Test(.timeLimit(.minutes(1)))
+    func aResizeBelowTheSmallestSizeIsAnsweredWithTheSmallestSize() async throws {
+        let trial = try Trial()
+        defer { trial.end() }
+        let window = try await trial.open()
+        /// The size of the content of the frame that is answered, when one for a content of this size is asked for.
+        func answer(_ width: Double, _ height: Double) throws -> CGSize {
+            let content = CGRect(x: 0, y: 0, width: width, height: height)
+            let asked = window.frameRect(forContentRect: content).size
+            let answered = try #require(window.delegate?.windowWillResize?(window, to: asked))
+            return window.contentRect(forFrameRect: CGRect(origin: .zero, size: answered)).size
+        }
+
+        #expect(try answer(300, 200) == CGSize(width: 680, height: 440))
+        #expect(try answer(900, 600) == CGSize(width: 900, height: 600))
+        // Only the side that is too small is changed.
+        #expect(try answer(300, 600) == CGSize(width: 680, height: 600))
+        #expect(try answer(900, 200) == CGSize(width: 900, height: 440))
+    }
+}

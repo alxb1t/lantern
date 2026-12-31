@@ -30,12 +30,15 @@ open class MainWindow: NSWindow {
         // The app keeps the place of the window itself, in its own folder.
         isRestorable = false
         contentMinSize = Self.least
+        saySizes("init, before the content", self)
 
         let content = NSHostingView(rootView: view)
         content.sizingOptions = []
         content.safeAreaRegions = []
         contentView = content
+        saySizes("init, the content is set", self)
         keepButtonsInPlace()
+        saySizes("init, at its end", self)
     }
 
     /// Tab goes to the next stop of the keyboard and Shift-Tab to the one before. macOS did not do it by itself where this was tried,
@@ -103,4 +106,13 @@ open class MainWindow: NSWindow {
             }
         }
     }
+}
+
+/// For one run only.
+@MainActor
+func saySizes(_ step: String, _ window: NSWindow) {
+    print(
+        "SIZES \(step): contentMinSize \(window.contentMinSize), minSize \(window.minSize), frame \(window.frame.size)"
+    )
+    fflush(stdout)
 }

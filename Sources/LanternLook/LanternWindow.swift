@@ -312,6 +312,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         let window = MainWindow(WindowView(model))
         window.center()
         window.delegate = self
+        saySizes("app, the delegate is set", window)
         self.window = window
     }
 
@@ -342,6 +343,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
             while let sheet = front.attachedSheet { front = sheet }
             if front !== window { front.makeKey() }
         }
+        saySizes("app, ordered", window)
         if wasClosed {
             wasClosed = false
             model.openingsAgain += 1
