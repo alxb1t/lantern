@@ -342,15 +342,6 @@ extension OnScreen.LanternWindowTests {
         scroll.autohidesScrollers = true
         scroll.scrollerStyle = .overlay
         trial.window.layoutIfNeeded()
-        let hasRing = list == .processes || list == .health
-        if hasRing {
-            let switches = ["the list switch", "the period switch"]
-            try await tab(
-                trial,
-                past: ["the views", "the settings"] + (list == .processes ? switches : []))
-            try press(trial.window, "\u{F701}", code: 125)
-            try await trial.wait("a ring") { try trial.ringEnd(at: 250) > 0 }
-        }
         func columns() throws -> [Double] { try list.bands.map { try trial.lastColumn($0) } }
         let fits = try await trial.settled("the columns where all fits", columns)
 
@@ -363,11 +354,14 @@ extension OnScreen.LanternWindowTests {
         #expect(scroll.scrollerStyle == .overlay)
         #expect(scroll.contentView.frame.width == scroll.frame.width)
         #expect(longer == fits)
+        // The ring after the columns, for its foot runs across them.
+        guard list == .processes || list == .health else { return }
+        let switches = list == .processes ? ["the list switch", "the period switch"] : []
+        try await tab(trial, past: ["the views", "the settings"] + switches)
+        try press(trial.window, "\u{F701}", code: 125)
         // The bar may lie over the ring while it is seen.
-        if hasRing {
-            try await trial.wait("the ring at its place") {
-                abs(try trial.ringEnd(at: 250) - (width - Space.three.points)) < 2
-            }
+        try await trial.wait("the ring at its place") {
+            abs(try trial.ringEnd(at: 250) - (width - Space.three.points)) < 2
         }
     }
 
