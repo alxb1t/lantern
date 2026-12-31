@@ -13,7 +13,8 @@ public struct WindowView: View {
     /// The window as it stands at one moment.
     public init(
         _ content: WindowContent, view: Topic, load: LoadContent? = nil, hogs: HogsContent? = nil,
-        disk: DiskContent? = nil, pointed: KnownPlace? = nil, health: HealthContent? = nil
+        disk: DiskContent? = nil, pointed: KnownPlace? = nil, health: HealthContent? = nil,
+        barRoom: Double = 0
     ) {
         let model = WindowModel(content, view: view)
         model.load = load
@@ -21,6 +22,7 @@ public struct WindowView: View {
         model.disk = disk
         model.pointed = pointed
         model.health = health
+        model.barRoom = barRoom
         self.init(model)
     }
 
@@ -42,6 +44,8 @@ public struct WindowView: View {
             }
         }
         .foregroundStyle(Color(ColourToken.textPrimary))
+        // It asks for no less than the smallest window has (plan 10, D14). With room enough this changes nothing.
+        .frame(minWidth: MainWindow.least.width, minHeight: MainWindow.least.height)
     }
 
     private var header: some View {

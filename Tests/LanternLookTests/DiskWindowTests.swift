@@ -38,19 +38,23 @@ private final class DiskTrial {
     var settings: Int { done.settings }
     func forget() { done.steps = [] }
 
-    /// Does this again and again until it has had its effect, and says which one had none.
+    /// What the window has, for a wait that ran out.
+    var state: String {
+        """
+        Done: \(steps), visible: \(window.isVisible), key: \(window.isKeyWindow), app active: \
+        \(NSApplication.shared.isActive), keyboard: \(String(describing: window.firstResponder))
+        """
+    }
+
+    /// Does this again and again until it has had its effect. Where it has none in its time, the test ends here.
     func send(
-        _ name: String, until isDone: @MainActor () -> Bool, by act: @MainActor () throws -> Void
+        _ name: String, within limit: Duration = .seconds(8), until isDone: @MainActor () -> Bool,
+        by act: @MainActor () throws -> Void
     ) async throws {
-        let end = ContinuousClock.now + .seconds(8)
+        let end = ContinuousClock.now + limit
         while !isDone() {
             guard ContinuousClock.now < end else {
-                Issue.record(
-                    """
-                    \(name) does nothing. Done: \(steps), key: \(window.isKeyWindow), keyboard: \
-                    \(String(describing: window.firstResponder))
-                    """)
-                return
+                throw RanOut(description: "\(name): nothing came of it in \(limit). \(state)")
             }
             try act()
             try await Task.sleep(for: .milliseconds(50))
@@ -66,16 +70,25 @@ extension OnScreen.LanternWindowTests {
     /// Waits until the sidebar has the keyboard, which it has soon after the window is there.
     private func ready(_ trial: DiskTrial) async throws {
         try await Task.sleep(for: .milliseconds(100))
-        for _ in 0..<500 where trial.window.firstResponder === trial.window {
+        let limit = Duration.seconds(5)
+        let end = ContinuousClock.now + limit
+        while trial.window.firstResponder === trial.window {
+            guard ContinuousClock.now < end else {
+                throw RanOut(
+                    description:
+                        "The sidebar did not get the keyboard in \(limit). \(trial.state)")
+            }
             try await Task.sleep(for: .milliseconds(10))
         }
     }
 
-    private func tab(_ trial: DiskTrial, _ name: String, back: Bool = false) async throws {
+    private func tab(
+        _ trial: DiskTrial, _ name: String, back: Bool = false, within limit: Duration = .seconds(8)
+    ) async throws {
         let window = trial.window
         let before = window.firstResponder
         try await trial.send(
-            name, until: { window.firstResponder !== before },
+            name, within: limit, until: { window.firstResponder !== before },
             by: { try press(window, back ? "\u{19}" : "\t", code: 48, back ? .shift : []) })
     }
 
@@ -153,7 +166,7 @@ extension OnScreen.LanternWindowTests {
         func expect(_ step: DiskStep, _ characters: String, code: UInt16) async throws {
             trial.forget()
             try await trial.send(
-                "the key for \(step)", until: { trial.steps.contains(step) },
+                "\(keyName(code)) for \(step)", until: { trial.steps.contains(step) },
                 by: { try press(window, characters, code: code) })
         }
         func arrow(_ characters: String, code: UInt16) throws {
@@ -189,24 +202,30 @@ extension OnScreen.LanternWindowTests {
     }
 
     /// The button stays a stop while a scan runs: a press does nothing then, and the keyboard is still there after it.
+    ///
+    /// The limits of its waits add up to 38.4 seconds of its 60: the sidebar 5.1; six keys that are waited for, three
+    /// of them Tab, 5 each, and each with one pump and pause of 0.35 beyond that; three scenes of 0.2; and two keys that
+    /// are pressed once, 0.3 each.
     @Test(.timeLimit(.minutes(1)))
     func theKeyboardStaysOnRescanWhileAScanRuns() async throws {
         let trial = DiskTrial(.scanned, height: 666)
         defer { trial.window.close() }
         let window = trial.window
         try await ready(trial)
+        let limit = Duration.seconds(5)
         func expect(_ step: DiskStep, _ characters: String, code: UInt16) async throws {
             trial.forget()
             try await trial.send(
-                "the key for \(step)", until: { trial.steps.contains(step) },
+                "\(keyName(code)) for \(step)", within: limit,
+                until: { trial.steps.contains(step) },
                 by: { try press(window, characters, code: code) })
         }
         func show(_ scene: DiskScene) async throws {
             trial.model.disk = scene.content
             try await Task.sleep(for: .milliseconds(200))
         }
-        try await tab(trial, "Tab from the views")
-        try await tab(trial, "Tab from the settings")
+        try await tab(trial, "Tab from the views", within: limit)
+        try await tab(trial, "Tab from the settings", within: limit)
         try await expect(.rescan, " ", code: 49)
 
         try await show(.scanning)
@@ -219,7 +238,7 @@ extension OnScreen.LanternWindowTests {
 
         // From there Tab goes on, also while the scan runs.
         try await show(.scanning)
-        try await tab(trial, "Tab from Rescan in a scan")
+        try await tab(trial, "Tab from Rescan in a scan", within: limit)
         try await expect(.showInFinder(toolCaches), "\r", code: 36)
     }
 
@@ -338,7 +357,16 @@ extension OnScreen.LanternWindowTests {
         window.contentView = NSHostingView(rootView: view)
         window.orderFrontRegardless()
         window.layoutIfNeeded()
-        for _ in 0..<500 where boxes.inColumn.width == 0 || boxes.free.width == 0 {
+        let limit = Duration.seconds(5)
+        let end = ContinuousClock.now + limit
+        while boxes.inColumn.width == 0 || boxes.free.width == 0 {
+            guard ContinuousClock.now < end else {
+                throw RanOut(
+                    description: """
+                        The two cells were not laid out in \(limit): free \(boxes.free), in its column \
+                        \(boxes.inColumn)
+                        """)
+            }
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(boxes.free.width > 20)

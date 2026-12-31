@@ -7,6 +7,10 @@ struct ServicesView: View {
     /// Nothing before the services are read.
     let services: HogsContent.Services?
     let take: (HogsStep) -> Void
+    /// The room that a scroll bar of this Mac takes when it shows.
+    let barRoom: Double
+    /// What is seen of the list, and how high all of it is.
+    @State private var place = ScrollPlace()
     @FocusState private var focus: Part?
     /// The ring shows where the keyboard is, once it is used.
     @State private var isKeyboardUsed = false
@@ -19,29 +23,40 @@ struct ServicesView: View {
 
     var body: some View {
         ScrollViewReader { scroll in
-            ScrollView {
-                // Only what is seen is built: there are about a thousand rows when the groups are long.
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    if let services, services.isNotGiven {
-                        Text(services.headline)
-                            .font(.token(.row))
-                            .foregroundStyle(Color(ColourToken.textSecondary))
-                    } else if let services {
-                        ServiceColumnHeader(isWide: services.isCrashLooping)
-                        ForEach(services.items) { item in
-                            view(of: item, in: services)
+            GeometryReader { outside in
+                ScrollView {
+                    // Only what is seen is built: there are about a thousand rows when the groups are long.
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        if let services, services.isNotGiven {
+                            Text(services.headline)
+                                .font(.token(.row))
+                                .foregroundStyle(Color(ColourToken.textSecondary))
+                        } else if let services {
+                            ServiceColumnHeader(isWide: services.isCrashLooping)
+                            ForEach(services.items) { item in
+                                view(of: item, in: services)
+                            }
+                        } else {
+                            Color.clear.frame(height: 1)
                         }
-                    } else {
-                        Color.clear.frame(height: 1)
                     }
+                    .viewPadding()
+                    .asWide(as: outside.size.width)
+                    .roomAtRight(place, bar: barRoom)
                 }
-                .viewPadding()
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .part(.list, $focus) { key in
-                guard used(key) else { return false }
-                if let at, let item = services?.item(of: at) { scroll.scrollTo(item) }
-                return true
+                .scrollBounceBehavior(.basedOnSize)
+                // The heights alone: how far it is scrolled changes nothing here.
+                .onScrollGeometryChange(for: ScrollPlace.self) { geometry in
+                    ScrollPlace(
+                        seen: geometry.containerSize.height, content: geometry.contentSize.height)
+                } action: { _, new in
+                    place = new
+                }
+                .part(.list, $focus) { key in
+                    guard used(key) else { return false }
+                    if let at, let item = services?.item(of: at) { scroll.scrollTo(item) }
+                    return true
+                }
             }
         }
         .noteKeyboard(focus, in: $isKeyboardUsed)

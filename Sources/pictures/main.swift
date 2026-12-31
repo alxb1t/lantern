@@ -40,6 +40,8 @@ looping.services?.insert(
         id: ServiceID(label: "com.acme.loom-watcher", domain: .system), state: .crashLooping,
         since: twelveMinutesAgo, lastExit: .signal(6), runs: 40,
         owner: .otherSoftware), at: 0)
+// The list is longer than the window: with a bar that takes room a row ends left of it.
+let barRoom = MacScrollBars().room
 let serviceStates: [Picture] = [
     ("hogs-services-apple", appleUnfolded), ("hogs-services-looping", looping),
 ].flatMap { name, listing in
@@ -48,7 +50,7 @@ let serviceStates: [Picture] = [
         height: Dimension.windowDefaultHeight.points,
         WindowView(
             WindowContent(HogsScene.services.overview, clock: PopoverScene.clock), view: .hogs,
-            hogs: HogsScene.content(of: listing)))
+            hogs: HogsScene.content(of: listing), barRoom: barRoom))
 }
 
 /// The window with the Disk view.

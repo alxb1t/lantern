@@ -11,6 +11,8 @@ public struct LoadDay: Equatable, Sendable {
     /// The highest load that was read in each ten minutes, the oldest first. Nothing where there is no row. The last one
     /// has the load now in it too.
     public let loads: [Double?]
+    /// Whether a row of the record lies in each of these ten minutes. The load now is no row.
+    let hasRow: [Bool]
     /// Whether the last bar is now.
     public let isLit: Bool
     /// Nothing when nothing is known of the Mac.
@@ -29,6 +31,7 @@ public struct LoadDay: Equatable, Sendable {
         var loads = LoadBars.highest(
             of: rows, from: end - Self.length, count: Self.barCount,
             each: .seconds(Self.barLength))
+        hasRow = loads.map { $0 != nil }
         if let now { loads[Self.barCount - 1] = max(loads[Self.barCount - 1] ?? 0, now.oneMinute) }
         self.loads = loads
         isLit = now != nil

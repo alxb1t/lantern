@@ -13,7 +13,8 @@ main, green ─▶ make check here ─▶ each row: run, compare, write the resu
 ```
 
 **One heavy thing at a time**, and nothing heavy beside another build that runs on this Mac: before a row that
-loads the Mac, such as `make peak`, read the load, and wait while it is above the cores.
+loads the Mac, such as `make peak`, read the load, and wait while it is well above what is usual for this Mac. The
+usual load may stand above the cores.
 
 ## 1. Start
 

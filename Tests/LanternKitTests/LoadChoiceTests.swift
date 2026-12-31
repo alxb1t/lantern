@@ -17,7 +17,7 @@ private func stretch(_ from: Double, _ to: Double) -> DateInterval {
     DateInterval(start: start + from, end: start + to)
 }
 
-private func peak(_ from: Double, _ to: Double, _ load: Double = 15) -> Peak {
+private func peak(_ from: Double, _ to: Double, _ load: Double = 150) -> Peak {
     Peak(stretch: stretch(from, to), load: load, cores: 10, goesOn: false)
 }
 
@@ -53,8 +53,8 @@ private func chosen(_ peak: Peak) -> LoadChoice {
 }
 
 @Test func aClickOnABarOfAPeakGivesTheWholePeakAndElseTheBar() {
-    let high = peak(6_060, 6_900, 18.9)
-    let day = day([9: 9.2, 10: 18.9, 11: 17], peaks: [high])
+    let high = peak(6_060, 6_900, 189)
+    let day = day([9: 92, 10: 189, 11: 171], peaks: [high])
 
     #expect(day.choice(after: .bar(10), from: nil) == chosen(high))
     #expect(day.choice(after: .bar(11), from: nil) == chosen(high))
@@ -63,9 +63,9 @@ private func chosen(_ peak: Peak) -> LoadChoice {
 }
 
 /// A peak of three minutes may stand high in a bar of which it covers little.
-@Test func aClickOnABarAboveTheCoresThatAPeakTouchesGivesThePeak() {
+@Test func aClickOnABarAboveTheLimitThatAPeakTouchesGivesThePeak() {
     let short = peak(6_480, 6_660)
-    let day = day([10: 12, 11: 14], peaks: [short])
+    let day = day([10: 135, 11: 140], peaks: [short])
 
     #expect(day.choice(after: .bar(11), from: nil) == chosen(short))
     #expect(day.choice(after: .bar(10), from: nil) == chosen(short))
@@ -73,7 +73,7 @@ private func chosen(_ peak: Peak) -> LoadChoice {
 
 @Test func theNumberOfAPeakGivesIt() {
     let first = peak(600, 900)
-    let day = day([1: 12], peaks: [first])
+    let day = day([1: 140], peaks: [first])
 
     #expect(day.choice(after: .peak(first.stretch.start), from: nil) == chosen(first))
     #expect(day.choice(after: .peak(end), from: bar(3)) == bar(3))
@@ -81,7 +81,7 @@ private func chosen(_ peak: Peak) -> LoadChoice {
 
 @Test func leftAndRightGoFromTheFirstOrTheLastBarToTheOneBesideIt() {
     let high = peak(6_000, 7_200)
-    let day = day([10: 12, 11: 14], peaks: [high])
+    let day = day([10: 135, 11: 140], peaks: [high])
 
     #expect(day.choice(after: .earlierBar, from: chosen(high)) == bar(9))
     #expect(day.choice(after: .laterBar, from: chosen(high)) == bar(12))
@@ -132,4 +132,21 @@ private func chosen(_ peak: Peak) -> LoadChoice {
 @Test func aChoiceThatLiesAfterTheChartIsGone() {
     #expect(day(later: -600).kept(bar(143)) == nil)
     #expect(day(later: -540).kept(bar(143)) == bar(143))
+}
+
+/// A click on a notification asks for a peak by its stretch. Where the day has rows there and no peak, as of a record
+/// from before the limit moved, it is ten minutes as any other, unless the load of its bars is overloaded. A day with
+/// no row there, as one that could not be read, says nothing of the peak: it stays.
+@Test func aPeakThatIsNotThereStaysOneOnlyUnderAnOverloadedLoad() {
+    let asked = chosen(peak(5_460, 6_660))
+
+    #expect(day([9: 12, 10: 12, 11: 12]).kept(asked) == bar(10))
+    #expect(day().kept(asked) == asked)
+    // The load now stands in the last bar also without a row.
+    let now = Load(oneMinute: 4, fiveMinutes: 4, fifteenMinutes: 4, cores: 10)
+    let atTheEnd = chosen(peak(85_500, LoadDay.length))
+    #expect(LoadDay(at: end, now: now, cores: 10).kept(atTheEnd) == atTheEnd)
+    #expect(day([9: 12, 10: 140]).kept(asked) == asked)
+    #expect(day([9: 130, 10: 130]).kept(asked) == bar(10))
+    #expect(day([10: 12], later: LoadDay.length).kept(asked) == nil)
 }

@@ -13,6 +13,16 @@ struct ScrollPlace: Equatable, Sendable {
     var seen: Double = 0
     var content: Double = 0
 
+    /// What a bar that takes this much room takes of the view: all of it where the content is longer than what is seen,
+    /// for only then does it show.
+    func room(ofBar room: Double) -> Double { content > seen ? room : 0 }
+
+    /// The room that is left at the right of the content: the padding there, less what a bar that shows has of it.
+    /// What reaches further out of the content is cut off (plan 10, D17).
+    func roomAtRight(ofBar room: Double) -> Double {
+        max(Dimension.contentPaddingSide.points - self.room(ofBar: room), 0)
+    }
+
     /// How far it is scrolled after this key, kept inside the content.
     func offset(after step: ScrollStep) -> Double {
         let by =

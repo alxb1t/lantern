@@ -26,31 +26,31 @@ private func looks(after readings: [Double?]) async throws -> [IconLook] {
     #expect(IconRule().icon == MenuBarIcon(look: .noData, isMarked: false))
 }
 
-@Test(arguments: [(2.0, IconLook.calm), (7, .busy), (12, .overloaded)])
+@Test(arguments: [(2.0, IconLook.calm), (70, .busy), (140, .overloaded)])
 func theFirstReadingGivesTheLookAtOnce(load: Double, look: IconLook) async throws {
     #expect(try await looks(after: [load]) == [look])
 }
 
 @Test func aLoadThatJumpsForOneReadingDoesNotChangeTheLook() async throws {
-    #expect(try await looks(after: [2, 12, 2, 12, 2]) == [.calm, .calm, .calm, .calm, .calm])
+    #expect(try await looks(after: [2, 140, 2, 140, 2]) == [.calm, .calm, .calm, .calm, .calm])
 }
 
 @Test func twoReadingsInARowChangeTheLook() async throws {
-    #expect(try await looks(after: [2, 12, 12]) == [.calm, .calm, .overloaded])
-    #expect(try await looks(after: [12, 2, 2]) == [.overloaded, .overloaded, .calm])
+    #expect(try await looks(after: [2, 140, 140]) == [.calm, .calm, .overloaded])
+    #expect(try await looks(after: [140, 2, 2]) == [.overloaded, .overloaded, .calm])
 }
 
 @Test func twoReadingsThatDisagreeDoNotChangeTheLook() async throws {
-    #expect(try await looks(after: [2, 7, 12, 7, 7]) == [.calm, .calm, .calm, .calm, .busy])
+    #expect(try await looks(after: [2, 70, 140, 70, 70]) == [.calm, .calm, .calm, .calm, .busy])
 }
 
 @Test func noDataShowsAtOnceAndTheNextReadingEndsIt() async throws {
-    #expect(try await looks(after: [2, nil, nil, nil, 12]) == [.calm, .noData, .overloaded])
+    #expect(try await looks(after: [2, nil, nil, nil, 140]) == [.calm, .noData, .overloaded])
 }
 
 /// The look follows the readings: to be told twice of one is not two of them.
 @Test func oneReadingCountsOnce() async throws {
-    let trial = try await EngineTrial(load: { $0 < .seconds(60) ? 2 : 12 })
+    let trial = try await EngineTrial(load: { $0 < .seconds(60) ? 2 : 140 })
     var rule = IconRule()
     for change in await trial.told(in: .seconds(59)) { await rule.follow(change, of: trial.engine) }
     _ = await trial.told(in: .seconds(1))
@@ -90,7 +90,7 @@ private func icon(
 @Test func watchAloneGivesNoMark() async throws {
     // Three views at once: the load, the disk and the memory.
     let trial = try await EngineTrial(
-        load: { _ in 12 },
+        load: { _ in 140 },
         changing: {
             $0.disk = PretendReader(Disk(bytes: 100_000, freeBytes: 8_000))
             $0.pressure = PretendReader(.warning)

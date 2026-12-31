@@ -30,6 +30,9 @@ struct RowLook: Equatable {
     /// How far the ground of a flush row that can be pressed reaches out at each side.
     static let reach = Space.four.points
 
+    /// How far it reaches out at the right, where there is so much room.
+    static func reach(in room: Double) -> Double { min(reach, room) }
+
     /// Below the line under the name.
     static let belowLine = 6.0
 

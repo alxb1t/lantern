@@ -16,7 +16,7 @@ private func loads(_ steps: (from: Double, load: Double)...) -> @Sendable (Durat
 }
 
 @Test func aLevelBeganWithItsFirstReading() async throws {
-    let trial = try await EngineTrial(load: loads((0, 2), (100, 7), (190, 12)))
+    let trial = try await EngineTrial(load: loads((0, 2), (100, 70), (190, 140)))
 
     await trial.run(for: .seconds(60))
     #expect(try await levelBegan(in: trial) == 0)
@@ -31,7 +31,7 @@ private func loads(_ steps: (from: Double, load: Double)...) -> @Sendable (Durat
 }
 
 @Test func aLevelThatWasLeftForOneReadingBeginsAnew() async throws {
-    let trial = try await EngineTrial(load: loads((0, 12), (300, 9), (310, 12)))
+    let trial = try await EngineTrial(load: loads((0, 140), (300, 90), (310, 140)))
 
     await trial.run(for: .seconds(400))
 
@@ -40,7 +40,7 @@ private func loads(_ steps: (from: Double, load: Double)...) -> @Sendable (Durat
 
 @Test func afterASleepALevelBeginsAnew() async throws {
     let trial = try await EngineTrial(
-        time: PretendTime(asleep: [.seconds(605) ..< .seconds(4_000)]), load: { _ in 12 })
+        time: PretendTime(asleep: [.seconds(605) ..< .seconds(4_000)]), load: { _ in 140 })
 
     await trial.run(for: .seconds(4_100))
 
@@ -49,7 +49,7 @@ private func loads(_ steps: (from: Double, load: Double)...) -> @Sendable (Durat
 
 @Test func afterMissedReadingsALevelBeginsAnew() async throws {
     let trial = try await EngineTrial(load: {
-        (.seconds(300)..<(.seconds(420))).contains($0) ? nil : 12
+        (.seconds(300)..<(.seconds(420))).contains($0) ? nil : 140
     })
 
     await trial.run(for: .seconds(600))
@@ -59,7 +59,7 @@ private func loads(_ steps: (from: Double, load: Double)...) -> @Sendable (Durat
 
 /// The time on the wall is what the user reads: when somebody sets it, the moment is told by the new one.
 @Test func aClockThatIsSetMovesTheTimeOfALevelToo() async throws {
-    let trial = try await EngineTrial(load: { _ in 7 })
+    let trial = try await EngineTrial(load: { _ in 70 })
     await trial.run(for: .seconds(600))
 
     trial.time.setClock(by: 3_600)
@@ -87,31 +87,31 @@ private func levelBeganAfterAStart(
 
 @Test func afterAStartAnOverloadGoesOnFromTheRecord() async throws {
     // Read at 240 for the first time, over several rows.
-    #expect(try await levelBeganAfterAStart(loads((0, 2), (230, 12)), then: 13) == 240)
+    #expect(try await levelBeganAfterAStart(loads((0, 2), (230, 140)), then: 150) == 240)
     // It was already so when the record began.
-    #expect(try await levelBeganAfterAStart({ _ in 12 }, then: 13) == 0)
+    #expect(try await levelBeganAfterAStart({ _ in 140 }, then: 150) == 0)
 }
 
 @Test func afterAStartABusyTimeGoesOnFromTheRecord() async throws {
-    #expect(try await levelBeganAfterAStart(loads((0, 2), (230, 7)), then: 7) == 240)
-    #expect(try await levelBeganAfterAStart(loads((0, 12), (330, 7)), then: 7) == 330)
-    #expect(try await levelBeganAfterAStart(loads((0, 7)), then: 7) == 0)
+    #expect(try await levelBeganAfterAStart(loads((0, 2), (230, 70)), then: 70) == 240)
+    #expect(try await levelBeganAfterAStart(loads((0, 140), (330, 70)), then: 70) == 330)
+    #expect(try await levelBeganAfterAStart(loads((0, 70)), then: 70) == 0)
 }
 
 @Test func afterAStartAnotherLevelBeginsAnew() async throws {
-    #expect(try await levelBeganAfterAStart({ _ in 12 }, then: 7) == 620)
-    #expect(try await levelBeganAfterAStart({ _ in 7 }, then: 12) == 620)
-    #expect(try await levelBeganAfterAStart(loads((0, 12), (590, 7)), then: 12) == 620)
+    #expect(try await levelBeganAfterAStart({ _ in 140 }, then: 70) == 620)
+    #expect(try await levelBeganAfterAStart({ _ in 70 }, then: 140) == 620)
+    #expect(try await levelBeganAfterAStart(loads((0, 140), (590, 70)), then: 140) == 620)
 }
 
 @Test func afterALongPauseOrASleepNothingGoesOnFromTheRecord() async throws {
-    #expect(try await levelBeganAfterAStart({ _ in 12 }, then: 12, pause: 179) == 0)
-    #expect(try await levelBeganAfterAStart({ _ in 12 }, then: 12, pause: 181) == 781)
+    #expect(try await levelBeganAfterAStart({ _ in 140 }, then: 140, pause: 179) == 0)
+    #expect(try await levelBeganAfterAStart({ _ in 140 }, then: 140, pause: 181) == 781)
 }
 
 /// A gap between two rows is a time that nobody saw.
 @Test func afterAStartALevelGoesBackToTheLastSleepAtMost() async throws {
     let began = try await levelBeganAfterAStart(
-        { _ in 12 }, then: 12, asleep: [.seconds(130) ..< .seconds(300)])
+        { _ in 140 }, then: 140, asleep: [.seconds(130) ..< .seconds(300)])
     #expect(began == 300)
 }

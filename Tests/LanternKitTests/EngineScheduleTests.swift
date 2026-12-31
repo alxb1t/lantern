@@ -82,10 +82,24 @@ private struct ScheduleTrial {
         ])
 }
 
-/// On 10 cores the load is busy from 6.
+/// On 10 cores, on mains and with nothing open: the reading follows `busy`, which begins at 60 (plan 10, D4).
+@Test(
+    arguments: [(20.0, [0, 60, 120]), (60, [0, 10, 20, 30, 40, 50, 60])] as [(Double, [Double])])
+func aLoadOfTwentyIsReadEachMinuteAndOneOfSixtyEachTenSeconds(load: Double, readings: [Double])
+    async throws
+{
+    let schedule = try await ScheduleTrial(load: { _ in load })
+
+    let read = await schedule.readings(in: .seconds(130))
+
+    #expect(Array(read.prefix(readings.count)) == readings)
+    #expect(read.count == (load == 60 ? 14 : 3))
+}
+
+/// On 10 cores the load is busy from 60.
 @Test func whileTheLoadIsBusyTheMacIsReadEachTenSeconds() async throws {
     let schedule = try await ScheduleTrial(load: {
-        (.seconds(60)..<(.seconds(85))).contains($0) ? 6 : 5.99
+        (.seconds(60)..<(.seconds(85))).contains($0) ? 60 : 59.9
     })
 
     #expect(
@@ -96,7 +110,7 @@ private struct ScheduleTrial {
 
 @Test func aBusyLoadIsFollowedOnBatteryToo() async throws {
     let schedule = try await ScheduleTrial(
-        load: { $0 < .seconds(20) ? 9 : 1 }, onMains: { _ in false })
+        load: { $0 < .seconds(20) ? 90 : 1 }, onMains: { _ in false })
 
     #expect(await schedule.readings(in: .seconds(600)) == [0, 10, 20, 300, 600])
     #expect(try await schedule.rows() == [0...300, 300...600])

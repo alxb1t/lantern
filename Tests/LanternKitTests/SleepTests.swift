@@ -97,18 +97,18 @@ extension EngineTrial {
 
 @Test func whatWasReadBeforeTheSleepIsKept() async throws {
     // A busy load is read each ten seconds.
-    let trial = try await trial(asleep: [94..<4_000], load: { $0 < .seconds(1_000) ? 7 : 2 })
+    let trial = try await trial(asleep: [94..<4_000], load: { $0 < .seconds(1_000) ? 70 : 2 })
 
     await trial.run(for: .seconds(4_060))
 
     #expect(try await trial.rows() == [0...60, 60...90, 4_000...4_060])
-    #expect(try await trial.minutes().map(\.load) == [7, 7, 2])
+    #expect(try await trial.minutes().map(\.load) == [70, 70, 2])
 }
 
 @Test func aPeakGoesOnOverAShortSleepAndNotOverALongOne() async throws {
     let trial = try await trial(
         asleep: [1_005..<1_200, 2_005..<9_000],
-        load: { (.seconds(600)..<(.seconds(9_300))).contains($0) ? 19 : 2 })
+        load: { (.seconds(600)..<(.seconds(9_300))).contains($0) ? 190 : 2 })
 
     await trial.run(for: .seconds(10_000))
 
@@ -146,7 +146,7 @@ extension EngineTrial {
     let folder: TemporaryFolder
     let start: Date
     do {
-        let trial = try await trial(asleep: [600..<635] + wakes, load: { _ in 19 })
+        let trial = try await trial(asleep: [600..<635] + wakes, load: { _ in 190 })
         folder = trial.folder
         start = trial.time.now.date
         await trial.run(for: .seconds(1_100))

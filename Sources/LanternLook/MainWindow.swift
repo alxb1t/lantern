@@ -29,13 +29,35 @@ open class MainWindow: NSWindow {
         isReleasedWhenClosed = false
         // The app keeps the place of the window itself, in its own folder.
         isRestorable = false
-        contentMinSize = Self.least
-
         let content = NSHostingView(rootView: view)
         content.sizingOptions = []
         content.safeAreaRegions = []
         contentView = content
+        // After the content: the smallest size is the window's once its content is there (plan 10, D14).
+        contentMinSize = Self.least
         keepButtonsInPlace()
+    }
+
+    /// SwiftUI sets the smallest size to nothing in a turn after the window is first on the screen, also with no sizing
+    /// options: seen on GitHub's Mac (plan 10, F5). So the window takes none below its own.
+    open override var contentMinSize: NSSize {
+        get { super.contentMinSize }
+        set { super.contentMinSize = Self.held(newValue, to: Self.least) }
+    }
+
+    open override var minSize: NSSize {
+        get { super.minSize }
+        set { super.minSize = Self.held(newValue, to: Self.leastFrame(of: self)) }
+    }
+
+    /// The frame of this window when its content has the smallest size.
+    static func leastFrame(of window: NSWindow) -> NSSize {
+        window.frameRect(forContentRect: CGRect(origin: .zero, size: least)).size
+    }
+
+    /// The size, with each side that is shorter than that of `least` brought up to it.
+    static func held(_ size: NSSize, to least: CGSize) -> NSSize {
+        NSSize(width: max(size.width, least.width), height: max(size.height, least.height))
     }
 
     /// Tab goes to the next stop of the keyboard and Shift-Tab to the one before. macOS did not do it by itself where this was tried,

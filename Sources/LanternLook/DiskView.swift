@@ -15,6 +15,8 @@ struct DiskView: View {
     let setPointed: (KnownPlace?) -> Void
     let take: (DiskStep) -> Void
     let openSettings: () -> Void
+    /// The room that a scroll bar of this Mac takes when it shows.
+    let barRoom: Double
     @FocusState private var focus: Part?
     /// The ring shows where the keyboard is, once it is used.
     @State private var isKeyboardUsed = false
@@ -34,47 +36,52 @@ struct DiskView: View {
 
     var body: some View {
         ScrollViewReader { scroll in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    figure
-                        .padding(.bottom, Space.five.points)
-                    if let progress = content.progress {
-                        line(progress)
-                    }
-                    if let panel = content.panel {
-                        DiskPanel(panel: panel, pointed: pointed, point: point(over:_:))
-                            .padding(.bottom, Space.seven.points)
-                    }
-                    DiskPlaces(
-                        content: content, pointed: pointed, point: point(over:_:),
-                        ringed: ringed(.places), symbol: symbol, heard: $heard, take: press
-                    )
-                    .part(.places, $focus) { key in used(key, in: .places, scroll) }
-                    if let dependencies = content.dependencies {
-                        DiskProjectsHeading(
-                            dependencies: dependencies, take: take,
-                            reached: { scroll.scrollTo(Mark.sortBy) }
+            GeometryReader { outside in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        figure
+                            .padding(.bottom, Space.five.points)
+                        if let progress = content.progress {
+                            line(progress)
+                        }
+                        if let panel = content.panel {
+                            DiskPanel(panel: panel, pointed: pointed, point: point(over:_:))
+                                .padding(.bottom, Space.seven.points)
+                        }
+                        DiskPlaces(
+                            content: content, pointed: pointed, point: point(over:_:),
+                            ringed: ringed(.places), symbol: symbol, heard: $heard, take: press
                         )
-                        .id(Mark.sortBy)
-                        DiskProjects(
-                            dependencies: dependencies, ringed: ringed(.projects), heard: $heard,
-                            take: press, openSettings: openSettings
-                        )
-                        .part(.projects, $focus, isEnabled: !content.projectStops.isEmpty) {
-                            key in used(key, in: .projects, scroll)
+                        .part(.places, $focus) { key in used(key, in: .places, scroll) }
+                        if let dependencies = content.dependencies {
+                            DiskProjectsHeading(
+                                dependencies: dependencies, take: take,
+                                reached: { scroll.scrollTo(Mark.sortBy) }
+                            )
+                            .id(Mark.sortBy)
+                            DiskProjects(
+                                dependencies: dependencies, ringed: ringed(.projects),
+                                heard: $heard,
+                                take: press, openSettings: openSettings
+                            )
+                            .part(.projects, $focus, isEnabled: !content.projectStops.isEmpty) {
+                                key in used(key, in: .projects, scroll)
+                            }
                         }
                     }
+                    .viewPadding()
+                    .asWide(as: outside.size.width)
+                    .roomAtRight(extent, bar: barRoom)
+                    .id(Mark.top)
                 }
-                .viewPadding()
-                .id(Mark.top)
-            }
-            .keyScrolled($position, $extent)
-            .onChange(of: focus) {
-                guard let focus else { return }
-                if !stops(focus).contains(where: { $0 == at }) { at = stops(focus).first }
-                heard = at
-                // What was clicked is in sight, and the view stays where it is.
-                if let at, !NSApplication.shared.isAtAClick { scroll.scrollTo(at) }
+                .keyScrolled($position, $extent)
+                .onChange(of: focus) {
+                    guard let focus else { return }
+                    if !stops(focus).contains(where: { $0 == at }) { at = stops(focus).first }
+                    heard = at
+                    // What was clicked is in sight, and the view stays where it is.
+                    if let at, !NSApplication.shared.isAtAClick { scroll.scrollTo(at) }
+                }
             }
         }
         .noteKeyboard(focus, in: $isKeyboardUsed)

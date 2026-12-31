@@ -39,7 +39,7 @@ public struct LoadContent: Equatable, Sendable {
     public struct Selection: Equatable, Sendable {
         /// The time: `Peak, 10:41 to 10:57`.
         public let title: String
-        /// Such as `16 min, up to 18.9`, `load 2.4` or `The Mac was asleep.`
+        /// Such as `16 min, up to 189`, `load 2.4` or `The Mac was asleep.`
         public let detail: String
         /// That of a peak: its mark and the word stand in the line.
         public let isOverloaded: Bool
@@ -76,9 +76,9 @@ public struct LoadContent: Equatable, Sendable {
         figure = now.map { now in
             let level = now.load.level
             return Figure(
-                number: DayChart.words(forLoad: now.load.oneMinute),
+                number: Load.words(for: now.load.oneMinute),
                 level: level.words,
-                mark: level == .overloaded ? level.status : nil,
+                mark: level.isOverloaded ? level.status : nil,
                 words: "load now, against \(now.load.cores) cores")
         }
         chart = DayChart(day, clock: clock, choice: choice)
@@ -115,7 +115,7 @@ public struct LoadContent: Equatable, Sendable {
         let load = [isSeen ? seen : nil, own?.load].compactMap(\.self).max()
         let silence = choice.isPeak || load != nil ? nil : answer?.silence
 
-        var detail = load.map { "load " + DayChart.words(forLoad: $0) } ?? ""
+        var detail = load.map { "load " + Load.words(for: $0) } ?? ""
         if let peak {
             // By the minutes that the title names.
             let minutes =
@@ -123,7 +123,7 @@ public struct LoadContent: Equatable, Sendable {
                 - (choice.stretch.start.timeIntervalSince1970 / 60).rounded(.down)
             detail =
                 words(forCPUTime: .seconds(minutes * 60))
-                + ", up to " + DayChart.words(forLoad: peak.load)
+                + ", up to " + Load.words(for: peak.load)
         }
         if let silence { detail = silence == .asleep ? asleep : noRecord }
         // Without a bar and before its answer nobody knows whether there is anything to list.

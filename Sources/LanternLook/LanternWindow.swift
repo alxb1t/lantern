@@ -23,6 +23,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     private let say: @MainActor (String) -> Void
     private let settings: SettingsSources
     private let dock: (any Dock)?
+    private let scrollBars: (any ScrollBars)?
 
     private var model: WindowModel?
     /// The same one from the first time that it is opened to the end of the app.
@@ -99,7 +100,8 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     /// Without a `dock`, and unseen, it never asks for an icon there.
     init(
         engine: AppEngine, memory: WindowMemory, actions: any FileActions,
-        settings: SettingsSources, dock: (any Dock)? = nil, isUnseen: Bool = false,
+        settings: SettingsSources, dock: (any Dock)? = nil,
+        scrollBars: (any ScrollBars)? = nil, isUnseen: Bool = false,
         say: @escaping @MainActor (String) -> Void = { _ in }
     ) {
         self.settings = settings
@@ -110,8 +112,11 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         self.actions = actions
         self.isUnseen = isUnseen
         self.say = say
+        self.scrollBars = scrollBars
     }
 
+    /// The room for a scroll bar that the window goes by.
+    var barRoom: Double? { model?.barRoom }
     var isFollowing: Bool { following != nil }
     var isFollowingLoad: Bool { followingViews[.load] != nil }
     var isFollowingHogs: Bool { followingViews[.hogs] != nil }
@@ -308,6 +313,9 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         model.hogs = hogsContent
         model.disk = diskContent
         model.health = healthContent
+        model.barRoom = scrollBars?.room ?? 0
+        // Also when the user sets another kind while the app runs.
+        scrollBars?.listen { [weak self] in self?.model?.barRoom = self?.scrollBars?.room ?? 0 }
         self.model = model
         let window = MainWindow(WindowView(model))
         window.center()
@@ -375,6 +383,11 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         forgetHealth()
         rest()
         memory.finish()
+    }
+
+    /// A drag asks here before it gives the window a size, and gets none below the smallest (plan 10, D14).
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+        MainWindow.held(frameSize, to: MainWindow.leastFrame(of: sender))
     }
 
     func windowDidMove(_ notification: Notification) { rememberFrame() }

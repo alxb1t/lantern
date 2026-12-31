@@ -82,6 +82,7 @@ public struct ListRowButton<Columns: View, Controls: View>: View {
     private let columns: Columns
     private let controls: Controls
     @State private var isHovered = false
+    @Environment(\.roomAtRight) private var room
 
     public init(
         isSelected: Bool = false, isFocused: Bool = false, hasChart: Bool = false,
@@ -102,13 +103,16 @@ public struct ListRowButton<Columns: View, Controls: View>: View {
     }
 
     public var body: some View {
+        // Beside a bar that takes room a flush row reaches out less at the right.
+        let reachRight = isFlush ? RowLook.reach(in: room) : 0
         Button(action: press) {
             HStack(spacing: 0) { columns }
         }
         .buttonStyle(
             RowStyle(
                 isSelected: isSelected, isHovered: isHovered, isFocused: isFocused,
-                hasChart: hasChart, line: line, isFlush: isFlush, height: height)
+                hasChart: hasChart, line: line, isFlush: isFlush, height: height,
+                reachRight: reachRight)
         )
         .focusable(false)
         // They lie over the button and are none of its own, so that each takes its own press.
@@ -121,7 +125,8 @@ public struct ListRowButton<Columns: View, Controls: View>: View {
             }
         }
         .onHover { isHovered = $0 }
-        .padding(.horizontal, isFlush ? -RowLook.reach : 0)
+        .padding(.leading, isFlush ? -RowLook.reach : 0)
+        .padding(.trailing, -reachRight)
     }
 
     private struct RowStyle: ButtonStyle {
@@ -132,12 +137,13 @@ public struct ListRowButton<Columns: View, Controls: View>: View {
         let line: String?
         let isFlush: Bool
         let height: Double?
+        let reachRight: Double
 
         func makeBody(configuration: Configuration) -> some View {
             RowFace(
                 isSelected: isSelected, isHovered: isHovered, isPressed: configuration.isPressed,
                 isFocused: isFocused, hasChart: hasChart, line: line, isFlush: isFlush,
-                height: height, reach: isFlush ? RowLook.reach : 0
+                height: height, reach: isFlush ? RowLook.reach : 0, reachRight: reachRight
             ) {
                 configuration.label
             }
@@ -169,8 +175,9 @@ private struct RowFace<Content: View>: View {
     var isFlush = false
     /// With the hairline, when it is another than that of a row.
     var height: Double?
-    /// How far the ground reaches out at each side of the words.
+    /// How far the ground reaches out at the left of the words, and at their right.
     var reach = 0.0
+    var reachRight = 0.0
     @ViewBuilder let content: Content
     @Environment(\.isEnabled) var isEnabled
 
@@ -201,13 +208,16 @@ private struct RowFace<Content: View>: View {
         .font(.token(.row))
         .foregroundStyle(Color(look.text))
         .lineLimit(1)
-        .padding(.horizontal, isFlush ? reach : Space.three.points)
+        .padding(.leading, isFlush ? reach : Space.three.points)
+        .padding(.trailing, isFlush ? reachRight : Space.three.points)
         .padding(.bottom, 1)
         .background {
             if let fill = look.fill { Color(fill) }
         }
         .overlay(alignment: .bottom) {
-            Color(ColourToken.lineHair).frame(height: 1).padding(.horizontal, reach)
+            Color(ColourToken.lineHair).frame(height: 1)
+                .padding(.leading, reach)
+                .padding(.trailing, reachRight)
         }
         // Inside the edge of the row.
         .overlay {

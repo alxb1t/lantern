@@ -130,7 +130,7 @@ struct DiskPlaces: View {
         if row.offersSettings {
             PushButton(DiskContent.openSettingsTitle) { take(.openSystemSettings) }
                 .focusable(false)
-                .focusRing(isRinged, radius: .radiusControl)
+                .focusRingAtEdge(isRinged, radius: .radiusControl)
                 .fixedSize()
                 .frame(height: 22)
         } else if isLit, row.hasButtons {

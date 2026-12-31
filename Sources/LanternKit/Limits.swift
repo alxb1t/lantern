@@ -1,21 +1,21 @@
 /// Every limit that Lantern goes by, each with one name: those of the design (`docs/design/SPEC.md`, sections 2, 5.1
 /// and 8) and those of the plans. A limit is changed here and nowhere else.
 public enum Limits {
-    // The load, in parts of the cores.
+    // The load, in times the cores: 60 and 130 on 10 cores (plan 10, D1).
 
     /// From here on the load is busy.
-    public static let busyLoad = 0.6
-    /// Above this it is overloaded: work waits for a core.
-    public static let overloadedLoad = 1.0
+    public static let busyLoad = 6.0
+    /// Above this it is overloaded: the Mac is then in real trouble.
+    public static let overloadedLoad = 13.0
 
-    /// A peak is over when the load was not seen above the cores for so long.
+    /// A peak is over when the load was not seen above the limit of the overload for so long.
     static let peakIsOver = Duration.seconds(300)
     /// A shorter peak is not marked.
     static let shortestPeak = Duration.seconds(120)
 
     // The notifications.
 
-    /// An overload is told when the load was above the cores without a break for so long.
+    /// An overload is told when the load was above that limit without a break for so long.
     static let overloadIsTold = Duration.seconds(300)
     /// And no sooner than this after the one that was told before it (plan 07, D2).
     static let betweenOverloadNotices = Duration.seconds(3_600)

@@ -94,6 +94,22 @@ public final class PretendAppAppearance: AppAppearance {
     public func listen(_ changed: @escaping @MainActor () -> Void) { listeners.append(changed) }
 }
 
+/// The scroll bars of a Mac that the test sets: they take so much room, or lie over the content.
+@MainActor
+public final class PretendScrollBars: ScrollBars {
+    public var room: Double {
+        didSet {
+            guard room != oldValue else { return }
+            for tell in listeners { tell() }
+        }
+    }
+    private var listeners: [@MainActor () -> Void] = []
+
+    public init(_ room: Double = 0) { self.room = room }
+
+    public func listen(_ changed: @escaping @MainActor () -> Void) { listeners.append(changed) }
+}
+
 /// A Dock that no screen shows.
 @MainActor
 public final class PretendDock: Dock {

@@ -35,9 +35,9 @@ import Testing
 }
 
 @Test func theLoadOfARowIsTheHighestThatWasRead() async throws {
-    let trial = try await EngineTrial(load: { $0 == .seconds(80) ? 19 : 7 })
+    let trial = try await EngineTrial(load: { $0 == .seconds(80) ? 190 : 70 })
 
     await trial.run(for: .seconds(180))
 
-    #expect(try await trial.minutes().map(\.load) == [7, 19, 7])
+    #expect(try await trial.minutes().map(\.load) == [70, 190, 70])
 }

@@ -876,7 +876,7 @@ extension OnScreen {
 
         /// A click on a control, so far across it. It follows the pointer from the press to the release, which has to be
         /// waiting for it then: else the press never ends.
-        func click(_ control: NSView, across share: Double) throws {
+        func click(_ control: NSView, across share: Double, from: String = #function) throws {
             let window = try #require(control.window)
             let box = control.convert(control.bounds, to: nil)
             let point = CGPoint(x: box.minX + box.width * share, y: box.midY)
@@ -891,7 +891,8 @@ extension OnScreen {
             }
             nonisolated(unsafe) let down = try event(.leftMouseDown)
             nonisolated(unsafe) let up = try event(.leftMouseUp)
-            inOwnLoop(for: 0.5) {
+            let name = "a click on \(control.accessibilityLabel() ?? "a control") in \(from)"
+            inOwnLoop(for: 0.5, named: name) {
                 NSApplication.shared.postEvent(up, atStart: false)
                 window.sendEvent(down)
                 // Where nothing waited for it, it is sent as any other.
@@ -905,8 +906,13 @@ extension OnScreen {
 
         /// Does this in a loop of its own, and lets that run on for a while. While AppKit waits for the release of a click
         /// it stops the loop of the main thread, and what it does late for a click or a key may do so too. So that of the
-        /// tests is not the one that is stopped.
-        func inOwnLoop(for seconds: Double, _ work: @escaping @MainActor () -> Void) {
+        /// tests is not the one that is stopped. No limit of a test can end this: one that took much longer than it was
+        /// given says so under its name.
+        func inOwnLoop(
+            for seconds: Double, named name: String = #function,
+            _ work: @escaping @MainActor () -> Void
+        ) {
+            let began = ContinuousClock.now
             RunLoop.main.perform(inModes: [.default]) {
                 MainActor.assumeIsolated(work)
             }
@@ -914,6 +920,23 @@ extension OnScreen {
             repeat {
                 RunLoop.main.run(mode: .default, before: end)
             } while Date() < end
+            let took = ContinuousClock.now - began
+            if tookTooLong(took, for: .seconds(seconds)) {
+                Issue.record(
+                    "The pump for \(name) took \(took), more than twice its \(seconds) seconds")
+            }
+        }
+
+        /// A pump in which something held the main thread is an issue that says so under its name (plan 10, *The
+        /// window test*). The work holds it for five times the time of the pump, so that a slow Mac changes nothing.
+        @Test(.timeLimit(.minutes(1)))
+        func aPumpThatTookTooLongIsAnIssueWithItsName() {
+            keepTheTestsGoing()
+            withKnownIssue {
+                inOwnLoop(for: 0.1, named: "a held loop") { Thread.sleep(forTimeInterval: 0.5) }
+            } matching: { issue in
+                issue.comments.contains { $0.rawValue.hasPrefix("The pump for a held loop took ") }
+            }
         }
 
         /// A click of the pointer here, counted from the top left of the window.
@@ -942,10 +965,11 @@ extension OnScreen {
 
         func press(
             _ window: NSWindow, _ characters: String, code: UInt16,
-            _ held: NSEvent.ModifierFlags = []
+            _ held: NSEvent.ModifierFlags = [], from: String = #function
         ) throws {
             nonisolated(unsafe) let event = try key(window, characters, code: code, held)
-            inOwnLoop(for: 0.2) { window.sendEvent(event) }
+            let name = "\(keyName(code, shift: held.contains(.shift))) in \(from)"
+            inOwnLoop(for: 0.3, named: name) { window.sendEvent(event) }
         }
 
         /// In the Dock nobody looks at it, and the keys do not go to it.
@@ -1063,5 +1087,53 @@ extension OnScreen {
             }
             #expect(window.drags == 1)
         }
+    }
+}
+
+extension OnScreen.LanternWindowTests {
+    /// The window of the app keeps its smallest size when it is shown and laid out, at another view, and when it is opened
+    /// again (plan 10, D14).
+    @Test(.timeLimit(.minutes(1)))
+    func theWindowOfTheAppKeepsItsSmallestSize() async throws {
+        let trial = try Trial()
+        defer { trial.end() }
+        func check(_ step: String, _ window: MainWindow) async throws {
+            window.layoutIfNeeded()
+            // SwiftUI takes the size away a turn later. A slower Mac can not turn this red.
+            try await Task.sleep(for: .milliseconds(500))
+            #expect(window.contentMinSize == CGSize(width: 680, height: 440), "\(step)")
+            #expect(window.minSize == CGSize(width: 680, height: 440), "\(step)")
+        }
+
+        let window = try await trial.open(.load)
+        try await trial.wait { trial.window.loadContent != nil }
+        try await check("opened", window)
+        _ = try await trial.open(.disk)
+        try await trial.wait { trial.window.diskContent != nil }
+        try await check("another view", window)
+        window.performClose(nil)
+        _ = try await trial.open()
+        try await check("opened again", window)
+    }
+
+    /// Asked as a drag asks, through its delegate, the window answers with no less than its smallest content.
+    @Test(.timeLimit(.minutes(1)))
+    func aResizeBelowTheSmallestSizeIsAnsweredWithTheSmallestSize() async throws {
+        let trial = try Trial()
+        defer { trial.end() }
+        let window = try await trial.open()
+        /// The size of the content of the frame that is answered, when one for a content of this size is asked for.
+        func answer(_ width: Double, _ height: Double) throws -> CGSize {
+            let content = CGRect(x: 0, y: 0, width: width, height: height)
+            let asked = window.frameRect(forContentRect: content).size
+            let answered = try #require(window.delegate?.windowWillResize?(window, to: asked))
+            return window.contentRect(forFrameRect: CGRect(origin: .zero, size: answered)).size
+        }
+
+        #expect(try answer(300, 200) == CGSize(width: 680, height: 440))
+        #expect(try answer(900, 600) == CGSize(width: 900, height: 600))
+        // Only the side that is too small is changed.
+        #expect(try answer(300, 600) == CGSize(width: 680, height: 600))
+        #expect(try answer(900, 200) == CGSize(width: 900, height: 440))
     }
 }

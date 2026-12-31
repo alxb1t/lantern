@@ -20,13 +20,13 @@ private let programs = [
 
 @Test func nowIsWhatWasReadLast() async throws {
     let trial = try await EngineTrial(
-        load: { $0 < .seconds(60) ? 2 : 8.5 }, onMains: { _ in false },
+        load: { $0 < .seconds(60) ? 2 : 85 }, onMains: { _ in false },
         processes: { programs.running(at: $0) })
     await trial.run(for: .seconds(301))
 
     let now = try #require(await trial.engine.now)
     #expect(now.date == trial.time.now.date - 1)
-    #expect(now.load.oneMinute == 8.5)
+    #expect(now.load.oneMinute == 85)
     #expect(now.load.level == .busy)
     #expect(!now.isOnMains)
     #expect(
@@ -38,7 +38,7 @@ private let programs = [
 }
 
 @Test(arguments: [
-    (0.0, LoadLevel.calm), (5.99, .calm), (6, .busy), (10, .busy), (10.01, .overloaded),
+    (0.0, LoadLevel.calm), (59.9, .calm), (60, .busy), (130, .busy), (130.1, .overloaded),
 ])
 func theLevelOfTheLoadFollowsTheCores(load: Double, level: LoadLevel) {
     #expect(Load(oneMinute: load, fiveMinutes: 0, fifteenMinutes: 0, cores: 10).level == level)

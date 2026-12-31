@@ -5,7 +5,7 @@ public struct Load: Equatable, Sendable {
     public let oneMinute: Double
     public let fiveMinutes: Double
     public let fifteenMinutes: Double
-    /// The cores of the Mac: a load above this number means that work waits.
+    /// The cores of the Mac: the limits of the level of the load are so many times this number.
     public let cores: Int
 
     public init(oneMinute: Double, fiveMinutes: Double, fifteenMinutes: Double, cores: Int) {
@@ -23,11 +23,16 @@ public enum LoadLevel: Int, Comparable, Sendable {
     case overloaded
 
     init(_ load: Double, cores: Int) {
-        let ofTheCores = load / Double(cores)
         self =
-            ofTheCores > Limits.overloadedLoad
-            ? .overloaded : ofTheCores >= Limits.busyLoad ? .busy : .calm
+            load > Self.overloadLimit(cores: cores)
+            ? .overloaded : load / Double(cores) >= Limits.busyLoad ? .busy : .calm
     }
+
+    /// The limit of the overload as a load of a Mac with so many cores. It is worked out here alone (plan 10, D8).
+    static func overloadLimit(cores: Int) -> Double { Limits.overloadedLoad * Double(cores) }
+
+    /// Whether a load of this level is overloaded. All that asks goes by it (plan 10, D7).
+    var isOverloaded: Bool { self == .overloaded }
 
     /// The word for it on a screen.
     var words: String {
@@ -44,6 +49,13 @@ public enum LoadLevel: Int, Comparable, Sendable {
 }
 
 extension Load {
+    /// A load as every screen writes it, and the notification and VoiceOver: below 100 with one decimal, from 100 on as
+    /// a whole number (plan 10, D10). What would be written `100.0` is a 100.
+    static func words(for load: Double) -> String {
+        let tenths = String(format: "%.1f", load)
+        return (Double(tenths) ?? load) < 100 ? tenths : String(format: "%.0f", load)
+    }
+
     /// The level of the load over the last minute.
     public var level: LoadLevel { LoadLevel(oneMinute, cores: cores) }
 }

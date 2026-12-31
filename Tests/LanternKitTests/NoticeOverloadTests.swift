@@ -6,7 +6,7 @@ import Testing
 
 // The overload notification, through the engine on a pretend Mac: plan 07, *Done when*, and its decisions D2 and D8.
 
-/// Sixteen minutes above the cores, from this second on.
+/// Sixteen minutes above the limit, from this second on.
 private func sixteenMinutes(from start: Double) -> Range<Double> { start..<(start + 960) }
 
 @Test func anOverloadOfSixteenMinutesSendsOneNotificationFiveMinutesAfterItBegan() async throws {
@@ -20,7 +20,7 @@ private func sixteenMinutes(from start: Double) -> Range<Double> { start..<(star
         await trial.sent == [
             Notice(
                 kind: .overload, title: "Overloaded for 5 minutes",
-                text: "Load 18.9 on 10 cores. Heaviest: loom, 112% CPU.",
+                text: "Load 189 on 10 cores. Heaviest: loom, 112% CPU.",
                 target: .peak(
                     DateInterval(start: noticeMorning(600), end: noticeMorning(900))))
         ])
@@ -35,7 +35,36 @@ private func sixteenMinutes(from start: Double) -> Range<Double> { start..<(star
 
     await trial.run(until: 900)
 
-    #expect(await trial.sent.map(\.text) == ["Load 18.9 on 10 cores."])
+    #expect(await trial.sent.map(\.text) == ["Load 189 on 10 cores."])
+}
+
+/// Just above 13 times the cores.
+@Test func aLoadOfOneHundredAndThirtyOneForSixteenMinutesGivesOnePeakAndOneNotification()
+    async throws
+{
+    let trial = try await NoticeTrial(busy: [sixteenMinutes(from: 600)], high: 131)
+
+    await trial.run(until: 899)
+    #expect(await trial.sent == [])
+    await trial.run(until: 900)
+    #expect(await trial.sent.map(\.text) == ["Load 131 on 10 cores. Heaviest: loom, 112% CPU."])
+    await trial.run(until: 2_400)
+
+    #expect(await trial.sent.count == 1)
+    #expect(try await trial.engine.peaks(over: .day).map(\.load) == [131])
+}
+
+/// Just below it: busy, and no more.
+@Test func aLoadOfOneHundredAndTwentyNineForAnHourGivesNoPeakAndNoNotification() async throws {
+    let trial = try await NoticeTrial(busy: [600..<4_200], high: 129)
+
+    await trial.run(until: 3_000)
+    let popover = PopoverContent(await trial.engine.overview, clock: PopoverScene.clock)
+    await trial.run(until: 4_200)
+
+    #expect(popover.line == "Busy since 11:10.")
+    #expect(await trial.sent == [])
+    #expect(try await trial.engine.peaks(over: .day) == [])
 }
 
 @Test func anOverloadShorterThanFiveMinutesSendsNone() async throws {
@@ -81,11 +110,11 @@ private func sixteenMinutes(from start: Double) -> Range<Double> { start..<(star
 }
 
 /// The dip is to a busy load, which is read often also on battery: a calm one is read there only five minutes later,
-/// and then nobody saw the load above the cores for so long.
+/// and then nobody saw the load above the limit for so long.
 @Test(arguments: [true, false])
 func aPeakThatGoesOnOverAShortDipAndPastTheHourSendsNoSecond(onMains: Bool) async throws {
     let trial = try await NoticeTrial(
-        busy: [600..<3_000, 3_200..<9_000], calm: 8, onMains: onMains)
+        busy: [600..<3_000, 3_200..<9_000], calm: 80, onMains: onMains)
 
     await trial.run(until: 9_000)
 

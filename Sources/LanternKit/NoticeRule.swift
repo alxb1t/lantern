@@ -73,7 +73,7 @@ extension Engine {
     /// for it then reads every row with an overload.
     private func overloadToTell(at moment: Moment) -> Notice? {
         guard settings.now.tellsOfOverload,
-            let run = levelRun, run.level == .overloaded, let load = lastLoad?.load,
+            let run = levelRun, run.level.isOverloaded, let load = lastLoad?.load,
             let dataEnds, moment.awake < dataEnds,
             // Asleep since the round began: what was read is not of now, and the next round counts anew.
             moment.asleep(since: lastTick) <= Limits.noSleep,

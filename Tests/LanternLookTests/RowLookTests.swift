@@ -42,3 +42,10 @@ import Testing
     #expect(RowLook.slot.width == 116)
     #expect(RowLook.slot.height == 20)
 }
+
+/// The ground of a flush row that can be pressed reaches out at the right no further than there is room.
+@Test func aRowReachesOutNoFurtherThanThereIsRoom() {
+    #expect(RowLook.reach(in: 20) == 8)
+    #expect(RowLook.reach(in: .infinity) == 8)
+    #expect(RowLook.reach(in: 3) == 3)
+}

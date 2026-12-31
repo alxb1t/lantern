@@ -130,3 +130,23 @@ func theGroundsAreThoseOfTheDesign(isDark: Bool) throws {
     expect(.fillSelected, x: 12, y: 66)
     expect(.fillSelected, x: 142, y: 66)
 }
+
+extension OnScreen.LanternWindowTests {
+    /// macOS holds the user to the smallest size at a drag, also once the window was ordered and laid out (plan 10, D14).
+    @Test(.timeLimit(.minutes(1)))
+    func aWindowThatWasShownKeepsItsSmallestSize() async throws {
+        keepTheTestsGoing()
+        NSApplication.shared.setActivationPolicy(.accessory)
+        let window = window()
+        defer { window.close() }
+        NSApplication.shared.activate()
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+        window.layoutIfNeeded()
+        // SwiftUI takes the size away a turn later. A slower Mac can not turn this red.
+        try await Task.sleep(for: .milliseconds(500))
+
+        #expect(window.contentMinSize == CGSize(width: 680, height: 440))
+        #expect(window.minSize == CGSize(width: 680, height: 440))
+    }
+}

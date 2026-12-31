@@ -65,7 +65,7 @@ private func compilers(at time: Duration) -> [RunningProcess] {
 }
 
 @Test func whileBusyProcessesThatLiveForSecondsAreCaught() async throws {
-    let busy = try #require(try await cpuTimes(load: 19, of: compilers)["weaverc"])
+    let busy = try #require(try await cpuTimes(load: 190, of: compilers)["weaverc"])
     let calm = try #require(try await cpuTimes(load: 1, of: compilers)["weaverc"])
 
     // Those that end between two readings are lost, so this is less than the 240 seconds that were used.
@@ -92,7 +92,7 @@ private func compilers(at time: Duration) -> [RunningProcess] {
             id: 21, path: "/opt/acme/bin/loom", cores: 1, residentBytes: 4_096,
             life: .seconds(15) ..< .seconds(45)),
     ]
-    let trial = try await EngineTrial(load: { _ in 7 }, processes: { programs.running(at: $0) })
+    let trial = try await EngineTrial(load: { _ in 70 }, processes: { programs.running(at: $0) })
     await trial.run(for: .seconds(60))
 
     #expect(try await trial.processes().map(\.residentBytes) == [5_120])

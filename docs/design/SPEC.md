@@ -24,7 +24,7 @@ There are three states: *ok*, *watch*, *warn*. They are the only things in the a
 
 | Subject | ok | watch | warn |
 |---|---|---|---|
-| Load | calm: below 6.0. busy: 6.0 to 10.0 | overloaded: above 10.0 | never |
+| Load | calm: below 60. busy: 60 to 130 | overloaded: above 130 | never |
 | Disk, free space | 46 GB or more (10%) | below 46 GB | below 23 GB (5%) |
 | Service | running, idle | failing: the last run ended with an error | crash-looping: 5 or more failed starts in 10 minutes |
 | Battery | above 80% and condition "Normal" | 80% or less, condition "Normal" | condition is not "Normal" |
@@ -33,7 +33,9 @@ There are three states: *ok*, *watch*, *warn*. They are the only things in the a
 | Memory | swap below 6 GB and pressure normal | swap 6 GB or more, or pressure warning | pressure critical |
 | Crashes, 30 days | 0 to 9 reports | 10 or more | 25 or more |
 
-The levels scale with the core count: busy starts at 0.6 × cores, overloaded above 1.0 × cores.
+The levels scale with the core count: busy starts at 6 × cores, overloaded above 13 × cores. The figures above are those of 10 cores. `overloaded` is for when the Mac is in real trouble: a load above its cores is usual work.
+
+**A load on screen** is written with one decimal below 100, `4.3`, and as a whole number from 100 on, `142`: in the window, the popover, the chart, the notification and what VoiceOver says.
 
 **State of a view.** The sidebar and the popover show the worst state inside the view. For Disk this is the state of the free space only. For Health, the popover names the worst value; on a tie it takes the first in the order Battery, SSD, Heat, Memory, Crashes.
 
@@ -47,9 +49,9 @@ The levels scale with the core count: busy starts at 0.6 × cores, overloaded ab
 
 | Look | When | Accessibility label |
 |---|---|---|
-| calm | load below 6.0 | Lantern, load calm |
-| busy | 6.0 to 10.0 | Lantern, load busy |
-| overloaded | above 10.0 | Lantern, overloaded |
+| calm | load below 60 | Lantern, load calm |
+| busy | 60 to 130 | Lantern, load busy |
+| overloaded | above 130 | Lantern, overloaded |
 | no data yet | there is no data (section 8) | Lantern, no data yet |
 
 **The mark** is a dot at the top right. It shows on any look while any view holds a *warn*. It does not show for *watch*.
@@ -68,7 +70,7 @@ Four rows, 36 high; Load is 44. Leave room for a fifth. Each row names its view 
 
 | Row | Value | Right side |
 |---|---|---|
-| Load | `4.3 calm`: the number in `text.primary`, the level in `text.secondary`. When overloaded: `18.9` and the mark with *overloaded* | the hour chart |
+| Load | `4.3 calm`: the number in `text.primary`, the level in `text.secondary`. When overloaded: `189` and the mark with *overloaded* | the hour chart |
 | Disk | `86 GB free of 460` | state |
 | Hogs | the count and worst kind: `1 crash-looping service`, else `1 failing service`, else `nothing failing` | state |
 | Health | the worst value: `battery 80%`, `battery needs service`, `swap 6.8 GB`, `SSD failing`, `heat critical`, `10 crash reports` | state |
@@ -104,7 +106,7 @@ Keys: Up and Down move between rows, Return opens, Escape closes.
 
 **Frame.** The window has no title bar: the content and the sidebar reach its top edge (a hidden title bar with a full-size content view). The sidebar has the full height of the window, and the window's three buttons stand on it, at the top left, 18 pt from the top. The header of the content and the top of the sidebar move the window when dragged. The sidebar cannot be folded away: there is no control for it, and the smallest size of the window keeps it.
 
-Sidebar 156 wide, content beside it with 20 pt at each side. The content ground is `ground.sky`, a gradient from top to bottom; the sidebar is `ground.sidebar`. Content scrolls under the 48 pt header. Some frames are taller than 520, to show the content that scrolls.
+Sidebar 156 wide, content beside it with 20 pt at each side. The content ground is `ground.sky`, a gradient from top to bottom; the sidebar is `ground.sidebar`. Content scrolls under the 48 pt header. What scrolls is as wide as the view, with its 20 pt at each side, whether a scroll bar shows or not, so no column moves when one comes; a bar that takes room, as with a mouse, stands in the 20 pt at the right, and a ring round a whole list ends left of it. Some frames are taller than 520, to show the content that scrolls.
 
 The app remembers size, position and last view. When the window grows, the name column and the charts take the extra width; figures keep their column widths.
 
@@ -129,7 +131,7 @@ On battery the lantern is dim, in every view. Frame: `load-on-battery`.
 2. The 24-hour chart. Each peak has its highest load written above it, in `state.watch`, semibold. Minutes in which the Mac slept have no bar.
 3. `Using the CPU now`: process, app, CPU, CPU over 24 h, memory. Heaviest first. Rows below 1% are left out. The column headers read `Using the CPU now`, `App`, `CPU`, `CPU, 24 h`, `Memory`; the first header is the title of the list.
 
-**A peak** begins when the load goes above 10 and ends when it stays below 10 for 5 minutes. Peaks shorter than 2 minutes are not marked.
+**A peak** begins when the load goes above 130 (13 × cores) and ends when it stays at 130 or below for 5 minutes. Peaks shorter than 2 minutes are not marked.
 
 **Choosing a moment**
 
@@ -148,7 +150,7 @@ A heading and a list appear between the chart and the *now* list. The heading is
 
 | Selection | Heading | Below it | Frame |
 |---|---|---|---|
-| a peak | `Peak, 10:41 to 10:57`, `16 min, up to 18.9`, and the *overloaded* mark | the list `Using the CPU then` | `load-peak-selected` |
+| a peak | `Peak, 10:41 to 10:57`, `16 min, up to 189`, and the *overloaded* mark | the list `Using the CPU then` | `load-peak-selected` |
 | any other moment | `02:02 to 02:12`, `load 2.4` | the list `Using the CPU then` | `load-moment-selected` |
 | a moment while the Mac slept | `04:42 to 04:52`, `The Mac was asleep.` | no list | `load-asleep` |
 | a moment before the history began | `09:02 to 09:12`, `No record for this time.` | no list | `load-no-record` |
@@ -161,7 +163,7 @@ The large number always stays the load now.
 
 Load counts work that is waiting as well as work that is running. The CPU column therefore does not add up to the load, and is not meant to. In the measured build, the listed processes add up to 197% while the load was near 19.
 
-First day: the chart keeps its axis and its 10-core line, and says `History starts today at 13:44.` The CPU column header names the span that exists: `CPU, 48 min`. The small drawing, the lantern alone, stands on the baseline, in the empty part of the chart (section 15).
+First day: the chart keeps its axis, has its line as on any day (section 10, *Charts, one family*), and says `History starts today at 13:44.` The CPU column header names the span that exists: `CPU, 48 min`. The small drawing, the lantern alone, stands on the baseline, in the empty part of the chart (section 15).
 
 ### 5.2 Hogs
 
@@ -261,10 +263,10 @@ First day, one line above the rows: `Trends start today, with one reading each. 
 
 Standard macOS notifications, without a sound and without buttons.
 
-**Sustained overload.** Sent when the load has stayed above 10 for 5 minutes. Not sent again for the same peak, and at most once per hour.
+**Sustained overload.** Sent when the load has stayed above 130 for 5 minutes. Not sent again for the same peak, and at most once per hour.
 
 > **Overloaded for 5 minutes**
-> Load 18.9 on 10 cores. Heaviest: swiftpm-testing-helper, 112% CPU.
+> Load 189 on 10 cores. Heaviest: swiftpm-testing-helper, 112% CPU.
 
 Click: opens the window on Load, with this peak selected.
 
@@ -352,7 +354,7 @@ Dark is the home appearance. Build and test dark first, and light in full.
 | `fill.pressed` | `#283554` | `#D6DDE9` | Row or sidebar item while pressed |  |
 | `fill.selected` | `#283A62` | `#D2DDF3` | Selected view, selected moment, opened row |  |
 | `line.hair` | `#2B3754` | `#D0D8E5` | Between rows and regions |  |
-| `line.scale` | `#6F7D99` | `#6F7C98` | Chart baseline, the 10-core line, bar outline | 3.2 / 3.3 |
+| `line.scale` | `#6F7D99` | `#6F7C98` | Chart baseline, the line of the overload, bar outline | 3.2 / 3.3 |
 | `line.control` | `#3D4B6B` | `#BCC6D7` | Push button border |  |
 | `text.primary` | `#E8EDF5` | `#1B2740` | Names and figures; the now mark | 9.1 / 10.9 |
 | `text.secondary` | `#A6B2C7` | `#4A5773` | Labels, units, paths, ok | 5.0 / 5.3 |
@@ -525,12 +527,12 @@ Sidebar item: rest, hover, pressed, selected (`fill.selected`, text and symbol i
 
 ### Charts, one family
 
-Common to all: `chart.ink`, a `line.scale` baseline, no grid, no fill, no animation except the redraw at each reading. The one exception is the hour chart in the popover: its baseline and its 10-core line are `chart.ink`, because `line.scale` does not reach 3 : 1 on a row of the popover. **Now is lit:** the last bar, tick or dot of a chart is `text.primary`, with a flat disc in `chart.now` behind its top: radius 7 in the 24-hour chart, 5 in the hour chart, 6.5 in a trend. The day chart of a row has the last bar in `text.primary` and no disc. The axis label `now` is `text.primary`, semibold. A bar takes two thirds of its pitch. Where load is drawn, the 10-core line is drawn, and the part of a bar above it takes `state.watch`.
+Common to all: `chart.ink`, a `line.scale` baseline, no grid, no fill, no animation except the redraw at each reading. The one exception is the hour chart in the popover: its baseline and its line of the overload are `chart.ink`, because `line.scale` does not reach 3 : 1 on a row of the popover. **Now is lit:** the last bar, tick or dot of a chart is `text.primary`, with a flat disc in `chart.now` behind its top: radius 7 in the 24-hour chart, 5 in the hour chart, 6.5 in a trend. The day chart of a row has the last bar in `text.primary` and no disc. The axis label `now` is `text.primary`, semibold. A bar takes two thirds of its pitch. Where load is drawn, the line of the overload stands at its limit, 13 × cores, and the part of a bar above it takes `state.watch`. The line, and in the 24-hour chart the load of the limit at its right, written as any load (`130` on 10 cores), are drawn only when the highest bar is at the limit or above: a chart of a day below it has no line and no amber. With a bar at the limit the line is at the top of the plot.
 
 | Chart | Size | Marks | Scale |
 |---|---|---|---|
-| Hour, in the popover | 84 × 28 | 30 bars of 2 min | 1.25 pt per unit of load; cut off at 20 |
-| 24 hours | 564 × 146, plot 518 × 108 | 144 bars of 10 min, bar 2.4, pitch 3.6 | 0 to 20, 5.4 pt per unit. Above 20, the scale grows to the peak |
+| Hour, in the popover | 84 × 28 | 30 bars of 2 min | 0 to 20, twice the cores, 1.25 pt per unit. Above 20, the scale grows to the highest bar |
+| 24 hours | 564 × 146, plot 518 × 108 | 144 bars of 10 min, bar 2.4, pitch 3.6 | 0 to 20, twice the cores, 5.4 pt per unit. Above 20, the scale grows to the highest bar |
 | Day, in a row | 72 × 16 | 24 bars of 1 h, pitch 3; with *7 days*, 21 bars of 8 h | the row's own busiest bar |
 | Trend | 196 × 52 | line, bars or ticks, one per week | fixed per value; time is always 12 months |
 
@@ -576,11 +578,11 @@ The key and the bar sit on one panel with padding 11, 12, 12; inside it the bar 
 ## 12. Accessibility
 
 - Everything can be reached and used from the keyboard. Tab goes through sidebar, header, content.
-- A chart is read as one sentence, for example: `Load, last 24 hours. Two peaks: 13.2 at 21:08, 18.9 at 10:41.` The arrow keys then read each bar.
+- A chart is read as one sentence, for example: `Load, last 24 hours. Two peaks: 142 at 21:08, 189 at 10:41.` The arrow keys then read each bar.
 - With *Reduce motion* on, the lantern's light changes at once, the scan symbol stands still and the progress line moves in steps (section 10, Motion).
 - State is always given by a word or a mark as well as a colour.
 - A symbol button has a label: `Settings`, `Previous peak`, `Next peak`, `Show in Finder`, `Copy path`, `Remove ~/Code`. A switch has the label of its row. The switches of the views have the labels `List`, `Period` and `Sort by`, and that of the settings sheet `Appearance`; the sidebar is `Views`.
-- The small charts have labels: `Load, last hour` in the popover, `CPU use by hour` or `CPU use by 8 hours` in a row of Hogs, `Peak, load 18.9` on the number of a peak. The disk bar reads `Disk: 374 GB used, of which known places 70 GB; 86 GB free`; before the first scan, `Disk: 374 GB used; 86 GB free`.
+- The small charts have labels: `Load, last hour` in the popover, `CPU use by hour` or `CPU use by 8 hours` in a row of Hogs, `Peak, load 189` on the number of a peak. The disk bar reads `Disk: 374 GB used, of which known places 70 GB; 86 GB free`; before the first scan, `Disk: 374 GB used; 86 GB free`.
 - The lantern sign has an accessibility label for each look (section 10). When the popover opens, the line of words is read first.
 - Every text colour reaches 4.5:1 on every ground, fill and panel, in both appearances (section 9).
 
@@ -810,7 +812,7 @@ The briefs left these open. The design uses the answers below, and the frames sh
 
 1. **A failing service is *watch*; only a crash-looping one is *warn*.** With *warn*, the owner's nightly job would have kept the mark on the menu bar icon since 15 August, and it would no longer be seen.
 2. **Overloaded is *watch*, never *warn*.** A build is expected work. The notification covers the long ones.
-3. **Busy starts at 6.0.** The brief gave only two points: 4.3 is calm, above 10 is overloaded.
+3. **Busy starts at 6 × the cores, and overloaded above 13 ×**: 60 and 130 on 10 cores. The owner's Mac does not notice a load of 15, hardly one of 100, and is hard to use at 150 (plan 10, D1).
 4. **"Several minutes" of overload is 5 minutes**, with at most one notification per hour.
 5. **Memory is *watch* from 6 GB of swap.** The measured 6.8 GB therefore shows as *watch* beside the battery.
 6. **Old and large is weight, not colour**: 5 GB and 90 days for a place, 1 GB and 90 days for a project.
@@ -854,8 +856,8 @@ If 2 or 3 fails, tell the owner before changing the design. If one of 5 to 8 fai
 **Measured** on the owner's Mac on one day:
 
 - the Mac: Apple M1 Pro, 10 cores, 16 GB of memory, a 460 GB disk;
-- load: 2.7 on a quiet morning, 4.3 at work, near 19 for a quarter of an hour during builds;
-- the six processes of the 18.9 peak with their CPU: `swiftpm-testing-helper` 112%, `WindowServer` 29%, `zed` 20%, `ecosystemd` 20%, `ecosystemanalyticsd` 10%, `trustd` 6%;
+- load: 2.7 on a quiet morning, 4.3 at work, near 19 for a quarter of an hour during builds; on 31 December 2026, a load of 15 was not noticed, 100 hardly, and at 150 the Mac was hard to use;
+- the six processes of one peak of builds with their CPU: `swiftpm-testing-helper` 112%, `WindowServer` 29%, `zed` 20%, `ecosystemd` 20%, `ecosystemanalyticsd` 10%, `trustd` 6%;
 - services: 568, of which 29 are not Apple's; the failing one, `com.alxb1t.notebook-autocommit`, with exit code 1 on each of its 134 runs since 15 August; the names of the five services shown under *Other software*, and that `com.docker.vmnetd` runs;
 - disk: 86 GB free of 460 GB, and the sizes of the seven known places;
 - dependency folders: 250 in 19 projects; for `harbour`, `Northwind`, `atlas` and `Coursework`, the number of folders, the size and the age. The four names are stand-ins;
@@ -865,7 +867,7 @@ If 2 or 3 fails, tell the owner before changing the design. If one of 5 to 8 fai
 - memory: 6.8 GB of 8 GB swap in use;
 - crashes: 8 reports.
 
-**Invented:** every other figure, name and time in the frames and in the examples of this file. Among them: the processes in *Using the CPU now* and at any moment but the 18.9 peak; CPU time and memory per process; the 13.2 peak and the exact times of both peaks; the age of every known place; the project `lighthouse`; the details of every service but those named above; memory pressure; the newest crash; every trend; the figures in the notifications; and everything in the frames for warnings, no data, on battery, the first day, 7 days and "all is well".
+**Invented:** every other figure, name and time in the frames and in the examples of this file. Among them: the processes in *Using the CPU now* and at any moment but the 189 peak; the loads of the two peaks, 142 and 189, and of the bars beside them; CPU time and memory per process; the exact times of both peaks; the age of every known place; the project `lighthouse`; the details of every service but those named above; memory pressure; the newest crash; every trend; the figures in the notifications; and everything in the frames for warnings, no data, on battery, the first day, 7 days and "all is well".
 
 ## 15. The look and its rules
 
