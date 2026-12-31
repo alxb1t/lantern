@@ -74,6 +74,11 @@ final class Record {
         // What is deleted is overwritten: it is not left to be read in the free pages of the file.
         try database.run("PRAGMA secure_delete = ON")
         let found = try database.rows("PRAGMA user_version") { $0.int(0) }.first ?? 0
+        // Ours gets its tables and its number at once: a file with tables and no number is another program's.
+        let tables = "SELECT 1 FROM sqlite_master LIMIT 1"
+        if found == 0, try !database.rows(tables, read: { _ in true }).isEmpty {
+            throw RecordError.notARecord
+        }
         if found < Self.version {
             // A new version goes straight into the file, never into the one beside it: `writtenVersion` reads it there.
             try database.run("PRAGMA journal_mode = DELETE")

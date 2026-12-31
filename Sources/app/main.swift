@@ -25,9 +25,12 @@ if let name = Bundle.main.bundleIdentifier {
 // (plan 07, D4), and it leaves their login items alone, for its settings are not theirs.
 let isApart = copy == nil || ProcessInfo.processInfo.environment[DataFolder.variable] != nil
 
+// Asked once: one that is refused, such as for the files of somebody else in it, gets nothing written into it.
+let folder = Result { try DataFolder.url() }
+
 let lantern = LanternApp(
-    engine: AppEngine { try Engine(mac: .real, folder: DataFolder.url()) },
-    folder: try? DataFolder.url(), actions: MacFileActions(),
+    engine: AppEngine { try Engine(mac: .real, folder: folder.get()) },
+    folder: try? folder.get(), actions: MacFileActions(),
     notices: isApart ? SpokenNoticeCenter(say: say) : MacNoticeCenter(say: say),
     loginItems: isApart ? UntouchedLoginItems() : MacLoginItems(), chooser: MacFolderChooser(),
     // Also of a trial: the appearance is the app's own, and the choice that of its data folder.

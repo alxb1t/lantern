@@ -62,9 +62,9 @@ app:
 # nobody sees. At last it ends the first as macOS would. For a few seconds a second lantern stands in the menu bar.
 trial:
 	@$(MAKE) app BUNDLE_ID=$(BUNDLE_ID).trial IN=.build/trial
-	@folder=$$(mktemp -d "$(CURDIR)/.build/trial/record.XXXXXX"); said="$$folder/said.txt"; \
+	@folder=$$(mktemp -d "$(CURDIR)/.build/trial/record.XXXXXX"); said="$$folder/said.txt"; data="$$folder/data"; \
 	app=".build/trial/Lantern.app/Contents/MacOS/Lantern"; export LANTERN_UNSEEN=1; \
-	LANTERN_FOLDER="$$folder" "$$app" 2> "$$said" & lantern=$$!; \
+	LANTERN_FOLDER="$$data" "$$app" 2> "$$said" & lantern=$$!; \
 	trap 'kill -9 $$lantern 2>/dev/null; rm -rf "$$folder"' EXIT; \
 	shows() { grep -q -e "load calm" -e "load busy" -e "overloaded" "$$said"; }; \
 	tenths=0; until shows || [ $$tenths -ge 600 ]; do sleep 0.1; tenths=$$((tenths + 1)); done; \
@@ -87,7 +87,7 @@ trial:
 		sleep 0.1; tenths=$$((tenths + 1)); \
 	done; \
 	wait $$lantern || { echo "The app has ended with an error: $$?"; exit 1; }; \
-	test -s "$$folder/lantern.db" || { echo "The app has kept no record"; exit 1; }; \
+	test -s "$$data/lantern.db" || { echo "The app has kept no record"; exit 1; }; \
 	echo "The app has ended in order"
 
 # Every value the app will show, read from this Mac and printed: what it is, how it was read, how long it took.
@@ -140,9 +140,9 @@ cost-app:
 	@folder=$$(mktemp -d "$(CURDIR)/.build/trial/record.XXXXXX"); lantern=; \
 	trap '[ -z "$$lantern" ] || kill -9 $$lantern 2>/dev/null' EXIT; trap 'exit 1' HUP INT TERM; \
 	cost="$$(swift build -c release --show-bin-path)/cost"; export LANTERN_UNSEEN=1; \
-	LANTERN_FOLDER="$$folder" .build/trial/Lantern.app/Contents/MacOS/Lantern 2> "$$folder/said.txt" & lantern=$$!; \
+	LANTERN_FOLDER="$$folder/data" .build/trial/Lantern.app/Contents/MacOS/Lantern 2> "$$folder/said.txt" & lantern=$$!; \
 	"$$cost" --process $$lantern $(MINUTES) || { tail -n 5 "$$folder/said.txt"; exit 1; }; \
-	test -s "$$folder/lantern.db" || { echo "The app has kept no record, so what it cost says nothing"; exit 1; }
+	test -s "$$folder/data/lantern.db" || { echo "The app has kept no record, so what it cost says nothing"; exit 1; }
 
 # A real peak on this Mac, printed with its processes: busy loops, a quarter more than the load above which the Mac is
 # overloaded (163 on 10 cores), run for 4 minutes, with an engine of its own that keeps its record in a folder that is gone afterwards.
