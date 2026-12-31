@@ -49,6 +49,13 @@ public enum LoadLevel: Int, Comparable, Sendable {
 }
 
 extension Load {
+    /// A load as every screen writes it, and the notification and VoiceOver: below 100 with one decimal, from 100 on as
+    /// a whole number (plan 10, D10). What would be written `100.0` is a 100.
+    static func words(for load: Double) -> String {
+        let tenths = String(format: "%.1f", load)
+        return (Double(tenths) ?? load) < 100 ? tenths : String(format: "%.0f", load)
+    }
+
     /// The level of the load over the last minute.
     public var level: LoadLevel { LoadLevel(oneMinute, cores: cores) }
 }

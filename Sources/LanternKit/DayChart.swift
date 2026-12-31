@@ -60,7 +60,7 @@ public struct DayChart: Equatable, Sendable {
         }
         peaks = shown.map { peak, bar in
             PeakMark(
-                bar: bar, load: peak.load, words: Self.words(forLoad: peak.load),
+                bar: bar, load: peak.load, words: Load.words(for: peak.load),
                 stretch: peak.stretch,
                 isChosen: choice.map { $0.isPeak && $0.stretch == peak.stretch } ?? false)
         }
@@ -81,11 +81,8 @@ public struct DayChart: Equatable, Sendable {
     public func pointerWords(ofBar place: Int) -> String {
         let time = clock.words(for: start + Double(place) * LoadDay.barLength)
         guard loads.indices.contains(place), let load = loads[place] else { return time }
-        return "\(time), load \(Self.words(forLoad: load))"
+        return "\(time), load \(Load.words(for: load))"
     }
-
-    /// A load as every screen writes it.
-    static func words(forLoad load: Double) -> String { String(format: "%.1f", load) }
 
     private static func highestBar(of peak: Peak, in day: LoadDay) -> Int? {
         let first = (peak.stretch.start.timeIntervalSince(day.start) / LoadDay.barLength)
@@ -122,7 +119,7 @@ public struct DayChart: Equatable, Sendable {
             "No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten",
         ]
         let said = peaks.map {
-            "\(words(forLoad: $0.load)) at \(clock.words(for: $0.stretch.start))"
+            "\(Load.words(for: $0.load)) at \(clock.words(for: $0.stretch.start))"
         }
         let number = peaks.count < count.count ? count[peaks.count] : "\(peaks.count)"
         let list =

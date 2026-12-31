@@ -76,7 +76,7 @@ public struct LoadContent: Equatable, Sendable {
         figure = now.map { now in
             let level = now.load.level
             return Figure(
-                number: DayChart.words(forLoad: now.load.oneMinute),
+                number: Load.words(for: now.load.oneMinute),
                 level: level.words,
                 mark: level.isOverloaded ? level.status : nil,
                 words: "load now, against \(now.load.cores) cores")
@@ -115,7 +115,7 @@ public struct LoadContent: Equatable, Sendable {
         let load = [isSeen ? seen : nil, own?.load].compactMap(\.self).max()
         let silence = choice.isPeak || load != nil ? nil : answer?.silence
 
-        var detail = load.map { "load " + DayChart.words(forLoad: $0) } ?? ""
+        var detail = load.map { "load " + Load.words(for: $0) } ?? ""
         if let peak {
             // By the minutes that the title names.
             let minutes =
@@ -123,7 +123,7 @@ public struct LoadContent: Equatable, Sendable {
                 - (choice.stretch.start.timeIntervalSince1970 / 60).rounded(.down)
             detail =
                 words(forCPUTime: .seconds(minutes * 60))
-                + ", up to " + DayChart.words(forLoad: peak.load)
+                + ", up to " + Load.words(for: peak.load)
         }
         if let silence { detail = silence == .asleep ? asleep : noRecord }
         // Without a bar and before its answer nobody knows whether there is anything to list.
