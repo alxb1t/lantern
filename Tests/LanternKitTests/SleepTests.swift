@@ -87,8 +87,8 @@ extension EngineTrial {
 }
 
 /// The two clocks are not read in the same instant.
-@Test func aFewSecondsBetweenTheClocksAreNoSleep() async throws {
-    let trial = try await trial(asleep: [70..<75])
+@Test func aSecondBetweenTheClocksIsNoSleep() async throws {
+    let trial = try await trial(asleep: [70..<71])
 
     await trial.run(for: .seconds(180))
 
@@ -136,6 +136,31 @@ extension EngineTrial {
     try await folder.engineIsGone()
     let kept = try Record(folder: folder.url).asleep(in: DateInterval(start: start, duration: 1e6))
     #expect(kept == [DateInterval(start: start + 600, end: start + 29_360)])
+}
+
+/// Asleep on mains, macOS may wake every quarter of a minute for ten seconds, with a sleep of a few seconds between:
+/// so it was on the operator's Mac on 2026-12-31. To the one who put it to sleep, that is one sleep. The load was
+/// high before it, so the engine read every ten seconds, and each of these sleeps came between two readings.
+@Test func aSleepWithAWakeEveryQuarterOfAMinuteIsOneSleep() async throws {
+    let wakes = stride(from: 645.0, to: 895, by: 13).map { $0..<($0 + 3) }
+    let folder: TemporaryFolder
+    let start: Date
+    do {
+        let trial = try await trial(asleep: [600..<635] + wakes, load: { _ in 19 })
+        folder = trial.folder
+        start = trial.time.now.date
+        await trial.run(for: .seconds(1_100))
+
+        let rows = try await trial.rows()
+        #expect(rows.count { $0.upperBound > 600 && $0.lowerBound < 895 } == 0)
+        #expect(rows.count { $0.lowerBound >= 895 } == 3)
+        #expect(try await trial.silence(700...760) == .asleep)
+    }
+    try await folder.engineIsGone()
+    let kept = try Record(folder: folder.url).asleep(in: DateInterval(start: start, duration: 1e6))
+    #expect(kept.map(\.start) == [start + 600])
+    // The last of these sleeps is seen with the next reading, at most ten seconds after it.
+    #expect(kept.allSatisfy { (895...905).contains($0.end.timeIntervalSince(start)) })
 }
 
 @Test func aSleepIsToldWhenItIsOver() async throws {

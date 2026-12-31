@@ -136,7 +136,9 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
 - A size is counted in thousands, as Finder does: `df -h` and `du -h` count in 1024s, and say 460 GB and 85 free of the
   same bytes. `BytesInWords.swift` is the one place that turns bytes into words.
 - A big folder takes longer than 2 seconds: at the lowest priority the probe read 146 000 entries in 13 s, with 6 s of
-  CPU.
+  CPU. `make disk` on the operator's Mac (2026-12-30) read the four places that macOS does not guard, 37 GB in
+  all, in 50.0 s with 22.7 s of CPU: the largest, of 22 GB, in 36.2 s with 17.6 s. Each size was that of `du -sk`, to
+  the byte, and nothing was refused.
 - **The size of a place that was read in part is a lower bound:** what was refused below it is not in it, and the view
   has no words for that. `make disk` prints for each place how much was refused. A place of which no file could be read,
   while something was refused, is `not allowed`.
@@ -201,10 +203,11 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
 - **That `Te` are cores is not certain on the operator's Mac.** The table of the app Stats
   (`Modules/Sensors/values.swift`, read on 2026-12-28) has all ten core sensors of the M1 chips under `Tp`, the two
   thrifty cores too, and names `Te` from the M3 on. The probe found three `Te` keys on this M1 Pro, and the hottest of
-  all was one of them: if they are no cores, *hottest of the cores* reads too high. `docs/mac-pass.md` has the row that
-  settles it.
-- **The first reading of the degrees is the slow one:** it lists some thousands of keys, one after the other. How long
-  that takes is not known: Mac pass. The reader keeps the list, so keep one `Mac`: each `Mac.real` lists them anew. A
+  all was one of them: if they are no cores, *hottest of the cores* reads too high. The Mac pass of 2026-12-30 did
+  not settle it: `Te` did not rise with the two thrifty cores busy, on a Mac that was not at rest, and rose with the
+  fast ones, less than `Tp`. `Tp` was the hotter in all three readings, so the figure was the same with `Te` and without.
+- **The first reading of the degrees is the slow one:** it lists some thousands of keys, one after the other. On the
+  operator's Mac it took 55 ms (Mac pass, 2026-12-30). The reader keeps the list, so keep one `Mac`: each `Mac.real` lists them anew. A
   key about which the controller did not answer is asked for again at the next reading.
 - **Crashes.** macOS moves a report into `Retired`, a folder below. A crash is `"bug_type":"309"`; a report of a hang is
   left out.
@@ -253,7 +256,8 @@ pretend days on mains, with SQLite's pages of 4 KB as on a Mac.
 | the same, with 10 changes of services a minute | 6.2 MB more |
 
 - **A change of a service takes about 15 bytes.** How often Apple's services go from idle to running and back on a real
-  Mac is not known: `make cost` counts it, and says what it comes to in 30 days.
+  Mac was not known: `make cost` counts it, and says what it comes to in 30 days. On the operator's Mac, in use, it
+  counted 180 changes in 20 minutes (2026-12-30): 386 834 in 30 days, about 5.8 MB.
 - After 30 days the file grows no more. On battery there is a fifth of the rows.
 - The old rows go once a day, by the date. When that is far from the date of the last time, the Mac was off for long or
   somebody has set the clock, and nobody can say which: what is too old then goes a day later.
@@ -265,6 +269,11 @@ pretend days on mains, with SQLite's pages of 4 KB as on a Mac.
 started. A tool that is late or fails gives no value. **The 2 seconds hold for the tools only:** nothing limits a
 reading inside the app's own process, and a call into IOKit that hangs holds its thread for good. The engine therefore
 reads away from the main thread, and one reading that hangs must not hold up the others.
+
+**A tool answers by the kind of the process that started it.** Below a program that runs translated, such as a shell
+built for Intel, `system_profiler` runs translated too, and answers as on an Intel Mac: `SPPowerDataType` then has no
+`sppower_battery_health_maximum_capacity`, and the battery reads `not available` for the day. Seen in the Mac pass of
+2026-12-30, with an engine started from such a shell. An app started from Finder or at login is not below one.
 
 The runner runs these and nothing else:
 
