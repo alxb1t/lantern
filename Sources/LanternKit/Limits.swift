@@ -94,7 +94,8 @@ public enum Limits {
 
     /// macOS has a clock that goes on while the Mac sleeps and one that stands still. They are read one after the
     /// other, so they are a little apart also when it is awake. Less than this between two readings is no sleep.
-    static let noSleep = Duration.seconds(5)
+    /// It is no more: between two wakes in the background a Mac sleeps for a few seconds only, and that is a sleep.
+    static let noSleep = Duration.seconds(1)
     /// At night macOS wakes up now and then, for less than this. That is no end of the sleep.
     static let shortWake = Duration.seconds(60)
 
