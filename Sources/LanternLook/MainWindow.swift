@@ -29,16 +29,33 @@ open class MainWindow: NSWindow {
         isReleasedWhenClosed = false
         // The app keeps the place of the window itself, in its own folder.
         isRestorable = false
-        contentMinSize = Self.least
-        saySizes("init, before the content", self)
-
         let content = NSHostingView(rootView: view)
         content.sizingOptions = []
         content.safeAreaRegions = []
         contentView = content
-        saySizes("init, the content is set", self)
+        // After the content: the smallest size is the window's once its content is there (plan 10, D14).
+        contentMinSize = Self.least
         keepButtonsInPlace()
-        saySizes("init, at its end", self)
+    }
+
+    /// SwiftUI sets the smallest size to nothing in a turn after the window is first on the screen, also with no sizing
+    /// options: seen on GitHub's Mac (plan 10, F5). So the window takes none below its own.
+    open override var contentMinSize: NSSize {
+        get { super.contentMinSize }
+        set { super.contentMinSize = Self.held(newValue, to: Self.least) }
+    }
+
+    open override var minSize: NSSize {
+        get { super.minSize }
+        set {
+            let least = frameRect(forContentRect: CGRect(origin: .zero, size: Self.least)).size
+            super.minSize = Self.held(newValue, to: least)
+        }
+    }
+
+    /// The size, with each side that is shorter than that of `least` brought up to it.
+    static func held(_ size: NSSize, to least: CGSize) -> NSSize {
+        NSSize(width: max(size.width, least.width), height: max(size.height, least.height))
     }
 
     /// Tab goes to the next stop of the keyboard and Shift-Tab to the one before. macOS did not do it by itself where this was tried,
@@ -106,13 +123,4 @@ open class MainWindow: NSWindow {
             }
         }
     }
-}
-
-/// For one run only.
-@MainActor
-func saySizes(_ step: String, _ window: NSWindow) {
-    print(
-        "SIZES \(step): contentMinSize \(window.contentMinSize), minSize \(window.minSize), frame \(window.frame.size)"
-    )
-    fflush(stdout)
 }

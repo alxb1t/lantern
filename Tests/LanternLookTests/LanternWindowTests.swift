@@ -1086,12 +1086,9 @@ extension OnScreen.LanternWindowTests {
         let trial = try Trial()
         defer { trial.end() }
         func check(_ step: String, _ window: MainWindow) async throws {
-            saySizes("app, \(step), before the layout", window)
             window.layoutIfNeeded()
-            saySizes("app, \(step), laid out", window)
-            // SwiftUI may set something a turn later. A slower Mac can not turn this red.
+            // SwiftUI takes the size away a turn later. A slower Mac can not turn this red.
             try await Task.sleep(for: .milliseconds(500))
-            saySizes("app, \(step), some turns later", window)
             #expect(window.contentMinSize == CGSize(width: 680, height: 440), "\(step)")
             #expect(window.minSize == CGSize(width: 680, height: 440), "\(step)")
         }

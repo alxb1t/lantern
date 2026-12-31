@@ -139,16 +139,12 @@ extension OnScreen.LanternWindowTests {
         NSApplication.shared.setActivationPolicy(.accessory)
         let window = window()
         defer { window.close() }
-        saySizes("bare, after init", window)
         NSApplication.shared.activate()
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
-        saySizes("bare, ordered", window)
         window.layoutIfNeeded()
-        saySizes("bare, laid out", window)
-        // SwiftUI may set something a turn later. A slower Mac can not turn this red.
+        // SwiftUI takes the size away a turn later. A slower Mac can not turn this red.
         try await Task.sleep(for: .milliseconds(500))
-        saySizes("bare, some turns later", window)
 
         #expect(window.contentMinSize == CGSize(width: 680, height: 440))
         #expect(window.minSize == CGSize(width: 680, height: 440))

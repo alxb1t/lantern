@@ -312,7 +312,6 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         let window = MainWindow(WindowView(model))
         window.center()
         window.delegate = self
-        saySizes("app, the delegate is set", window)
         self.window = window
     }
 
@@ -343,7 +342,6 @@ final class LanternWindow: NSObject, NSWindowDelegate {
             while let sheet = front.attachedSheet { front = sheet }
             if front !== window { front.makeKey() }
         }
-        saySizes("app, ordered", window)
         if wasClosed {
             wasClosed = false
             model.openingsAgain += 1
@@ -377,6 +375,13 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         forgetHealth()
         rest()
         memory.finish()
+    }
+
+    /// A drag asks here before it gives the window a size, and gets none below the smallest (plan 10, D14).
+    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+        let content = CGRect(origin: .zero, size: MainWindow.least)
+        let least = sender.frameRect(forContentRect: content).size
+        return MainWindow.held(frameSize, to: least)
     }
 
     func windowDidMove(_ notification: Notification) { rememberFrame() }

@@ -42,6 +42,8 @@ public struct WindowView: View {
             }
         }
         .foregroundStyle(Color(ColourToken.textPrimary))
+        // It asks for no less than the smallest window has (plan 10, D14). With room enough this changes nothing.
+        .frame(minWidth: MainWindow.least.width, minHeight: MainWindow.least.height)
     }
 
     private var header: some View {
