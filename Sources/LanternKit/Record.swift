@@ -71,6 +71,8 @@ final class Record {
         // not in a folder of the system.
         try database.run("PRAGMA locking_mode = EXCLUSIVE")
         try database.run("PRAGMA temp_store = MEMORY")
+        // What is deleted is overwritten: it is not left to be read in the free pages of the file.
+        try database.run("PRAGMA secure_delete = ON")
         let found = try database.rows("PRAGMA user_version") { $0.int(0) }.first ?? 0
         if found < Self.version {
             // A new version goes straight into the file, never into the one beside it: `writtenVersion` reads it there.
@@ -188,7 +190,8 @@ final class Record {
     }
 
     /// Deletes the rows that ended before this, their processes, the names that nothing has any more, and the sleeps
-    /// that were over by then; and what the services did before. The file keeps its size, and what comes next is written
+    /// that were over by then; what the services did before; and the names of the programs that crashed before (the
+    /// health itself is kept for good). The file keeps its size, and what comes next is written
     /// into the room.
     private func deleteRows(before date: Date) throws {
         let end = SQLValue.int(date.second)
@@ -201,6 +204,7 @@ final class Record {
                 SELECT name FROM process UNION SELECT app FROM process WHERE app IS NOT NULL)
             """)
         try deleteChanges(before: end)
+        try forgetCrashedPrograms(before: end)
     }
 
     private func id(of name: String) throws -> Int {
