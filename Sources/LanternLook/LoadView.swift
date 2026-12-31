@@ -20,47 +20,51 @@ struct LoadView: View {
     private enum Part: Hashable { case chart, previous, next, clear }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                LoadFigure(figure: content.figure)
-                    .padding(.bottom, Space.six.points)
-                DayChartView(
-                    chart: content.chart, selection: content.selection, isFocused: hasRing(.chart),
-                    take: take,
-                    clicked: {
-                        isKeyboardUsed = false
-                        focus = .chart
+        GeometryReader { outside in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    LoadFigure(figure: content.figure)
+                        .padding(.bottom, Space.six.points)
+                    DayChartView(
+                        chart: content.chart, selection: content.selection,
+                        isFocused: hasRing(.chart),
+                        take: take,
+                        clicked: {
+                            isKeyboardUsed = false
+                            focus = .chart
+                        }
+                    )
+                    .part(.chart, $focus) { key in
+                        switch key {
+                        case .leftArrow: take(.earlierBar)
+                        case .rightArrow: take(.laterBar)
+                        case .escape: take(.clear)
+                        default: guard scroll.used(key, at: place) else { return false }
+                        }
+                        isKeyboardUsed = true
+                        return true
                     }
-                )
-                .part(.chart, $focus) { key in
-                    switch key {
-                    case .leftArrow: take(.earlierBar)
-                    case .rightArrow: take(.laterBar)
-                    case .escape: take(.clear)
-                    default: guard scroll.used(key, at: place) else { return false }
+                    if let selection = content.selection {
+                        line(selection)
+                            .padding(.top, Space.seven.points)
+                            .padding(.bottom, Space.two.points)
+                        if let rows = selection.rows {
+                            ProcessList(
+                                title: LoadContent.thenTitle, cpuOfDayTitle: content.cpuOfDayTitle,
+                                rows: rows)
+                        }
                     }
-                    isKeyboardUsed = true
-                    return true
+                    ProcessList(
+                        title: LoadContent.nowTitle, cpuOfDayTitle: content.cpuOfDayTitle,
+                        rows: content.rows
+                    )
+                    .padding(.top, spaceAboveNow)
                 }
-                if let selection = content.selection {
-                    line(selection)
-                        .padding(.top, Space.seven.points)
-                        .padding(.bottom, Space.two.points)
-                    if let rows = selection.rows {
-                        ProcessList(
-                            title: LoadContent.thenTitle, cpuOfDayTitle: content.cpuOfDayTitle,
-                            rows: rows)
-                    }
-                }
-                ProcessList(
-                    title: LoadContent.nowTitle, cpuOfDayTitle: content.cpuOfDayTitle,
-                    rows: content.rows
-                )
-                .padding(.top, spaceAboveNow)
+                .viewPadding()
+                .asWide(as: outside.size.width)
             }
-            .viewPadding()
+            .keyScrolled($scroll, $place)
         }
-        .keyScrolled($scroll, $place)
         // A button that goes, or that cannot be used any more, leaves the keyboard to the chart.
         .onChange(of: content.selection) {
             let selection = content.selection

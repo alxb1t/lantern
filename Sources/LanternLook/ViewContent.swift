@@ -19,7 +19,7 @@ struct ViewContent: View {
             }
         case .hogs:
             if let hogs = model.hogs {
-                HogsView(content: hogs, take: model.takeService)
+                HogsView(content: hogs, take: model.takeService, barRoom: model.barRoom)
             } else {
                 Color.clear
             }
@@ -33,7 +33,7 @@ struct ViewContent: View {
             }
         case .health:
             if let health = model.health {
-                HealthView(content: health)
+                HealthView(content: health, barRoom: model.barRoom)
             } else {
                 Color.clear
             }
@@ -46,6 +46,15 @@ extension View {
     func viewPadding() -> some View {
         padding(.horizontal, Dimension.contentPaddingSide.points)
             .padding(.bottom, Dimension.contentPaddingBottom.points)
+    }
+
+    /// For what stands in a scroll view: it is as wide as the view itself, whether a bar shows or not, so that nothing
+    /// moves when one comes (plan 10, D15). A bar that takes room makes the inside of the scroll view narrower, and
+    /// stands in the padding at the right.
+    func asWide(as view: Double) -> some View {
+        frame(width: view, alignment: .leading)
+            // To the scroll view it is as wide as its inside, so that it begins at the left of that.
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
     }
 
     /// For a scroll view that the keyboard scrolls: keeps where it stands.

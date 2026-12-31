@@ -19,29 +19,32 @@ struct ServicesView: View {
 
     var body: some View {
         ScrollViewReader { scroll in
-            ScrollView {
-                // Only what is seen is built: there are about a thousand rows when the groups are long.
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    if let services, services.isNotGiven {
-                        Text(services.headline)
-                            .font(.token(.row))
-                            .foregroundStyle(Color(ColourToken.textSecondary))
-                    } else if let services {
-                        ServiceColumnHeader(isWide: services.isCrashLooping)
-                        ForEach(services.items) { item in
-                            view(of: item, in: services)
+            GeometryReader { outside in
+                ScrollView {
+                    // Only what is seen is built: there are about a thousand rows when the groups are long.
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        if let services, services.isNotGiven {
+                            Text(services.headline)
+                                .font(.token(.row))
+                                .foregroundStyle(Color(ColourToken.textSecondary))
+                        } else if let services {
+                            ServiceColumnHeader(isWide: services.isCrashLooping)
+                            ForEach(services.items) { item in
+                                view(of: item, in: services)
+                            }
+                        } else {
+                            Color.clear.frame(height: 1)
                         }
-                    } else {
-                        Color.clear.frame(height: 1)
                     }
+                    .viewPadding()
+                    .asWide(as: outside.size.width)
                 }
-                .viewPadding()
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .part(.list, $focus) { key in
-                guard used(key) else { return false }
-                if let at, let item = services?.item(of: at) { scroll.scrollTo(item) }
-                return true
+                .scrollBounceBehavior(.basedOnSize)
+                .part(.list, $focus) { key in
+                    guard used(key) else { return false }
+                    if let at, let item = services?.item(of: at) { scroll.scrollTo(item) }
+                    return true
+                }
             }
         }
         .noteKeyboard(focus, in: $isKeyboardUsed)

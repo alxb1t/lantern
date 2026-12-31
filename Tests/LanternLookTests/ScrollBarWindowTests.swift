@@ -248,6 +248,26 @@ extension OnScreen.LanternWindowTests {
         #expect(longer <= width - (scroll.frame.width - scroll.contentView.frame.width))
     }
 
+    /// The real reading: what a bar takes, and that it is told when macOS says that another kind is set. The test posts
+    /// that notice to this process alone, and sets nothing.
+    @Test(.timeLimit(.minutes(1)))
+    func theScrollBarsOfTheMacAreReadAndTold() async throws {
+        final class Told { var times = 0 }
+        let told = Told()
+        let bars = MacScrollBars()
+        bars.listen { told.times += 1 }
+        #expect(bars.room == 0 || bars.room > 10)
+
+        NotificationCenter.default.post(
+            name: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil)
+
+        let end = ContinuousClock.now + .seconds(8)
+        while told.times == 0 {
+            guard ContinuousClock.now < end else { throw RanOut(description: "Nothing was told") }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
     /// The window goes by the kind of scroll bar that the Mac has, also when the user sets another while it is open.
     @Test(.timeLimit(.minutes(1)))
     func theWindowGoesByTheKindOfScrollBarAlsoAsItChanges() async throws {

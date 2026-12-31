@@ -29,7 +29,8 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
     public init(
         engine: AppEngine, folder: URL?, actions: any FileActions, notices: any NoticeCenter,
         loginItems: any LoginItems, chooser: any FolderChooser, appearance: any AppAppearance,
-        dock: any Dock, isWindowUnseen: Bool = false, copy: OneCopy? = nil,
+        dock: any Dock, scrollBars: (any ScrollBars)? = nil, isWindowUnseen: Bool = false,
+        copy: OneCopy? = nil,
         say: @escaping @MainActor (String) -> Void
     ) {
         self.engine = engine
@@ -48,7 +49,7 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
                 store: settings, login: login,
                 appearance: ChosenAppearance(appearance, settings: settings), notices: notices,
                 chooser: chooser),
-            dock: dock, isUnseen: isWindowUnseen, say: say)
+            dock: dock, scrollBars: scrollBars, isUnseen: isWindowUnseen, say: say)
     }
 
     public func applicationDidFinishLaunching(_ notification: Notification) {

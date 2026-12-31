@@ -17,3 +17,11 @@ import Testing
     // All of it is seen: there is nowhere to go.
     #expect(ScrollPlace(offset: 0, seen: 300, content: 200).offset(after: .pageDown) == 0)
 }
+
+@Test func aBarThatTakesRoomShowsOnlyWhereTheContentIsLongerThanWhatIsSeen() {
+    #expect(ScrollPlace(seen: 300, content: 900).room(ofBar: 15) == 15)
+    #expect(ScrollPlace(seen: 300, content: 300).room(ofBar: 15) == 0)
+    #expect(ScrollPlace(seen: 300, content: 200).room(ofBar: 15) == 0)
+    // One that lies over the content takes none.
+    #expect(ScrollPlace(seen: 300, content: 900).room(ofBar: 0) == 0)
+}

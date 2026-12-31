@@ -313,6 +313,9 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         model.hogs = hogsContent
         model.disk = diskContent
         model.health = healthContent
+        model.barRoom = scrollBars?.room ?? 0
+        // Also when the user sets another kind while the app runs.
+        scrollBars?.listen { [weak self] in self?.model?.barRoom = self?.scrollBars?.room ?? 0 }
         self.model = model
         let window = MainWindow(WindowView(model))
         window.center()

@@ -35,6 +35,7 @@ let lantern = LanternApp(
     // The icon is there while the window is open. A trial, whose window nobody sees, never asks for it. Where macOS
     // refuses it, that is said.
     dock: MacDock(say: say),
+    scrollBars: MacScrollBars(),
     // `make trial` sets it: nobody is to see the window of a trial.
     isWindowUnseen: ProcessInfo.processInfo.environment["LANTERN_UNSEEN"] != nil, copy: copy,
     say: say)

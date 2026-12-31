@@ -106,7 +106,7 @@ Keys: Up and Down move between rows, Return opens, Escape closes.
 
 **Frame.** The window has no title bar: the content and the sidebar reach its top edge (a hidden title bar with a full-size content view). The sidebar has the full height of the window, and the window's three buttons stand on it, at the top left, 18 pt from the top. The header of the content and the top of the sidebar move the window when dragged. The sidebar cannot be folded away: there is no control for it, and the smallest size of the window keeps it.
 
-Sidebar 156 wide, content beside it with 20 pt at each side. The content ground is `ground.sky`, a gradient from top to bottom; the sidebar is `ground.sidebar`. Content scrolls under the 48 pt header. Some frames are taller than 520, to show the content that scrolls.
+Sidebar 156 wide, content beside it with 20 pt at each side. The content ground is `ground.sky`, a gradient from top to bottom; the sidebar is `ground.sidebar`. Content scrolls under the 48 pt header. What scrolls is as wide as the view, with its 20 pt at each side, whether a scroll bar shows or not, so no column moves when one comes; a bar that takes room, as with a mouse, stands in the 20 pt at the right, and a ring round a whole list ends left of it. Some frames are taller than 520, to show the content that scrolls.
 
 The app remembers size, position and last view. When the window grows, the name column and the charts take the extra width; figures keep their column widths.
 
