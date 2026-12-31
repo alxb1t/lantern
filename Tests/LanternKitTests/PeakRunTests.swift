@@ -126,12 +126,12 @@ private struct PeakTrial {
 
     let report = try await trial.run()
 
-    #expect(trial.loops.count == 14)
+    #expect(trial.loops.count == 134)
     #expect(trial.loops.duration == .seconds(240))
     #expect(trial.loops.stops > 0)
     let peak = try #require(report.peak)
     #expect(!peak.goesOn)
-    #expect(peak.load == 14)
+    #expect(peak.load == 134)
     #expect(report.processes.map(\.name) == ["peak", "Shuttle"])
     #expect(report.processes.first?.app == "Shuttle")
     #expect(report.failure == nil)
@@ -141,7 +141,7 @@ private struct PeakTrial {
 
 /// The loops and the words come from the limit of the overload (plan 10, row 9).
 @Test func theLoopsAreFourMoreThanTheLimitOfTheOverload() async throws {
-    #expect(PeakReport.usualLoops(cores: 10) == 14)
+    #expect(PeakReport.usualLoops(cores: 10) == 134)
     #expect(PeakReport.usualLoops(cores: 4) == Int(LoadLevel.overloadLimit(cores: 4)) + 4)
     let trial = try PeakTrial()
     var said: [String] = []
@@ -149,18 +149,18 @@ private struct PeakTrial {
     _ = try await trial.run(say: { said.append($0) })
 
     #expect(trial.loops.count == PeakReport.usualLoops(cores: 10))
-    #expect(said.first?.contains("on a Mac with 10 cores, overloaded above 10.0,") == true)
+    #expect(said.first?.contains("on a Mac with 10 cores, overloaded above 130,") == true)
 }
 
 @Test func aLoadThatNeverPassesTheLimitEndsWithAnErrorThatSaysSo() async throws {
     let trial = try PeakTrial()
 
-    let report = try await trial.run(load: { _ in 9 }, count: 20)
+    let report = try await trial.run(load: { _ in 129 }, count: 20)
 
     #expect(trial.loops.count == 20)
     #expect(report.peak == nil)
     let failure = try #require(report.failure)
-    #expect(failure.contains("No peak came: the load is to be above 10.0 for"))
+    #expect(failure.contains("No peak came: the load is to be above 130 for"))
     #expect(failure.contains("make peak LOOPS=30"))
     #expect((.seconds(540) ... .seconds(600)).contains(trial.time.now.elapsed))
 }
@@ -168,7 +168,7 @@ private struct PeakTrial {
 @Test func aMacThatStaysOverloadedIsNotWaitedForWithoutEnd() async throws {
     let trial = try PeakTrial()
 
-    let report = try await trial.run(load: { _ in 25 })
+    let report = try await trial.run(load: { _ in 250 })
 
     #expect(report.peak?.goesOn == true)
     #expect(try #require(report.failure).contains("after 30 min"))
@@ -246,7 +246,7 @@ private let onMains = Power(isOnMains: true, charge: 80)
     let trial = try PeakTrial()
 
     let report = try await trial.run(
-        load: { _ in 7 }, power: { $0 < .seconds(60) ? onMains : onBattery })
+        load: { _ in 70 }, power: { $0 < .seconds(60) ? onMains : onBattery })
 
     let failure = try #require(report.failure)
     #expect(failure.contains("on battery"))
@@ -259,7 +259,7 @@ private let onMains = Power(isOnMains: true, charge: 80)
     // Over for more than five minutes between the two.
     let report = try await trial.run(load: { time in
         let seconds = time / .seconds(1)
-        return (30..<200).contains(seconds) || (510..<660).contains(seconds) ? 14 : 2
+        return (30..<200).contains(seconds) || (510..<660).contains(seconds) ? 140 : 2
     })
 
     #expect(try #require(report.failure).contains("2 peaks"))

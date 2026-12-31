@@ -5,14 +5,16 @@ public struct LoadScale: Equatable, Sendable {
     public let limit: Double
     /// The load at the top of the plot: twice the cores, or that of the highest bar when it is higher.
     public let top: Double
-    /// What stands for the line of the limit. Nothing when there is no line: when nothing is known of the Mac.
+    /// What stands for the line of the limit: the load of it. Nothing when there is no line: below the limit, and when
+    /// nothing is known of the Mac.
     public let lineWords: String?
 
     init(cores: Int?, loads: [Double?]) {
         // A Mac of which nothing is known has the scale of that of the frames.
         let known = cores ?? 10
         limit = LoadLevel.overloadLimit(cores: known)
-        top = max(Double(2 * known), loads.compactMap(\.self).max() ?? 0)
-        lineWords = cores.map { "\($0) cores" }
+        let highest = loads.compactMap(\.self).max() ?? 0
+        top = max(Double(2 * known), highest)
+        lineWords = cores != nil && highest >= limit ? Load.words(for: limit) : nil
     }
 }

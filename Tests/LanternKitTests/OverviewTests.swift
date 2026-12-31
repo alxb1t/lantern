@@ -13,11 +13,11 @@ import Testing
 }
 
 @Test func theOverviewIsWhatWasReadLast() async throws {
-    let trial = try await EngineTrial(load: { _ in 12 })
+    let trial = try await EngineTrial(load: { _ in 140 })
     await trial.run(for: .seconds(60))
 
     let overview = await trial.engine.overview
-    #expect(overview.now?.load.oneMinute == 12)
+    #expect(overview.now?.load.oneMinute == 140)
     #expect(overview.disk == .read(.pretend))
     #expect(overview.services == .read(UnwellServices()))
     guard case .read(let health) = overview.health else {

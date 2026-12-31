@@ -72,16 +72,16 @@ private func bars(_ day: LoadDay) -> [Int: Double] {
 
 @Test func theNumberOfAPeakStandsOverItsHighestBar() {
     let peak = Peak(
-        stretch: DateInterval(start: end - 1_500, end: end - 600), load: 18.9, cores: 10,
+        stretch: DateInterval(start: end - 1_500, end: end - 600), load: 189, cores: 10,
         goesOn: false)
     let chart = DayChart(
-        day([row(1_200...1_800, 12), row(600...1_200, 18.9)], peaks: [peak], now: nil),
+        day([row(1_200...1_800, 140), row(600...1_200, 189)], peaks: [peak], now: nil),
         clock: clock)
 
     #expect(
         chart.peaks == [
             DayChart.PeakMark(
-                bar: 142, load: 18.9, words: "18.9", stretch: peak.stretch, isChosen: false)
+                bar: 142, load: 189, words: "189", stretch: peak.stretch, isChosen: false)
         ])
 }
 
@@ -150,7 +150,7 @@ func theHeaderNamesTheSpanThatExists(age: Double, title: String) {
     #expect(content.rows.map(\.memory) == ["1.2 GB", "40 MB"])
 }
 
-@Test(arguments: [(4.3, "4.3", "calm"), (7, "7.0", "busy"), (18.9, "18.9", "overloaded")])
+@Test(arguments: [(4.3, "4.3", "calm"), (70, "70.0", "busy"), (189, "189", "overloaded")])
 func theFigureIsTheLoadNowWithItsLevel(load: Double, number: String, level: String) throws {
     let figure = try #require(LoadContent(day(), now(load), clock: clock).figure)
 
@@ -183,10 +183,10 @@ func theFigureIsTheLoadNowWithItsLevel(load: Double, number: String, level: Stri
     }
 
     #expect(sentence([]) == "Load, last 24 hours. No peaks.")
-    #expect(sentence([peak(3_600, 13.2)]) == "Load, last 24 hours. One peak: 13.2 at 10:00.")
+    #expect(sentence([peak(3_600, 142)]) == "Load, last 24 hours. One peak: 142 at 10:00.")
     #expect(
-        sentence([peak(49_920, 13.2), peak(1_140, 18.9)])
-            == "Load, last 24 hours. Two peaks: 13.2 at 21:08, 18.9 at 10:41.")
+        sentence([peak(49_920, 142), peak(1_140, 189)])
+            == "Load, last 24 hours. Two peaks: 142 at 21:08, 189 at 10:41.")
 }
 
 // Through the engine.
@@ -306,9 +306,11 @@ func thePretendViewSaysTheWordsOfItsFrame(scene: LoadScene) throws {
             + (selection.isOverloaded ? [LoadContent.Selection.overloaded] : [])
             + [LoadContent.clearTitle]
     }
+    // A day without an overload has no line, and so nothing that stands at it (plan 10, D5 and D6).
+    let limit = [.firstDay, .noData, .noRecord].contains(scene) ? [] : ["130"]
     #expect(
         chart
-            == ["10 cores"] + ticks + ["now"] + content.chart.peaks.map(\.words)
+            == limit + ticks + ["now"] + content.chart.peaks.map(\.words)
             + [content.chart.historyNote].compactMap(\.self) + (line ?? []))
 }
 

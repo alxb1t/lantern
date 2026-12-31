@@ -28,7 +28,7 @@ private final class Trial {
         mac.load = PretendReader<Load> {
             let isBusy = (600..<1_560).contains(time.now.elapsed / .seconds(1))
             return Load(
-                oneMinute: isBusy ? 18.9 : 2, fiveMinutes: 2, fifteenMinutes: 2, cores: 10)
+                oneMinute: isBusy ? 189 : 2, fiveMinutes: 2, fifteenMinutes: 2, cores: 10)
         }
         let engine = try Engine(mac: mac, folder: folder, time: time)
         self.engine = engine

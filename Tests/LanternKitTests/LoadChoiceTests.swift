@@ -17,7 +17,7 @@ private func stretch(_ from: Double, _ to: Double) -> DateInterval {
     DateInterval(start: start + from, end: start + to)
 }
 
-private func peak(_ from: Double, _ to: Double, _ load: Double = 15) -> Peak {
+private func peak(_ from: Double, _ to: Double, _ load: Double = 150) -> Peak {
     Peak(stretch: stretch(from, to), load: load, cores: 10, goesOn: false)
 }
 
@@ -53,8 +53,8 @@ private func chosen(_ peak: Peak) -> LoadChoice {
 }
 
 @Test func aClickOnABarOfAPeakGivesTheWholePeakAndElseTheBar() {
-    let high = peak(6_060, 6_900, 18.9)
-    let day = day([9: 9.2, 10: 18.9, 11: 17], peaks: [high])
+    let high = peak(6_060, 6_900, 189)
+    let day = day([9: 92, 10: 189, 11: 171], peaks: [high])
 
     #expect(day.choice(after: .bar(10), from: nil) == chosen(high))
     #expect(day.choice(after: .bar(11), from: nil) == chosen(high))
@@ -63,9 +63,9 @@ private func chosen(_ peak: Peak) -> LoadChoice {
 }
 
 /// A peak of three minutes may stand high in a bar of which it covers little.
-@Test func aClickOnABarAboveTheCoresThatAPeakTouchesGivesThePeak() {
+@Test func aClickOnABarAboveTheLimitThatAPeakTouchesGivesThePeak() {
     let short = peak(6_480, 6_660)
-    let day = day([10: 12, 11: 14], peaks: [short])
+    let day = day([10: 135, 11: 140], peaks: [short])
 
     #expect(day.choice(after: .bar(11), from: nil) == chosen(short))
     #expect(day.choice(after: .bar(10), from: nil) == chosen(short))
@@ -73,7 +73,7 @@ private func chosen(_ peak: Peak) -> LoadChoice {
 
 @Test func theNumberOfAPeakGivesIt() {
     let first = peak(600, 900)
-    let day = day([1: 12], peaks: [first])
+    let day = day([1: 140], peaks: [first])
 
     #expect(day.choice(after: .peak(first.stretch.start), from: nil) == chosen(first))
     #expect(day.choice(after: .peak(end), from: bar(3)) == bar(3))
@@ -81,7 +81,7 @@ private func chosen(_ peak: Peak) -> LoadChoice {
 
 @Test func leftAndRightGoFromTheFirstOrTheLastBarToTheOneBesideIt() {
     let high = peak(6_000, 7_200)
-    let day = day([10: 12, 11: 14], peaks: [high])
+    let day = day([10: 135, 11: 140], peaks: [high])
 
     #expect(day.choice(after: .earlierBar, from: chosen(high)) == bar(9))
     #expect(day.choice(after: .laterBar, from: chosen(high)) == bar(12))

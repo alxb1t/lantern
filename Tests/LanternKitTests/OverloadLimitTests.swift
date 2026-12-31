@@ -15,7 +15,9 @@ private func load(_ oneMinute: Double) -> Load {
 
 @Test func theLimitAsALoadIsThatInTimesTheCores() {
     #expect(limit == Limits.overloadedLoad * 4)
-    #expect(LoadLevel.overloadLimit(cores: 10) == 10)
+    // So on the 4 cores of this Mac all stands at 52 (plan 10, *Done when*).
+    #expect(limit == 52)
+    #expect(LoadLevel.overloadLimit(cores: 10) == 130)
 }
 
 @Test func aLoadIsOverloadedAboveTheLimitAndNotAtIt() {

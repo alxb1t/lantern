@@ -12,7 +12,7 @@ private func use(_ name: String, _ app: String?, percent: Double) -> ProcessUse 
 }
 
 @Test func aRowIsOneLine() {
-    let minute = Minute(start: end - 60, end: end, load: 11.254, cores: 10)
+    let minute = Minute(start: end - 60, end: end, load: 142.254, cores: 10)
     let processes = [
         use("weaver", "Loom Studio", percent: 112.4), use("shuttled", "macOS", percent: 29),
         use("loomd", nil, percent: 0.4),
@@ -20,7 +20,7 @@ private func use(_ name: String, _ app: String?, percent: Double) -> ProcessUse 
 
     #expect(
         minute.line(processes, timeZone: .gmt)
-            == "11:01:02  60 s   load 11.25 overloaded  weaver 112% (Loom Studio), shuttled 29% (macOS), "
+            == "11:01:02  60 s   load 142.25 overloaded  weaver 112% (Loom Studio), shuttled 29% (macOS), "
             + "loomd 0%")
 }
 

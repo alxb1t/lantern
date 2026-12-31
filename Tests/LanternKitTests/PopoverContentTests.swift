@@ -74,7 +74,7 @@ private func line(
     let now = Now(
         date: normal?.date ?? .now,
         load: Load(
-            oneMinute: states[.load] == .watch ? 12 : load, fiveMinutes: 1, fifteenMinutes: 1,
+            oneMinute: states[.load] == .watch ? 140 : load, fiveMinutes: 1, fifteenMinutes: 1,
             cores: 10),
         levelSince: normal?.levelSince ?? .now, isOnMains: true)
     let rows = Topic.allCases.map { PopoverRow($0, value: [], status: states[$0] ?? .ok) }
@@ -103,8 +103,8 @@ private func line(
 
 @Test func withNothingToLookAtTheLineTellsOfTheLoad() {
     #expect(line([.load: .watch]) == "Overloaded since 10:41.")
-    #expect(line([:], load: 7) == "Busy since 10:41.")
-    #expect(line([.disk: .watch], load: 7) == "One thing to look at.")
+    #expect(line([:], load: 70) == "Busy since 10:41.")
+    #expect(line([.disk: .watch], load: 70) == "One thing to look at.")
     #expect(line([:]) == "All quiet.")
     let twelve = ClockStyle(has24Hours: false, timeZone: .gmt)
     #expect(line([.load: .watch], clock: twelve) == "Overloaded since 10:41 AM.")
@@ -253,7 +253,7 @@ func theHogsAreToldByTheWorstKind(
         $0.now = $0.now.map {
             Now(
                 date: $0.date,
-                load: Load(oneMinute: 7.25, fiveMinutes: 1, fifteenMinutes: 1, cores: 10),
+                load: Load(oneMinute: 72.5, fiveMinutes: 1, fifteenMinutes: 1, cores: 10),
                 levelSince: $0.date, isOnMains: true)
         }
     }
@@ -267,7 +267,7 @@ func theHogsAreToldByTheWorstKind(
     }
     #expect(
         labels(.warnings) == [
-            "Load, 18.9 overloaded, Load, last hour", "Disk, 19 GB free of 460, warn",
+            "Load, 189 overloaded, Load, last hour", "Disk, 19 GB free of 460, warn",
             "Hogs, 1 crash-looping service, warn", "Health, battery needs service, warn",
         ])
     #expect(labels(.firstDay).first == "Load, 4.1 calm, no history yet")

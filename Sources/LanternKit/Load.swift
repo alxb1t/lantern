@@ -5,7 +5,7 @@ public struct Load: Equatable, Sendable {
     public let oneMinute: Double
     public let fiveMinutes: Double
     public let fifteenMinutes: Double
-    /// The cores of the Mac: a load above this number means that work waits.
+    /// The cores of the Mac: the limits of the level of the load are so many times this number.
     public let cores: Int
 
     public init(oneMinute: Double, fiveMinutes: Double, fifteenMinutes: Double, cores: Int) {

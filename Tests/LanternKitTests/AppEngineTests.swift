@@ -17,7 +17,7 @@ private final class Screen {
 
 @MainActor
 @Test func theIconFollowsTheEngine() async throws {
-    let trial = try await EngineTrial(load: { _ in 12 })
+    let trial = try await EngineTrial(load: { _ in 140 })
     let screen = Screen()
 
     // The pretend time comes to its end, and with it the engine.
@@ -123,7 +123,7 @@ func anOpenPopoverFollowsTheEngine() async throws {
     let times = Times()
     let trial = try await EngineTrial(load: { time in
         times.add(time)
-        return time < .seconds(20) ? 2 : 12
+        return time < .seconds(20) ? 2 : 140
     })
     let popover = try await openPopover(AppEngine { trial.engine })
 
@@ -144,7 +144,7 @@ func anOpenPopoverFollowsTheEngine() async throws {
 @MainActor
 @Test(.timeLimit(.minutes(2)))
 func aPopoverThatOpensLateSaysAtOnceWhatWasReadLast() async throws {
-    let trial = try await EngineTrial(load: { _ in 7 })
+    let trial = try await EngineTrial(load: { _ in 70 })
     await trial.run(for: .seconds(660))
 
     let popover = try await openPopover(AppEngine { trial.engine })

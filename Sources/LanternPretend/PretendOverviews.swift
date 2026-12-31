@@ -24,7 +24,7 @@ public enum PopoverScene: String, CaseIterable, Sendable {
                 health: Self.battery(80, memory: .warning))
         case .warnings:
             Overview(
-                now: Self.now(load: 18.9), lastHour: Self.hour(Self.building),
+                now: Self.now(load: 189), lastHour: Self.hour(Self.building),
                 disk: Self.disk(free: 19), services: .read(UnwellServices(crashLooping: 1)),
                 health: Self.battery(62, "Service Recommended"))
         case .firstDay:
@@ -104,8 +104,8 @@ public enum PopoverScene: String, CaseIterable, Sendable {
     ]
     private static let building = [
         4.75, 4.73, 4.66, 5.17, 5.16, 4.03, 5.95, 5.31, 5.46, 4.88, 5.45, 5.74, 4.68, 5.78, 5.94,
-        5.53, 9.46, 10.81, 10.55, 18.76, 18.74, 17.47, 18.55, 18.11, 18.74, 18.39, 18.5, 18.68,
-        17.54,
+        5.53, 94.6, 108.1, 105.5, 187.6, 187.4, 174.7, 185.5, 181.1, 187.4, 183.9, 185, 186.8,
+        175.4,
     ]
     private static let quiet = [
         2.35, 2.34, 2.3, 2.6, 2.6, 1.92, 3.07, 2.69, 2.78, 2.43, 2.77, 2.95, 2.3, 2.97, 3.07, 2.82,

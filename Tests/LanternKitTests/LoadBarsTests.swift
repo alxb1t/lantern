@@ -67,6 +67,6 @@ private func bars(_ rows: [Minute], and now: Now) -> [Double?] {
 
     #expect(chart.loads.count == 30)
     #expect(chart.loads.first == 4.75)
-    #expect(chart.loads.last == 18.9)
-    #expect(chart.scale.limit == 10)
+    #expect(chart.loads.last == 189)
+    #expect(chart.scale.limit == 130)
 }

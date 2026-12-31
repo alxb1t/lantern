@@ -87,7 +87,7 @@ private let aDay = 24 * 60
 /// First the services, then the processes: a step each ten minutes, as long as the last one was not enough.
 @Test func aCostAboveTheLimitMakesTheServicesRarerThenTheProcessesAndNeverTheLoad() async throws {
     let priced = try await PricedTrial(
-        aReadingOfServices: .seconds(9), ofProcesses: .seconds(3), load: { _ in 8 })
+        aReadingOfServices: .seconds(9), ofProcesses: .seconds(3), load: { _ in 80 })
 
     #expect(await priced.run(minutes: 10) == ([60], [10], [10]))
     #expect(await priced.run(minutes: 10) == ([120], [10], [10]))
@@ -135,7 +135,7 @@ private let aDay = 24 * 60
 @Test func whenThereIsRoomAgainTheScheduleComesBackAStepAtATime() async throws {
     let priced = try await PricedTrial(
         aReadingOfServices: .milliseconds(200), ofProcesses: .milliseconds(150),
-        load: { $0 < .seconds(3 * 3_600) ? 8 : 1 })
+        load: { $0 < .seconds(3 * 3_600) ? 80 : 1 })
 
     let ways = Limits.givingWay
     #expect(await priced.steps(in: 3 * 60) == [nil, ways[0], ways[1], ways[2]])
@@ -169,7 +169,7 @@ private let aDay = 24 * 60
 @Test func theScheduleDoesNotSwingToAndFro() async throws {
     let priced = try await PricedTrial(
         aReadingOfServices: .milliseconds(200), ofProcesses: .milliseconds(150),
-        load: { Int($0 / .seconds(3_600)).isMultiple(of: 2) ? 8 : 1 })
+        load: { Int($0 / .seconds(3_600)).isMultiple(of: 2) ? 80 : 1 })
 
     #expect(await priced.steps(in: 2 * aDay).count <= 4)
 }
@@ -207,7 +207,7 @@ private let aDay = 24 * 60
 
 /// A row is worth as much as before: the processes are read at its end, whatever gives way.
 @Test func aRowStillHasTheProcessesOfItsWholeMinute() async throws {
-    let priced = try await PricedTrial(ofProcesses: .seconds(3), load: { _ in 8 })
+    let priced = try await PricedTrial(ofProcesses: .seconds(3), load: { _ in 80 })
     await priced.run(minutes: 60)
     #expect(await priced.trial.engine.cost?.givesWay == Limits.givingWay.last)
 

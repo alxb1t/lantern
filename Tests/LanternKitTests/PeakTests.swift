@@ -26,36 +26,36 @@ private func peaks(in rows: [Minute]) -> [Peak] {
 }
 
 @Test func aPeakHasItsStartItsEndAndItsHighestLoad() {
-    let peaks = peaks(in: rows([4, 9, 12.5, 18.9, 14, 10, 3]))
+    let peaks = peaks(in: rows([40, 90, 135, 189, 140, 130, 30]))
 
-    // Exactly 10 on 10 cores is not above them.
-    #expect(peaks == [Peak(stretch: stretch(120...300), load: 18.9, cores: 10, goesOn: false)])
+    // Exactly 130 on 10 cores is not above them.
+    #expect(peaks == [Peak(stretch: stretch(120...300), load: 189, cores: 10, goesOn: false)])
 }
 
 @Test func aLoadThatStaysBelowForFiveMinutesEndsThePeak() {
-    let four = peaks(in: rows([12, 12, 3, 3, 3, 3, 15, 15]))
-    let five = peaks(in: rows([12, 12, 3, 3, 3, 3, 3, 15, 15]))
+    let four = peaks(in: rows([140, 140, 3, 3, 3, 3, 150, 150]))
+    let five = peaks(in: rows([140, 140, 3, 3, 3, 3, 3, 150, 150]))
 
     #expect(four.map(\.stretch) == [stretch(0...480)])
-    #expect(four.map(\.load) == [15])
+    #expect(four.map(\.load) == [150])
     // The end is where the load went below, not five minutes later.
     #expect(five.map(\.stretch) == [stretch(0...120), stretch(420...540)])
-    #expect(five.map(\.load) == [12, 15])
+    #expect(five.map(\.load) == [140, 150])
 }
 
 @Test func aPeakShorterThanTwoMinutesIsNotMarked() {
-    #expect(peaks(in: rows([3, 19, 3])) == [])
-    #expect(peaks(in: rows([3, 19, 19, 3])).count == 1)
+    #expect(peaks(in: rows([3, 190, 3])) == [])
+    #expect(peaks(in: rows([3, 190, 190, 3])).count == 1)
     // Two short ones close together are one that is long enough.
-    #expect(peaks(in: rows([3, 19, 3, 3, 19, 3])).map(\.stretch) == [stretch(60...300)])
+    #expect(peaks(in: rows([3, 190, 3, 3, 190, 3])).map(\.stretch) == [stretch(60...300)])
 }
 
 /// Hours without a row: the Mac slept, or nobody read. A peak does not go on through them.
 @Test func aPeakEndsWhereNobodySawItForFiveMinutes() {
-    let before = rows([19, 19, 19])
+    let before = rows([190, 190, 190])
 
-    let short = peaks(in: before + rows([19, 19], from: 400))
-    let long = peaks(in: before + rows([19, 19], from: 480))
+    let short = peaks(in: before + rows([190, 190], from: 400))
+    let long = peaks(in: before + rows([190, 190], from: 480))
 
     #expect(short.map(\.stretch) == [stretch(0...520)])
     #expect(long.map(\.stretch) == [stretch(0...180), stretch(480...600)])
@@ -63,7 +63,7 @@ private func peaks(in rows: [Minute]) -> [Peak] {
 
 @Test(arguments: [(180.0, true), (479, true), (480, false)])
 func aPeakGoesOnUntilTheLoadWasBelowForFiveMinutes(seconds: Double, goesOn: Bool) {
-    let peaks = Peak.peaks(in: rows([19, 19, 19]), seenAt: morning + seconds)
+    let peaks = Peak.peaks(in: rows([190, 190, 190]), seenAt: morning + seconds)
 
     #expect(peaks.map(\.goesOn) == [goesOn])
     #expect(peaks.map(\.stretch) == [stretch(0...180)])
@@ -108,7 +108,7 @@ private func compilers(
         + compilers("weaver", from: 600, to: 1_560, life: 4, atOnce: 8, cores: 1, ids: 20_000)
         + compilers("knotter", from: 1_200, to: 1_560, life: 7, atOnce: 1, cores: 1, ids: 30_000)
     let trial = try await EngineTrial(
-        load: load(of: 19, 600..<1_560), processes: { (quiet + build).running(at: $0) })
+        load: load(of: 190, 600..<1_560), processes: { (quiet + build).running(at: $0) })
 
     await trial.run(for: .seconds(3_600))
 
@@ -116,7 +116,7 @@ private func compilers(
     let peak = try #require(peaks.first)
     #expect(peaks.count == 1)
     #expect(trial.seconds(of: peak.stretch) == 600...1_560)
-    #expect(peak.load == 19)
+    #expect(peak.load == 190)
     #expect(!peak.goesOn)
     let heaviest = try await trial.engine.processes(in: peak.stretch)
     #expect(heaviest.map(\.name) == ["weaver", "spooler", "knotter", "shuttled", "Loom Studio"])
@@ -130,7 +130,7 @@ private func compilers(
 
 /// Two rows are above the limit, and the load was so for 90 seconds only.
 @Test func aPeakIsAsLongAsTheReadingsSay() async throws {
-    let trial = try await EngineTrial(load: load(of: 19, 60..<150, 1_200..<1_330))
+    let trial = try await EngineTrial(load: load(of: 190, 60..<150, 1_200..<1_330))
 
     await trial.run(for: .seconds(1_800))
 
@@ -141,7 +141,7 @@ private func compilers(
 /// A row stands for five minutes there, and a peak does not for that.
 @Test func onBatteryAPeakIsNotLongerThanTheLoadWasAbove() async throws {
     let trial = try await EngineTrial(
-        load: load(of: 19, 300..<340, 1_500..<1_730, 3_000..<4_000), onMains: { _ in false })
+        load: load(of: 190, 300..<340, 1_500..<1_730, 3_000..<4_000), onMains: { _ in false })
 
     await trial.run(for: .seconds(6_000))
 
@@ -150,7 +150,7 @@ private func compilers(
 }
 
 @Test func aPeakIsToldWhileItGoesOn() async throws {
-    let trial = try await EngineTrial(load: load(of: 19, 600..<1_000))
+    let trial = try await EngineTrial(load: load(of: 190, 600..<1_000))
 
     await trial.run(for: .seconds(660))
     #expect(try await trial.engine.peaks(over: .day) == [])
@@ -165,7 +165,8 @@ private func compilers(
 }
 
 @Test func thePeaksOfASpanAreWholeAlsoWhenTheyBeganBeforeIt() async throws {
-    let trial = try await EngineTrial(load: load(of: 19, 600..<1_200, 3_000..<4_200, 6_000..<6_600))
+    let trial = try await EngineTrial(
+        load: load(of: 190, 600..<1_200, 3_000..<4_200, 6_000..<6_600))
 
     await trial.run(for: .seconds(7_200))
 

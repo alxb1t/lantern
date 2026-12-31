@@ -12,7 +12,7 @@ struct Notifications: View {
     private let notices = [
         (
             "Overloaded for 5 minutes",
-            "Load 18.9 on 10 cores. Heaviest: swiftpm\u{2011}testing\u{2011}helper, 112% CPU."
+            "Load 189 on 10 cores. Heaviest: swiftpm\u{2011}testing\u{2011}helper, 112% CPU."
         ),
         ("Battery: service recommended", "Maximum capacity 78% of the design, after 251 cycles."),
     ]

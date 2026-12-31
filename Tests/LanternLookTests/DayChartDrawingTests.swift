@@ -122,26 +122,97 @@ private func boxes(_ drawing: DayChartDrawing) -> [CGRect] {
     #expect(drawing.words.last?.box.midX == 663.6)
 }
 
-@Test func aboveTwiceTheCoresTheScaleGrows() {
-    let low = boxes(DayChartDrawing(chart([bar(0, 20)]), width: 564))
-    let high = boxes(DayChartDrawing(chart([bar(0, 40), bar(1, 20)]), width: 564))
-
-    // The bar of 20 is cut in two at the line of the limit.
-    #expect(low.map(\.minY) == [72, 18])
-    #expect(high.map(\.minY) == [99, 18, 99, 72])
+/// To a thousandth of a point, as far as two ways of reckoning agree.
+private func near<Number: BinaryFloatingPoint>(_ numbers: [Number]) -> [Double] {
+    numbers.map { (Double($0) * 1_000).rounded() / 1_000 }
 }
 
-@Test func eightCoresHaveTheirLineAsHighAsTen() {
-    let drawing = DayChartDrawing(chart([bar(0, 16)], cores: 8), width: 564)
-
-    #expect(boxes(drawing).map(\.minY) == [72, 18])
-    #expect(drawing.words.first?.text == "8 cores")
+/// The colours of the boxes, the oldest bar first: what is below the line, and then what is above it.
+private func colours(_ drawing: DayChartDrawing) -> [ColourToken] {
+    drawing.parts.compactMap {
+        if case .box = $0.part.shape { $0.colour } else { nil }
+    }
 }
 
-@Test func withoutCoresThereIsNoLineOfThem() {
+/// The lines, without the ticks of the axis: that of the limit, when there is one, and the baseline.
+private func lines(_ drawing: DayChartDrawing) -> [Double] {
+    drawing.parts.compactMap { part in
+        guard case .outline(let steps) = part.part.shape, case .move(let from) = steps.first,
+            case .line(let to) = steps.last, from.y == to.y
+        else { return nil }
+        return from.y
+    }
+}
+
+@Test func aDayBelowTheLimitHasAScaleToTwiceTheCoresNoAmberAndNoLine() {
+    let drawing = DayChartDrawing(chart([bar(0, 18.9), bar(1, 20)]), width: 564)
+
+    // A load of 20 is at the top of the plot, which is 108 high.
+    let low: [Double] = [23.94, 18]
+    #expect(near(boxes(drawing).map(\.minY)) == low)
+    #expect(colours(drawing) == [.chartInk, .chartInk])
+    #expect(lines(drawing) == [126.5])
+    #expect(!drawing.words.map(\.text).contains("130"))
+}
+
+@Test func aDayWithAnOverloadHasItsLineAtTheLimitAndAmberAboveIt() throws {
+    let drawing = DayChartDrawing(chart([bar(0, 189), bar(1, 61)]), width: 564)
+
+    // The scale ends at 189, and the line stands at 130.
+    let line: Double = 51.714
+    let box = boxes(drawing)
+    let ends: [Double] = [126, line, 126]
+    let beginnings: [Double] = [line, 18, 91.143]
+    #expect(near(box.map(\.maxY)) == ends)
+    #expect(near(box.map(\.minY)) == beginnings)
+    #expect(colours(drawing) == [.chartInk, .stateWatch, .chartInk])
+    let both: [Double] = [52.214, 126.5]
+    #expect(near(lines(drawing)) == both)
+    let words = try #require(drawing.words.first)
+    #expect(words.text == "130")
+    #expect(words.side == .trailing)
+    #expect(near([words.box.midY]) == [52.214])
+}
+
+@Test func aBarAtTheLimitHasTheLineAtTheTopOfThePlotAndNoAmber() {
+    let drawing = DayChartDrawing(chart([bar(0, 130)]), width: 564)
+
+    #expect(near(boxes(drawing).map(\.minY)) == [18.0])
+    #expect(colours(drawing) == [.chartInk])
+    let both: [Double] = [18.5, 126.5]
+    #expect(near(lines(drawing)) == both)
+    #expect(drawing.words.first?.text == "130")
+}
+
+/// With a choice the bars beside it step back, and so does what of them is above the line.
+@Test func besideAChoiceTheAmberStepsBackToo() {
+    let end = Date(timeIntervalSince1970: 1_798_714_800)
+    let day = LoadDay(rows: [bar(10, 189), bar(20, 150)], at: end, cores: 10)
+    let chosen = day.choice(after: .bar(20), from: nil)
+    let drawing = DayChartDrawing(
+        DayChart(day, clock: PopoverScene.clock, choice: chosen), width: 564)
+
+    // The first box is the band of the choice.
+    #expect(
+        Array(colours(drawing).dropFirst()) == [.chartSoft, .chartSoft, .chartInk, .stateWatch])
+}
+
+@Test func onAMacOfFourCoresTheLineStandsAtFiftyTwo() {
+    let drawing = DayChartDrawing(chart([bar(0, 104)], cores: 4), width: 564)
+
+    // Half way up to 104.
+    let halves: [Double] = [72, 18]
+    let both: [Double] = [72.5, 126.5]
+    #expect(near(boxes(drawing).map(\.minY)) == halves)
+    #expect(near(lines(drawing)) == both)
+    // Written as any load: below 100 with a decimal (plan 10, D6).
+    #expect(drawing.words.first?.text == "52.0")
+}
+
+@Test func withoutCoresThereIsNoLineOfTheLimit() {
     let drawing = DayChartDrawing(chart(cores: nil), width: 564)
 
-    #expect(drawing.words.map(\.text).contains { $0.hasSuffix("cores") } == false)
+    #expect(lines(drawing) == [126.5])
 }
 
 @Test func aLabelThatWouldLieOnNowIsLeftOut() {
@@ -161,12 +232,12 @@ private func boxes(_ drawing: DayChartDrawing) -> [CGRect] {
             stretch: DateInterval(start: bar(place, load).start, duration: 300), load: load,
             cores: 10, goesOn: false)
     }
-    let rows = [bar(50, 12), bar(55, 15), bar(100, 11), bar(143, 13)]
-    let peaks = [peak(50, 12), peak(55, 15), peak(100, 11), peak(143, 13)]
+    let rows = [bar(50, 140), bar(55, 150), bar(100, 135), bar(143, 145)]
+    let peaks = [peak(50, 140), peak(55, 150), peak(100, 135), peak(143, 145)]
 
     let drawing = DayChartDrawing(chart(rows, peaks: peaks), width: 564)
 
-    #expect(drawing.peaks.map(\.words) == ["15.0", "11.0", "13.0"])
+    #expect(drawing.peaks.map(\.words) == ["150", "135", "145"])
     // The last one is kept inside the chart.
     #expect(drawing.peaks.last?.box.maxX == 534)
 }
@@ -188,13 +259,13 @@ private func boxes(_ drawing: DayChartDrawing) -> [CGRect] {
     #expect(drawing.peaks.map(\.isChosen) == [false, true])
     #expect(abs((drawing.peaks.last?.box.minX ?? 0) - 418.8) < 0.01)
 
-    let rows = [bar(50, 12), bar(55, 15)]
+    let rows = [bar(50, 140), bar(55, 150)]
     let peaks = [
         Peak(
-            stretch: DateInterval(start: rows[0].start, duration: 600), load: 12, cores: 10,
+            stretch: DateInterval(start: rows[0].start, duration: 600), load: 140, cores: 10,
             goesOn: false),
         Peak(
-            stretch: DateInterval(start: rows[1].start, duration: 600), load: 15, cores: 10,
+            stretch: DateInterval(start: rows[1].start, duration: 600), load: 150, cores: 10,
             goesOn: false),
     ]
     let day = LoadDay(
@@ -203,7 +274,7 @@ private func boxes(_ drawing: DayChartDrawing) -> [CGRect] {
     let made = DayChartDrawing(
         DayChart(day, clock: PopoverScene.clock, choice: chosen), width: 564)
 
-    #expect(made.peaks.map(\.words) == ["12.0"])
+    #expect(made.peaks.map(\.words) == ["140"])
 }
 
 @Test func aClickGivesThePeakOfItsNumberOrTheBarAndNothingOutsideThePlot() {

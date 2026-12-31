@@ -5,12 +5,20 @@ import Testing
 
 private let limit = LoadLevel.overloadLimit(cores: 4)
 
-@Test func theLimitStandsOnAScaleToTwiceTheCores() {
+/// The line comes with the first bar that reaches it (plan 10, D5), and the load of the limit stands at it (D6).
+@Test func theScaleIsToTwiceTheCoresAndHasNoLineBelowTheLimit() {
     let scale = LoadScale(cores: 4, loads: [1, nil, 8])
 
     #expect(scale.limit == limit)
     #expect(scale.top == 8)
-    #expect(scale.lineWords == "4 cores")
+    #expect(scale.lineWords == nil)
+}
+
+@Test func withABarAtTheLimitOrAboveTheLineHasTheLoadOfTheLimit() {
+    #expect(LoadScale(cores: 10, loads: [129.9]).lineWords == nil)
+    #expect(LoadScale(cores: 10, loads: [130]).lineWords == "130")
+    #expect(LoadScale(cores: 10, loads: [3, 189]).lineWords == "130")
+    #expect(LoadScale(cores: 4, loads: [52]).lineWords == "52.0")
 }
 
 @Test func theScaleGrowsToTheHighestBar() {

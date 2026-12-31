@@ -8,7 +8,7 @@ func noticeMorning(_ seconds: Double = 0) -> Date {
     Date(timeIntervalSince1970: 1_798_714_800 + seconds)
 }
 
-/// An engine that tells a pretend centre of a pretend Mac, on which the load is 18.9 on 10 cores in these stretches, in
+/// An engine that tells a pretend centre of a pretend Mac, on which the load is `high` on 10 cores in these stretches, in
 /// seconds since the pretend time began, and `calm` else. One program takes 112% of a core.
 struct NoticeTrial {
     let trial: EngineTrial
@@ -20,7 +20,8 @@ struct NoticeTrial {
 
     /// Without a sender nothing is told. With a folder and a time of another trial it is a new start after it.
     init(
-        busy: [Range<Double>] = [], calm: Double = 2, in folder: TemporaryFolder? = nil,
+        busy: [Range<Double>] = [], high: Double = 189, calm: Double = 2,
+        in folder: TemporaryFolder? = nil,
         time: PretendTime = PretendTime(), center: PretendNoticeCenter? = nil,
         onMains: Bool = true, isTold: Bool = true,
         changing: (inout Mac) -> Void = { _ in }
@@ -28,7 +29,7 @@ struct NoticeTrial {
         let program = PretendProgram(id: 20, path: "/opt/acme/bin/loom", cores: 1.12)
         trial = try await EngineTrial(
             in: folder, time: time,
-            load: { elapsed in busy.contains { $0.contains(elapsed / .seconds(1)) } ? 18.9 : calm },
+            load: { elapsed in busy.contains { $0.contains(elapsed / .seconds(1)) } ? high : calm },
             onMains: { _ in onMains }, processes: { [program].running(at: $0) },
             changing: changing)
         if let center {

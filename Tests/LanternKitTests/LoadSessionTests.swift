@@ -43,8 +43,8 @@ extension Engine {
             let high = start >= at(10, 41) && start < at(10, 57)
             let load =
                 low
-                ? (start == at(21, 10) ? 13.2 : 11)
-                : high ? (start == at(10, 45) ? 18.9 : 12) : 2.4
+                ? (start == at(21, 10) ? 142 : 135)
+                : high ? (start == at(10, 45) ? 189 : 140) : 2.4
             var usage = Usage(over: .seconds(60))
             let programs: [Program] = high ? atTheHighPeak : [("loom", "Loom", 0.05)]
             for program in programs {
@@ -130,7 +130,7 @@ func aClickOnTheHighPeakGivesItsHeadingAndItsSixProcesses() async throws {
     let selection = try #require(await trial.take(.bar(bar(10, 45))))
 
     #expect(selection.title == "Peak, 10:41 to 10:57")
-    #expect(selection.detail == "16 min, up to 18.9")
+    #expect(selection.detail == "16 min, up to 189")
     #expect(selection.isOverloaded)
     #expect(
         selection.rows?.map(\.name) == atTheHighPeak.map(\.name))
@@ -155,7 +155,7 @@ func theButtonsGoFromPeakToPeak() async throws {
 
     let first = try #require(await trial.take(.previousPeak))
     #expect(first.title == "Peak, 21:08 to 21:19")
-    #expect(first.detail == "11 min, up to 13.2")
+    #expect(first.detail == "11 min, up to 142")
     #expect(first.rows?.map(\.name) == ["loom"])
     #expect(!first.hasPrevious)
     #expect(first.hasNext)
@@ -258,7 +258,7 @@ func theChoiceStaysAtItsTimeAndIsGoneWhenItHasLeftTheChart() async throws {
 @MainActor
 @Test(.timeLimit(.minutes(2)))
 func aPeakThatGoesOnIsChosenWithItsNewEnd() async throws {
-    let trial = try await Trial(load: { _ in 15 }, keepsDay: false)
+    let trial = try await Trial(load: { _ in 150 }, keepsDay: false)
     let start = try #require(trial.shown.all.last?.chart.start)
     await trial.engine.run(for: .seconds(300))
     try await trial.shown.wait { $0.chart.start >= start + 300 }
@@ -274,7 +274,7 @@ func aPeakThatGoesOnIsChosenWithItsNewEnd() async throws {
 @MainActor
 @Test(.timeLimit(.minutes(2)))
 func theHeadingKeepsTheLoadOfItsOwnTimeWhenTheChartHasMovedOn() async throws {
-    let trial = try await Trial(load: { $0 <= .seconds(600) ? 2.4 : 18 }, keepsDay: false)
+    let trial = try await Trial(load: { $0 <= .seconds(600) ? 2.4 : 180 }, keepsDay: false)
     try await trial.run(for: 600)
     let chosen = try #require(await trial.take(.bar(143)))
     #expect(chosen.title == "14:32 to 14:42")
@@ -310,7 +310,7 @@ func aTimeBeforeTheHistoryStaysSoWhenTheChartHasMovedOn() async throws {
 @MainActor
 @Test(.timeLimit(.minutes(2)))
 func theLastBarIsNamedWithTheLoadNowThatItShows() async throws {
-    let trial = try await Trial(load: { $0 <= .seconds(60) ? 2.4 : 9 }, keepsDay: false)
+    let trial = try await Trial(load: { $0 <= .seconds(60) ? 2.4 : 90 }, keepsDay: false)
     await trial.rest()
     // As with a window open: the load is read every 5 seconds.
     await trial.engine.engine.setScreenOpen(true)
@@ -318,12 +318,12 @@ func theLastBarIsNamedWithTheLoadNowThatItShows() async throws {
     let told = trial.shown.all.count
     trial.follow()
     try await trial.shown.wait { _ in trial.shown.all.count > told }
-    #expect(trial.shown.all.last?.chart.loads[143] == 9)
+    #expect(trial.shown.all.last?.chart.loads[143] == 90)
 
     trial.session.take(.bar(143))
-    #expect(trial.shown.selection?.detail == "load 9.0")
+    #expect(trial.shown.selection?.detail == "load 90.0")
     await trial.session.settled()
-    #expect(trial.shown.selection?.detail == "load 9.0")
+    #expect(trial.shown.selection?.detail == "load 90.0")
     await trial.rest()
 }
 
@@ -332,7 +332,7 @@ func theLastBarIsNamedWithTheLoadNowThatItShows() async throws {
 @MainActor
 @Test(.timeLimit(.minutes(2)))
 func theLoadOfTheLastBarIsThatOfItsRowsOnceTheChartHasMovedOn() async throws {
-    let trial = try await Trial(load: { $0 <= .seconds(60) ? 2.4 : 9 }, keepsDay: false)
+    let trial = try await Trial(load: { $0 <= .seconds(60) ? 2.4 : 90 }, keepsDay: false)
     await trial.rest()
     await trial.engine.engine.setScreenOpen(true)
     await trial.engine.run(for: .seconds(90))
@@ -340,7 +340,7 @@ func theLoadOfTheLastBarIsThatOfItsRowsOnceTheChartHasMovedOn() async throws {
     trial.follow()
     try await trial.shown.wait { _ in trial.shown.all.count > told }
     let chosen = try #require(await trial.take(.bar(143)))
-    #expect(chosen.detail == "load 9.0")
+    #expect(chosen.detail == "load 90.0")
 
     try await trial.run(for: 60)
 
@@ -443,7 +443,7 @@ func theAnswerOfTheEngineHasTheHighestLoadOfItsStretch() async throws {
 
     let answer = await engine.engine.answer(
         to: LoadChoice(stretch: DateInterval(start: at(10, 32), end: at(10, 42)), isPeak: false))
-    #expect(answer.load == 12)
+    #expect(answer.load == 140)
     let asleep = await engine.engine.answer(
         to: LoadChoice(stretch: DateInterval(start: at(4, 42), end: at(4, 52)), isPeak: false))
     #expect(asleep.load == nil)

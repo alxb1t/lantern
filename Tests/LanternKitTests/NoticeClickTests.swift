@@ -106,7 +106,7 @@ func aClickChoosesThePeakWholeAlsoWhenItHasGrownSince() async throws {
     let selection = try await shown.selection()
 
     #expect(selection.title == "Peak, 11:10 to 11:26")
-    #expect(selection.detail == "16 min, up to 18.9")
+    #expect(selection.detail == "16 min, up to 189")
     await shown.end()
 }
 

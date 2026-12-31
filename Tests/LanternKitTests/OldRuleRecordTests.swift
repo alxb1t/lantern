@@ -7,9 +7,9 @@ import Testing
 // A record that was written when a load was overloaded sooner than now (plan 10, D9). All on a Mac of 10 cores.
 
 /// Overloaded by the old rule, and not by the limit in force.
-private let unbacked = 8.0
+private let unbacked = 12.0
 /// Overloaded by both.
-private let backed = 14.0
+private let backed = 140.0
 
 /// A row of a minute from this second on, with the stretch that was written to it. Without one, the whole row was.
 private func row(_ start: Double, _ load: Double, over: ClosedRange<Double>? = nil) -> Minute {
@@ -64,7 +64,9 @@ private let oldAndNew =
 }
 
 @Test func theLevelDoesNotSayOverloadedSinceSuchRows() async throws {
-    let trial = try await trial(on: (0..<10).map { row(Double($0) * 60, unbacked) }, load: unbacked)
+    // Busy by the limits in force, so that the load has a level for which the record is asked since when.
+    let busy = 70.0
+    let trial = try await trial(on: (0..<10).map { row(Double($0) * 60, busy) }, load: busy)
 
     await trial.run(for: .seconds(1))
 
@@ -72,6 +74,18 @@ private let oldAndNew =
     let now = try #require(await trial.engine.now)
     #expect(now.load.level == .busy)
     #expect(trial.seconds(of: DateInterval(start: now.levelSince, duration: 0)).lowerBound == 0)
+}
+
+/// A load of 12 on 10 cores was overloaded once: now it is calm, and the popover says nothing of it.
+@Test func thePopoverDoesNotSayOverloadedSinceRowsOfTheOldRule() async throws {
+    let trial = try await trial(
+        on: (0..<10).map { row(Double($0) * 60, unbacked) }, load: unbacked)
+
+    await trial.run(for: .seconds(1))
+
+    let popover = PopoverContent(await trial.engine.overview, clock: PopoverScene.clock)
+    #expect(popover.line == "All quiet.")
+    #expect(try await trial.engine.peaks(over: .day) == [])
 }
 
 /// The stretch of an overload ends at the first reading below the limit, which stands in the row after.

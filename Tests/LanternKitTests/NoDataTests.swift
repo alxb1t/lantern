@@ -42,7 +42,7 @@ extension EngineTrial {
 }
 
 @Test func aBusyLoadIsMissedSooner() async throws {
-    let trial = try await EngineTrial(load: load(7, missing: 101..<150))
+    let trial = try await EngineTrial(load: load(70, missing: 101..<150))
 
     #expect(await trial.withoutData(in: 200) == Array(130..<150))
 }
@@ -110,7 +110,7 @@ extension EngineTrial {
     // minutes: that is between two readings.
     let trial = try await EngineTrial(load: { time in
         switch time / .seconds(1) {
-        case 60..<75: 7
+        case 60..<75: 70
         case 90..<310: nil
         default: 2
         }
