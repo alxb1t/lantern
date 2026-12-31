@@ -208,9 +208,9 @@ extension OnScreen.LanternWindowTests {
 
     /// The button stays a stop while a scan runs: a press does nothing then, and the keyboard is still there after it.
     ///
-    /// The limits of its waits add up to 37.6 seconds of its 60: the sidebar 5.1; six keys that are waited for, three
-    /// of them Tab, 5 each, and each with one pump and pause of 0.25 beyond that; three scenes of 0.2; and two keys that
-    /// are pressed once, 0.2 each.
+    /// The limits of its waits add up to 38.4 seconds of its 60: the sidebar 5.1; six keys that are waited for, three
+    /// of them Tab, 5 each, and each with one pump and pause of 0.35 beyond that; three scenes of 0.2; and two keys that
+    /// are pressed once, 0.3 each.
     @Test(.timeLimit(.minutes(1)))
     func theKeyboardStaysOnRescanWhileAScanRuns() async throws {
         let trial = DiskTrial(.scanned, height: 666)

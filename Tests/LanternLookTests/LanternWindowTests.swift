@@ -957,7 +957,7 @@ extension OnScreen {
         ) throws {
             nonisolated(unsafe) let event = try key(window, characters, code: code, held)
             let name = "\(keyName(code, shift: held.contains(.shift))) in \(from)"
-            inOwnLoop(for: 0.2, named: name) { window.sendEvent(event) }
+            inOwnLoop(for: 0.3, named: name) { window.sendEvent(event) }
         }
 
         /// In the Dock nobody looks at it, and the keys do not go to it.
