@@ -38,8 +38,8 @@ build. The files are in `Sources/LanternKit/`.
   these rows, so a small, steady process reads low.
 - A sleep is seen at the first reading after it. The minute in which it began has no row, unless the load was read more
   often then; what the processes used in it is not counted.
-- A peak is as long as the readings saw the load above the cores: each 10 seconds once it is busy. The minute before the
-  first of these is not in it.
+- A peak is as long as the readings saw the load above 13 times the cores: each 10 seconds once it is busy, from 6
+  times the cores. The minute before the first of these is not in it.
 - A few processes give a bare name in place of a path.
 
 ## Background services
