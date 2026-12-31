@@ -50,8 +50,10 @@ extension RunningProcess {
             let user = UInt32(columns[2]), let residentKB = Int(columns[3]),
             let cpuTime = Duration(clock: columns[4])
         else { return nil }
+        let (residentBytes, isTooMuch) = residentKB.multipliedReportingOverflow(by: 1024)
+        guard !isTooMuch else { return nil }
         self.init(
-            id: id, parent: parent, user: user, residentBytes: residentKB * 1024, cpuTime: cpuTime,
+            id: id, parent: parent, user: user, residentBytes: residentBytes, cpuTime: cpuTime,
             path: String(columns[5]))
     }
 }

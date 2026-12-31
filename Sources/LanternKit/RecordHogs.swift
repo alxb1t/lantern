@@ -31,7 +31,8 @@ extension Record {
         let rows = try database.rows(
             """
             SELECT name, app, \(stretch), SUM(cpu), MAX(memory)
-            FROM minute JOIN process ON minute = ends WHERE \(inPeriod) GROUP BY 1, 2, 3
+            FROM minute JOIN process ON minute = ends WHERE \(inPeriod) AND \(Self.possibleUse)
+            GROUP BY 1, 2, 3
             """, times.0, times.1
         ) { row in
             (

@@ -90,16 +90,21 @@ extension Record {
             guard let domain = row.text(0).flatMap(ServiceDomain.init(target:)),
                 let label = row.text(1)
             else { return nil }
+            // An exit code or a signal that is no number of 32 bits says nothing of a run: then there is none.
             var result: LastExit?
+            var isPossible = true
             if !row.isNull(9) {
-                result = .code(Int32(row.int(9)))
+                result = Int32(exactly: row.int(9)).map(LastExit.code)
+                isPossible = result != nil
             } else if !row.isNull(10) {
-                result = row.int(10) == 0 ? .never : .signal(Int32(row.int(10)))
+                result =
+                    row.int(10) == 0 ? .never : Int32(exactly: row.int(10)).map(LastExit.signal)
+                isPossible = result != nil
             }
             let counts = ServiceCounts(
                 runs: row.int(2), seenRuns: row.int(3), failedRuns: row.int(4),
                 firstSeen: Date(second: row.int(5)),
-                lastRun: row.isNull(8)
+                lastRun: row.isNull(8) || !isPossible
                     ? nil : ServiceRun(at: Date(second: row.int(8)), result: result))
             return (
                 ServiceID(label: label, domain: domain),
