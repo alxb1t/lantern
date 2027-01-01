@@ -50,17 +50,6 @@ extension SettingsSources {
     }
 }
 
-/// What a pump of the loop knows of its work, and of the waits of the loop in one slice. Only the main thread reads
-/// and writes it.
-private final class Rest: @unchecked Sendable {
-    var isWorkDone = false
-    /// How often something ended a wait of the loop in the slice.
-    var wakes = 0
-    /// When the loop last went to wait, and when that wait ended.
-    var since = ContinuousClock.now
-    var woke = ContinuousClock.now
-}
-
 /// A window of the app with a folder of its own, on a pretend Mac.
 @MainActor
 private final class Trial {
@@ -1054,58 +1043,31 @@ extension OnScreen {
             }
         }
 
-        /// Does this in a loop of its own, and lets that run on until it is quiet. While AppKit waits for the release of a
-        /// click it stops the loop of the main thread, and what it does late for a click or a key may do so too. So that
-        /// of the tests is not the one that is stopped. No limit of a test can end this: one that took much longer than
-        /// it was given says so in the log, and gives back that line.
+        /// Does this in a loop of its own, and lets that run on for a while. While AppKit waits for the release of a click
+        /// it stops the loop of the main thread, and what it does late for a click or a key may do so too. So that of the
+        /// tests is not the one that is stopped. No limit of a test can end this: one that took much longer than it was
+        /// given says so in the log, and gives back that line.
         ///
-        /// The time given is its upper bound. It ran it in full each time, also for a key that was handled at once, and
-        /// that made the window tests slow (plan 13, R8-10, D16). It ends early when the work has been done, it has run
-        /// its smallest time, and the loop has since lain a whole slice in which nothing woke it: no event, no timer, no
-        /// block. So what AppKit does late, and what that asks for next, fall into this loop. A slice that something did
-        /// wake is none of it, however long the loop waited before. An observer of the loop counts the wakes.
+        /// It runs its full time, also for a key that is handled at once. An early end, once the loop had lain quiet for
+        /// 50 to 100 ms, was tried and taken back (plan 13, D16). What was put off for longer, such as a timer due 210 ms
+        /// after the key, then ran in the loop of the tests, and on a busy machine so did a timer due at the very end of
+        /// the quiet stretch.
         @discardableResult
         func inOwnLoop(
             for seconds: Double, named name: String = #function,
             _ work: @escaping @MainActor () -> Void
         ) -> String? {
             let began = ContinuousClock.now
-            let rest = Rest()
-            // The last of the observers: what the others do before a wait is not part of it.
-            let observer = CFRunLoopObserverCreateWithHandler(
-                nil, CFRunLoopActivity([.beforeWaiting, .afterWaiting]).rawValue, true, CFIndex.max
-            ) { _, activity in
-                if activity == .beforeWaiting {
-                    rest.since = ContinuousClock.now
-                } else {
-                    rest.woke = ContinuousClock.now
-                    rest.wakes += 1
-                }
-            }
-            CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .defaultMode)
-            defer { CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, .defaultMode) }
             RunLoop.main.perform(inModes: [.default]) {
                 MainActor.assumeIsolated(work)
-                rest.isWorkDone = true
             }
-            let given = Duration.seconds(seconds)
-            // Twice the quiet stretch, so that the wait of a slice is long enough also where it did not begin at once.
-            let slice = pumpQuiet * 2
-            var quiet = Duration.zero
+            let end = Date(timeIntervalSinceNow: seconds)
             repeat {
-                let start = ContinuousClock.now
-                rest.wakes = 0
-                let length = max(.zero, min(slice, began + given - start))
-                let result = CFRunLoopRunInMode(.defaultMode, length / .seconds(1), true)
-                quiet = quietOfSlice(
-                    isTimedOut: result == .timedOut, wakes: rest.wakes, woke: rest.woke - start,
-                    of: slice, waited: rest.woke - rest.since)
-            } while !pumpIsOver(
-                ran: ContinuousClock.now - began, of: given, isWorkDone: rest.isWorkDone,
-                quiet: quiet)
+                RunLoop.main.run(mode: .default, before: end)
+            } while Date() < end
             let took = ContinuousClock.now - began
             let said = slowPump(
-                name, in: Test.current?.name ?? "none", took: took, given: given)
+                name, in: Test.current?.name ?? "none", took: took, given: .seconds(seconds))
             if let said {
                 print(said)
                 fflush(stdout)
