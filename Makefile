@@ -23,8 +23,19 @@ build:
 # there have to be as many last lines as first ones.
 TESTS_SAID := $(CURDIR)/.build/tests.txt
 
+# They take under 4 minutes on GitHub's Mac. A run that hangs says nothing of itself, for no limit of a test ends one that
+# holds its thread: past this many seconds the stack of each thread is printed, and the run is ended and is red.
+TESTS_LIMIT := 600
+
 tests:
-	set -o pipefail; swift test --skip-build | tee $(TESTS_SAID)
+	@set -o pipefail; { \
+	swift test --skip-build & run=$$!; \
+	{ sleep $(TESTS_LIMIT) > /dev/null 2>&1; \
+		echo "error: the tests hang: they are not over after $(TESTS_LIMIT) seconds, and stand here:"; \
+		for tests in $$(pgrep -P $$run); do sample $$tests 1 -mayDie 2>&1; kill -9 $$tests; done; kill $$run; } & watch=$$!; \
+	ended=0; wait $$run || ended=$$?; \
+	pkill -P $$watch; kill $$watch 2> /dev/null; exit $$ended; \
+	} | tee $(TESTS_SAID)
 	@began=$$(grep -c "Test run started" $(TESTS_SAID)); ended=$$(grep -c "Test run with" $(TESTS_SAID)); \
 	[ "$$ended" -gt 0 ] && [ "$$began" = "$$ended" ] || \
 		{ echo "error: the tests have ended before their end: $$began began, $$ended ended"; exit 1; }
