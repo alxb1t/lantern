@@ -33,20 +33,10 @@ func keepTheTestsGoing() {
 }
 
 extension SettingsSources {
-    /// Those of a trial of the window: what is outside Lantern is pretend.
-    @MainActor static func pretend(
-        _ engine: Engine, notices: PretendNoticeCenter? = nil,
-        chooser: PretendFolderChooser? = nil, login: PretendLoginItems? = nil,
-        appearance: PretendAppAppearance? = nil
-    ) -> SettingsSources {
+    /// Those of a trial of the window, in an Applications folder as far as they know.
+    @MainActor static func pretend(_ engine: Engine, _ outside: Outside) -> SettingsSources {
         SettingsSources(
-            store: engine.settings,
-            login: StartAtLogin(
-                login ?? PretendLoginItems(), settings: engine.settings,
-                bundle: "/Applications/Lantern.app"),
-            appearance: ChosenAppearance(
-                appearance ?? PretendAppAppearance(), settings: engine.settings),
-            notices: notices ?? PretendNoticeCenter(), chooser: chooser ?? PretendFolderChooser())
+            store: engine.settings, outside: outside, bundle: "/Applications/Lantern.app")
     }
 }
 
@@ -72,10 +62,10 @@ private final class Trial {
         let engine = try Engine(mac: mac, folder: folder)
         self.engine = engine
         memory = WindowMemory(folder: other?.folder ?? folder)
+        let outside = Outside.pretend(actions: actions, say: { [words] in words.all.append($0) })
         window = LanternWindow(
-            engine: AppEngine { engine }, memory: memory, actions: actions,
-            settings: .pretend(engine),
-            say: { [words] in words.all.append($0) })
+            engine: AppEngine { engine }, memory: memory, settings: .pretend(engine, outside),
+            outside: outside)
     }
 
     /// Has the engine read the Mac, as the app does.

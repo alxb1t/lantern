@@ -48,10 +48,11 @@ let notices: any NoticeCenter = standing.choose(
 let loginItems: any LoginItems = standing.choose(
     usersOwn: MacLoginItems(), apart: UntouchedLoginItems())
 
-let lantern = LanternApp(
-    engine: AppEngine { try Engine(mac: .real, folder: folder.get()) },
-    folder: try? folder.get(), actions: MacFileActions(),
-    notices: notices, loginItems: loginItems, chooser: MacFolderChooser(),
+let engine = AppEngine { try Engine(mac: .real, folder: folder.get()) }
+
+let outside = Outside(
+    actions: MacFileActions(), notices: notices, loginItems: loginItems,
+    chooser: MacFolderChooser(),
     // Also of a trial: the appearance is the app's own, and the choice that of its data folder.
     appearance: MacAppAppearance(),
     // The icon is there while the window is open. A trial, whose window nobody sees, never asks for it. Where macOS
@@ -62,8 +63,11 @@ let lantern = LanternApp(
     scrollBars: MacScrollBars(),
     // With no screen open the app asks macOS for the least that keeps its readings on time.
     activities: MacAppActivities(),
-    // `make trial` sets it: nobody is to see the window of a trial.
-    isWindowUnseen: standing.isWindowUnseen, copy: copy,
     say: say)
+
+let lantern = LanternApp(
+    engine: engine, folder: try? folder.get(), outside: outside,
+    // `make trial` sets it: nobody is to see the window of a trial.
+    isWindowUnseen: standing.isWindowUnseen, copy: copy)
 NSApplication.shared.delegate = lantern
 NSApplication.shared.run()

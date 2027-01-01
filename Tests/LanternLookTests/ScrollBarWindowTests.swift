@@ -381,9 +381,10 @@ extension OnScreen.LanternWindowTests {
         // Before the folder goes.
         defer { await engine.close() }
         let bars = PretendScrollBars(15)
+        let outside = Outside.pretend(scrollBars: bars)
         let lantern = LanternWindow(
             engine: AppEngine { engine }, memory: WindowMemory(folder: folder),
-            actions: PretendFileActions(), settings: .pretend(engine), scrollBars: bars)
+            settings: .pretend(engine, outside), outside: outside)
         defer { lantern.window?.close() }
         lantern.open(.load)
         try await wait(for: "the window", within: .seconds(8)) { lantern.window?.isVisible == true }

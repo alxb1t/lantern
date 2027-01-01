@@ -25,10 +25,8 @@ private func app(
     engine: AppEngine, folder: URL, appearance: any AppAppearance
 ) -> LanternApp {
     LanternApp(
-        engine: engine, folder: folder, actions: PretendFileActions(),
-        notices: PretendNoticeCenter(), loginItems: PretendLoginItems(),
-        chooser: PretendFolderChooser(), appearance: appearance, dock: PretendDock(),
-        announcer: PretendAnnouncer(), isWindowUnseen: true, say: { _ in })
+        engine: engine, folder: folder, outside: .pretend(appearance: appearance),
+        isWindowUnseen: true)
 }
 
 /// Whether the view has drawn this colour of the design at a point of it, counted from its top left.

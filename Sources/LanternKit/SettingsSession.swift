@@ -1,5 +1,20 @@
 import Foundation
 
+/// What the settings sheet needs beside the engine and the outside: what is kept, and the two that hold to it.
+@MainActor
+public struct SettingsSources {
+    public let store: SettingsStore
+    public let login: StartAtLogin
+    public let appearance: ChosenAppearance
+
+    /// `bundle` is the path of the app that runs. From here on its appearance is the one that was chosen.
+    public init(store: SettingsStore, outside: Outside, bundle: String) {
+        self.store = store
+        login = StartAtLogin(outside.loginItems, settings: store, bundle: bundle)
+        appearance = ChosenAppearance(outside.appearance, settings: store)
+    }
+}
+
 /// The settings sheet for as long as the app lives: it says what the sheet shows each time that this is new, while the
 /// sheet is open, and does what is done there.
 @MainActor
@@ -27,22 +42,20 @@ public final class SettingsSession {
     private var errands: [Int: Task<Void, Never>] = [:]
     private var number = 0
 
-    /// `settings` are those of the engine, when there is one.
+    /// The settings of the `sources` are those of the engine, when there is one.
     public init(
-        _ app: AppEngine, settings: SettingsStore, login: StartAtLogin,
-        appearance: ChosenAppearance, notices: any NoticeCenter, chooser: any FolderChooser,
-        say: @escaping @MainActor (String) -> Void,
+        _ app: AppEngine, sources: SettingsSources, outside: Outside,
         announce: @escaping @MainActor (String) -> Void = { _ in },
         show: @escaping @MainActor (SettingsContent) -> Void
     ) {
         engine = app.engine
         home = app.engine?.home ?? NSHomeDirectory()
-        self.settings = settings
-        self.login = login
-        self.appearance = appearance
-        self.notices = notices
-        self.chooser = chooser
-        self.say = say
+        settings = sources.store
+        login = sources.login
+        appearance = sources.appearance
+        notices = outside.notices
+        chooser = outside.chooser
+        say = outside.say
         self.announce = announce
         self.show = show
     }

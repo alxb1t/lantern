@@ -141,3 +141,23 @@ public final class PretendDock: Dock {
         hasIcon = false
     }
 }
+
+extension Outside {
+    /// A pretend one in each part. A test that looks at a part, or wants it otherwise, gives its own.
+    public static func pretend(
+        actions: any FileActions = PretendFileActions(),
+        notices: any NoticeCenter = PretendNoticeCenter(),
+        loginItems: any LoginItems = PretendLoginItems(),
+        chooser: any FolderChooser = PretendFolderChooser(),
+        appearance: any AppAppearance = PretendAppAppearance(), dock: any Dock = PretendDock(),
+        announcer: any Announcer = PretendAnnouncer(),
+        scrollBars: any ScrollBars = PretendScrollBars(),
+        activities: any AppActivities = PretendActivities(),
+        say: @escaping @MainActor (String) -> Void = { _ in }
+    ) -> Outside {
+        Outside(
+            actions: actions, notices: notices, loginItems: loginItems, chooser: chooser,
+            appearance: appearance, dock: dock, announcer: announcer, scrollBars: scrollBars,
+            activities: activities, say: say)
+    }
+}

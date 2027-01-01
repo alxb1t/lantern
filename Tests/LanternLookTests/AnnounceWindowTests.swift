@@ -46,9 +46,10 @@ private final class AnnounceTrial {
             path: "lantern-test-\(UUID().uuidString)")
         let engine = try Engine(mac: mac, folder: folder)
         self.engine = engine
+        let outside = Outside.pretend(announcer: announcer)
         window = LanternWindow(
             engine: AppEngine { engine }, memory: WindowMemory(folder: folder),
-            actions: PretendFileActions(), settings: .pretend(engine), announcer: announcer)
+            settings: .pretend(engine, outside), outside: outside)
     }
 
     /// Has the engine read the Mac, as the app does.

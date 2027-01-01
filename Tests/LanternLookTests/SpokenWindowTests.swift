@@ -82,9 +82,10 @@ func sceneWindow(
     NSApplication.shared.setActivationPolicy(.accessory)
     let model = WindowModel(
         WindowContent(PopoverScene.normal.overview, clock: PopoverScene.clock), view: view,
-        takeList: { [done] in done.lists.append($0) },
-        takePeriod: { [done] in done.periods.append($0) },
-        takeDisk: { [done] in done.disk.append($0) })
+        steps: WindowSteps(
+            takeList: { [done] in done.lists.append($0) },
+            takePeriod: { [done] in done.periods.append($0) },
+            takeDisk: { [done] in done.disk.append($0) }))
     fill(model)
     let window = MainWindow(WindowView(model))
     window.setContentSize(NSSize(width: 760, height: height))
@@ -126,9 +127,10 @@ private final class SpokenSheet {
             path: "lantern-test-\(UUID().uuidString)")
         let engine = try Engine(mac: .pretend(), folder: folder)
         self.engine = engine
+        let outside = Outside.pretend(loginItems: login)
         window = LanternWindow(
             engine: AppEngine { engine }, memory: WindowMemory(folder: folder),
-            actions: PretendFileActions(), settings: .pretend(engine, login: login))
+            settings: .pretend(engine, outside), outside: outside)
     }
 
     var settings: LanternKit.Settings { engine.settings.now }

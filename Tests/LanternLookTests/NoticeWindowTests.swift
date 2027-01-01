@@ -33,9 +33,10 @@ private final class Trial {
         let engine = try Engine(mac: mac, folder: folder, time: time)
         self.engine = engine
         memory = WindowMemory(folder: folder)
+        let outside = Outside.pretend(notices: center)
         window = LanternWindow(
-            engine: AppEngine { engine }, memory: memory, actions: PretendFileActions(),
-            settings: .pretend(engine, notices: center))
+            engine: AppEngine { engine }, memory: memory, settings: .pretend(engine, outside),
+            outside: outside)
         await engine.sendNotices(through: Notifier(center, settings: engine.settings))
         // What goes beside a round is over before the next.
         time.beforeEachWait { [weak engine] in await engine?.settle() }

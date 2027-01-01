@@ -13,13 +13,13 @@ struct ViewContent: View {
         switch model.view {
         case .load:
             if let load = model.load {
-                LoadView(content: load, take: model.takeStep, barRoom: model.barRoom)
+                LoadView(content: load, take: model.steps.takeStep, barRoom: model.barRoom)
             } else {
                 Color.clear
             }
         case .hogs:
             if let hogs = model.hogs {
-                HogsView(content: hogs, take: model.takeService, barRoom: model.barRoom)
+                HogsView(content: hogs, take: model.steps.takeService, barRoom: model.barRoom)
             } else {
                 Color.clear
             }
@@ -27,7 +27,7 @@ struct ViewContent: View {
             if let disk = model.disk {
                 DiskView(
                     content: disk, pointed: model.pointed, setPointed: { model.pointed = $0 },
-                    take: model.takeDisk, openSettings: model.pressSettings,
+                    take: model.steps.takeDisk, openSettings: model.pressSettings,
                     barRoom: model.barRoom)
             } else {
                 Color.clear
@@ -117,7 +117,7 @@ struct ViewHeaderLeft: View {
             if let hogs = model.hogs {
                 HeaderSwitch(
                     label: "List", choices: HogsList.allCases, chosen: hogs.list, name: \.name,
-                    choose: model.takeList)
+                    choose: model.steps.takeList)
             }
         case .load, .disk, .health: EmptyView()
         }
@@ -136,7 +136,7 @@ struct ViewHeaderRight: View {
             if let hogs = model.hogs, hogs.list == .processes {
                 HeaderSwitch(
                     label: "Period", choices: HogsPeriod.allCases, chosen: hogs.period,
-                    name: \.name, choose: model.takePeriod)
+                    name: \.name, choose: model.steps.takePeriod)
             } else if let services = model.hogs?.services {
                 HeaderNote(words: services.headline)
             }
@@ -145,7 +145,7 @@ struct ViewHeaderRight: View {
                 // With the room of the sign before them, the two stand as the frames have them.
                 HStack(spacing: 14) {
                     HeaderNote(words: disk.header)
-                    RescanButton(isScanning: disk.isScanning) { model.takeDisk(.rescan) }
+                    RescanButton(isScanning: disk.isScanning) { model.steps.takeDisk(.rescan) }
                 }
             }
         }

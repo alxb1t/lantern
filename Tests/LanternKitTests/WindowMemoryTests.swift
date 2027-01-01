@@ -1,4 +1,5 @@
 import Foundation
+import LanternPretend
 import Testing
 
 @testable import LanternKit
@@ -125,7 +126,7 @@ func aBrokenFileGivesTheDefaults(content: String) throws {
     let taken = folder.url.appending(path: "taken")
     try folder.write(Data("no folder".utf8), to: taken)
     var said: [String] = []
-    let memory = WindowMemory(folder: taken) { said.append($0) }
+    let memory = WindowMemory(folder: taken, outside: .pretend(say: { said.append($0) }))
     memory.remember { $0.view = .hogs }
     memory.finish()
 

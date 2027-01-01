@@ -27,11 +27,12 @@ private final class DiskTrial {
         NSApplication.shared.setActivationPolicy(.accessory)
         model = WindowModel(
             WindowContent(scene.overview, clock: PopoverScene.clock), view: .disk,
-            openSettings: { [done] in done.settings += 1 },
-            takeDisk: { [done] in
-                done.steps.append($0)
-                then($0)
-            })
+            steps: WindowSteps(
+                openSettings: { [done] in done.settings += 1 },
+                takeDisk: { [done] in
+                    done.steps.append($0)
+                    then($0)
+                }))
         model.disk = scene.content
         window = MainWindow(WindowView(model))
         window.setContentSize(NSSize(width: width, height: height))

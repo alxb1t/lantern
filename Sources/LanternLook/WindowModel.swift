@@ -22,38 +22,15 @@ final class WindowModel {
     var openingsAgain = 0
     /// The view that is chosen.
     var view: Topic {
-        didSet { if view != oldValue { viewChanged(view) } }
+        didSet { if view != oldValue { steps.viewChanged(view) } }
     }
 
-    @ObservationIgnored private let viewChanged: (Topic) -> Void
-    @ObservationIgnored private let openSettings: () -> Void
-    /// What the user does about the choice on the chart of the Load view.
-    @ObservationIgnored let takeStep: (LoadStep) -> Void
-    /// What the user chooses on the two switches of the Hogs view.
-    @ObservationIgnored let takeList: (HogsList) -> Void
-    @ObservationIgnored let takePeriod: (HogsPeriod) -> Void
-    /// What the user does in the list of services.
-    @ObservationIgnored let takeService: (HogsStep) -> Void
-    /// What the user does in the Disk view.
-    @ObservationIgnored let takeDisk: (DiskStep) -> Void
+    @ObservationIgnored let steps: WindowSteps
 
-    init(
-        _ content: WindowContent, view: Topic, viewChanged: @escaping (Topic) -> Void = { _ in },
-        openSettings: @escaping () -> Void = {}, takeStep: @escaping (LoadStep) -> Void = { _ in },
-        takeList: @escaping (HogsList) -> Void = { _ in },
-        takePeriod: @escaping (HogsPeriod) -> Void = { _ in },
-        takeService: @escaping (HogsStep) -> Void = { _ in },
-        takeDisk: @escaping (DiskStep) -> Void = { _ in }
-    ) {
+    init(_ content: WindowContent, view: Topic, steps: WindowSteps = WindowSteps()) {
         self.content = content
         self.view = view
-        self.viewChanged = viewChanged
-        self.openSettings = openSettings
-        self.takeStep = takeStep
-        self.takeList = takeList
-        self.takePeriod = takePeriod
-        self.takeService = takeService
-        self.takeDisk = takeDisk
+        self.steps = steps
     }
 
     /// Goes to the view above or below in the sidebar, and stays at the last one.
@@ -68,5 +45,5 @@ final class WindowModel {
         case down = 1
     }
 
-    func pressSettings() { openSettings() }
+    func pressSettings() { steps.openSettings() }
 }

@@ -1,15 +1,6 @@
 import AppKit
 import LanternKit
 
-/// What the settings sheet needs beside the engine.
-struct SettingsSources {
-    let store: SettingsStore
-    let login: StartAtLogin
-    let appearance: ChosenAppearance
-    let notices: any NoticeCenter
-    let chooser: any FolderChooser
-}
-
 /// The one window of the app: when it opens, where it stands, and what it asks of the engine.
 ///
 /// While nobody can see it, for it is closed, minimised, on another space or wholly under other windows, it draws nothing and
@@ -21,13 +12,11 @@ struct SettingsSources {
 final class LanternWindow: NSObject, NSWindowDelegate {
     private let engine: AppEngine
     private let memory: WindowMemory
-    private let actions: any FileActions
     private let isUnseen: Bool
-    private let say: @MainActor (String) -> Void
     private let settings: SettingsSources
+    private let outside: Outside
+    /// That of the outside, and none for a window that nobody sees.
     private let dock: (any Dock)?
-    private let announcer: (any Announcer)?
-    private let scrollBars: (any ScrollBars)?
 
     /// That of the window that is there, and nothing while none is.
     private(set) var model: WindowModel?
@@ -50,7 +39,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     private(set) var hogsContent: HogsContent?
     /// The same one for the life of the app: which list and which period are chosen stays until it ends.
     private(set) lazy var hogsSession = HogsSession(
-        self.engine, actions: self.actions,
+        self.engine, actions: self.outside.actions,
         announce: { [weak self] in self?.announce($0) },
         show: { [weak self] in
             self?.hogsContent = $0
@@ -60,7 +49,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     private(set) var diskContent: DiskContent?
     /// The same one for the life of the app: the sort of the projects stays until it ends.
     private(set) lazy var diskSession = DiskSession(
-        self.engine, actions: self.actions,
+        self.engine, actions: self.outside.actions,
         announce: { [weak self] in self?.announce($0) },
         show: { [weak self] in
             self?.diskContent = $0
@@ -79,9 +68,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     private(set) var settingsContent: SettingsContent?
     /// The same one for the life of the app.
     private(set) lazy var settingsSession = SettingsSession(
-        self.engine, settings: self.settings.store, login: self.settings.login,
-        appearance: self.settings.appearance, notices: self.settings.notices,
-        chooser: self.settings.chooser, say: self.say,
+        self.engine, sources: self.settings, outside: self.outside,
         announce: { [weak self] in self?.announce($0) },
         show: { [weak self] in self?.showSettings($0) })
     /// The sheet over the window, while it is there.
@@ -103,32 +90,29 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     private var isFullScreen = false
 
     /// For a trial it can be `isUnseen`: it opens, but nobody sees it, and it takes neither the pointer nor the keyboard.
-    /// Without a `dock`, and unseen, it never asks for an icon there. Without an `announcer` VoiceOver is told nothing.
+    /// Unseen, it never asks for an icon in the Dock.
     init(
-        engine: AppEngine, memory: WindowMemory, actions: any FileActions,
-        settings: SettingsSources, dock: (any Dock)? = nil, announcer: (any Announcer)? = nil,
-        scrollBars: (any ScrollBars)? = nil, isUnseen: Bool = false,
-        say: @escaping @MainActor (String) -> Void = { _ in }
+        engine: AppEngine, memory: WindowMemory, settings: SettingsSources, outside: Outside,
+        isUnseen: Bool = false
     ) {
         self.settings = settings
+        self.outside = outside
         // What nobody sees has no icon either (plan 09, D12).
-        self.dock = isUnseen ? nil : dock
-        self.announcer = announcer
+        dock = isUnseen ? nil : outside.dock
         self.engine = engine
         self.memory = memory
-        self.actions = actions
         self.isUnseen = isUnseen
-        self.say = say
-        self.scrollBars = scrollBars
         super.init()
         // Once, for every window there will be: also when the user sets another kind while the app runs.
-        scrollBars?.listen { [weak self] in self?.model?.barRoom = self?.scrollBars?.room ?? 0 }
+        outside.scrollBars.listen { [weak self] in
+            self?.model?.barRoom = self?.outside.scrollBars.room ?? 0
+        }
     }
 
     /// The one place through which the sessions say something to VoiceOver: only while the window is open, also when it
     /// is minimised or on another space (plan 14, D3). So the end of a scan that comes after it was closed is not said.
     private func announce(_ words: String) {
-        if isOpen { announcer?.announce(words) }
+        if isOpen { outside.announcer.announce(words) }
     }
 
     /// The room for a scroll bar that the window goes by.
@@ -315,8 +299,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     }
 
     private func make(_ content: WindowContent) {
-        let model = WindowModel(
-            content, view: memory.place.view,
+        let steps = WindowSteps(
             viewChanged: { [weak self, memory] view in
                 memory.remember { $0.view = view }
                 self?.followView()
@@ -327,11 +310,12 @@ final class LanternWindow: NSObject, NSWindowDelegate {
             takePeriod: { [weak self] in self?.hogsSession.choose($0) },
             takeService: { [weak self] in self?.hogsSession.take($0) },
             takeDisk: { [weak self] in self?.diskSession.take($0) })
+        let model = WindowModel(content, view: memory.place.view, steps: steps)
         model.load = loadContent
         model.hogs = hogsContent
         model.disk = diskContent
         model.health = healthContent
-        model.barRoom = scrollBars?.room ?? 0
+        model.barRoom = outside.scrollBars.room
         self.model = model
         let window = MainWindow(WindowView(model))
         window.center()
@@ -368,7 +352,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
             while let sheet = front.attachedSheet { front = sheet }
             if front !== window { front.makeKey() }
         }
-        say("The window shows \(model.view.name)")
+        outside.say("The window shows \(model.view.name)")
         if isSettingsAwaited { presentSettings() }
     }
 

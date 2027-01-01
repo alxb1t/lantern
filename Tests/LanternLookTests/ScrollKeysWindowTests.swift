@@ -25,10 +25,11 @@ private final class KeyTrial {
         NSApplication.shared.setActivationPolicy(.accessory)
         let model = WindowModel(
             WindowContent(PopoverScene.normal.overview, clock: PopoverScene.clock), view: view,
-            takeStep: { [done] in done.steps.append($0) },
-            takeService: { [done] in
-                if case .press(let stop) = $0 { done.pressed.append(stop) }
-            })
+            steps: WindowSteps(
+                takeStep: { [done] in done.steps.append($0) },
+                takeService: { [done] in
+                    if case .press(let stop) = $0 { done.pressed.append(stop) }
+                }))
         fill(model)
         window = MainWindow(WindowView(model))
         window.setContentSize(NSSize(width: 760, height: height))
