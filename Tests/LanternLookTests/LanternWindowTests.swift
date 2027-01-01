@@ -50,14 +50,15 @@ extension SettingsSources {
     }
 }
 
-/// What a pump of the loop knows of its work and of the last wait of the loop. Only the main thread reads and writes
-/// it.
+/// What a pump of the loop knows of its work, and of the waits of the loop in one slice. Only the main thread reads
+/// and writes it.
 private final class Rest: @unchecked Sendable {
     var isWorkDone = false
-    /// When the loop went to wait, once the work was done.
-    var since: ContinuousClock.Instant?
-    /// How long it waited the last time.
-    var quiet = Duration.zero
+    /// How often something ended a wait of the loop in the slice.
+    var wakes = 0
+    /// When the loop last went to wait, and when that wait ended.
+    var since = ContinuousClock.now
+    var woke = ContinuousClock.now
 }
 
 /// A window of the app with a folder of its own, on a pretend Mac.
@@ -1060,9 +1061,9 @@ extension OnScreen {
         ///
         /// The time given is its upper bound. It ran it in full each time, also for a key that was handled at once, and
         /// that made the window tests slow (plan 13, R8-10, D16). It ends early when the work has been done, it has run
-        /// its smallest time, and the loop has since gone to wait and was woken by nothing for a quiet stretch. What
-        /// AppKit does late wakes the loop, and the stretch begins anew. An observer of the loop says how long it has
-        /// just waited.
+        /// its smallest time, and the loop has since lain a whole slice in which nothing woke it: no event, no timer, no
+        /// block. So what AppKit does late, and what that asks for next, fall into this loop. A slice that something did
+        /// wake is none of it, however long the loop waited before. An observer of the loop counts the wakes.
         @discardableResult
         func inOwnLoop(
             for seconds: Double, named name: String = #function,
@@ -1075,9 +1076,10 @@ extension OnScreen {
                 nil, CFRunLoopActivity([.beforeWaiting, .afterWaiting]).rawValue, true, CFIndex.max
             ) { _, activity in
                 if activity == .beforeWaiting {
-                    rest.since = rest.isWorkDone ? ContinuousClock.now : nil
-                } else if let since = rest.since {
-                    rest.quiet = ContinuousClock.now - since
+                    rest.since = ContinuousClock.now
+                } else {
+                    rest.woke = ContinuousClock.now
+                    rest.wakes += 1
                 }
             }
             CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .defaultMode)
@@ -1086,18 +1088,24 @@ extension OnScreen {
                 MainActor.assumeIsolated(work)
                 rest.isWorkDone = true
             }
-            let end = Date(timeIntervalSinceNow: seconds)
-            // In slices twice as long as the quiet stretch, so that a wait that nothing ends is long enough to count.
-            let slice = (pumpQuiet * 2) / .seconds(1)
+            let given = Duration.seconds(seconds)
+            // Twice the quiet stretch, so that the wait of a slice is long enough also where it did not begin at once.
+            let slice = pumpQuiet * 2
+            var quiet = Duration.zero
             repeat {
-                RunLoop.main.run(
-                    mode: .default, before: min(end, Date(timeIntervalSinceNow: slice)))
+                let start = ContinuousClock.now
+                rest.wakes = 0
+                let length = max(.zero, min(slice, began + given - start))
+                let result = CFRunLoopRunInMode(.defaultMode, length / .seconds(1), true)
+                quiet = quietOfSlice(
+                    isTimedOut: result == .timedOut, wakes: rest.wakes, woke: rest.woke - start,
+                    of: slice, waited: rest.woke - rest.since)
             } while !pumpIsOver(
-                ran: ContinuousClock.now - began, of: .seconds(seconds),
-                isWorkDone: rest.isWorkDone, quiet: rest.quiet)
+                ran: ContinuousClock.now - began, of: given, isWorkDone: rest.isWorkDone,
+                quiet: quiet)
             let took = ContinuousClock.now - began
             let said = slowPump(
-                name, in: Test.current?.name ?? "none", took: took, given: .seconds(seconds))
+                name, in: Test.current?.name ?? "none", took: took, given: given)
             if let said {
                 print(said)
                 fflush(stdout)

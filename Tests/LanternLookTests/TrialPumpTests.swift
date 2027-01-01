@@ -88,3 +88,26 @@ func aPumpEndsEarlyOnlyAfterTheWorkAndAQuietStretch(
             ran: .milliseconds(ran), of: .milliseconds(300), isWorkDone: isWorkDone,
             quiet: .milliseconds(quiet)) == isOver)
 }
+
+/// R8-10: a slice counts as quiet only when nothing woke the loop in it. A slice that an event, a timer or a block woke
+/// counts for nothing, so that what that asks for next still falls into the pump.
+@Test(arguments: [
+    // Timed out, wakes, woke after and whether the wait counts, of a slice of 100 ms.
+    (true, 1, 100, true),
+    // Something was handled: the run of the loop returned for it.
+    (false, 1, 100, false),
+    // A timer or a block woke the loop, and it waited again.
+    (true, 2, 100, false),
+    // A timer woke it before the end, and took until past the end.
+    (true, 1, 99, false),
+    // It never waited.
+    (true, 0, 100, false),
+])
+func aSliceIsQuietOnlyWhenNothingWokeTheLoop(
+    isTimedOut: Bool, wakes: Int, woke: Int, counts: Bool
+) {
+    let quiet = quietOfSlice(
+        isTimedOut: isTimedOut, wakes: wakes, woke: .milliseconds(woke), of: .milliseconds(100),
+        waited: .milliseconds(80))
+    #expect(quiet == (counts ? .milliseconds(80) : .zero))
+}
