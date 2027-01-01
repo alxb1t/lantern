@@ -6,9 +6,10 @@ CHECKS := toolchain format build tests
 .PHONY: check check-screen app version dmg trial readings services health disk engine cost cost-app peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
 .NOTPARALLEL:
 
-# What make starts below a shell for Intel runs translated: the app would be built for Intel, and system_profiler would
-# answer as an Intel Mac. So make stops there, before any recipe (plan 13, R11-4). Only a translated program reads 1
-# here: where there is no such key or no sysctl, as on Linux, make goes on.
+# What make starts below a shell for Intel runs translated, and system_profiler then answers as an Intel Mac: the battery
+# would read `not available`. So make stops there, before any recipe (plan 13, R11-4). The app itself was still built for
+# arm64 there, on GitHub's Mac. Only a translated program reads 1 here: where there is no such key or no sysctl, as on
+# Linux, make goes on.
 ifeq ($(shell sysctl -n sysctl.proc_translated 2> /dev/null),1)
 $(error start make from a native shell: arch -arm64 make $(or $(MAKECMDGOALS),check))
 endif
