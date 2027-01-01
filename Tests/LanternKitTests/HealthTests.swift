@@ -32,8 +32,8 @@ private func crashes(_ dates: [Date]) -> Crashes {
         mac.disk = PretendReader(Disk(bytes: 100, freeBytes: 3))
     }
     #expect(await trial.engine.health == Health())
-    #expect(await trial.engine.status(of: .health) == nil)
-    #expect(await trial.engine.status(of: .disk) == nil)
+    #expect(await trial.engine.overview.status(of: .health) == nil)
+    #expect(await trial.engine.overview.status(of: .disk) == nil)
 
     await trial.run(for: .seconds(toTheHealth + 1))
 
@@ -55,9 +55,9 @@ private func crashes(_ dates: [Date]) -> Crashes {
     #expect(health.status(of: .memory) == .watch)
     // On a tie the first in the order of the view.
     #expect(health.worst == .heat)
-    #expect(await trial.engine.status(of: .health) == .watch)
+    #expect(await trial.engine.overview.status(of: .health) == .watch)
     // The disk has a view of its own.
-    #expect(await trial.engine.status(of: .disk) == .warn)
+    #expect(await trial.engine.overview.status(of: .disk) == .warn)
 }
 
 /// The first tick is in the seconds in which the app starts: the health, which reads much, comes after them (plan 12,
@@ -92,7 +92,7 @@ private func crashes(_ dates: [Date]) -> Crashes {
     let health = await trial.engine.health
     #expect(health.memory?.value.memory == memory)
     #expect(health.status(of: .memory) == .ok)
-    #expect(await trial.engine.status(of: .health) == .ok)
+    #expect(await trial.engine.overview.status(of: .health) == .ok)
 }
 
 /// The swap is shown all the same.
@@ -120,7 +120,7 @@ private func crashes(_ dates: [Date]) -> Crashes {
     #expect(health.crashes?.value.newest?.date == start)
     #expect(health.status(of: .crashes) == nil)
     #expect(health.worst != .crashes)
-    #expect(await trial.engine.status(of: .health) == .ok)
+    #expect(await trial.engine.overview.status(of: .health) == .ok)
 }
 
 @Test func whatIsNotAvailableHasNoState() async throws {
@@ -138,8 +138,8 @@ private func crashes(_ dates: [Date]) -> Crashes {
 
     #expect(await trial.engine.health == Health())
     #expect(await trial.engine.health.worst == nil)
-    #expect(await trial.engine.status(of: .health) == nil)
-    #expect(await trial.engine.status(of: .disk) == nil)
+    #expect(await trial.engine.overview.status(of: .health) == nil)
+    #expect(await trial.engine.overview.status(of: .disk) == nil)
 }
 
 /// The tools for the battery and the SSD give their answer once a day.
@@ -316,12 +316,12 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
     // The last reading of the first hour, with the load of that minute.
     #expect(
         await trial.engine.health.disk?.date == time.now.date - (midnight - 1) + (hour - 60))
-    #expect(await trial.engine.status(of: .disk) == .ok)
+    #expect(await trial.engine.overview.status(of: .disk) == .ok)
 
     // The reading of midnight.
     await trial.run(for: .seconds(2))
     #expect(await trial.engine.health.disk == nil)
-    #expect(await trial.engine.status(of: .disk) == nil)
+    #expect(await trial.engine.overview.status(of: .disk) == nil)
 }
 
 @Test func theRecordKeepsTheLastReadingOfEachDay() async throws {

@@ -75,7 +75,7 @@ private let gigabyte = 1_000_000_000
     let told = await trial.told(in: .seconds(120))
 
     #expect(told.count { $0 == .disk } == 1)
-    #expect(await trial.engine.status(of: .disk) == .watch)
+    #expect(await trial.engine.overview.status(of: .disk) == .watch)
 }
 
 /// The record gets it each hour, as before.

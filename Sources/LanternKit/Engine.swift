@@ -485,16 +485,6 @@ public actor Engine {
         try dailyHealth.trend(days: days, until: time.now.date)
     }
 
-    /// The state of a view: the worst that is in it. Nothing when nothing is known of it.
-    public func status(of view: Topic) -> Status? {
-        switch view {
-        case .load: now?.load.level.status
-        case .hogs: areServicesRead ? knownServices.worst : nil
-        case .disk: health.status(of: .disk)
-        case .health: health.worstStatus
-        }
-    }
-
     /// What the engine costs, without what is drawn and without the scans, and what gives way for it. Nothing for its
     /// first ten minutes, and when macOS does not say.
     public var cost: EngineCost? {

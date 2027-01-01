@@ -35,7 +35,7 @@ func aLoadJustAboveTheLimitIsMarkedEverywhereAndOneAtItNowhere(
     let window = LoadContent(
         LoadDay(at: morning, cores: 10), now, clock: PopoverScene.clock)
 
-    #expect(await trial.engine.status(of: .load) == (isOver ? .watch : .ok))
+    #expect(await trial.engine.overview.status(of: .load) == (isOver ? .watch : .ok))
     #expect(rule.icon.look == (isOver ? .overloaded : .busy))
     #expect(rule.icon.label == (isOver ? "Lantern, overloaded" : "Lantern, load busy"))
     let row = try #require(popover.rows.first)
