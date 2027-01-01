@@ -32,8 +32,10 @@ extension Engine {
     /// before. They are found in the rows, so the newest is as long as these say.
     public func peaks(in stretch: DateInterval) throws -> [Peak] {
         let now = time.now.date
-        return Peak.peaks(in: try record.overloadedMinutes(until: now), seenAt: now)
-            .filter { $0.stretch.start < stretch.end && $0.stretch.end > stretch.start }
+        return Peak.peaks(
+            in: try record.overloadedMinutes(from: stretch.start, until: now), seenAt: now
+        )
+        .filter { $0.stretch.start < stretch.end && $0.stretch.end > stretch.start }
     }
 
     /// What used the CPU in this stretch, a moment's or a peak's: each process at its highest, the heaviest first.

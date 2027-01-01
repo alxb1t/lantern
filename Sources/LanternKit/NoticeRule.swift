@@ -69,8 +69,8 @@ extension Engine {
         }
     }
 
-    /// Nothing when no overload is to be told at this moment. The record is asked only when nothing else speaks against it,
-    /// for it then reads every row with an overload.
+    /// Nothing when no overload is to be told at this moment. The record is asked only when nothing else speaks against it:
+    /// that is the dearest of these looks.
     private func overloadToTell(at moment: Moment) -> Notice? {
         guard settings.now.tellsOfOverload,
             let run = levelRun, run.level.isOverloaded, let load = lastLoad?.load,
