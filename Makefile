@@ -180,7 +180,7 @@ dmg: app
 	done; \
 	hdiutil verify "$$made" || exit 1; \
 	hdiutil attach "$$made" -readonly -nobrowse -noautoopen -mountpoint "$$mount_point" || exit 1; \
-	mounted || { echo "error: the image is not mounted at $$mount_point"; exit 1; }; \
+	mounted || { echo "error: the image is not mounted at $$mount_point"; hdiutil detach "$$mount_point"; exit 1; }; \
 	names=$$(LC_ALL=C ls -A "$$mount_point"); \
 	[ "$$names" = "$$(printf 'Applications\nLantern.app')" ] || \
 		{ echo "error: the image holds not just Lantern.app and Applications, but:"; echo "$$names"; exit 1; }; \
