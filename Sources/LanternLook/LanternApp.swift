@@ -24,12 +24,14 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
     /// hand. `folder` is that of the app's data. In a trial its window can be unseen. As the one `copy` it answers the
     /// others. From here on its `appearance` is the one that was chosen (plan 09). Its icon is in the `dock` while its
     /// window is open. Which Dock that is has to be said: a start that left it out would never show the icon, and no test
-    /// would tell. `activities` are told what the app does, by which macOS treats its readings (plan 12, D10).
+    /// would tell. So it is with the `announcer`, through which VoiceOver is told what has happened. `activities`
+    /// are told what the app does, by which macOS treats its readings (plan 12, D10).
     public init(
         engine: AppEngine, folder: URL?, actions: any FileActions, notices: any NoticeCenter,
         loginItems: any LoginItems, chooser: any FolderChooser, appearance: any AppAppearance,
-        dock: any Dock, scrollBars: (any ScrollBars)? = nil,
-        activities: (any AppActivities)? = nil, isWindowUnseen: Bool = false, copy: OneCopy? = nil,
+        dock: any Dock, announcer: any Announcer,
+        scrollBars: (any ScrollBars)? = nil, activities: (any AppActivities)? = nil,
+        isWindowUnseen: Bool = false, copy: OneCopy? = nil,
         say: @escaping @MainActor (String) -> Void
     ) {
         self.engine = engine
@@ -49,7 +51,8 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
                 store: settings, login: login,
                 appearance: ChosenAppearance(appearance, settings: settings), notices: notices,
                 chooser: chooser),
-            dock: dock, scrollBars: scrollBars, isUnseen: isWindowUnseen, say: say)
+            dock: dock, announcer: announcer, scrollBars: scrollBars, isUnseen: isWindowUnseen,
+            say: say)
     }
 
     public func applicationDidFinishLaunching(_ notification: Notification) {

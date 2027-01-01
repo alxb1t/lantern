@@ -187,12 +187,12 @@ extension Trial {
 }
 
 extension Mac {
-    fileprivate static let failing = ServiceID(
+    static let failing = ServiceID(
         label: "com.acme.loom", domain: .user(Mac.pretendUser))
     fileprivate static let failingFile = "/Library/LaunchAgents/com.acme.loom.plist"
 
     /// A service that is not Apple's and whose last run failed, and so many of Apple's that are well.
-    fileprivate static func withAFailingService(apples: Int) -> Mac {
+    static func withAFailingService(apples: Int) -> Mac {
         .pretend(
             userServices: [
                 Service(
@@ -289,7 +289,7 @@ private final class DraggedWindow: MainWindow {
 }
 
 extension OnScreen {
-    @MainActor @Suite struct LanternWindowTests {
+    @MainActor @Suite(.leavesNoScreenReader) struct LanternWindowTests {
         @Test(.timeLimit(.minutes(1)))
         func aRowOpensItOnItsView() async throws {
             let trial = try Trial()

@@ -145,6 +145,8 @@ private final class Trial {
     let session: HogsSession
     let shown = Shown()
     let actions = PretendFileActions()
+    /// What was said to VoiceOver.
+    let announcer = PretendAnnouncer()
     let asked = Asked()
     let pauses = Pauses()
     private var following: Task<Void, Never>?
@@ -169,6 +171,7 @@ private final class Trial {
             pause: { [pauses] duration in
                 if holdsTellings || duration == .seconds(2) { await pauses.wait(duration) }
             },
+            announce: { [announcer] in announcer.announce($0) },
             show: { [shown] in shown.all.append($0) })
         await engine.run(for: .seconds(1))
         session.choose(HogsList.services)
@@ -289,6 +292,31 @@ func showInFinderShowsTheFileThere() async throws {
 
     #expect(trial.actions.shown == [loomFile])
     #expect(trial.actions.clipboard == nil)
+    await trial.rest()
+}
+
+/// Plan 14, D2: a path that was put on the clipboard is said, once for each press. Nothing else of the list is.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func aCopiedPathOfAServiceIsSaidAndNothingElseThatIsPressed() async throws {
+    let trial = try await Trial()
+    trial.press(.group(.apple))
+    trial.press(.service(loom))
+    try await trial.wait { trial.opened?.path != nil }
+    trial.press(.finder(loom))
+    trial.session.choose(HogsList.processes)
+    trial.session.choose(HogsPeriod.week)
+    trial.session.choose(HogsList.services)
+    #expect(trial.announcer.said == [])
+
+    trial.press(.copy(loom))
+    #expect(trial.announcer.said == ["Path copied"])
+    trial.press(.copy(loom))
+    #expect(trial.announcer.said == ["Path copied", "Path copied"])
+    // A press for a service that is not the opened one puts nothing on the clipboard.
+    trial.session.take(.fold)
+    trial.press(.copy(loom))
+    #expect(trial.announcer.said.count == 2)
     await trial.rest()
 }
 

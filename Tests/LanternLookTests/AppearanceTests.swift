@@ -28,7 +28,7 @@ private func app(
         engine: engine, folder: folder, actions: PretendFileActions(),
         notices: PretendNoticeCenter(), loginItems: PretendLoginItems(),
         chooser: PretendFolderChooser(), appearance: appearance, dock: PretendDock(),
-        isWindowUnseen: true, say: { _ in })
+        announcer: PretendAnnouncer(), isWindowUnseen: true, say: { _ in })
 }
 
 /// Whether the view has drawn this colour of the design at a point of it, counted from its top left.

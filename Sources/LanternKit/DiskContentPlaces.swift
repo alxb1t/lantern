@@ -39,7 +39,8 @@ extension DiskContent {
 
         /// One sentence for VoiceOver.
         public var spoken: String {
-            var said = [name, path]
+            // The path whole: what the row shows may have lost its middle.
+            var said = [name, "~/\(place.folder)"]
             if !size.isEmpty { said.append(size) }
             if !used.isEmpty { said.append(used == "empty" ? used : "last used \(used)") }
             // A place that this scan was refused has its lock, and the time of that.
@@ -141,10 +142,13 @@ extension DiskContent {
         /// A path longer than this loses the folders in its middle.
         private static let longestPath = 32
 
-        private static func shortened(_ path: String) -> String {
+        /// As a path is shown, here and for a project: a long one loses the folders in its middle.
+        static func shortened(_ path: String) -> String {
             let parts = path.split(separator: "/")
             guard path.count > longestPath, parts.count > 3 else { return path }
-            return "\(parts[0])/\(parts[1])/…/\(parts[parts.count - 1])"
+            // One from the root of the disk keeps its slash.
+            let root = path.hasPrefix("/") ? "/" : ""
+            return "\(root)\(parts[0])/\(parts[1])/…/\(parts[parts.count - 1])"
         }
     }
 

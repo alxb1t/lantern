@@ -12,6 +12,7 @@ public final class SettingsSession {
     private let chooser: any FolderChooser
     private let home: String
     private let say: @MainActor (String) -> Void
+    private let announce: @MainActor (String) -> Void
     private let show: @MainActor (SettingsContent) -> Void
 
     private var isOpen = false
@@ -31,6 +32,7 @@ public final class SettingsSession {
         _ app: AppEngine, settings: SettingsStore, login: StartAtLogin,
         appearance: ChosenAppearance, notices: any NoticeCenter, chooser: any FolderChooser,
         say: @escaping @MainActor (String) -> Void,
+        announce: @escaping @MainActor (String) -> Void = { _ in },
         show: @escaping @MainActor (SettingsContent) -> Void
     ) {
         engine = app.engine
@@ -41,6 +43,7 @@ public final class SettingsSession {
         self.notices = notices
         self.chooser = chooser
         self.say = say
+        self.announce = announce
         self.show = show
     }
 
@@ -64,7 +67,7 @@ public final class SettingsSession {
     public func take(_ step: SettingsStep) {
         switch step {
         case .startAtLogin(let isOn):
-            keep(.startAtLogin) {
+            press(.startAtLogin, to: isOn) {
                 // The setting first: when it cannot be saved, the login items stay.
                 try settings.change { $0.startsAtLogin = isOn }
                 do { try login.set(isOn) } catch {
@@ -74,9 +77,9 @@ public final class SettingsSession {
         case .appearance(let choice):
             keep(.appearance) { try appearance.set(choice) }
         case .tellOfOverload(let isOn):
-            keep(.overload) { try settings.change { $0.tellsOfOverload = isOn } }
+            press(.overload, to: isOn) { try settings.change { $0.tellsOfOverload = isOn } }
         case .tellOfHealth(let isOn):
-            keep(.health) { try settings.change { $0.tellsOfHealth = isOn } }
+            press(.health, to: isOn) { try settings.change { $0.tellsOfHealth = isOn } }
         case .addFolder:
             addFolder()
         case .removeFolder(let folder):
@@ -140,6 +143,19 @@ public final class SettingsSession {
             note(error, of: row)
         }
         tell()
+    }
+
+    /// A press of a switch. One that is not taken is said, by one line at the most (plan 14, D2): that System Settings
+    /// has turned it off where that line is new under it, and else that it was not changed.
+    private func press(_ row: SettingsContent.Row, to isOn: Bool, by change: () throws -> Void) {
+        let before = shown?.switched(row)
+        keep(row, by: change)
+        guard let after = shown?.switched(row) else { return }
+        if after.isTurnedOff, before?.isTurnedOff != true {
+            announce(Announcement.turnedOff(after.title))
+        } else if after.isOn != isOn {
+            announce(Announcement.notChanged(after.title))
+        }
     }
 
     /// A change that is kept takes all lines away. Nothing is kept where nothing is other than `before`.

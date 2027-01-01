@@ -57,6 +57,8 @@ let lantern = LanternApp(
     // The icon is there while the window is open. A trial, whose window nobody sees, never asks for it. Where macOS
     // refuses it, that is said.
     dock: MacDock(say: say),
+    // Also of a trial, in which nothing is pressed.
+    announcer: MacAnnouncer(),
     scrollBars: MacScrollBars(),
     // With no screen open the app asks macOS for the least that keeps its readings on time.
     activities: MacAppActivities(),

@@ -32,6 +32,12 @@ public enum DiskScene: String, CaseIterable, Sendable {
         var state = DiskScene.notAllowed.state
         state.disk = .read(Disk(bytes: 460_000_000_000, freeBytes: 40_000_000_000))
         state.last?.places[.ollamaModels] = old
+        // A project deep in its code folder, with a long name: its path is cut, and its name is whole.
+        if let place = state.last?.projects.firstIndex(where: { $0.name == "lighthouse" }) {
+            state.last?.projects[place] = DependencyProject(
+                path: "\(Mac.pretendHome)/Code/clients/northern-mills/loom-pattern-editor",
+                folders: 4, bytes: 5_400_000_000, lastTouched: now - 95 * 86_400)
+        }
         return DiskContent(state, now: now, home: Mac.pretendHome, clock: PopoverScene.clock)
     }
 

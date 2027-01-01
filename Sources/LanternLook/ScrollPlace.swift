@@ -23,7 +23,8 @@ struct ScrollPlace: Equatable, Sendable {
         max(Dimension.contentPaddingSide.points - self.room(ofBar: room), 0)
     }
 
-    /// How far it is scrolled after this key, kept inside the content.
+    /// How far it is scrolled after this key, kept inside the content. A stack that builds only what is seen guesses
+    /// the height: a guess that is already passed moves nothing the other way.
     func offset(after step: ScrollStep) -> Double {
         let by =
             switch step {
@@ -32,6 +33,6 @@ struct ScrollPlace: Equatable, Sendable {
             case .pageUp: -seen
             case .pageDown: seen
             }
-        return min(max(offset + by, 0), max(content - seen, 0))
+        return min(max(offset + by, 0), max(content - seen, offset, 0))
     }
 }

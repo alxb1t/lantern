@@ -65,6 +65,9 @@ public struct LoadContent: Equatable, Sendable {
         public let cpu: String
         public let cpuOfDay: String
         public let memory: String
+
+        /// What the pointer shows on the name, which a row may cut: all of it.
+        public var tooltip: String { name }
     }
 
     /// `seen` is the load that the chart showed for the choice when it was made: that of the last bar has the load

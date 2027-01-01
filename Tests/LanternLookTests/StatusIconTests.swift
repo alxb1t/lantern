@@ -13,7 +13,8 @@ import Testing
     #expect(button.accessibilityLabel() == "Lantern, load busy")
 
     button.show(MenuBarIcon(look: .noData, isMarked: true))
-    #expect(button.accessibilityLabel() == "Lantern, no data yet")
+    #expect(button.accessibilityLabel() == "Lantern, no data yet, warning")
+    #expect(button.image?.accessibilityDescription == "Lantern, no data yet, warning")
 }
 
 @MainActor

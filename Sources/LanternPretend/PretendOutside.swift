@@ -38,6 +38,8 @@ public final class PretendLoginItems: LoginItems {
     public var state: LoginState
     /// Whether they take nothing: what is asked for then throws `Refused`.
     public var refuses = false
+    /// Whether what is registered then waits for the user in System Settings: it is turned off until they allow it.
+    public var needsApproval = false
     /// What was asked for, in order.
     public private(set) var asked: [String] = []
 
@@ -45,8 +47,8 @@ public final class PretendLoginItems: LoginItems {
 
     public func register() throws {
         asked.append("register")
+        if needsApproval { state = .turnedOff } else if !refuses { state = .present }
         if refuses { throw Refused() }
-        state = .present
     }
     public func unregister() throws {
         asked.append("unregister")
@@ -108,6 +110,16 @@ public final class PretendScrollBars: ScrollBars {
     public init(_ room: Double = 0) { self.room = room }
 
     public func listen(_ changed: @escaping @MainActor () -> Void) { listeners.append(changed) }
+}
+
+/// Keeps what was to be said to VoiceOver. Nobody hears it.
+@MainActor
+public final class PretendAnnouncer: Announcer {
+    public private(set) var said: [String] = []
+
+    public init() {}
+
+    public func announce(_ words: String) { said.append(words) }
 }
 
 /// A Dock that no screen shows.

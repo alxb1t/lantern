@@ -273,3 +273,32 @@ func theLastRunIsSaidByItsDayAndHowItEnded(run: ServiceRun?, words: String) thro
     #expect(list.opened?.lastRun == "today 02:00, ended with exit code 1")
     #expect(list.opened?.failed == "134 of 134 runs since 15 Aug")
 }
+
+@Test func theTooltipsOfAServiceHaveItsWholeLabelItsCommandAndItsFile() throws {
+    let label = "com.acme.loom.shuttle.that-runs-every-night-of-the-week"
+    let loom = service(
+        label, .mine, program: "/bin/zsh",
+        arguments: ["zsh", "/Users/loom/bin/loom.sh", "--all"],
+        definition: "/Users/loom/Library/LaunchAgents/\(label).plist")
+
+    let list = try built([loom]) { $0.opened = id(label) }
+
+    #expect(list.rows.map(\.tooltip) == [label])
+    #expect(list.opened?.commandTooltip == "/bin/zsh ~/bin/loom.sh --all")
+    #expect(list.opened?.definedInTooltip == "~/Library/LaunchAgents/\(label).plist")
+}
+
+/// A command and a label are words from outside (plan 11, D6): a tooltip has none of what turns their direction or
+/// ends a line in the middle.
+@Test func aTooltipTakesNoWordsFromOutsideAsTheyAre() throws {
+    let loom = service(
+        "com.acme.\u{202E}loom", .mine, program: "/bin/sh",
+        arguments: ["sh", "-c", "echo weft\necho \u{202E}warp\u{7}"],
+        definition: "/Users/loom/Library/\u{2066}loom.plist")
+
+    let list = try built([loom]) { $0.opened = loom.id }
+
+    #expect(list.rows.map(\.tooltip) == ["com.acme.loom"])
+    #expect(list.opened?.commandTooltip == "/bin/sh -c echo weft echo warp")
+    #expect(list.opened?.definedInTooltip == "~/Library/loom.plist")
+}

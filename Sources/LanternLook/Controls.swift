@@ -62,6 +62,42 @@ public struct OnOffSwitch: View {
     }
 }
 
+// A switch or a segmented control that the keyboard stops at is one element for VoiceOver (plan 14, R10-3): the
+// control is hidden from it, and the stop behind it says what the control says and does what its keys do. So VoiceOver's
+// place is there when the keyboard is.
+
+extension View {
+    /// The element of a switch, on its stop. `press` does what Space does. A switch that is turned off is found all
+    /// the same, dimmed, and a press does nothing there.
+    func spokenSwitch(
+        _ label: String, isOn: Bool, isEnabled: Bool, press: @escaping () -> Void
+    ) -> some View {
+        accessibilityElement()
+            .accessibilityLabel(label)
+            .accessibilityValue(isOn ? "on" : "off")
+            .accessibilityAddTraits(.isToggle)
+            .accessibilityAction { if isEnabled { press() } }
+            .disabled(!isEnabled)
+    }
+
+    /// The element of a segmented control, on its stop: `value` is the name of the choice, and `step` goes so many
+    /// places on, as Right does with 1 and Left with -1.
+    func spokenSegments(_ label: String, value: String, step: @escaping (Int) -> Void)
+        -> some View
+    {
+        accessibilityElement()
+            .accessibilityLabel(label)
+            .accessibilityValue(value)
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: step(1)
+                case .decrement: step(-1)
+                @unknown default: break
+                }
+            }
+    }
+}
+
 /// The system's segmented control, as the list switch, the period switch and the sort switch are. SwiftUI gives no way
 /// to colour it on macOS. `label` says to VoiceOver what is chosen there. It does not take the keyboard itself: who
 /// wants it as a stop makes it one, as for a push button.

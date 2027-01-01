@@ -213,9 +213,9 @@ BUILD_TRIAL_APP = trap 'rm -rf "$(TRIAL_APP)"; exit 1' HUP INT TERM; \
 	"$(MAKE)" app BUNDLE_ID=$(BUNDLE_ID).trial IN=.build/trial || { rm -rf "$(TRIAL_APP)"; exit 1; }
 
 # The shell function `shows`, which `trial` and `cost-app` wait with: whether the file of what the app says has a line
-# of its icon that shows a load. That is one that begins `Lantern, `, but for the one without data: a trial waits for no
-# single word of the label (plan 13, D15). The test of `TrialWaitTests` runs this line.
-SHOWS_LOAD = shows() { grep -v -x 'Lantern, no data yet' "$$1" | grep -q '^Lantern, '; }
+# of its icon that shows a load. That is one that begins `Lantern, `, but for the one without data, marked or not: a
+# trial waits for no single word of the label (plan 13, D15). The test of `TrialWaitTests` runs this line.
+SHOWS_LOAD = shows() { grep -v -x -e 'Lantern, no data yet' -e 'Lantern, no data yet, warning' "$$1" | grep -q '^Lantern, '; }
 
 # First it starts the app as somebody would who opens the trial's bundle by hand, without a folder of its own: that one
 # ends at once, with exit code 1 and the words that say why, and makes no data folder (D13). So that it could not reach

@@ -8,9 +8,14 @@ extension StringProtocol {
         String(String.UnicodeScalarView(unicodeScalars.filter(Self.isOfAName)))
     }
 
-    /// The same, cut to 40 characters with `…` at its end: for where Lantern speaks in its own name. A view cuts a
-    /// line itself. A letter with all its marks counts as one character, and can be as long as its writer likes: so
-    /// the scalars have a limit too.
+    /// The same for a text of several lines, as a command can be: where a line or a tab ends there is a space.
+    var cleanedText: String {
+        split { $0.isNewline || $0 == "\t" }.joined(separator: " ").cleanedName
+    }
+
+    /// The same as `cleanedName`, cut to 40 characters with `…` at its end: for where Lantern speaks in its own name.
+    /// A view cuts a line itself. A letter with all its marks counts as one character, and can be as long as its writer
+    /// likes: so the scalars have a limit too.
     var shortName: String {
         let name = cleanedName
         let most = Limits.mostScalarsOfAShortName

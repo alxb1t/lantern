@@ -60,6 +60,9 @@ public struct HogsContent: Equatable, Sendable {
         /// The CPU time of each stretch as a share of that of the busiest, the oldest first. Nothing where there is no
         /// record.
         public let bars: [Double?]
+
+        /// What the pointer shows on the name, which a row may cut: all of it.
+        public var tooltip: String { name }
     }
 
     public init(

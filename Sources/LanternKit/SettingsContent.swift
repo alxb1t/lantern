@@ -30,6 +30,10 @@ public struct SettingsContent: Equatable, Sendable {
         case startAtLogin, appearance, overload, health, folders
     }
 
+    /// The words of the rows with a switch, which an announcement says too (plan 14, D2).
+    public static let startAtLoginTitle = "Start at login"
+    public static let overloadTitle = "Sustained overload"
+    public static let healthTitle = "Health warning"
     /// Of the row of the appearance: the word of System Settings.
     public static let appearanceTitle = "Appearance"
     public static let turnedOff = "Turned off in System Settings"
@@ -46,6 +50,17 @@ public struct SettingsContent: Equatable, Sendable {
             }
         return (unsaved.contains(row) ? [Self.notSaved] : [])
             + (isTurnedOff ? [Self.turnedOff] : [])
+    }
+
+    /// A row with a switch as it stands: its words, what it shows, and whether System Settings has it off. Nothing for
+    /// a row without one.
+    func switched(_ row: Row) -> (title: String, isOn: Bool, isTurnedOff: Bool)? {
+        switch row {
+        case .startAtLogin: (Self.startAtLoginTitle, startsAtLogin, isLoginTurnedOff)
+        case .overload: (Self.overloadTitle, tellsOfOverload, areNoticesTurnedOff)
+        case .health: (Self.healthTitle, tellsOfHealth, areNoticesTurnedOff)
+        case .appearance, .folders: nil
+        }
     }
 
     public init(

@@ -25,9 +25,9 @@ private func theTrialFindsTheLoad(in lines: [String]) throws -> Bool {
     return shell.terminationStatus == 0
 }
 
-@Test(arguments: IconLook.allCases)
-func aTrialWaitsForEveryLabelOfTheIconThatShowsALoad(look: IconLook) throws {
-    let label = MenuBarIcon(look: look).label
+@Test(arguments: IconLook.allCases, [false, true])
+func aTrialWaitsForEveryLabelOfTheIconThatShowsALoad(look: IconLook, isMarked: Bool) throws {
+    let label = MenuBarIcon(look: look, isMarked: isMarked).label
 
     #expect(try theTrialFindsTheLoad(in: [label]) == (look != .noData))
     // The icon begins without data, and the load comes after it.

@@ -25,6 +25,8 @@ private final class Sheet {
     let appearance = PretendAppAppearance(.dark)
     let notices: PretendNoticeCenter
     let chooser = PretendFolderChooser()
+    /// What was said to VoiceOver.
+    let announcer = PretendAnnouncer()
     private(set) var said: [String] = []
     private(set) var shown: [SettingsContent] = []
     private(set) var session: SettingsSession!
@@ -53,6 +55,7 @@ private final class Sheet {
             appearance: ChosenAppearance(appearance, settings: settings),
             notices: self.notices, chooser: chooser,
             say: { [weak self] in self?.said.append($0) },
+            announce: { [announcer] in announcer.announce($0) },
             show: { [weak self] in self?.shown.append($0) })
     }
 
@@ -413,4 +416,95 @@ func aSettingThatCannotBeSavedGoesBackAndItsRowSaysSo(
     #expect(sheet.content?.folders.map(\.path) == [looms])
     let again = try await Sheet(in: folder, hasEngine: false).open()
     #expect(again.content?.folders.map(\.path) == [looms])
+}
+
+/// A switch of the sheet, with its words and what a press on it asks for.
+private let switches: [(String, @Sendable (Bool) -> SettingsStep)] = [
+    ("Start at login", { .startAtLogin($0) }), ("Sustained overload", { .tellOfOverload($0) }),
+    ("Health warning", { .tellOfHealth($0) }),
+]
+
+/// Plan 14, D2: a press that is taken says nothing, and neither do the appearance and the folders.
+@MainActor @Test func aPressThatIsTakenSaysNothing() async throws {
+    let sheet = try Sheet()
+    sheet.loginItems.state = .present
+    _ = await sheet.open()
+
+    for (_, step) in switches {
+        await sheet.take(step(false))
+        await sheet.take(step(true))
+    }
+    await sheet.take(.appearance(.light))
+    sheet.chooser.choice = [looms]
+    await sheet.take(.addFolder)
+    await sheet.take(.removeFolder(looms))
+
+    #expect(sheet.announcer.said == [])
+}
+
+@MainActor
+@Test(arguments: switches)
+func aSwitchThatCannotBeSavedIsSaidToBeUnchanged(
+    title: String, step: @Sendable (Bool) -> SettingsStep
+) async throws {
+    let sheet = try Sheet()
+    sheet.loginItems.state = .present
+    _ = await sheet.open()
+    try sheet.spoilTheFile()
+
+    await sheet.take(step(false))
+
+    #expect(sheet.announcer.said == ["\(title) was not changed"])
+}
+
+/// The appearance and the folders are no switches.
+@MainActor @Test func theAppearanceAndTheFoldersThatCannotBeSavedSayNothing() async throws {
+    let sheet = try await Sheet().open()
+    try sheet.spoilTheFile()
+
+    await sheet.take(.appearance(.light))
+    sheet.chooser.choice = [looms]
+    await sheet.take(.addFolder)
+    await sheet.take(.removeFolder(looms))
+
+    #expect(sheet.content?.unsaved == [.appearance, .folders])
+    #expect(sheet.announcer.said == [])
+}
+
+@MainActor @Test func aPressThatMacOSRefusesIsSaidEachTime() async throws {
+    let sheet = try await Sheet().open()
+    sheet.loginItems.refuses = true
+
+    await sheet.take(.startAtLogin(true))
+    await sheet.take(.startAtLogin(true))
+
+    #expect(
+        sheet.announcer.said
+            == ["Start at login was not changed", "Start at login was not changed"])
+}
+
+/// Where the press ends with the line under the switch, that alone is said, also where macOS gave an error with it.
+@MainActor
+@Test(arguments: [false, true])
+func aPressThatEndsTurnedOffInSystemSettingsSaysThatAlone(refuses: Bool) async throws {
+    let sheet = try await Sheet().open()
+    sheet.loginItems.needsApproval = true
+    sheet.loginItems.refuses = refuses
+
+    await sheet.take(.startAtLogin(true))
+
+    #expect(sheet.content?.isLoginTurnedOff == true)
+    #expect(sheet.announcer.said == ["Start at login: Turned off in System Settings"])
+}
+
+/// What macOS or the user changes without a press in the sheet is not said.
+@MainActor @Test func whatChangesWithoutAPressSaysNothing() async throws {
+    let sheet = try await Sheet(notices: .refused).open()
+    sheet.loginItems.state = .turnedOff
+    await sheet.comeBack()
+    sheet.loginItems.state = .present
+    sheet.notices.allows = .allowed
+    await sheet.comeBack()
+
+    #expect(sheet.announcer.said == [])
 }

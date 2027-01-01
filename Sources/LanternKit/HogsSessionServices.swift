@@ -84,6 +84,7 @@ extension HogsSession {
     /// The button reads `Copied` for 2 seconds.
     private func copy(_ path: String) {
         actions?.copyPath(path)
+        if actions != nil { announce(Announcement.pathCopied) }
         listing.isCopied = true
         copies += 1
         let number = copies

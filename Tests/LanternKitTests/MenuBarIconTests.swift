@@ -134,3 +134,13 @@ private func icon(
             "Lantern, no data yet",
         ])
 }
+
+@Test func voiceOverSaysTheMarkAfterTheLook() {
+    let labels = IconLook.allCases.map { MenuBarIcon(look: $0, isMarked: true).label }
+    #expect(
+        labels == [
+            "Lantern, load calm, warning", "Lantern, load busy, warning",
+            "Lantern, overloaded, warning",
+            "Lantern, no data yet, warning",
+        ])
+}

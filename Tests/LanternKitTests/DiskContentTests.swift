@@ -346,3 +346,48 @@ private let five = [
     #expect(shown.step(for: .showMore, on: .finder) == .showMore)
     #expect(shown.step(for: .project("/Users/loom/Code/harbour"), on: .finder) == nil)
 }
+
+@Test func aProjectSaysWhereItLiesFromTheHomeFolder() throws {
+    let shown = try #require(content(last: scan(projects: five)).dependencies)
+    let harbour = shown.rows[0]
+    #expect(harbour.shownPath == "~/Code/harbour")
+    #expect(harbour.spoken == "harbour, ~/Code/harbour, 171 folders, 11.2 GB, last touched today")
+    #expect(harbour.path == "/Users/loom/Code/harbour")
+}
+
+@Test func aDeepProjectIsShownCutInTheMiddleAndSaidWhole() throws {
+    let deep = projectAt("/Users/loom/Code/clients/northern-mills/shuttle")
+    let row = try #require(content(last: scan(projects: [deep])).dependencies?.rows.first)
+    #expect(row.shownPath == "~/Code/…/shuttle")
+    #expect(
+        row.spoken
+            == "shuttle, ~/Code/clients/northern-mills/shuttle, 1 folder, 1 GB, last touched today")
+}
+
+@Test func aProjectOutsideTheHomeFolderHasItsFullPath() throws {
+    let far = projectAt("/Volumes/Spare/looms/of-the-north/shuttle")
+    let row = try #require(content(last: scan(projects: [far])).dependencies?.rows.first)
+    #expect(row.shownPath == "/Volumes/Spare/…/shuttle")
+    #expect(row.spoken.hasPrefix("shuttle, /Volumes/Spare/looms/of-the-north/shuttle, 1 folder"))
+}
+
+@Test func twoProjectsOfOneNameSayTwoSentences() throws {
+    let two = [projectAt("/Users/loom/Code/weft"), projectAt("/Users/loom/Work/weft")]
+    let rows = try #require(
+        content(codeFolders: ["/Users/loom/Code", "/Users/loom/Work"], last: scan(projects: two))
+            .dependencies
+    ).rows
+    #expect(rows.map(\.name) == ["weft", "weft"])
+    #expect(rows.map(\.shownPath) == ["~/Code/weft", "~/Work/weft"])
+    #expect(Set(rows.map(\.spoken)).count == 2)
+}
+
+private func projectAt(_ path: String) -> DependencyProject {
+    DependencyProject(path: path, folders: 1, bytes: 1_000_000_000, lastTouched: now)
+}
+
+@Test func aPlaceSaysItsWholePathAndShowsItShortened() throws {
+    let docker = try #require(content().places.first { $0.place == .docker })
+    #expect(docker.path == "~/Library/…/com.docker.docker")
+    #expect(docker.spoken == "Docker, ~/Library/Containers/com.docker.docker")
+}

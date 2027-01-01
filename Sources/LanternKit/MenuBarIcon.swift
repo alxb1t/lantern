@@ -25,14 +25,16 @@ public struct MenuBarIcon: Equatable, Sendable {
         self.isMarked = isMarked
     }
 
-    /// What VoiceOver says of it.
+    /// What VoiceOver says of it: its look, and then `warning` where it carries the dot.
     public var label: String {
-        switch look {
-        case .calm: "\(Lantern.name), load calm"
-        case .busy: "\(Lantern.name), load busy"
-        case .overloaded: "\(Lantern.name), overloaded"
-        case .noData: "\(Lantern.name), no data yet"
-        }
+        let said =
+            switch look {
+            case .calm: "\(Lantern.name), load calm"
+            case .busy: "\(Lantern.name), load busy"
+            case .overloaded: "\(Lantern.name), overloaded"
+            case .noData: "\(Lantern.name), no data yet"
+            }
+        return isMarked ? said + ", warning" : said
     }
 }
 

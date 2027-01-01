@@ -8,7 +8,8 @@ import SwiftUI
 /// The known places are one stop of the keyboard, the switch of the sort the next, and the projects the last. In a list
 /// Up and Down go from row to row, Left and Right between the two symbols of a place, and Return and Space press. Page Up
 /// and Page Down scroll. The row with the keyboard is kept in sight, and so is what Tab comes to; Up at the first place
-/// goes to the top.
+/// goes to the top. Where the projects or the switch go while the keyboard is there, it goes to the first of the known
+/// places (plan 14, R10-9).
 struct DiskView: View {
     let content: DiskContent
     let pointed: KnownPlace?
@@ -17,7 +18,12 @@ struct DiskView: View {
     let openSettings: () -> Void
     /// The room that a scroll bar of this Mac takes when it shows.
     let barRoom: Double
-    @FocusState private var focus: Part?
+    @FocusState private var focus: DiskPart?
+    /// Where the keyboard is at the switch of the sort, whether its ring shows, and nothing where it is elsewhere. The
+    /// switch has the keyboard for itself, and says so.
+    @State private var sortRing: Bool?
+    /// What the ring is to do, where the view moves the keyboard by itself.
+    @State private var handedRing: Bool?
     /// The ring shows where the keyboard is, once it is used.
     @State private var isKeyboardUsed = false
     /// The row that the keyboard is at, and the symbol there.
@@ -30,7 +36,6 @@ struct DiskView: View {
     @State private var position = ScrollPosition(idType: String.self)
     @State private var extent = ScrollPlace()
 
-    private enum Part: Hashable { case places, projects }
     /// What the view can be scrolled to, beside the rows.
     private enum Mark: Hashable { case top, sortBy }
 
@@ -56,7 +61,8 @@ struct DiskView: View {
                         if let dependencies = content.dependencies {
                             DiskProjectsHeading(
                                 dependencies: dependencies, take: take,
-                                reached: { scroll.scrollTo(Mark.sortBy) }
+                                reached: { scroll.scrollTo(Mark.sortBy) },
+                                isHeld: sortRing != nil, keyboard: { sortRing = $0 }
                             )
                             .id(Mark.sortBy)
                             DiskProjects(
@@ -64,9 +70,12 @@ struct DiskView: View {
                                 heard: $heard,
                                 take: press, openSettings: openSettings
                             )
-                            .part(.projects, $focus, isEnabled: !content.projectStops.isEmpty) {
-                                key in used(key, in: .projects, scroll)
-                            }
+                            // It stays a stop while it has the keyboard, until that is handed on: macOS would
+                            // take it first, and nobody would know where it was.
+                            .part(
+                                .projects, $focus,
+                                isEnabled: content.has(.projects) || focus == .projects
+                            ) { key in used(key, in: .projects, scroll) }
                         }
                     }
                     .viewPadding()
@@ -84,7 +93,8 @@ struct DiskView: View {
                 }
             }
         }
-        .noteKeyboard(focus, in: $isKeyboardUsed)
+        .noteKeyboard(focus, in: $isKeyboardUsed, handed: $handedRing)
+        .onChange(of: [content.has(.sortBy), content.has(.projects)]) { handOver() }
         .onChange(of: content.placeStops + content.projectStops) { old, new in
             at = new.kept(at, from: old)
         }
@@ -92,11 +102,24 @@ struct DiskView: View {
         .onChange(of: at) { if let at, focus != nil { heard = at } }
     }
 
-    private func stops(_ part: Part) -> [DiskStop] {
+    /// What the keyboard was at has gone: it goes to the first of the known places, with the ring where one showed.
+    private func handOver() {
+        // The switch, or else the list that has the keyboard.
+        let ring = sortRing
+        let held: DiskPart? = ring != nil ? .sortBy : focus
+        // With the whole heading gone, the switch is not there to say that it has lost the keyboard.
+        if content.dependencies == nil { sortRing = nil }
+        guard let next = content.handover(from: held) else { return }
+        handedRing = ring ?? isKeyboardUsed
+        at = content.placeStops.first
+        focus = next
+    }
+
+    private func stops(_ part: DiskPart) -> [DiskStop] {
         part == .places ? content.placeStops : content.projectStops
     }
 
-    private func ringed(_ part: Part) -> DiskStop? {
+    private func ringed(_ part: DiskPart) -> DiskStop? {
         isKeyboardUsed && focus == part ? at : nil
     }
 
@@ -115,7 +138,7 @@ struct DiskView: View {
     }
 
     /// Says whether the key was for the list.
-    private func used(_ key: KeyEquivalent, in part: Part, _ scroll: ScrollViewProxy) -> Bool {
+    private func used(_ key: KeyEquivalent, in part: DiskPart, _ scroll: ScrollViewProxy) -> Bool {
         let stops = stops(part)
         // The list may have the keyboard before it is told where.
         let here = stops.contains { $0 == at } ? at : stops.first
