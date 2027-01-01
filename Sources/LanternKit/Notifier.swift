@@ -13,7 +13,7 @@ public final class Notifier: NoticeSender {
     }
 
     public func send(_ notice: Notice) async -> NoticeAnswer {
-        guard isWanted(notice.kind) else { return .notSent }
+        guard isWanted(notice.kind.subject) else { return .notSent }
         switch await center.permission() {
         case .allowed: return await center.send(notice) ? .sent : .notSent
         case .refused: return .notSent
@@ -21,8 +21,8 @@ public final class Notifier: NoticeSender {
         }
     }
 
-    private func isWanted(_ kind: Notice.Kind) -> Bool {
-        switch kind {
+    public nonisolated func isWanted(_ subject: Notice.Subject) -> Bool {
+        switch subject {
         case .overload: settings.now.tellsOfOverload
         case .health: settings.now.tellsOfHealth
         }

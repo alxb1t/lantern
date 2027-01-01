@@ -55,6 +55,9 @@ final class Database {
     /// How often one was run. A test counts by it what asks the file for anything.
     private(set) var statementsRun = 0
 
+    /// How many rows they gave. A test counts by it how much of the file was read.
+    private(set) var rowsRead = 0
+
     func run(_ sql: String, _ values: SQLValue...) throws {
         _ = try rows(sql, values) { _ in }
     }
@@ -95,6 +98,7 @@ final class Database {
             if code == SQLITE_DONE { return rows }
             guard code == SQLITE_ROW else { throw error(code) }
             rows.append(read(statement))
+            rowsRead += 1
         }
     }
 

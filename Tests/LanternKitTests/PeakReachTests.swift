@@ -190,9 +190,13 @@ private let shapes: [Minute] = {
     time.pass(.seconds(now) + .seconds(30))
     let trial = try await EngineTrial(in: folder, time: time)
 
+    let before = await trial.engine.rowsRead
     let peaks = try await trial.engine.peaks(over: .hour)
+    let rowsRead = await trial.engine.rowsRead - before
 
     #expect(read == goingOn)
+    // The engine asks with that bound too: the rows of a day before are not read for the last hour.
+    #expect(rowsRead == goingOn.count)
     #expect(
         peaks.map { $0.stretch }
             == [DateInterval(start: noticeMorning(now - 7_200), end: noticeMorning(now - 1_800))])

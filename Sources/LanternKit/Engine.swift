@@ -133,7 +133,7 @@ public actor Engine {
     func settle() async {
         for task in beside.values { await task.value }
         // After the errands, for the health is told of by the one that has read it.
-        for kind in NoticeState.Telling.allCases { await notices.underWay[kind]?.value }
+        for subject in Notice.Subject.allCases { await notices.underWay[subject]?.value }
         await scanState.task?.value
         await scanState.again?.value
     }
@@ -472,6 +472,9 @@ public actor Engine {
 
     /// How often the record was asked for something, or given something.
     var statementsRun: Int { record.database.statementsRun }
+
+    /// How many rows it gave.
+    var rowsRead: Int { record.database.rowsRead }
 
     /// How much there is in the record.
     var recordSize: RecordSize {

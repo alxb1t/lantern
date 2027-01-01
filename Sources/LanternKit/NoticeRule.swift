@@ -9,11 +9,6 @@ import Foundation
 struct NoticeState {
     static let overloadName = "overload"
 
-    /// What the engine can have under way to tell, and never more than once. It is waited for in this order.
-    enum Telling: CaseIterable {
-        case overload, health
-    }
-
     /// Without one nothing is told, and nothing is marked as sent.
     var sender: (any NoticeSender)?
     /// When each was sent, by the name under which the record has it.
@@ -22,7 +17,7 @@ struct NoticeState {
     var overloadSent: Duration?
     /// The start of a level run that the record has shown to be of the told peak, so that it is asked once for a run.
     var runOfToldPeak: Duration?
-    var underWay: [Telling: Task<Void, Never>] = [:]
+    var underWay: [Notice.Subject: Task<Void, Never>] = [:]
     /// That of the overload: a test waits until it is there.
     var overload: Task<Void, Never>? { underWay[.overload] }
 
@@ -51,20 +46,21 @@ extension Engine {
         // A quit in the middle of the round: nothing is told any more.
         guard !Task.isCancelled, let sender = notices.sender else { return }
         goTelling(
-            .overload, when: { overloadToTell(at: time.now) != nil },
+            .overload, through: sender, when: { overloadToTell(at: time.now) != nil },
             run: { await $0.tellOverload(through: sender) })
     }
 
-    /// Has it go beside the round, when none of its kind is under way and there is something to tell: that is asked
-    /// only then.
+    /// Has it go beside the round, when none of its subject is under way, the sender wants it and there is something to
+    /// tell. The last is asked only then, for it may ask the record for its peaks: while the switch of the overload is off,
+    /// no round does that for a notice that nobody wants (plan 16, D9).
     private func goTelling(
-        _ kind: NoticeState.Telling, when isDue: () -> Bool,
+        _ subject: Notice.Subject, through sender: any NoticeSender, when isDue: () -> Bool,
         run work: @escaping @Sendable (isolated Engine) async -> Void
     ) {
-        guard notices.underWay[kind] == nil, isDue() else { return }
-        notices.underWay[kind] = Task {
+        guard notices.underWay[subject] == nil, sender.isWanted(subject), isDue() else { return }
+        notices.underWay[subject] = Task {
             await work(self)
-            notices.underWay[kind] = nil
+            notices.underWay[subject] = nil
         }
     }
 
@@ -87,10 +83,7 @@ extension Engine {
     /// Nothing when no overload is to be told at this moment. The record is asked only when nothing else speaks against it:
     /// that is the dearest of these looks.
     private func overloadToTell(at moment: Moment) -> Notice? {
-        // The switch is asked here too, and not by `Notifier` alone: while it is off, and after a told overload, each
-        // round of a new peak would ask the record for its peaks, for a notice that nobody wants (plan 16, D9).
-        guard settings.now.tellsOfOverload,
-            let run = loadState.levelRun, run.level.isOverloaded,
+        guard let run = loadState.levelRun, run.level.isOverloaded,
             let load = loadState.lastLoad?.load,
             let dataEnds = loadState.dataEnds, moment.awake < dataEnds,
             // Asleep since the round began: what was read is not of now, and the next round counts anew.
@@ -128,7 +121,7 @@ extension Engine {
         guard let sender = notices.sender else { return }
         forgetWhatIsWell()
         goTelling(
-            .health, when: { warningToTell(but: []) != nil },
+            .health, through: sender, when: { warningToTell(but: []) != nil },
             run: { await $0.tellHealth(through: sender) })
     }
 

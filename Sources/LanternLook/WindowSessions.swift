@@ -47,6 +47,13 @@ final class WindowSessions {
         }
     }
 
+    /// Begins to follow what this view says. A following that is cancelled before it has begun never begins: its view
+    /// is left by then, and the session would take for shown what no model took, and say it no more at the next opening.
+    func following(_ view: Topic) -> Task<Void, Never> {
+        let session = self[view]
+        return Task { if !Task.isCancelled { await session.follow() } }
+    }
+
     /// What the window is to do with what the user does in it: its own two, and what is a matter of a session.
     func steps(
         viewChanged: @escaping (Topic) -> Void, openSettings: @escaping () -> Void

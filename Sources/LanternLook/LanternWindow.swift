@@ -213,9 +213,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
                 continue
             }
             guard followingViews[view] == nil else { continue }
-            let session = sessions[view]
-            // One that is cancelled before it has begun never begins: it would say what was just forgotten.
-            followingViews[view] = Task { if !Task.isCancelled { await session.follow() } }
+            followingViews[view] = sessions.following(view)
         }
     }
 
