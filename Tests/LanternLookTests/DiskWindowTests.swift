@@ -142,14 +142,20 @@ extension OnScreen.LanternWindowTests {
     func whileAScanRunsRescanDoesNothing() async throws {
         let trial = DiskTrial(.scanning, height: 706)
         defer { trial.window.close() }
+        /// A click on the part of `Sort by` this far across, until it says so.
+        func sort(_ sort: DiskSort, across: Double) async throws {
+            try await trial.send(
+                "a click on \(sort.name)", until: { trial.steps.contains(.sort(sort)) },
+                by: {
+                    let control = try #require(segments("Sort by", in: trial.window))
+                    try click(control, across: across)
+                })
+        }
+        // A click that does something shows that the clicks arrive: the first ones on a new window can be lost.
+        try await sort(.size, across: 0.25)
         try click(trial.window, x: 700, y: 24)
-        // A click that does something shows that the clicks arrive.
-        try await trial.send(
-            "a click on Size", until: { trial.steps.contains(.sort(.size)) },
-            by: {
-                let control = try #require(segments("Sort by", in: trial.window))
-                try click(control, across: 0.25)
-            })
+        // They are taken in their order: once this one has had its effect, that on `Rescan` has had any that it has.
+        try await sort(.untouched, across: 0.75)
         #expect(!trial.steps.contains(.rescan))
     }
 
