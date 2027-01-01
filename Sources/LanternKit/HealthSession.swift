@@ -17,14 +17,6 @@ extension Engine {
     }
 }
 
-extension Record {
-    /// The first day that the table of the health has a row of.
-    fileprivate func healthBegan() throws -> Day? {
-        try database.rows("SELECT MIN(day) FROM health") { $0.int(0) }
-            .first.flatMap { $0 == 0 ? nil : Day(number: $0) }
-    }
-}
-
 /// The Health view for as long as the app lives: what it was told of the engine. It says what the view shows each time
 /// that this is new.
 @MainActor

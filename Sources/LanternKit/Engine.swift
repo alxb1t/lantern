@@ -28,26 +28,17 @@ public actor Engine {
     let definitionFileAsker: Asker<ServiceDefinition>
 
     private var schedule: Schedule
-    private var meter = CPUMeter()
     private var thrift = Thrift()
     /// How many screens are open. More than one can be.
     private(set) var openScreens = 0
     /// Whether a screen was open since the last look at the cost.
     private var hadScreen = false
-    private var stretch: Stretch
     private(set) var lastTick: Moment
-    /// The last sleep, as long as no row came after it.
-    private var lastSleep: DateInterval?
     private var pause: Task<Void, any Error>?
     private var listeners: [UUID: AsyncStream<Change>.Continuation] = [:]
 
-    private(set) var lastLoad: (date: Date, load: Load)?
-    /// Since when the load has its level. Nothing after a time that nobody saw.
-    private(set) var levelRun: LevelRun?
-    /// Until when that is good enough to show, by `Moment.awake`. Nothing when it is not any more.
-    private(set) var dataEnds: Duration?
-    /// What used the CPU between the last two readings of the processes.
-    private(set) var heaviest: [ProcessUse] = []
+    /// What the engine knows of the load, and of the row that is being gathered.
+    var loadState: LoadState
     /// What is told to the user.
     var notices: NoticeState
 
@@ -56,19 +47,12 @@ public actor Engine {
 
     /// The errands that take their time, beside the round of the others: nothing waits for them.
     private var beside: [Errand: Task<Void, Never>] = [:]
-    private var knownServices: KnownServices
-    private var areServicesRead = false
-    /// Whether an answer has come by now, be it that the Mac does not give them.
-    private(set) var areServicesAsked = false
+    /// What the engine knows of the services.
+    private var serviceState: ServicesState
     private(set) var isHealthAsked = false
     private var dailyHealth: DailyHealth
     /// What was told of the free space last.
     private var toldDisk = Answer<ShownDisk>.notReadYet
-    /// Whether the last row of the minute could not be written.
-    private(set) var isMinuteLost = false
-    /// The newest changes that could not be written yet.
-    private var unwritten: [ServiceID: ServiceChange] = [:]
-    private var unwrittenTallies: [ServiceID: ServiceTally] = [:]
 
     /// Opens the record in this folder, and makes the folder when it is not there. It throws a `RecordError` when
     /// the record is not one that it can go on with.
@@ -102,15 +86,15 @@ public actor Engine {
         runsAsker = Asker(patience: patience ?? Limits.patience)
         definitionAsker = Asker(patience: patience ?? Limits.patience)
         definitionFileAsker = Asker(patience: patience ?? Limits.patience)
-        knownServices = KnownServices(
-            changes: try record.newestChanges(), tallies: try record.tallies(),
-            lastSeen: try record.lastMinute()?.end)
+        serviceState = ServicesState(
+            known: KnownServices(
+                changes: try record.newestChanges(), tallies: try record.tallies(),
+                lastSeen: try record.lastMinute()?.end))
         let start = time.now
         dailyHealth = try DailyHealth(record: record, timeZone: timeZone, now: start.date)
         schedule = Schedule(start: start.elapsed)
-        stretch = Stretch(start: start)
         lastTick = start
-        levelRun = try record.levelRun(at: start)
+        loadState = LoadState(levelRun: try record.levelRun(at: start), at: start)
         let lastScan = try record.lastScan()
         let listed = settings.now.codeFolders
         scanState.last = listed.map { lastScan?.within($0) } ?? lastScan
@@ -149,8 +133,7 @@ public actor Engine {
     func settle() async {
         for task in beside.values { await task.value }
         // After the errands, for the health is told of by the one that has read it.
-        await notices.overload?.value
-        await notices.health?.value
+        for kind in NoticeState.Telling.allCases { await notices.underWay[kind]?.value }
         await scanState.task?.value
         await scanState.again?.value
     }
@@ -185,7 +168,7 @@ public actor Engine {
 
     /// When there is something to do again: an errand, or to say that there is no data any more.
     private var nextTick: Duration {
-        guard let dataEnds else { return schedule.next }
+        guard let dataEnds = loadState.dataEnds else { return schedule.next }
         let now = time.now
         return min(schedule.next, now.elapsed + (dataEnds - now.awake))
     }
@@ -208,9 +191,8 @@ public actor Engine {
             if schedule.isOnMains { scanIfDue(at: moment) }
             await weigh(at: moment)
         }
-        if let end = dataEnds, end <= time.now.awake {
-            dataEnds = nil
-            levelRun = nil
+        if let end = loadState.dataEnds, end <= time.now.awake {
+            loadState.dropData()
             tell(.noData)
         }
         noticeOverload()
@@ -265,12 +247,9 @@ public actor Engine {
         let isAsleep = slept > Limits.noSleep
         guard isAsleep || passed > schedule.interval(of: .record) * Limits.missedReadings
         else { return }
-        keep(stretch, until: stretch.lastReading)
-        stretch = Stretch(start: moment)
-        levelRun = nil
-        meter = CPUMeter()
-        heaviest = []
-        knownServices.noticeGap()
+        keep(loadState.stretch, until: loadState.stretch.lastReading)
+        loadState.beginAnew(at: moment)
+        serviceState.known.noticeGap()
         schedule.beginAfterAGap(at: moment.elapsed)
         if isAsleep { keepSleep(of: slept, until: moment) }
     }
@@ -278,15 +257,9 @@ public actor Engine {
     /// Keeps a sleep that is over. When it ended is not known, only that it did since the last tick: a reading that
     /// was due in the sleep comes as soon as the Mac wakes, so the sleep is taken to end now.
     private func keepSleep(of slept: Duration, until moment: Moment) {
-        var asleep = DateInterval(
-            start: moment.date - slept / .seconds(1), duration: slept / .seconds(1))
-        if let last = lastSleep,
-            case let awake = asleep.start.timeIntervalSince(last.end),
-            awake >= 0, awake < Limits.shortWake / .seconds(1)
-        {
-            asleep = DateInterval(start: last.start, end: asleep.end)
-        }
-        lastSleep = asleep
+        let asleep = loadState.take(
+            sleep: DateInterval(
+                start: moment.date - slept / .seconds(1), duration: slept / .seconds(1)))
         tryToWrite {
             try record.add(asleep: asleep)
             tell(.asleep(asleep))
@@ -306,8 +279,8 @@ public actor Engine {
         let before = threeReadings
         change(&schedule)
         let now = time.now.awake
-        guard let end = dataEnds, end > now else { return }
-        dataEnds =
+        guard let end = loadState.dataEnds, end > now else { return }
+        loadState.dataEnds =
             threeReadings < before ? min(end, now + threeReadings) : end + threeReadings - before
     }
 
@@ -321,12 +294,7 @@ public actor Engine {
     private func readLoad(at moment: Moment) async {
         guard let load = await load.ask() else { return }
         change { $0.isBusy = load.level >= .busy }
-        dataEnds = moment.awake + threeReadings
-        stretch.add(load, at: moment)
-        lastLoad = (moment.date, load)
-        if levelRun?.level != load.level {
-            levelRun = LevelRun(level: load.level, start: moment.elapsed)
-        }
+        loadState.take(load, at: moment, goodUntil: moment.awake + threeReadings)
         tell(.load)
     }
 
@@ -345,11 +313,8 @@ public actor Engine {
     }
 
     private func readProcesses(at moment: Moment) async {
-        guard let processes = await processes.ask(),
-            let usage = meter.usage(of: processes, at: moment.elapsed)
+        guard let processes = await processes.ask(), loadState.take(processes, at: moment)
         else { return }
-        stretch.usage.append(usage)
-        heaviest = usage.heaviest
         tell(.processes)
     }
 
@@ -357,23 +322,16 @@ public actor Engine {
         let list = await serviceList.ask()
         guard !Task.isCancelled else { return }
         guard let list else {
-            if !areServicesAsked {
-                areServicesAsked = true
-                tell(.services([]))
-            }
+            if serviceState.noteRefused() { tell(.services([])) }
             return
         }
         // One with a sleep in the middle is of no one time.
         guard time.now.asleep(since: moment) <= Limits.noSleep else { return }
-        let (changes, tallies, toTell) = knownServices.take(list, at: moment)
-        areServicesRead = true
-        areServicesAsked = true
-        for change in changes { unwritten[change.id] = change }
-        unwrittenTallies.merge(tallies) { $1 }
+        let toTell = serviceState.take(list, at: moment)
         tryToWrite {
-            try record.add(unwritten.values, tallies: unwrittenTallies)
-            unwritten = [:]
-            unwrittenTallies = [:]
+            try record.add(
+                serviceState.unwritten.values, tallies: serviceState.unwrittenTallies)
+            serviceState.noteWritten()
         }
         if let toTell { tell(.services(toTell)) }
     }
@@ -407,20 +365,17 @@ public actor Engine {
 
     /// Writes the row of the stretch that ends now, and begins the next.
     private func closeMinute(at moment: Moment) {
-        let closed = stretch
-        stretch = Stretch(start: moment, after: closed)
-        keep(closed, until: moment)
+        keep(loadState.closeStretch(at: moment), until: moment)
     }
 
     private func keep(_ stretch: Stretch, until end: Moment) {
         guard let minute = stretch.row(endingAt: end) else { return }
-        lastSleep = nil
-        isMinuteLost = true
+        loadState.beginRow()
         tryToWrite {
             // First, so that a full disk gets some room.
             try record.clean(at: end.date)
             try record.add(minute, stretch.usage)
-            isMinuteLost = false
+            loadState.isMinuteLost = false
             tell(.minute(minute))
         }
     }
@@ -443,17 +398,25 @@ public actor Engine {
     // MARK: The questions of a screen
 
     /// The cores of the Mac, as the last reading of the load had them, also when that is too old to show.
-    var cores: Int? { lastLoad?.load.cores }
+    var cores: Int? { loadState.lastLoad?.load.cores }
+
+    /// Whether the last row of the minute could not be written.
+    var isMinuteLost: Bool { loadState.isMinuteLost }
+
+    /// Whether an answer has come by now, be it that the Mac does not give them.
+    var areServicesAsked: Bool { serviceState.isAsked }
 
     /// What was read last. Nothing when there is no data: before the first reading of the load, and after three
     /// readings in a row were missed on the schedule in force, until the next one.
     public var now: Now? {
         let moment = time.now
-        guard let lastLoad, let dataEnds, moment.awake < dataEnds else { return nil }
+        guard let lastLoad = loadState.lastLoad, let dataEnds = loadState.dataEnds,
+            moment.awake < dataEnds
+        else { return nil }
         return Now(
             date: lastLoad.date, load: lastLoad.load,
-            levelSince: levelRun?.began(by: moment) ?? lastLoad.date,
-            isOnMains: schedule.isOnMains, processes: heaviest)
+            levelSince: loadState.levelRun?.began(by: moment) ?? lastLoad.date,
+            isOnMains: schedule.isOnMains, processes: loadState.heaviest)
     }
 
     /// Says each change as it comes, from now on.
@@ -474,22 +437,22 @@ public actor Engine {
 
     /// Every service of the Mac, by label. Nothing before the first reading of them.
     public var services: [KnownService]? {
-        areServicesRead ? knownServices.all : nil
+        serviceState.isRead ? serviceState.known.all : nil
     }
 
     /// One service, without the list of all.
     func service(_ id: ServiceID) -> KnownService? {
-        knownServices.service(id)
+        serviceState.known.service(id)
     }
 
     /// How many services are not well. Nothing before the first reading of them.
     var unwellServices: UnwellServices? {
-        areServicesRead ? knownServices.unwell : nil
+        serviceState.isRead ? serviceState.known.unwell : nil
     }
 
     /// Keeps the file of a service that a print has named.
     func note(definition: String, of id: ServiceID) {
-        knownServices.note(definition: definition, of: id)
+        serviceState.known.note(definition: definition, of: id)
     }
 
     /// Each value of the health, and the free space of the disk, as it was last read. Those of earlier this day are

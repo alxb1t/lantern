@@ -13,6 +13,12 @@ extension Record {
         "CREATE TABLE crash_day (day INTEGER PRIMARY KEY, reports INTEGER NOT NULL)",
     ]
 
+    /// The first day that the table of the health has a row of.
+    func healthBegan() throws -> Day? {
+        try database.rows("SELECT MIN(day) FROM health") { $0.int(0) }
+            .first.flatMap { $0 == 0 ? nil : Day(number: $0) }
+    }
+
     /// Notes that a value is asked for on this day. Says no when that was noted already.
     func noteAsked(_ value: HealthValue, on day: Day, at date: Date) throws -> Bool {
         let isAsked = try database.rows(

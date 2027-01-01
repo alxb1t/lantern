@@ -9,6 +9,11 @@ import Foundation
 struct NoticeState {
     static let overloadName = "overload"
 
+    /// What the engine can have under way to tell, and never more than once. It is waited for in this order.
+    enum Telling: CaseIterable {
+        case overload, health
+    }
+
     /// Without one nothing is told, and nothing is marked as sent.
     var sender: (any NoticeSender)?
     /// When each was sent, by the name under which the record has it.
@@ -17,8 +22,9 @@ struct NoticeState {
     var overloadSent: Duration?
     /// The start of a level run that the record has shown to be of the told peak, so that it is asked once for a run.
     var runOfToldPeak: Duration?
-    var overload: Task<Void, Never>?
-    var health: Task<Void, Never>?
+    var underWay: [Telling: Task<Void, Never>] = [:]
+    /// That of the overload: a test waits until it is there.
+    var overload: Task<Void, Never>? { underWay[.overload] }
 
     /// With what the record has, for an engine that starts at this moment. A date that lies ahead, for the clock was set
     /// back, counts as now.
@@ -30,8 +36,7 @@ struct NoticeState {
     }
 
     func cancel() {
-        overload?.cancel()
-        health?.cancel()
+        for task in underWay.values { task.cancel() }
     }
 }
 
@@ -44,12 +49,22 @@ extension Engine {
     /// Looks whether an overload is to be told, at the end of each round.
     func noticeOverload() {
         // A quit in the middle of the round: nothing is told any more.
-        guard !Task.isCancelled, let sender = notices.sender, notices.overload == nil,
-            overloadToTell(at: time.now) != nil
-        else { return }
-        notices.overload = Task {
-            await tellOverload(through: sender)
-            notices.overload = nil
+        guard !Task.isCancelled, let sender = notices.sender else { return }
+        goTelling(
+            .overload, when: { overloadToTell(at: time.now) != nil },
+            run: { await $0.tellOverload(through: sender) })
+    }
+
+    /// Has it go beside the round, when none of its kind is under way and there is something to tell: that is asked
+    /// only then.
+    private func goTelling(
+        _ kind: NoticeState.Telling, when isDue: () -> Bool,
+        run work: @escaping @Sendable (isolated Engine) async -> Void
+    ) {
+        guard notices.underWay[kind] == nil, isDue() else { return }
+        notices.underWay[kind] = Task {
+            await work(self)
+            notices.underWay[kind] = nil
         }
     }
 
@@ -72,9 +87,12 @@ extension Engine {
     /// Nothing when no overload is to be told at this moment. The record is asked only when nothing else speaks against it:
     /// that is the dearest of these looks.
     private func overloadToTell(at moment: Moment) -> Notice? {
+        // The switch is asked here too, and not by `Notifier` alone: while it is off, and after a told overload, each
+        // round of a new peak would ask the record for its peaks, for a notice that nobody wants (plan 16, D9).
         guard settings.now.tellsOfOverload,
-            let run = levelRun, run.level.isOverloaded, let load = lastLoad?.load,
-            let dataEnds, moment.awake < dataEnds,
+            let run = loadState.levelRun, run.level.isOverloaded,
+            let load = loadState.lastLoad?.load,
+            let dataEnds = loadState.dataEnds, moment.awake < dataEnds,
             // Asleep since the round began: what was read is not of now, and the next round counts anew.
             moment.asleep(since: lastTick) <= Limits.noSleep,
             moment.elapsed - run.start >= Limits.overloadIsTold
@@ -90,7 +108,7 @@ extension Engine {
             }
         }
         return Notice(
-            overload: load, lasted: moment.elapsed - run.start, heaviest: heaviest.first,
+            overload: load, lasted: moment.elapsed - run.start, heaviest: loadState.heaviest.first,
             stretch: DateInterval(start: run.began(by: moment), end: moment.date))
     }
 
@@ -109,11 +127,9 @@ extension Engine {
     func noticeHealth() {
         guard let sender = notices.sender else { return }
         forgetWhatIsWell()
-        guard notices.health == nil, warningToTell(but: []) != nil else { return }
-        notices.health = Task {
-            await tellHealth(through: sender)
-            notices.health = nil
-        }
+        goTelling(
+            .health, when: { warningToTell(but: []) != nil },
+            run: { await $0.tellHealth(through: sender) })
     }
 
     private func tellHealth(through sender: any NoticeSender) async {

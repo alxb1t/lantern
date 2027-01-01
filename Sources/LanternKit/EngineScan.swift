@@ -50,7 +50,7 @@ extension Engine {
         scanState.again?.cancel()
         lookForCodeFolders()
         // In the order in which the view shows them, so that they change from the top on.
-        let order = DiskContent.order(last: scanState.last, progress: nil)
+        let order = KnownPlace.order(last: scanState.last, progress: nil)
         let folders = settings.now.codeFolders ?? []
         let steps = scanRun.steps(
             places: order.map { ($0, $0.path(in: home)) }, codeFolders: folders)
