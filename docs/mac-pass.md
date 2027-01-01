@@ -80,7 +80,7 @@ of the operator's software, and none of them belongs in a result.
 worktree under `.build/`, which goes at the end; those of now in the repo itself. Both stay in `.build/compare/`.
 
 ```sh
-bash <<'END'
+/bin/bash <<'END'
 set -e
 rm -rf .build/compare && mkdir -p .build/compare/before .build/compare/after
 root=$PWD

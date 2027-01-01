@@ -16,7 +16,7 @@ It has four parts: the menu bar icon, the popover, the window, and two notificat
 
 Text on screen is a name, a number or a state. The one exception is the line of words at the top of the popover (section 4). Do not add tips, greetings or advice.
 
-**Not in this version:** cleaning, deleting, quitting or stopping anything; uninstalling apps; advice or chat from an AI; a findings inbox; malware or security checks; network traffic; a map of the whole disk; scheduled jobs; widgets; an iPhone or web version; accounts; themes; settings beyond those in section 7. Leave room for one line and one control per row (section 10) and for a fifth view, and for nothing else.
+**Not in this version:** cleaning, deleting, quitting or stopping anything; uninstalling apps; advice or chat from an AI; a findings inbox; malware or security checks; network traffic; a map of the whole disk; scheduled jobs; widgets; an iPhone or web version; accounts; themes; settings beyond those in section 7. Leave room for a fifth view, and for nothing else; the line and the control of a later version have their sizes in the tokens, and no row keeps them (section 10).
 
 ## 2. States and rules
 
