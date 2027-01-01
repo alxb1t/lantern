@@ -55,6 +55,30 @@ func aToolThatWritesWithoutEndIsNoOutputBeforeItsTimeIsUp() throws {
     #expect(start.duration(to: clock.now) < limit)
 }
 
+/// The app ignores SIGINT and SIGTERM for its whole process, and what is ignored stays ignored in a program that it
+/// starts. A tool starts with every signal at its default. SIGUSR1 stands for them here: nothing else in the run
+/// uses it.
+@Test func aToolEndsByASignalThatItsStarterIgnores() throws {
+    let before = signal(SIGUSR1, SIG_IGN)
+    defer { signal(SIGUSR1, before) }
+    let tools = try StandInTools(.ps, script: "kill -USR1 $$; echo lived")
+
+    #expect(tools.runner().run(.ps) == .failed(-SIGUSR1))
+}
+
+/// The mask of the thread that starts a tool is not the tool's: it starts with no signal held back.
+@Test func aToolStartsWithNoSignalHeldBack() throws {
+    var held = sigset_t()
+    var before = sigset_t()
+    sigemptyset(&held)
+    sigaddset(&held, SIGUSR2)
+    pthread_sigmask(SIG_BLOCK, &held, &before)
+    defer { pthread_sigmask(SIG_SETMASK, &before, nil) }
+    let tools = try StandInTools(.ps, script: "kill -USR2 $$; echo lived")
+
+    #expect(tools.runner().run(.ps) == .failed(-SIGUSR2))
+}
+
 @Test(arguments: [("echo half; exit 113", Int32(113)), ("kill -9 $$", -9)])
 func aToolThatFailsSaysHow(script: String, code: Int32) throws {
     let tools = try StandInTools(.launchctl, script: script)
