@@ -247,9 +247,7 @@ private struct ServiceRowView: View {
 
     var body: some View {
         let soft = Color(ColourToken.textSecondary)
-        ListRowButton(
-            isSelected: row.isOpened, isFocused: isFocused, isFlush: true, press: press
-        ) {
+        ListRowButton(isSelected: row.isOpened, isFocused: isFocused, press: press) {
             ServiceColumns(isWide: isWide) {
                 HStack(spacing: Space.three.points) {
                     FoldSign(isOpen: row.isOpened)
@@ -292,7 +290,7 @@ private struct ServiceGroupView: View {
 
     var body: some View {
         let soft = Color(ColourToken.textSecondary)
-        ListRowButton(isFocused: isFocused, isFlush: true, height: 30, press: press) {
+        ListRowButton(isFocused: isFocused, height: 30, press: press) {
             HStack(spacing: Space.three.points) {
                 FoldSign(isOpen: group.isUnfolded)
                 Text(group.title).fontWeight(.semibold)

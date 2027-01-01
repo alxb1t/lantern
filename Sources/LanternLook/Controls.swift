@@ -233,7 +233,7 @@ private struct InPointedRow: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// Set by a row on what stands in its slot, while the pointer is over the row.
+    /// Set on the buttons of a row while the pointer or the keyboard is at it.
     var isInPointedRow: Bool {
         get { self[InPointedRow.self] }
         set { self[InPointedRow.self] = newValue }

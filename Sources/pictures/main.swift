@@ -220,7 +220,6 @@ let screens: [Picture] =
     + smallest
     + settings + trouble + notSaved
     // The parts that the later views are made of.
-    + Picture.inBoth("component-row", width: 740, height: 644) { _ in ComponentRows() }
     + Picture.inBoth("component-controls", width: 740, height: 880) { _ in ComponentControls() }
 
 guard let folder = CommandLine.arguments.dropFirst().first else {

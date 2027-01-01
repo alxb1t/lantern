@@ -2,8 +2,7 @@ import LanternKit
 import SwiftUI
 
 /// The list of the processes that used the most CPU time, with its column headers. The name takes the room; the other
-/// columns keep their widths. Nothing in a row can be pressed, so it has no slot at its right and no padding at its
-/// sides.
+/// columns keep their widths. Nothing in a row can be pressed.
 struct HogList: View {
     let list: HogsContent.Processes
 
@@ -31,7 +30,7 @@ struct HogList: View {
 
     private func row(_ row: HogsContent.Row) -> some View {
         let soft = Color(ColourToken.textSecondary)
-        return ListRow(hasChart: true, isFlush: true) {
+        return ListRow(hasChart: true) {
             columns(
                 name: Text(row.name).fontWeight(.medium).help(row.tooltip),
                 app: Text(row.app).foregroundStyle(soft), cpuTime: Text(row.cpuTime),

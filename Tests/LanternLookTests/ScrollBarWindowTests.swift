@@ -172,7 +172,7 @@ private final class ListTrial {
     }
 
     /// The height of the middle of the ring that is round a row of a list, or 0 without one. It is found by the left
-    /// side of the ring, which stands where the ground of a flush row begins.
+    /// side of the ring, which stands where the ground of a row that can be pressed begins.
     func rowRingMiddle() throws -> Double {
         let (picture, scale) = try picture()
         let x = Int(

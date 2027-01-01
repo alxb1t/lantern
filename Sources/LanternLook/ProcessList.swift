@@ -2,7 +2,7 @@ import LanternKit
 import SwiftUI
 
 /// A list of processes with its column headers. The name takes the room; the other columns keep their widths. Nothing
-/// in a row can be pressed, so it has no slot at its right and no padding at its sides.
+/// in a row can be pressed.
 struct ProcessList: View {
     /// The header of the names, which is the title of the list.
     let title: String
@@ -32,7 +32,7 @@ struct ProcessList: View {
 
     private func row(_ row: LoadContent.Row) -> some View {
         let soft = Color(ColourToken.textSecondary)
-        return ListRow(isFlush: true) {
+        return ListRow {
             columns(
                 name: Text(row.name).fontWeight(.medium).help(row.tooltip),
                 app: Text(row.app).foregroundStyle(soft), cpu: Text(row.cpu),
