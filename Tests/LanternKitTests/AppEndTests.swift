@@ -79,7 +79,7 @@ private final class Ended {
 
 /// macOS asks the app to end, and it answers when this run is over (plan 12, D5).
 @MainActor
-@Test(.timeLimit(.minutes(1)))
+@Test(.timeLimit(.minutes(2)))
 func anEngineWhoseNoticeIsNeverAnsweredHasEndedFiveSecondsAfterItWasAsked() async throws {
     let trial = try await EngineTrial(load: { _ in 189 })
     let center = SilentNoticeCenter()

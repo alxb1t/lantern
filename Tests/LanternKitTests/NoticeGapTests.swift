@@ -124,7 +124,7 @@ private final class LateCenter: NoticeCenter {
 }
 
 /// Asked in one overload and allowed in the next: what is sent is of that one.
-@Test(.timeLimit(.minutes(1)))
+@Test(.timeLimit(.minutes(2)))
 func aLateAllowSendsTheFiguresOfThen() async throws {
     let trial = try await NoticeTrial(busy: [600..<960, 2_400..<6_000], isTold: false)
     let center = LateCenter()

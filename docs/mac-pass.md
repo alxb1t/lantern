@@ -118,5 +118,5 @@ real screen.
 | `settings` | the folder symbol is 13 wide, and the path begins 3 further right | 11 wide |
 | `disk-scanned`, `component-row` | the two symbols of a row are 13 × 10 and 12 × 15 | 12 × 8 and 11 × 11 |
 | `health-all-is-well`, `health-now`, `health-warn-and-not-available` | the battery's trend falls in steps | a smooth line |
-| `component-row` | the path of Docker is cut, `com.docker.dock…`, where the views show it whole; the symbols of a chosen and of a focused row are dimmed; the dot of a waiting row is 7 wide; the two rows of a service have their columns some 100 further left; the reserved line has no dashed box | whole; bright; 2 wide; further right; a dashed box |
+| `component-row` | the path of Docker is cut, `com.docker.dock…`, where the views show it whole; the symbols of a chosen and of a focused row are dimmed; the dot of a waiting row is 7 wide; the two rows of a service have their columns some 100 further left, so that the name of the failing one is cut; the reserved line has no dashed box | whole; bright; 2 wide; further right; a dashed box |
 | `component-controls` | a part is drawn at rest and disabled, with `Show 23 more` and a gear beside the buttons; the five marks stand in one line | also under the pointer, pressed and with the keyboard; the marks in a table |

@@ -36,22 +36,3 @@ jobs:
       # The disk image of a release, so that it is known to build. No file of it is kept (plan 13, D6).
       - if: ${{ !cancelled() }}
         run: make dmg
-      # For one look (plan 13): what the plan asks to be seen once. It is taken out again.
-      - if: ${{ !cancelled() }}
-        continue-on-error: true
-        run: |
-          echo "LOOK hdiutil info"; hdiutil info | grep -c "$PWD/.build" || true
-          echo "LOOK lanterns left"; pgrep -x Lantern || true; ls -A .build/trial
-          echo "LOOK sysctl"; sysctl kern.hv_vmm_present; /usr/bin/make --version | head -n 1; /bin/sh --version | head -n 1
-          echo "LOOK Rosetta"
-          if arch -x86_64 /usr/bin/true; then
-            echo "LOOK Rosetta is there"
-            arch -x86_64 /usr/bin/make app; echo "LOOK make app, translated: exit $?"
-            arch -x86_64 /bin/sh -c 'swift build -c release --product app --scratch-path .build/translated 2>&1 | tail -n 3; lipo -archs "$(swift build -c release --scratch-path .build/translated --show-bin-path)/app"'
-          fi
-      - if: ${{ !cancelled() }}
-        continue-on-error: true
-        run: |
-          sed -i '' '/\.disabled(isScanning)/d' Sources/LanternLook/ViewContent.swift; git diff --stat
-          swift build --build-tests 2>&1 | tail -n 3
-          swift test --skip-build --filter whileAScanRunsRescanDoesNothing; echo "LOOK without the refusal: exit $?"
