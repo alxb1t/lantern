@@ -53,8 +53,10 @@ public struct PopoverContent: Equatable, Sendable {
         return "All quiet."
     }
 
+    /// In figures where there is no word for it.
     private static func inWords(_ count: Int) -> String {
-        ["No", "One", "Two", "Three", "Four"][count]
+        let words = ["No", "One", "Two", "Three", "Four"]
+        return count < words.count ? words[count] : "\(count)"
     }
 }
 

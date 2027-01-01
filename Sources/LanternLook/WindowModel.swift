@@ -46,4 +46,16 @@ final class WindowModel {
     }
 
     func pressSettings() { steps.openSettings() }
+
+    /// Drops what this view said, and what of it is kept here.
+    func forget(_ view: Topic) {
+        switch view {
+        case .load: load = nil
+        case .hogs: hogs = nil
+        case .disk:
+            disk = nil
+            pointed = nil
+        case .health: health = nil
+        }
+    }
 }

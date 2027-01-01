@@ -91,6 +91,18 @@ private func line(
         line([.load: .warn, .disk: .warn, .hogs: .warn, .health: .warn]) == "Four warnings.")
 }
 
+/// There are four views. A fifth is counted like the others, in figures where there is no word.
+@Test func pastFourTheCountIsInFigures() throws {
+    let now = try #require(PopoverScene.normal.overview.now)
+    func line(_ state: Status) -> String {
+        let rows = (1...5).map { _ in PopoverRow(.disk, value: [], status: state) }
+        return PopoverContent.line(of: rows, now: now, clock: PopoverScene.clock)
+    }
+
+    #expect(line(.warn) == "5 warnings.")
+    #expect(line(.watch) == "5 things to look at.")
+}
+
 @Test func thingsToLookAtAreCounted() {
     #expect(line([.hogs: .watch]) == "One thing to look at.")
     #expect(line([.hogs: .watch, .health: .watch]) == "Two things to look at.")

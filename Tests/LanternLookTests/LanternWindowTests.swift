@@ -40,6 +40,23 @@ extension SettingsSources {
     }
 }
 
+// What a test asks of one view by name.
+
+extension LanternWindow {
+    var loadSession: LoadSession { sessions.load }
+    var hogsSession: HogsSession { sessions.hogs }
+    var diskSession: DiskSession { sessions.disk }
+    var healthSession: HealthSession { sessions.health }
+    var loadContent: LoadContent? { model?.load }
+    var hogsContent: HogsContent? { model?.hogs }
+    var diskContent: DiskContent? { model?.disk }
+    var healthContent: HealthContent? { model?.health }
+    var isFollowingLoad: Bool { isFollowing(.load) }
+    var isFollowingHogs: Bool { isFollowing(.hogs) }
+    var isFollowingDisk: Bool { isFollowing(.disk) }
+    var isFollowingHealth: Bool { isFollowing(.health) }
+}
+
 /// A window of the app with a folder of its own, on a pretend Mac.
 @MainActor
 private final class Trial {
