@@ -130,8 +130,10 @@ build. The files are in `Sources/LanternKit/`.
   It only says that the service is expected to be Apple's: such a one is printed once, 20 of them at a reading, the
   user's domains before the system's, and stands with Apple's until then. On mains all of a Mac's are checked within
   an hour of a start (about 960 of them: 540 and 420). A print that fails is no check, and is tried again once the
-  others have had their turn; after 3 failed prints it is a service as any other, printed at each reading, and Apple's
-  again only if a print says so. Each of the others is printed at each reading, one after the other (plan 11, D3, D4).
+  others have had their turn. After 3 failed prints it stands under *Other software* and is asked again by turns, 4 of
+  such at a reading, of the 20 and after those not checked yet, until a print succeeds: that one says whether it is
+  Apple's or a service as any other. Each of the others is printed at each reading, one after the other (plan 11, D3,
+  D4).
 - Some of Apple's are defined elsewhere, under `/Library/Apple/` or by a program that submits them with no file: they
   stand with *other software*. How many they are: Mac pass.
 

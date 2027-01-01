@@ -173,8 +173,114 @@ private func trial(
     await trial.run(for: .seconds(240))
 
     #expect(try #require(await trial.engine.services?.first).owner == .otherSoftware)
-    // From then on it is printed at each reading.
+    // From then on it is asked again in its turn, and one alone has one at each reading.
     #expect(prints.all.map(\.minute) == [0, 1, 2, 3, 4, 5])
+}
+
+/// What the services of `Readings` are, and where each is defined: a test changes both as it goes.
+private final class PretendChecks: Sendable {
+    let labels: Mutex<[String]>
+    let folders: Mutex<[String: String]>
+    init(_ labels: [String], _ folders: [String: String]) {
+        self.labels = Mutex(labels)
+        self.folders = Mutex(folders)
+    }
+}
+
+/// A reader of services of the user's with a label of Apple's, of which those in `folders` are defined there and the
+/// print of all others fails. `read` gives the labels that one reading printed.
+private final class Readings {
+    private let reader: ServiceListReader
+    private let prints: Prints
+    private let mac: PretendChecks
+    private(set) var list: [ServiceList.Entry] = []
+
+    init(_ labels: [String], folders: [String: String] = [:]) {
+        let there = PretendChecks(labels, folders)
+        let prints = Prints()
+        var mac = Mac.pretend()
+        mac.userServices = PretendReader { services(there.labels.withLock(\.self)) }
+        mac.systemServices = PretendReader([])
+        mac.serviceDetail = PretendServiceDetailReader { label, _ in
+            prints.add(label)
+            return there.folders.withLock { $0[label] }.map { printed(definedIn: $0, label) }
+        }
+        reader = ServiceListReader(mac)
+        self.mac = there
+        self.prints = prints
+    }
+
+    func add(_ more: [String]) { mac.labels.withLock { $0 += more } }
+
+    func define(_ label: String, in folder: String) {
+        mac.folders.withLock { $0[label] = folder }
+    }
+
+    @discardableResult
+    func read() -> [String] {
+        let before = prints.all.count
+        list = reader.read().value?.user ?? []
+        return Array(prints.labels.dropFirst(before))
+    }
+
+    func owner(of label: String) -> ServiceOwner? {
+        list.first { $0.service.label == label }?.owner
+    }
+}
+
+private let failing = (100..<182).map { "com.apple.mute.\($0)" }
+private let ofApples = (100..<300).map { "com.apple.shuttle.\($0)" }
+private let allOfThemApples = Dictionary(uniqueKeysWithValues: ofApples.map { ($0, system) })
+
+/// On a real Mac some tens may have no print. Those whose checks have failed too often are asked again a few at a
+/// reading, by turns: over hours no reading grows dearer than one of the checks.
+@Test func thoseWhosePrintAlwaysFailsAreAskedAFewAtAReading() {
+    let readings = Readings(failing + ofApples, folders: allOfThemApples)
+
+    // All are checked within half an hour.
+    let first = (0..<30).map { _ in readings.read() }
+    #expect(first.allSatisfy { $0.count <= Limits.checksAtAReading })
+
+    let later = (0..<270).map { _ in readings.read() }
+    #expect(later.allSatisfy { $0.count == Limits.failedPrintsAtAReading })
+    // None waits for ever: each has its turn once the others have had theirs.
+    let turns = (failing.count + Limits.failedPrintsAtAReading - 1) / Limits.failedPrintsAtAReading
+    for start in 0...(later.count - turns) {
+        #expect(Set(later[start..<start + turns].joined()) == Set(failing))
+    }
+    #expect(failing.allSatisfy { readings.owner(of: $0) == .otherSoftware })
+    #expect(ofApples.allSatisfy { readings.owner(of: $0) == .apple })
+}
+
+@Test func thoseNotCheckedYetComeBeforeThoseWhosePrintAlwaysFails() {
+    let readings = Readings(failing)
+    for _ in 0..<20 { readings.read() }
+    let new = (100..<130).map { "com.apple.new.\($0)" }
+    readings.add(new)
+
+    #expect(readings.read() == Array(new.prefix(Limits.checksAtAReading)))
+    // What the checks leave of a reading is for those that failed.
+    let next = readings.read()
+    #expect(next.count { new.contains($0) } <= Limits.checksAtAReading)
+    #expect(next.count <= Limits.checksAtAReading)
+}
+
+/// The first print that succeeds tells, also of one whose checks had failed.
+@Test func onePrintThatSucceedsAtLastSaysWhereTheServiceGoes() {
+    let readings = Readings(failing)
+    for _ in 0..<20 { readings.read() }
+    let (apples, mine) = (failing[40], failing[41])
+    readings.define(apples, in: system)
+    readings.define(mine, in: agents)
+
+    let turn = (0..<failing.count).flatMap { _ in readings.read() }
+
+    // Apple's is printed no more, and the other at each reading as any service.
+    #expect(turn.count { $0 == apples } == 1)
+    #expect(readings.owner(of: apples) == .apple)
+    #expect(readings.owner(of: mine) == .mine)
+    let next = readings.read()
+    #expect(next.contains(mine) && next.count == Limits.failedPrintsAtAReading + 1)
 }
 
 /// Also one of Apple's whose prints failed: it is printed on, and the first print that succeeds tells.

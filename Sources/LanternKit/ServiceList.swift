@@ -35,8 +35,8 @@ struct ServiceList {
     struct Entry {
         let service: Service
         let owner: ServiceOwner
-        /// Nothing for most of Apple's, and for one that could not be printed. Apple's with another label have their
-        /// file and their program here, and nothing of their runs.
+        /// Nothing for most of Apple's, and for one that could not be printed or waits for its turn. Apple's with
+        /// another label have their file and their program here, and nothing of their runs.
         let detail: ServiceDetail?
 
         var isApples: Bool { owner == .apple }
@@ -52,17 +52,26 @@ struct ServiceList {
 /// Apple's are those that a file of the system defines, and no others. Which file that is only a print tells, so each
 /// service is printed at least once, and Apple's no second time. Most of Apple's have a label of Apple's: a service
 /// with one is expected to be Apple's and stands with them until it has been printed, a few of them at each reading, or
-/// until its print has failed too often.
+/// until its print has failed too often. Then it stands with the others, and is asked again by turns until a print
+/// succeeds.
 final class ServiceListReader: Reader {
     /// What the prints have told, kept for the life of the app.
     private struct Checks {
         /// Those that were found to be Apple's.
         var apples: [ServiceID: ServiceDetail] = [:]
-        /// Those with a label of Apple's that are services as any other: they were found not to be Apple's, or their
-        /// print failed too often. Such a one is still Apple's when a print of it says so.
+        /// Those with a label of Apple's that are services as any other: they were found not to be Apple's, or are
+        /// never printed. Such a one is still Apple's when a print of it says so.
         var others: Set<ServiceID> = []
-        /// How often the print of one that is not checked yet gave nothing, up to `Limits.failedChecks`.
+        /// How often the print of one that is not checked yet gave nothing, up to `Limits.failedChecks`. There it
+        /// stands with the others, and is not checked yet all the same.
         var failed: [ServiceID: Int] = [:]
+        /// The reading at which one of those was last asked again.
+        var askedAt: [ServiceID: Int] = [:]
+        var readings = 0
+
+        func hasFailedTooOften(_ id: ServiceID) -> Bool {
+            failed[id, default: 0] >= Limits.failedChecks
+        }
     }
 
     private let user: any Reader<[Service]>
@@ -95,45 +104,73 @@ final class ServiceListReader: Reader {
         return Reading(list.user == nil && list.system == nil ? nil : list, how: user.how)
     }
 
-    /// Those with a label of Apple's that are printed at this reading to check them: first those whose print has
-    /// failed the least often, so that none keeps another waiting, and of those the user's before the system's, for
-    /// a service is added there without a password.
+    /// Those with a label of Apple's that are printed at this reading to check them. First those that are not checked
+    /// yet, the ones whose print has failed the least often before the others, so that none keeps another waiting.
+    /// What they leave, and a few at most, goes to those whose print has failed too often: the one that has waited
+    /// longest first. Of equals the user's come before the system's, for a service is added there without a password.
     private func dueChecks(of services: [Service]) -> Set<ServiceID> {
-        let checks = checks.withLock(\.self)
+        let checks = checks.withLock {
+            $0.readings += 1
+            return $0
+        }
         // What is looked up comes first: once all are checked, no word of a service is searched for a line break.
         let open = services.enumerated().filter { _, service in
             service.hasLabelOfApples && checks.apples[service.id] == nil
                 && !checks.others.contains(service.id) && service.isPrinted
         }
-        func turn(_ offset: Int, _ service: Service) -> (Int, Int, Int) {
-            (checks.failed[service.id] ?? 0, service.domain == .system ? 1 : 0, offset)
+        func first(
+            _ count: Int, of those: [(offset: Int, element: Service)], by waits: (ServiceID) -> Int
+        ) -> [ServiceID] {
+            func turn(_ offset: Int, _ service: Service) -> (Int, Int, Int) {
+                (waits(service.id), service.domain == .system ? 1 : 0, offset)
+            }
+            let inTurn = those.sorted {
+                turn($0.offset, $0.element) < turn($1.offset, $1.element)
+            }
+            return inTurn.prefix(count).map(\.element.id)
         }
-        let inTurn = open.sorted { turn($0.offset, $0.element) < turn($1.offset, $1.element) }
-        return Set(inTurn.prefix(checksAtAReading).map(\.element.id))
+        let unchecked = first(
+            checksAtAReading, of: open.filter { !checks.hasFailedTooOften($0.element.id) }
+        ) { checks.failed[$0, default: 0] }
+        let again = first(
+            min(Limits.failedPrintsAtAReading, checksAtAReading - unchecked.count),
+            of: open.filter { checks.hasFailedTooOften($0.element.id) }
+        ) { checks.askedAt[$0, default: 0] }
+        self.checks.withLock { for id in again { $0.askedAt[id] = checks.readings } }
+        return Set(unchecked + again)
     }
 
     private func entry(of service: Service, isDue: Bool) -> ServiceList.Entry {
-        let (known, isOther) = checks.withLock {
-            ($0.apples[service.id], $0.others.contains(service.id))
+        let (known, isOther, hasFailedTooOften) = checks.withLock {
+            (
+                $0.apples[service.id], $0.others.contains(service.id),
+                $0.hasFailedTooOften(service.id)
+            )
         }
         if let known {
             return ServiceList.Entry(service: service, owner: .apple, detail: known)
         }
         let isExpectedToBeApples = service.hasLabelOfApples && !isOther
         let isPrinted = service.isPrinted
+        // One that waits for its check or for its turn is not printed at this reading.
         if isExpectedToBeApples, isPrinted, !isDue {
-            return ServiceList.Entry(service: service, owner: .apple, detail: nil)
+            return ServiceList.Entry(
+                service: service, owner: hasFailedTooOften ? .otherSoftware : .apple, detail: nil)
         }
         let detail = isPrinted ? detail.read(service.label, in: service.domain).value : nil
         guard let detail, detail.definition.map(Self.isTheSystems) == true else {
             if isExpectedToBeApples {
                 // A print that fails is no check, until it has failed too often. One that is never printed is not
                 // Apple's.
-                if detail == nil, isPrinted, failures(ofTheCheck: service.id) < Limits.failedChecks
-                {
-                    return ServiceList.Entry(service: service, owner: .apple, detail: nil)
+                if detail == nil, isPrinted {
+                    if !hasFailedTooOften,
+                        failures(ofTheCheck: service.id) < Limits.failedChecks
+                    {
+                        return ServiceList.Entry(service: service, owner: .apple, detail: nil)
+                    }
+                } else {
+                    checks.withLock { _ = $0.others.insert(service.id) }
                 }
-                checks.withLock { _ = $0.others.insert(service.id) }
             }
             return ServiceList.Entry(
                 service: service, owner: owner(of: service, detail), detail: detail)

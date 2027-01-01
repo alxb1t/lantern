@@ -48,9 +48,12 @@ public enum Limits {
     /// them are (plan 11, D4). A real Mac has about 960: on mains all are checked within the 60 readings of an hour, also
     /// when some readings are missed, some prints fail and an update of macOS brings more of them.
     static let checksAtAReading = 20
-    /// So many failed prints of such a one, and it is a service as any other: what makes its print fail, such as a print
-    /// that is longer than a tool may write, may be its own definition.
+    /// So many failed prints of such a one, and it stands with the others, not with Apple's: what makes its print fail,
+    /// such as a print that is longer than a tool may write, may be its own definition.
     static let failedChecks = 3
+    /// So many of those are asked again at one reading, by turns, of the `checksAtAReading`, and after those that are
+    /// not checked yet: on a real Mac some tens may have no print.
+    static let failedPrintsAtAReading = 4
     /// The health. The battery and the SSD are asked at the first of these readings of a day, and no other.
     static let healthOnMains = Duration.seconds(3_600)
     static let healthOnBattery = Duration.seconds(6 * 3_600)
