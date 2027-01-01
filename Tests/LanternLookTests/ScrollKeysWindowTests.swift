@@ -73,7 +73,7 @@ private final class KeyTrial {
 
 /// The list of the services with more of one's own than the window shows, all of them listed.
 private func manyServices() -> HogsContent {
-    let now = PopoverScene.date((14, 32, 0))
+    let now = HealthScene.date
     var listing = ServiceListing(
         services: (100..<160).map {
             KnownService(
