@@ -1,4 +1,5 @@
 import AppKit
+import Testing
 
 // A reader of what VoiceOver is given, in this process: it goes from a window or a view down through the accessibility
 // children of each object, as a client does. It asks for no permission, as a client of another process would need.
@@ -175,8 +176,11 @@ struct SpokenReading {
 /// The reader.
 @MainActor
 enum Spoken {
-    /// Whether the app was told that an assistive program is there. It stays so to the end of the tests.
-    private static var hasAsked = false
+    /// What the app had for `AXEnhancedUserInterface` before the reader set it. Nothing while it has not.
+    private static var before: NSNumber?
+    /// Whether a test has had to set it: the next one that finds no element sets it at once.
+    private static var wasNeeded = false
+    private static let enhanced = "AXEnhancedUserInterface" as NSString
 
     /// The tree under this root, as it is now.
     static func now(_ root: NSObject) -> SpokenReading {
@@ -194,7 +198,8 @@ enum Spoken {
         }
         walk(root, depth: 0)
         let way =
-            hasAsked ? "after AXEnhancedUserInterface was set" : "through the children, as it is"
+            before == nil
+            ? "through the children, as it is" : "after AXEnhancedUserInterface was set"
         return SpokenReading(all: found, way: way)
     }
 
@@ -214,7 +219,7 @@ enum Spoken {
             }
             let waited = ContinuousClock.now - began
             if waited > .seconds(8) { return reading }
-            if waited > .seconds(2), !reading.hasOfSwiftUI, !hasAsked { ask() }
+            if !reading.hasOfSwiftUI, before == nil, wasNeeded || waited > .seconds(2) { ask() }
             try? await Task.sleep(for: .milliseconds(100))
         }
     }
@@ -226,13 +231,49 @@ enum Spoken {
             .map { SpokenElement($0, depth: 0) }
     }
 
-    /// The old way to set an attribute, which is deprecated and so is not written as a call.
+    /// Tells the app that an assistive program is there, and keeps what it had before.
     private static func ask() {
-        hasAsked = true
+        wasNeeded = true
+        let app = NSApplication.shared
+        let selector = NSSelectorFromString("accessibilityAttributeValue:")
+        let had =
+            app.responds(to: selector)
+            ? app.perform(selector, with: enhanced)?.takeUnretainedValue() as? NSNumber : nil
+        before = had ?? NSNumber(value: false)
+        set(NSNumber(value: true))
+    }
+
+    /// Takes back what `ask` told the app.
+    static func leave() {
+        guard let before else { return }
+        set(before)
+        Self.before = nil
+    }
+
+    /// The old way to set an attribute, which is deprecated and so is not written as a call.
+    private static func set(_ value: NSNumber) {
         let app = NSApplication.shared
         let selector = NSSelectorFromString("accessibilitySetValue:forAttribute:")
         guard app.responds(to: selector) else { return }
-        _ = app.perform(
-            selector, with: NSNumber(value: true), with: "AXEnhancedUserInterface" as NSString)
+        _ = app.perform(selector, with: value, with: enhanced)
     }
+}
+
+/// For a suite: after each of its tests the app is no longer told that a screen reader is there, so that no test runs
+/// as if one were because of a test before it. Within a test it stays so, for all its readings.
+struct ScreenReaderLeft: SuiteTrait, TestTrait, TestScoping {
+    // A trait of a suite that goes to each test must be one of a test too, or the run of the tests crashes.
+    var isRecursive: Bool { true }
+
+    func provideScope(
+        for test: Test, testCase: Test.Case?,
+        performing function: @Sendable () async throws -> Void
+    ) async throws {
+        defer { await Spoken.leave() }
+        try await function()
+    }
+}
+
+extension Trait where Self == ScreenReaderLeft {
+    static var leavesNoScreenReader: Self { Self() }
 }

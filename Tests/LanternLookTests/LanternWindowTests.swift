@@ -289,7 +289,7 @@ private final class DraggedWindow: MainWindow {
 }
 
 extension OnScreen {
-    @MainActor @Suite struct LanternWindowTests {
+    @MainActor @Suite(.leavesNoScreenReader) struct LanternWindowTests {
         @Test(.timeLimit(.minutes(1)))
         func aRowOpensItOnItsView() async throws {
             let trial = try Trial()
