@@ -6,6 +6,16 @@ CHECKS := toolchain format build tests
 .PHONY: check check-screen app trial readings services health disk engine cost cost-app peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
 .NOTPARALLEL:
 
+# What make starts below a shell for Intel runs translated: the app would be built for Intel, and system_profiler would
+# answer as an Intel Mac. So make stops there, before any recipe (plan 13, R11-4). Only a translated program reads 1
+# here: where there is no such key or no sysctl, as on Linux, make goes on.
+ifeq ($(shell sysctl -n sysctl.proc_translated 2> /dev/null),1)
+$(error start make from a native shell: arch -arm64 make $(or $(MAKECMDGOALS),check))
+endif
+
+# The folder of the package may have a space in its name, and so may any folder above it: in a recipe, a path that
+# begins with $(CURDIR) stands in quotes (plan 13, R11-5). GitHub runs in a folder with a space.
+
 check: $(CHECKS)
 
 # The Xcode that `make check` is held to stands in .xcode-version, and the workflow takes its Xcode from there (plan 13,
@@ -83,6 +93,7 @@ DESIGN := docs/design
 
 # Lantern.app, put together in .build/ and signed for this Mac alone. Nothing here installs it. A trial has an
 # identifier and a place of its own, so that macOS never takes it for the app of the operator.
+# Its program has to be for Apple silicon, `arm64`, which is asked of the program itself.
 # It is signed with the hardened runtime and no entitlement, so that no other program's code is loaded into it with the
 # folders that the user has allowed it to read (plan 11, D2). The signature is read back.
 BUNDLE_ID := io.github.alxb1t.lantern
@@ -95,6 +106,8 @@ app:
 	rm -rf "$(BUNDLE)"
 	mkdir -p "$(BUNDLE)/Contents/MacOS" "$(BUNDLE)/Contents/Resources"
 	cp "$$(swift build -c release --show-bin-path)/app" "$(BUNDLE)/Contents/MacOS/Lantern"
+	@archs=$$(lipo -archs "$(BUNDLE)/Contents/MacOS/Lantern"); echo " $$archs " | grep -q " arm64 " || \
+		{ echo "error: the program is not for arm64: lipo names \"$$archs\""; exit 1; }
 	cp Sources/app/Info.plist "$(BUNDLE)/Contents/Info.plist"
 	plutil -replace CFBundleIdentifier -string "$(BUNDLE_ID)" "$(BUNDLE)/Contents/Info.plist"
 	plutil -lint "$(BUNDLE)/Contents/Info.plist"
@@ -118,7 +131,7 @@ app:
 # left there, it could be opened by hand. The path is written out, so that no empty variable can widen what is removed.
 TRIAL_APP := .build/trial/Lantern.app
 BUILD_TRIAL_APP = trap 'rm -rf "$(TRIAL_APP)"; exit 1' HUP INT TERM; \
-	$(MAKE) app BUNDLE_ID=$(BUNDLE_ID).trial IN=.build/trial || { rm -rf "$(TRIAL_APP)"; exit 1; }
+	"$(MAKE)" app BUNDLE_ID=$(BUNDLE_ID).trial IN=.build/trial || { rm -rf "$(TRIAL_APP)"; exit 1; }
 
 # The shell function `shows`, which `trial` and `cost-app` wait with: whether the file of what the app says has a line
 # of its icon that shows a load. That is one that begins `Lantern, `, but for the one without data: a trial waits for no
@@ -219,12 +232,12 @@ health:
 DISK := .build/disk
 
 disk:
-	@mkdir -p $(DISK)
+	@mkdir -p "$(DISK)"
 	swift run -c release disk "$(DISK)/scanned.txt"
-	@echo; : > $(DISK)/du.txt; cut -f 2- $(DISK)/scanned.txt | while IFS= read -r path; do \
-		du -sk "$$path" >> $(DISK)/du.txt || true; \
+	@echo; : > "$(DISK)/du.txt"; cut -f 2- "$(DISK)/scanned.txt" | while IFS= read -r path; do \
+		du -sk "$$path" >> "$(DISK)/du.txt" || true; \
 	done
-	@swift run -c release disk --against $(DISK)/scanned.txt $(DISK)/du.txt
+	@swift run -c release disk --against "$(DISK)/scanned.txt" "$(DISK)/du.txt"
 
 # The engine by itself, with a line for each minute that it records, for each service that begins to fail, for each
 # reading of the health, and when its schedule gives way. Ctrl-C ends it, and it goes on with the same
@@ -290,7 +303,8 @@ peak:
 # .build/frames/load-now.dark.png. The frame's size is read from the first line of its own style.
 # Chrome is where a cloud session has it, or where a Mac has it. As root, which a cloud session is, it needs
 # its sandbox off. It gets a profile folder of its own, beside the pictures: without one it writes in its usual folders,
-# outside .build/, and opens connections of its own (plan 11, D14).
+# outside .build/, and opens connections of its own (plan 11, D14). The frame is given to it as an address: there a
+# space, `%`, `#` and `?` of the folder's name are written as `%20`, `%25`, `%23` and `%3F`.
 CHROME ?= $(shell test -x /usr/bin/google-chrome && echo /usr/bin/google-chrome || echo "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 CHROME_AS_ROOT := $(shell test "$$(id -u)" = 0 && echo --no-sandbox)
 FRAMES := $(CURDIR)/.build/frames
@@ -298,12 +312,13 @@ FRAME := $(DESIGN)/html/$(NAME).html
 
 frame:
 	@test -f "$(FRAME)" || { echo "There is no frame $(FRAME): NAME is a file of $(DESIGN)/html, without .html"; exit 1; }
-	@mkdir -p $(FRAMES)
-	@size=$$(sed -n 's/.*<div style="width: \([0-9]*\)px; height: \([0-9]*\)px.*/\1,\2/p' "$(FRAME)" | head -1); \
+	@mkdir -p "$(FRAMES)"
+	@page=$$(printf '%s' "$(CURDIR)/$(FRAME)" | sed -e 's/%/%25/g' -e 's/ /%20/g' -e 's/#/%23/g' -e 's/?/%3F/g'); \
+	size=$$(sed -n 's/.*<div style="width: \([0-9]*\)px; height: \([0-9]*\)px.*/\1,\2/p' "$(FRAME)" | head -1); \
 	test -n "$$size" || { echo "$(FRAME) does not say its size"; exit 1; }; \
 	"$(CHROME)" --headless=new $(CHROME_AS_ROOT) --user-data-dir="$(FRAMES)/.chrome" --no-first-run \
 		--disable-background-networking --hide-scrollbars --force-device-scale-factor=2 --window-size=$$size \
-		--screenshot="$(FRAMES)/$(NAME).png" "file://$(CURDIR)/$(FRAME)" >/dev/null 2>&1; \
+		--screenshot="$(FRAMES)/$(NAME).png" "file://$$page" >/dev/null 2>&1; \
 	test -f "$(FRAMES)/$(NAME).png" || { echo "Chrome drew nothing: is it at $(CHROME)?"; exit 1; }
 	@echo "$(FRAMES)/$(NAME).png"
 
@@ -316,18 +331,20 @@ frame:
 PICTURES := $(CURDIR)/.build/pictures
 
 pictures:
-	@mkdir -p $(PICTURES)
-	@rm -f $(PICTURES)/*.png
+	@mkdir -p "$(PICTURES)"
+	@rm -f "$(PICTURES)"/*.png
 	swift run $(STRICT) pictures "$(PICTURES)"
 
 pictures-in-log: pictures
-	@for picture in $(PICTURES)/*.png; do \
+	@for picture in "$(PICTURES)"/*.png; do \
 		echo "PICTURE $$(basename "$$picture")"; base64 < "$$picture" | tr -d '\n' | fold -w 4000; echo; echo "PICTURE END"; \
 	done
 
+# awk hands each picture to a shell of its own. The folder reaches that shell as a variable, so that no character of
+# its name is read as a part of the command.
 pictures-from-log:
-	@mkdir -p $(PICTURES)
-	@awk -v folder="$(PICTURES)" '{ sub(/^[^ ]*Z /, ""); sub(/\r$$/, "") } \
+	@mkdir -p "$(PICTURES)"
+	@pictures="$(PICTURES)" awk '{ sub(/^[^ ]*Z /, ""); sub(/\r$$/, "") } \
 		/^PICTURE END$$/ { close(to); to = ""; next } \
-		/^PICTURE [a-z0-9.-]+\.png$$/ { to = "base64 -d > \"" folder "/" $$2 "\""; print $$2; next } \
+		/^PICTURE [a-z0-9.-]+\.png$$/ { to = "base64 -d > \"$$pictures/" $$2 "\""; print $$2; next } \
 		to { print | to }' "$(LOG)"
