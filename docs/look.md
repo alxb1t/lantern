@@ -117,7 +117,7 @@ list come to the screen with iterations 3 to 7.
 | With VoiceOver on, in Hogs, `Services`, open a service and press `Copy path` (plan 14) | `Path copied` is said |
 | With VoiceOver on, in Disk, press `Rescan`, and go on to another view (plan 14) | `Scan finished` is said when it ends, once |
 | With VoiceOver on, open the settings and press Tab through the three switches; press Space on one (plan 14) | At each, its name and `on` or `off` is said; after Space, the new value |
-| With VoiceOver's own keys, go through the settings sheet, the header of Hogs and the heading of *Dependency folders* (plan 14) | `Appearance`, `List`, `Period` and `Sort by` once each, not twice; each can be changed from there |
+| With VoiceOver's own keys, go through the settings sheet, the header of Hogs and the heading of *Dependency folders* (plan 14) | `Appearance`, `List`, `Period` and `Sort by` once each, not twice, and with the choice that shows; each can be changed from there, and the new choice is said |
 | With VoiceOver on, in Disk, go down the list of *Dependency folders* (plan 14) | Each project is said with its path, so that two of one name differ |
 | With VoiceOver on, in Disk, go to a place with a long path, as Docker's (plan 14) | The whole path, with nothing left out in the middle |
 | With VoiceOver on, go where a mark stands beside a word, as beside the state of the disk in the key of the bar, which needs a state with a mark (plan 14) | The word once, and no name of a symbol before it |
