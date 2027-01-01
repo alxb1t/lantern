@@ -123,14 +123,26 @@ public actor Engine {
     public func run() async {
         lookForCodeFolders()
         await goRound()
-        // Noted before the scan is cut off: that ends it, and whoever waits for its end asks at once for more. A run
-        // whose task is not cancelled has only run out of pretend time.
-        if Task.isCancelled { scanState.isEnding = true }
+        // A run whose task is not cancelled has only run out of pretend time.
+        await windUp(isEnding: Task.isCancelled)
+    }
+
+    /// Cuts off what is at work beside the round, and waits for it.
+    private func windUp(isEnding: Bool) async {
+        // Noted before the scan is cut off: that ends it, and whoever waits for its end asks at once for more.
+        if isEnding { scanState.isEnding = true }
         for task in beside.values { task.cancel() }
         notices.cancel()
         scanState.task?.cancel()
         scanState.again?.cancel()
         await settle()
+    }
+
+    /// Ends an engine that is not let go yet, and closes its record: a test removes the folder after that. It is called
+    /// when `run` is over, or was never called. From then on the record answers nothing.
+    func close() async {
+        await windUp(isEnding: true)
+        record.database.close()
     }
 
     /// Waits until nothing is at work beside the round.

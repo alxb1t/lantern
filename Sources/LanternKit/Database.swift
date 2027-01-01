@@ -20,7 +20,8 @@ struct SQLError: Error, CustomStringConvertible {
 
 /// One SQLite file, kept open. Each statement is prepared once, and used again.
 final class Database {
-    private let handle: OpaquePointer
+    /// Nothing once it is closed: SQLite then answers each statement with an error.
+    private var handle: OpaquePointer?
     private var statements: [String: Statement] = [:]
 
     /// Opens a file that is there. A statement that finds it locked tries again for so long before it gives up.
@@ -38,9 +39,14 @@ final class Database {
         sqlite3_busy_timeout(handle, Int32(waitingForALock / .milliseconds(1)))
     }
 
-    deinit {
+    deinit { close() }
+
+    /// Lets go of the file, and of its locks.
+    func close() {
         for statement in statements.values { sqlite3_finalize(statement.handle) }
+        statements = [:]
         sqlite3_close(handle)
+        handle = nil
     }
 
     /// How many statements are kept prepared: one for each text that was run.
