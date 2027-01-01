@@ -55,8 +55,17 @@ struct FolderTally {
     /// The newest access or change of a file.
     private var used = NewestDate()
     private var hasFiles = false
-    /// The files with several links that are counted: nothing is kept of the others.
+    /// The files with several links that are counted: nothing is kept of the others. So many at the most: past them such a
+    /// file is counted each time it is seen, so that a size is too high at the worst, and never too low (plan 12, D11).
     private var linked: Set<FileID> = []
+    private let mostLinked: Int
+
+    init(mostLinked: Int = Limits.mostLinkedFiles) {
+        self.mostLinked = mostLinked
+    }
+
+    /// For the tests: how many of them are kept in mind. It only grows.
+    var linkedKept: Int { linked.count }
 
     /// Something was refused, and no file was read.
     var isShutOut: Bool { refused > 0 && !hasFiles }
@@ -80,7 +89,11 @@ struct FolderTally {
         }
         guard let status = entry.fts_statp?.pointee else { return }
         if entry.kind != FTS_DP {
-            if status.st_nlink > 1, !linked.insert(FileID(status)).inserted { return }
+            if status.st_nlink > 1 {
+                let file = FileID(status)
+                if linked.contains(file) { return }
+                if linked.count < mostLinked { linked.insert(file) }
+            }
             // The dates of a folder say nothing: a look into it changes them.
             hasFiles = true
             let now = time(nil)

@@ -44,18 +44,30 @@ struct ScanRun: Sendable {
         let thread = Thread { [self] in
             ScanThread.lowerPriority()
             var noted = clock()
-            // Also says what it used since the last question: a long reading is counted while it goes on.
-            func goesOn() -> Bool {
+            var questions = 0
+            // Says what it used since it was last counted.
+            func count() {
                 let used = clock()
                 cost.add(used - noted)
                 noted = used
+            }
+            // A walk asks before each entry. The clock is read for only some of them, and a long reading is counted while
+            // it goes on all the same.
+            func goesOn() -> Bool {
+                questions += 1
+                if questions.isMultiple(of: Limits.entriesToAClockReading) { count() }
                 return !cut.value
             }
-            defer { giver.finish() }
+            // The last of it is counted before the stream ends, however it ends.
+            defer {
+                count()
+                giver.finish()
+            }
             for (place, path) in places {
                 guard goesOn() else { return }
                 let answer = scanner.measure(path, goesOn: goesOn)
                 guard goesOn() else { return }
+                count()
                 // Nothing although nobody said to stop: an error cut the walk off. Such a place is one that could not be
                 // read: its row says so, and the scan goes on to its end.
                 giver.yield(.place(place, answer ?? .notAllowed))
@@ -93,6 +105,7 @@ struct ScanRun: Sendable {
                 read.append(folder)
                 projects += found
             }
+            count()
             let all = Self.once(projects)
             giver.yield(.projects(all, unreadable: unreadable, elsewhere: elsewhere))
         }

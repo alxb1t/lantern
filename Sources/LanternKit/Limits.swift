@@ -122,6 +122,11 @@ public enum Limits {
     /// Before so much is recorded, a chart of the last hour says that there is no history yet.
     static let shortestHistory = Duration.seconds(600)
 
+    /// The most files with several links of which a scan keeps in mind that they are counted: some MB (plan 12, D11).
+    static let mostLinkedFiles = 250_000
+    /// A scan reads what it has used of the processor once in so many questions whether it is to go on.
+    static let entriesToAClockReading = 256
+
     // Sleep.
 
     /// macOS has a clock that goes on while the Mac sleeps and one that stands still. They are read one after the

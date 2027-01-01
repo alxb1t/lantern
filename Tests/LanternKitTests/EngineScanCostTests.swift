@@ -14,8 +14,8 @@ private final class PretendCPU: Sendable {
     func use(_ time: Duration) { used.withLock { $0 += time } }
 }
 
-/// Uses so much CPU time on the first place, and says so as it asks whether to go on. It can stay there, in the middle
-/// of the place.
+/// Uses so much CPU time on the first place, and asks whether to go on as often as a walk through some hundred entries
+/// does. It can stay there, in the middle of the place.
 private struct BusyScanner: FolderScanner {
     let cpu: PretendCPU
     var stays: DispatchSemaphore?
@@ -24,7 +24,7 @@ private struct BusyScanner: FolderScanner {
     func measure(_ path: String, goesOn: () -> Bool) -> FolderAnswer? {
         guard path.hasSuffix("/.cache") else { return .notFound }
         cpu.use(.seconds(1_000))
-        _ = goesOn()
+        for _ in 0..<Limits.entriesToAClockReading { _ = goesOn() }
         arrived.add()
         stays?.wait()
         return goesOn() ? .notFound : nil
