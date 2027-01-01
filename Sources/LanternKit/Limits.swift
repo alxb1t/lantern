@@ -129,6 +129,9 @@ public enum Limits {
     /// the next one.
     static let clockIsPutRight = Duration.seconds(5)
 
+    /// No Mac has more cores: a row of the record that says so, or says none, was damaged, and is left out.
+    static let mostCores = 100_000
+
     /// The processes of a row: those with the most CPU time.
     static let processesOfAMinute = 15
     /// How long a row is kept, with its processes, and a sleep.

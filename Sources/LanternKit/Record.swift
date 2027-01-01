@@ -284,7 +284,8 @@ final class Record {
             """, .int(end.second), read: Self.minute)
     }
 
-    /// The columns that `minute` reads, of the rows that do not end before they begin. The last one is the load of the row before, when the overload of this one begins
+    /// The columns that `minute` reads, of the rows that do not end before they begin and have cores that a Mac can
+    /// have. The last one is the load of the row before, when the overload of this one begins
     /// where that row ended and was still on there.
     private static let selectMinutes = """
         SELECT ends, seconds, load, cores, over_from, over_until,
@@ -293,7 +294,7 @@ final class Record {
                 AND minute.over_from <= minute.ends - minute.seconds AND earlier.ends < minute.ends
                 AND earlier.over_until = earlier.ends
              ORDER BY earlier.ends DESC LIMIT 1)
-        FROM minute WHERE seconds >= 0
+        FROM minute WHERE seconds >= 0 AND cores BETWEEN 1 AND \(Limits.mostCores)
         """
 
     private static let clockStep = Int(Limits.clockIsPutRight / .seconds(1))

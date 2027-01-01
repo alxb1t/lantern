@@ -160,3 +160,24 @@ func countsWithADateThatCannotBeAreNotWrittenBack(second: Int) async throws {
     #expect(services.first?.counts?.firstSeen == noticeMorning())
     #expect(services.last?.counts?.firstSeen == noticeMorning(-3_600))
 }
+
+/// The scale of a chart takes twice the cores of a row, until the Mac has said its own.
+@Test(arguments: [Int.max, Int.max / 2 + 1, 100_001, 0, -10])
+func aRowWithCoresThatNoMacHasIsLeftOut(cores: Int) async throws {
+    let folder = try TemporaryFolder()
+    do {
+        let database = try Record(folder: folder.url).database
+        for (end, cores) in [(ago(60), 10), (ago(0), cores)] {
+            try database.run(
+                "INSERT INTO minute VALUES (?, 60, 2, ?, 60000, NULL, NULL)", .int(end), .int(cores)
+            )
+        }
+    }
+    // The load is not read yet: the chart has the cores of the last row.
+    let trial = try await EngineTrial(in: folder, load: { _ in nil })
+
+    #expect(try await trial.minutes().map(\.end) == [noticeMorning(-60)])
+    #expect(await trial.engine.loadDay.cores == 10)
+    let limit = LoadScale(cores: await trial.engine.loadDay.cores, loads: []).limit
+    #expect(limit == LoadLevel.overloadLimit(cores: 10))
+}
