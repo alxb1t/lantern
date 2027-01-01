@@ -385,3 +385,9 @@ private let five = [
 private func projectAt(_ path: String) -> DependencyProject {
     DependencyProject(path: path, folders: 1, bytes: 1_000_000_000, lastTouched: now)
 }
+
+@Test func aPlaceSaysItsWholePathAndShowsItShortened() throws {
+    let docker = try #require(content().places.first { $0.place == .docker })
+    #expect(docker.path == "~/Library/…/com.docker.docker")
+    #expect(docker.spoken == "Docker, ~/Library/Containers/com.docker.docker")
+}

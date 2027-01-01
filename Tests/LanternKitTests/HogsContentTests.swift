@@ -103,3 +103,8 @@ func theTitleNamesTheTimeThatThereIsARecordOf(period: HogsPeriod, age: Double, t
     #expect(first.rows.count == 7)
     #expect(first.rows.first?.bars == Array(repeating: nil, count: 23) + [1])
 }
+
+@Test func theTooltipOfAProcessIsItsWholeName() {
+    let name = "com.acme.loom.WebContent.of-a-very-long-shuttle"
+    #expect(processes(.day, [hog(name)])?.rows.map(\.tooltip) == [name])
+}

@@ -220,7 +220,7 @@ private struct ServiceRowView: View {
             ServiceColumns(isWide: isWide) {
                 HStack(spacing: Space.three.points) {
                     FoldSign(isOpen: row.isOpened)
-                    Text(row.name).fontWeight(.medium)
+                    Text(row.name).fontWeight(.medium).help(row.tooltip)
                 }
             } state: {
                 state
@@ -288,8 +288,11 @@ private struct ServiceDetailPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.five.points) {
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 0, verticalSpacing: 5) {
-                line(Words.commandTitle, opened.command, type: .path)
-                line(Words.definedInTitle, opened.definedIn, type: .path)
+                line(
+                    Words.commandTitle, opened.command, type: .path, help: opened.commandTooltip)
+                line(
+                    Words.definedInTitle, opened.definedIn, type: .path,
+                    help: opened.definedInTooltip)
                 line(Words.startsTitle, opened.starts)
                 line(Words.lastRunTitle, opened.lastRun)
                 line(Words.failedTitle, opened.failed)
@@ -314,19 +317,31 @@ private struct ServiceDetailPanel: View {
         .padding(.top, Space.three.points)
     }
 
-    private func line(_ title: String, _ words: String, type: TypeToken = .row) -> some View {
+    /// `help` is what the pointer shows on words that may be cut.
+    private func line(
+        _ title: String, _ words: String, type: TypeToken = .row, help: String? = nil
+    ) -> some View {
         GridRow {
             Text(title)
                 .foregroundStyle(Color(ColourToken.textSecondary))
                 .frame(width: 84, height: 16, alignment: .leading)
                 // It is said with its words.
                 .accessibilityHidden(true)
-            Text(words)
+            text(words, help: help)
                 .font(.token(type))
                 .lineLimit(4)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: 16)
                 .accessibilityLabel("\(title): \(words)")
+        }
+    }
+
+    /// The words of a line, with their tooltip where they have one: it stands on the text itself.
+    @ViewBuilder private func text(_ words: String, help: String?) -> some View {
+        if let help {
+            Text(words).help(help)
+        } else {
+            Text(words)
         }
     }
 

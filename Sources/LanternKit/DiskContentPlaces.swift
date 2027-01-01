@@ -39,7 +39,8 @@ extension DiskContent {
 
         /// One sentence for VoiceOver.
         public var spoken: String {
-            var said = [name, path]
+            // The path whole: what the row shows may have lost its middle.
+            var said = [name, "~/\(place.folder)"]
             if !size.isEmpty { said.append(size) }
             if !used.isEmpty { said.append(used == "empty" ? used : "last used \(used)") }
             // A place that this scan was refused has its lock, and the time of that.

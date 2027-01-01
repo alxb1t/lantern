@@ -332,3 +332,9 @@ func thePretendViewHasTheButtonsOfItsFrame(scene: LoadScene) throws {
     #expect(dimmed.contains("Previous") == (selection.map { !$0.hasPrevious } ?? false))
     #expect(dimmed.contains("Next") == (selection.map { !$0.hasNext } ?? false))
 }
+
+@Test func theTooltipOfARowIsTheWholeNameOfItsProcess() {
+    let name = "com.acme.loom.WebContent.of-a-very-long-shuttle"
+    let content = LoadContent(day(), now(processes: [use(name, percent: 30)]), clock: clock)
+    #expect(content.rows.map(\.tooltip) == [name])
+}

@@ -34,7 +34,7 @@ struct ProcessList: View {
         let soft = Color(ColourToken.textSecondary)
         return ListRow(isFlush: true) {
             columns(
-                name: Text(row.name).fontWeight(.medium),
+                name: Text(row.name).fontWeight(.medium).help(row.tooltip),
                 app: Text(row.app).foregroundStyle(soft), cpu: Text(row.cpu),
                 cpuOfDay: Text(row.cpuOfDay).foregroundStyle(soft),
                 memory: Text(row.memory).foregroundStyle(soft))

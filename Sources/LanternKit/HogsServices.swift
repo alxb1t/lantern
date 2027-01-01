@@ -116,6 +116,9 @@ extension HogsContent {
         public let isLastExitSoft: Bool
         public let isOpened: Bool
 
+        /// What the pointer shows on the name, which a row may cut: the whole label.
+        public var tooltip: String { name }
+
         /// What VoiceOver says of the row.
         public var spoken: String {
             var words = [name, stateWords, "since \(since)"]
@@ -146,6 +149,11 @@ extension HogsContent {
         public static let showInFinderTitle = "Show in Finder"
 
         public var copyTitle: String { isCopied ? "Copied" : "Copy path" }
+
+        /// What the pointer shows on the two lines that may be cut: all of each, as words from outside are shown by
+        /// Lantern (plan 11, D6).
+        public var commandTooltip: String { command.cleanedText }
+        public var definedInTooltip: String { definedIn.cleanedText }
     }
 
     public static let serviceTitle = "Service"

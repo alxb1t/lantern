@@ -33,7 +33,7 @@ struct HogList: View {
         let soft = Color(ColourToken.textSecondary)
         return ListRow(hasChart: true, isFlush: true) {
             columns(
-                name: Text(row.name).fontWeight(.medium),
+                name: Text(row.name).fontWeight(.medium).help(row.tooltip),
                 app: Text(row.app).foregroundStyle(soft), cpuTime: Text(row.cpuTime),
                 chart: RowChart(bars: row.bars, isLit: list.isLit, label: list.chartLabel),
                 memory: Text(row.memory).foregroundStyle(soft))
