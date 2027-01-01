@@ -189,6 +189,11 @@ private final class Trial {
 
     func press(_ stop: ServiceStop) { session.take(.press(stop)) }
 
+    /// The view says that every row of Apple's that is in the list is on screen.
+    func seeApples() {
+        for row in rows where row.owner == .apple { session.take(.inSight(row.id)) }
+    }
+
     var rows: [HogsContent.ServiceRow] {
         (shown.list?.items ?? []).compactMap {
             if case .service(let row) = $0 { row } else { nil }
@@ -285,7 +290,7 @@ func showInFinderShowsTheFileThere() async throws {
     await trial.rest()
 }
 
-/// The runs of Apple's are asked for only of the rows that are shown, and each once.
+/// The runs of Apple's are asked for only of the rows that are on screen, and each once.
 @MainActor
 @Test(.timeLimit(.minutes(2)))
 func theRunsOfApplesAreReadOnceAndOnlyOfTheRowsShown() async throws {
@@ -293,11 +298,13 @@ func theRunsOfApplesAreReadOnceAndOnlyOfTheRowsShown() async throws {
     #expect(trial.asked.ofApples.isEmpty)
 
     trial.press(.group(.apple))
+    trial.seeApples()
     try await trial.wait { trial.apples == Array(repeating: "4", count: 5) }
     await trial.session.settled()
     #expect(trial.asked.ofApples == (10..<15).map { "com.apple.\($0)" })
 
     trial.press(.more(.apple))
+    trial.seeApples()
     try await trial.wait { trial.apples == Array(repeating: "4", count: 8) }
     await trial.session.settled()
     #expect(trial.asked.ofApples == (10..<18).map { "com.apple.\($0)" })
@@ -305,6 +312,7 @@ func theRunsOfApplesAreReadOnceAndOnlyOfTheRowsShown() async throws {
     trial.press(.group(.apple))
     #expect(trial.apples.isEmpty)
     trial.press(.group(.apple))
+    trial.seeApples()
     #expect(trial.apples == Array(repeating: "4", count: 8))
     await trial.session.settled()
     #expect(trial.asked.ofApples.count == 8)
@@ -320,6 +328,7 @@ func leavingTheViewFoldsAllAgain() async throws {
     trial.press(.service(loom))
     trial.press(.group(.apple))
     trial.press(.more(.apple))
+    trial.seeApples()
     try await trial.wait { trial.apples == Array(repeating: "4", count: 8) }
     await trial.session.settled()
     await trial.rest()
@@ -330,6 +339,7 @@ func leavingTheViewFoldsAllAgain() async throws {
 
     #expect(trial.shown.list?.items.map(\.id) == items?.map(\.id))
     trial.press(.group(.apple))
+    trial.seeApples()
     try await trial.wait { trial.apples == Array(repeating: "4", count: 5) }
     await trial.session.settled()
     #expect(trial.asked.ofApples.count == 13)
@@ -423,38 +433,110 @@ func beforeTheFirstAnswerNothingIsSaidOfTheServices() async throws {
     await following.value
 }
 
-/// A print of Apple's that gives nothing is not kept, and the pass goes on. At the next reading of the services it is
-/// asked for again, after the others, once in a pass: one that never answers keeps no other one blank.
+/// With Apple's group shown in full, a view sees some twenty of its rows: those alone are asked for.
 @MainActor
 @Test(.timeLimit(.minutes(2)))
-func aCountOfApplesThatCouldNotBeReadIsAskedForAgain() async throws {
-    let failures = Mutex(0)
+func onlyTheRowsOfApplesThatAreOnScreenAreAskedFor() async throws {
+    let trial = try await Trial(apples: 600)
+    // Until each of them has been printed once, to see that the system defines it: 20 at a reading.
+    await trial.engine.run(for: .seconds(1_860))
+    trial.press(.group(.apple))
+    trial.press(.more(.apple))
+    await trial.session.settled()
+    let apples = trial.rows.filter { $0.owner == .apple }.map(\.id)
+    #expect(apples.count == 600)
+    let before = trial.asked.ofApples.count
+    var asked: [String] { Array(trial.asked.ofApples.dropFirst(before)) }
+    #expect(asked.isEmpty)
+
+    let seen = apples[100..<120]
+    for id in seen { trial.session.take(.inSight(id)) }
+    await trial.session.settled()
+    #expect(asked == seen.map(\.label))
+
+    // It scrolls on by a row, and that one comes into sight.
+    trial.session.take(.outOfSight(apples[100]))
+    trial.session.take(.inSight(apples[120]))
+    await trial.session.settled()
+    #expect(asked == apples[100...120].map(\.label))
+    #expect(trial.rows.filter { $0.runs == "4" && $0.owner == .apple }.count == 21)
+    await trial.rest()
+}
+
+/// A row that goes out of sight before its turn came is not asked for.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func aRowThatIsScrolledPastIsNotAskedFor() async throws {
+    let gate = Gate()
     let trial = try await Trial(
-        apples: 8,
+        apples: 3,
         answers: { label in
-            if label == "com.apple.12" {
-                return failures.withLock { count in
-                    count += 1
-                    return count > 1
-                }
-            }
-            return label != "com.apple.10"
+            if label == "com.apple.10" { gate.pass() }
+            return true
         })
     trial.press(.group(.apple))
-    await trial.session.settled()
+    trial.seeApples()
+    let reading = trial.session.reading
+    try await trial.wait { trial.asked.ofApples.count == 1 }
 
-    #expect(trial.apples == ["", "4", "", "4", "4"])
-    #expect(trial.asked.ofApples == (10..<15).map { "com.apple.\($0)" })
+    trial.session.take(.outOfSight(ServiceID(label: "com.apple.11", domain: .system)))
+    gate.open()
+    await reading?.value
 
-    await trial.engine.run(for: .seconds(60))
-    try await trial.wait { trial.apples == ["", "4", "4", "4", "4"] }
-    await trial.session.settled()
+    #expect(trial.asked.ofApples == ["com.apple.10", "com.apple.12"])
+    await trial.rest()
+}
 
-    let before = trial.asked.ofApples.count
-    await trial.engine.run(for: .seconds(60))
-    try await trial.wait { trial.asked.ofApples.count > before }
+/// A print of Apple's that gives nothing is not asked for again while the list stays open: not when another row comes
+/// into sight, nor at a reading of the services, nor at the next minute. A list that is opened anew asks again.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func aCountOfApplesThatGaveNothingIsNotAskedForWhileTheListStaysOpen() async throws {
+    let trial = try await Trial(apples: 8, answers: { $0 != "com.apple.10" })
+    var times: Int { trial.asked.ofApples.count { $0 == "com.apple.10" } }
+    trial.press(.group(.apple))
+    trial.seeApples()
     await trial.session.settled()
-    #expect(trial.asked.ofApples.filter { $0 != "com.apple.10" }.count == 5)
+    #expect(trial.apples == ["", "4", "4", "4", "4"])
+    #expect(times == 1)
+
+    // It goes out of sight and comes back, others come into sight, and two minutes pass with their readings.
+    trial.session.take(.outOfSight(ServiceID(label: "com.apple.10", domain: .system)))
+    trial.press(.more(.apple))
+    trial.seeApples()
+    await trial.session.settled()
+    await trial.engine.run(for: .seconds(120))
+    await trial.session.settled()
+    trial.seeApples()
+    await trial.session.settled()
+    #expect(trial.apples == ["", "4", "4", "4", "4", "4", "4", "4"])
+    #expect(times == 1)
+
+    // The group is folded and unfolded.
+    trial.press(.group(.apple))
+    trial.press(.group(.apple))
+    trial.seeApples()
+    await trial.session.settled()
+    #expect(times == 2)
+
+    // The other list is looked at, and this one again.
+    trial.session.choose(HogsList.processes)
+    trial.session.choose(HogsList.services)
+    await trial.session.settled()
+    trial.seeApples()
+    await trial.session.settled()
+    #expect(times == 3)
+
+    // The view is left, or the window closed.
+    await trial.rest()
+    trial.session.leave()
+    let told = trial.shown.all.count
+    trial.follow()
+    try await trial.wait { trial.shown.all.count > told && trial.shown.list != nil }
+    trial.press(.group(.apple))
+    trial.seeApples()
+    await trial.session.settled()
+    #expect(times == 4)
     await trial.rest()
 }
 
@@ -470,6 +552,7 @@ func theCountsAsTheyComeInAreToldOfTogether() async throws {
             return true
         })
     trial.press(.group(.apple))
+    trial.seeApples()
     let reading = trial.session.reading
     let told = trial.shown.all.count
     try await trial.wait { trial.asked.ofApples.count == 3 && trial.pauses.durations.count == 1 }
@@ -499,6 +582,7 @@ func nothingIsToldAfterTheViewWasLeft() async throws {
             return true
         })
     trial.press(.group(.apple))
+    trial.seeApples()
     let reading = trial.session.reading
     try await trial.wait { trial.asked.ofApples.count == 3 && trial.pauses.durations.count == 1 }
     let telling = trial.session.telling
@@ -549,12 +633,14 @@ func leavingWhileTheCountsOfApplesAreReadDropsThem() async throws {
             return true
         })
     trial.press(.group(.apple))
+    trial.seeApples()
     try await trial.wait { trial.asked.ofApples.count == 1 }
     await trial.rest()
     trial.session.leave()
     trial.follow()
     try await trial.wait { trial.shown.list?.items.isEmpty == false }
     trial.press(.group(.apple))
+    trial.seeApples()
 
     #expect(trial.asked.ofApples == ["com.apple.10"])
     gate.open()

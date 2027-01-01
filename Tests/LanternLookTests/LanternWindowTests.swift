@@ -154,6 +154,13 @@ extension Trial {
     /// The detail of the opened service.
     var opened: HogsContent.OpenedService? { window.hogsContent?.services?.opened }
 
+    /// The run counts of the rows of Apple's that are listed, empty for one that was not read.
+    var runsOfApples: [String] {
+        items.compactMap {
+            if case .service(let row) = $0, row.owner == .apple { row.runs } else { nil }
+        }
+    }
+
     /// How many rows of Apple's are listed.
     var apples: Int {
         items.count { if case .service(let row) = $0 { row.owner == .apple } else { false } }
@@ -190,11 +197,20 @@ extension Mac {
                     lastExit: .code(0), program: "/usr/libexec/shuttled", arguments: [],
                     startsOnDemand: true)
             },
-            serviceDetails: [
+            serviceDetails: Dictionary(
+                uniqueKeysWithValues: (0..<apples).map {
+                    (
+                        "com.apple.\(10 + $0)",
+                        ServiceDetail(
+                            definition: "/System/Library/LaunchDaemons/com.apple.\(10 + $0).plist",
+                            state: "not running", program: nil, runs: 4, lastExit: .code(0))
+                    )
+                }
+            ).merging([
                 failing.label: ServiceDetail(
                     definition: failingFile, state: "not running", program: "/opt/acme/bin/loom",
                     runs: 3, lastExit: .code(1))
-            ],
+            ]) { first, _ in first },
             definitions: [failingFile: ServiceDefinition(runsAtLoad: true)])
     }
 }
@@ -739,6 +755,43 @@ extension OnScreen {
             try await trial.send(
                 "a click on Show 3 more", until: { trial.apples == 8 },
                 by: { try click(window, x: 215, y: 395) })
+        }
+
+        /// Plan 12, R3-9: of a long list of Apple's the runs are read for the rows on screen, and for those that are
+        /// scrolled into sight then.
+        @Test(.timeLimit(.minutes(1)))
+        func theRunsOfApplesAreReadForTheRowsOnScreen() async throws {
+            let (trial, window) = try await services(apples: 200)
+            defer { trial.end() }
+            trial.window.hogsSession.take(.press(.group(.apple)))
+            trial.window.hogsSession.take(.press(.more(.apple)))
+            try await trial.wait { trial.apples == 200 && trial.runsOfApples.first == "4" }
+            await trial.window.hogsSession.settled()
+            #expect(trial.runsOfApples.last == "")
+            #expect(trial.runsOfApples.count { !$0.isEmpty } < 100)
+
+            func search(_ view: NSView) -> NSScrollView? {
+                if let scroll = view as? NSScrollView { return scroll }
+                return view.subviews.lazy.compactMap(search).first
+            }
+            let scroll = try #require(window.contentView.flatMap(search))
+            // Again and again: a lazy stack knows its height better the further it has come. The rows at the foot are read
+            // one after the other, which a slow Mac takes its time for.
+            let end = ContinuousClock.now + .seconds(30)
+            while trial.runsOfApples.last != "4" {
+                guard ContinuousClock.now < end else {
+                    Issue.record("The last row was not read after a scroll to the foot of the list")
+                    return
+                }
+                let height = scroll.documentView?.frame.height ?? 0
+                scroll.contentView.scroll(
+                    to: NSPoint(x: 0, y: max(height - scroll.contentView.bounds.height, 0)))
+                scroll.reflectScrolledClipView(scroll.contentView)
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            await trial.window.hogsSession.settled()
+            // Those between were scrolled past.
+            #expect(trial.runsOfApples.count { !$0.isEmpty } < 200)
         }
 
         /// Tab goes from the sidebar to the list switch and into the list, where the keyboard begins at the first row.

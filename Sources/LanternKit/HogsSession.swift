@@ -20,10 +20,20 @@ public final class HogsSession {
     }
     /// The list that was built from it: a thousand rows are not built anew when nothing of it has changed.
     private var built: HogsContent.Services? {
-        didSet { if let built { latest = built } }
+        didSet {
+            guard let built else { return }
+            listedApples = Set(
+                built.items.compactMap { item in
+                    if case .service(let row) = item, row.owner == .apple { row.id } else { nil }
+                })
+            // What left the list, as with its group folded, is asked for anew when it is back.
+            unread.formIntersection(listedApples)
+        }
     }
-    /// The list that was built last. Which rows it has, the counts of Apple's do not change.
-    private(set) var latest: HogsContent.Services?
+    /// Those of Apple's that the list had when it was built last.
+    private(set) var listedApples: Set<ServiceID> = []
+    /// The rows that the view says are on screen, in the order in which they came.
+    var inSight: [ServiceID] = []
     /// Whether the view is seen.
     private(set) var isSeen = false
     /// How often the view was followed.
@@ -36,7 +46,7 @@ public final class HogsSession {
     /// Reads the run counts of Apple's, and the one that did before it was stopped.
     var reading: Task<Void, Never>?
     var readBefore: Task<Void, Never>?
-    /// Those of Apple's whose count could not be read: they are asked for after the others.
+    /// Those of Apple's whose count could not be read: they are not asked for again while the list stays open.
     var unread: Set<ServiceID> = []
     /// Waits to tell of counts that have come in.
     private(set) var telling: Task<Void, Never>?
@@ -138,8 +148,6 @@ public final class HogsSession {
             case .minute:
                 rows += 1
                 if rows >= rowsForAnAnswer { askAgain() }
-                // What could not be read of Apple's is asked for once more.
-                readRuns()
             case .asleep: askAgain()
             case .load, .noData:
                 let hasData = await engine.now != nil
@@ -161,6 +169,8 @@ public final class HogsSession {
     public func choose(_ list: HogsList) {
         guard list != self.list else { return }
         self.list = list
+        // The list of services is left: opened anew it asks for all that it has no count of.
+        unread = []
         askAgain()
         tell()
         readRuns()
@@ -185,7 +195,7 @@ public final class HogsSession {
         openings += 1
         copies += 1
         listing = ServiceListing(now: date(), home: listing.home)
-        latest = nil
+        listedApples = []
         unread = []
     }
 
