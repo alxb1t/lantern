@@ -73,19 +73,14 @@ func eachToolIsRunWithFixedArguments(tool: SystemTool) {
 /// A net against a slip, and no proof against somebody who hides a call on purpose: it looks for the names of
 /// the usual ways in the text of `Sources/`. A name put together at run time passes it.
 @Test func nothingButTheRunnerStartsAProcess() throws {
-    let files = try #require(
-        FileManager.default.enumerator(
-            at: packageFolder.appending(path: "Sources"),
-            includingPropertiesForKeys: [.isRegularFileKey])
-    )
+    let sources = packageFolder.appending(path: "Sources")
+    let files = try FileManager.default.subpathsOfDirectory(atPath: sources.path)
     var read: Set<String> = []
-    for case let file as URL in files {
-        guard try file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
-            continue
-        }
-        // A file that is no text, such as a picture, holds no code.
-        guard let text = try? String(contentsOf: file, encoding: .utf8) else { continue }
-        let name = file.pathComponents.suffix(2).joined(separator: "/")
+    for name in files.sorted() {
+        // A folder, and a file that is no text, such as a picture, holds no code.
+        guard
+            let text = try? String(contentsOf: sources.appending(path: name), encoding: .utf8)
+        else { continue }
         read.insert(name)
         let allowed = exceptions[name] ?? []
         let found = waysToStartAProcess(in: text)

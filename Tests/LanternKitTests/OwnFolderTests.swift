@@ -186,24 +186,84 @@ private let writers = [
     "LanternKit/SettingsSession.swift": ["remove("],
 ]
 
-/// The test above sees one run of the engine. This one sees all of the code, for the names of the usual ways to
-/// write: a net against a slip, and no proof against a call that is hidden on purpose.
+/// The parts of `Sources/` that are programs of their own and no part of the app. All else is read, also what is new.
+private let programs = [
+    "cost", "disk", "engine", "health", "peak", "pictures", "readings", "services",
+]
+
+/// A little under the number of files that the walk reads today: with fewer it has lost some.
+private let floorOfFiles = 235
+
+/// The files of the app below `sources`, each by its path from there.
+private func filesOfTheApp(below sources: URL) throws -> [String] {
+    try swiftFiles(below: sources).filter { name in !programs.contains { name.hasPrefix($0 + "/") }
+    }
+}
+
+/// What the net finds wrong in a folder of sources: a file that has other ways to write than it is known to have, and
+/// fewer files than `floor`.
+private func faultsOfTheWriters(
+    in sources: URL, atLeast floor: Int, known: [String: [String]]
+) throws -> [String] {
+    let names = try filesOfTheApp(below: sources)
+    let few = names.count < floor ? ["only \(names.count) files were read"] : []
+    return try few
+        + Set(names).union(known.keys).sorted().compactMap { name in
+            let text =
+                try names.contains(name)
+                ? String(contentsOf: sources.appending(path: name), encoding: .utf8) : ""
+            let found = waysToWrite(in: text)
+            return found == Set(known[name] ?? []) ? nil : "\(name): \(found.sorted())"
+        }
+}
+
+/// The test above sees one run of the engine. This one sees all of the code of the app, for the names of the usual ways
+/// to write: a net against a slip, and no proof against a call that is hidden on purpose.
 @Test func nothingButTheRecordWrites() throws {
     let sources = packageFolder.appending(path: "Sources")
-    // Every file below the three, also in a subfolder (plan 11, R2-5).
-    let names = try ["LanternKit", "LanternLook", "app"].flatMap { part in
-        try swiftFiles(below: sources.appending(path: part)).map { "\(part)/\($0)" }
-    }
-    #expect(Set(names).isSuperset(of: writers.keys))
-    for name in names {
-        let text = try String(contentsOf: sources.appending(path: name), encoding: .utf8)
-        #expect(waysToWrite(in: text) == Set(writers[name] ?? []), "\(name)")
-    }
+    #expect(
+        try faultsOfTheWriters(in: sources, atLeast: floorOfFiles, known: writers) == [])
     // The one database that is opened is the record, in the folder that the engine was given.
-    let opened = try names.filter {
+    let opened = try filesOfTheApp(below: sources).filter {
         try String(contentsOf: sources.appending(path: $0), encoding: .utf8).contains("Database(")
     }
     #expect(opened == ["LanternKit/Record.swift"])
+}
+
+/// A tree of sources with these files, each with its text.
+private func tree(_ files: [String: String]) throws -> TemporaryFolder {
+    let folder = try TemporaryFolder()
+    for (name, text) in files {
+        try folder.write(Data(text.utf8), to: folder.url.appending(path: name))
+    }
+    return folder
+}
+
+/// Plan 12, row 20: a file in a subfolder, and a library that is new, are read too.
+@Test(arguments: ["LanternKit/Looms/Old/Shuttle.swift", "LanternLoom/Shuttle.swift"])
+func aWriteInAFileThatMovedIsFound(name: String) throws {
+    let folder = try tree([
+        "LanternKit/Loom.swift": "let a = 1", name: "try data.write(to: file)",
+        // A program of its own, which the app does not have.
+        "peak/main.swift": "try data.write(to: file)",
+    ])
+
+    #expect(
+        try faultsOfTheWriters(in: folder.url, atLeast: 2, known: [:])
+            == ["\(name): [\".write(\"]"])
+}
+
+@Test func aWalkThatReadsTooFewFilesFails() throws {
+    let folder = try tree(["LanternKit/Loom.swift": "let a = 1", "cost/main.swift": ""])
+
+    #expect(
+        try faultsOfTheWriters(in: folder.url, atLeast: 2, known: [:])
+            == ["only 1 files were read"])
+    // A file that is known to write, and that is gone, is a fault too.
+    #expect(
+        try faultsOfTheWriters(
+            in: folder.url, atLeast: 1, known: ["LanternKit/Spool.swift": [".write("]])
+            == ["LanternKit/Spool.swift: []"])
 }
 
 @Test(arguments: [
