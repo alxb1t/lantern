@@ -1,6 +1,8 @@
 import Foundation
-import LanternKit
+import Synchronization
 import Testing
+
+@testable import LanternKit
 
 /// Noon on 27 December 2026, in Greenwich.
 private let noon = Date(timeIntervalSince1970: 1_798_372_800)
@@ -34,6 +36,19 @@ private struct ReportFolders {
 
     func read() -> Crashes? {
         CrashReportReader(user: user, system: system, now: { noon }).read().value
+    }
+
+    /// The same, and the names of the reports that were opened for it.
+    func readAndSeeWhatIsOpened() -> (crashes: Crashes?, opened: [String]) {
+        let opened = Mutex<[String]>([])
+        let reader = CrashReportReader(
+            user: user, system: system, now: { noon },
+            opening: { file in
+                opened.withLock { $0.append(file.lastPathComponent) }
+                return try FileHandle(forReadingFrom: file)
+            })
+        let crashes = reader.read().value
+        return (crashes, opened.withLock(\.self).sorted())
     }
 }
 
@@ -107,6 +122,25 @@ func whatIsNoCrashInItsFirstLineIsLeftOut(firstLine: String) throws {
         folders.read()?.reports == [
             CrashReport(process: "weaver", date: noon - 2 * day, origin: .user)
         ])
+}
+
+/// macOS keeps reports for longer than that, and there may be many of them (plan 12, D9).
+@Test func aReportThatWasLastChangedMoreThan30DaysAgoIsNotOpened() throws {
+    let folders = try ReportFolders()
+    let line = crash(of: "weaver", at: "2026-12-26 12:00:00.00 +0000")
+    try folders.write(line, to: folders.user.appending(path: "new.ips"))
+    try folders.write(
+        line, to: folders.user.appending(path: "of-the-edge.ips"), changed: noon - 30 * day)
+    try folders.write(
+        line, to: folders.user.appending(path: "old.ips"), changed: noon - 30 * day - 1)
+    try folders.write(
+        line, to: folders.system.appending(path: "Retired/older.ips"), changed: noon - 90 * day)
+
+    let (crashes, opened) = folders.readAndSeeWhatIsOpened()
+
+    #expect(opened == ["new.ips", "of-the-edge.ips"])
+    #expect(crashes?.reports.count == 2)
+    #expect(crashes?.unreadable == [])
 }
 
 @Test func aFirstLineMayBeLong() throws {

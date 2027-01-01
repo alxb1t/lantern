@@ -191,7 +191,7 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
 | degrees, when the controller gives none | read in code | `IOHIDEventSystemClient` | the same; `PowerUnitSensors.swift` | no sensor | 63 answer, none of them on a core |
 | the memory; the swap and what is used of it | read in code | `sysctlbyname`: `hw.memsize`, `vm.swapusage` | `SysctlMemoryReader`, `Memory.swift` | 7 GB, no swap, under 1 ms | 8.6 of 9 GB of swap |
 | the memory pressure | read in code | `sysctlbyname`: `kern.memorystatus_vm_pressure_level` | `SysctlPressureReader`, `Memory.swift` | | 1, normal; an hour before 2, warning. 4 is critical |
-| the crashes of 30 days, and the newest | read in code | the first line of each `.ips` file in the `DiagnosticReports` folders of the user and of the system, and in the folders below them | `CrashReportReader`, `CrashReports.swift` | 6, 3 of them the system's, in 2 to 29 ms | 44, 7 of them the system's, all readable |
+| the crashes of 30 days, and the newest | read in code | the first line of each `.ips` file that was changed in those days, in the `DiagnosticReports` folders of the user and of the system, and in the folders below them | `CrashReportReader`, `CrashReports.swift` | 6, 3 of them the system's, in 2 to 29 ms | 44, 7 of them the system's, all readable |
 
 - **How often.** First 10 seconds after the first tick, then each hour on mains and each 6 hours on battery. The battery
   and the SSD go through the slow tool, and are asked once a calendar day for an answer: while none has come, again with
