@@ -494,8 +494,8 @@ public actor Engine {
         }
     }
 
-    /// What the engine costs, without what is drawn and without the scans, and what gives way for it. Nothing for its first ten minutes, and when macOS does not
-    /// say.
+    /// What the engine costs, without what is drawn and without the scans, and what gives way for it. Nothing for its
+    /// first ten minutes, and when macOS does not say.
     public var cost: EngineCost? {
         thrift.overADay.map { EngineCost(overADay: $0, givesWay: thrift.givesWay) }
     }
