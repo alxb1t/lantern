@@ -12,60 +12,6 @@ extension LoadLevel {
     public var status: Status { isOverloaded ? .watch : .ok }
 }
 
-extension Disk {
-    public var status: Status {
-        let free = Double(freeBytes) / Double(max(bytes, 1))
-        return free < Limits.warnFreeDisk ? .warn : free < Limits.watchFreeDisk ? .watch : .ok
-    }
-}
-
-extension Battery {
-    /// What macOS calls a battery with which all is well: System Information says `Normal`, and the same tool says
-    /// `Good` when code asks it.
-    private static let normalConditions: Set = ["Normal", "Good"]
-
-    var isNormal: Bool { Self.normalConditions.contains(condition) }
-
-    /// macOS's own condition alone (plan 06, D1): what the battery still holds only falls, and a *watch* for it would
-    /// never let go.
-    public var status: Status { isNormal ? .ok : .warn }
-}
-
-extension Drive {
-    /// Whether its own test says so.
-    var hasFailed: Bool { selfTest.map { $0 != "Verified" } ?? false }
-
-    /// Without the self-test there is none, but for a wear that is too high.
-    public var status: Status? {
-        let wear = log?.percentageUsed ?? 0
-        if hasFailed { return .warn }
-        if wear >= Limits.warnWearPercent { return .warn }
-        if wear >= Limits.watchWearPercent { return .watch }
-        return selfTest == nil ? nil : .ok
-    }
-}
-
-extension HeatState {
-    public var status: Status {
-        switch self {
-        case .nominal, .fair: .ok
-        case .serious: .watch
-        case .critical: .warn
-        }
-    }
-}
-
-extension MemoryPressure {
-    /// That of the memory as a whole: the swap has none (plan 01, D2).
-    public var status: Status {
-        switch self {
-        case .normal: .ok
-        case .warning: .watch
-        case .critical: .warn
-        }
-    }
-}
-
 /// What a background service does. The numbers stand in the record: they never change.
 public enum ServiceState: Int, CaseIterable, Sendable {
     case idle = 0

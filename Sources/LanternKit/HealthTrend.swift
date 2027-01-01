@@ -110,20 +110,14 @@ public struct HealthTrend: Equatable, Sendable {
                 marks: .ticks(ticks), age: Self.age(first: first, today: today, clock: clock),
                 meaning: "self-test, weekly", of: value, since: first, now: now, clock: clock,
                 saying: saying)
-        case .heat, .memory:
-            let read = Self.read(days) { day in
-                value == .heat
-                    ? day.health.heat?.value.secondsAboveNominal
-                    : day.health.memory?.value.secondsAboveNormal
-            }
-            guard let first = read.map(\.ago).max() else { return nil }
-            let hours = Self.byWeek(read).reversed().map {
-                $0.isEmpty ? nil : $0.reduce(0, +) / 3_600
-            }
+        case .heat:
             self.init(
-                marks: .hours(hours), age: Self.age(first: first, today: today, clock: clock),
-                meaning: "hours above normal", of: value, since: first, now: now, clock: clock,
-                saying: Self.words(hours: hours.compactMap(\.self).reduce(0, +)))
+                hoursOf: value, days, today: today, now: now, clock: clock,
+                read: { $0.health.heat?.value.secondsAboveNominal })
+        case .memory:
+            self.init(
+                hoursOf: value, days, today: today, now: now, clock: clock,
+                read: { $0.health.memory?.value.secondsAboveNormal })
         case .crashes:
             let read = Self.read(days) { $0.crashReports }
             guard let first = read.map(\.ago).max() else { return nil }
@@ -137,6 +131,23 @@ public struct HealthTrend: Equatable, Sendable {
         case .disk:
             return nil
         }
+    }
+
+    /// The hours above normal in each week, for a value of which the record counts them. `read` gives the seconds of
+    /// one day.
+    private init?(
+        hoursOf value: HealthValue, _ days: [(ago: Int, day: HealthDay)], today: Day, now: Date,
+        clock: ClockStyle, read seconds: (HealthDay) -> Double?
+    ) {
+        let read = Self.read(days, seconds)
+        guard let first = read.map(\.ago).max() else { return nil }
+        let hours = Self.byWeek(read).reversed().map {
+            $0.isEmpty ? nil : $0.reduce(0, +) / 3_600
+        }
+        self.init(
+            marks: .hours(hours), age: Self.age(first: first, today: today, clock: clock),
+            meaning: "hours above normal", of: value, since: first, now: now, clock: clock,
+            saying: Self.words(hours: hours.compactMap(\.self).reduce(0, +)))
     }
 
     /// With the sentence for VoiceOver, such as `Crashes, since 26 Nov: 8 reports.` `since` says how many days back

@@ -157,11 +157,11 @@ extension Health {
     /// Whether this value is at *warn*. Nothing when it cannot be read.
     fileprivate func warns(_ warning: HealthWarning) -> Bool? {
         switch warning {
-        case .battery: (battery?.value).map { $0.status == .warn }
-        case .selfTest: (drive?.value).flatMap { $0.selfTest == nil ? nil : $0.hasFailed }
-        case .wear: (drive?.value.log).map { $0.percentageUsed >= Limits.warnWearPercent }
-        case .heat: (heat?.value).map { $0.state.status == .warn }
-        case .memory: (memory?.value.pressure).map { $0.status == .warn }
+        case .battery: battery?.value.warns
+        case .selfTest: drive?.value.selfTestWarns
+        case .wear: drive?.value.wearWarns
+        case .heat: heat?.value.warns
+        case .memory: memory?.value.warns
         }
     }
 }

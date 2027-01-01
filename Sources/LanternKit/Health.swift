@@ -67,6 +67,16 @@ public enum HealthValue: String, CaseIterable, Sendable {
     static let inView = allCases.filter { $0 != .disk }
 }
 
+extension HealthValue {
+    /// The battery and the SSD are asked through a slow tool: until it answers, once a day (plan 00, D3; plan 12, D3).
+    var isAskedOnceADay: Bool {
+        switch self {
+        case .battery, .drive: true
+        case .heat, .memory, .crashes, .disk: false
+        }
+    }
+}
+
 /// The health of the Mac. What is not available is nothing.
 public struct Health: Equatable, Sendable {
     public internal(set) var battery: Dated<Battery>?
@@ -89,14 +99,14 @@ public struct Health: Equatable, Sendable {
         self.disk = disk
     }
 
-    /// Nothing for what is not available, and for the crashes, which never have one (plan 01, D17).
+    /// Nothing for what is not available, and for the crashes.
     public func status(of value: HealthValue) -> Status? {
         switch value {
         case .battery: battery?.value.status
         case .drive: drive?.value.status
         case .heat: heat?.value.state.status
         case .memory: memory?.value.pressure?.status
-        case .crashes: nil
+        case .crashes: crashes?.value.status
         case .disk: disk?.value.status
         }
     }
