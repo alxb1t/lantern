@@ -373,10 +373,10 @@ public actor Engine {
         noticeHealth()
     }
 
-    /// The battery and the SSD are asked through a slow tool: once a day (plan 00, D3).
+    /// The battery and the SSD are asked through a slow tool: until it answers, once a day (plan 00, D3; plan 12, D3).
     private func mayAsk(for value: HealthValue, at moment: Moment) -> Bool {
         guard value == .battery || value == .drive else { return true }
-        return tryToWrite { try dailyHealth.askOnceADay(for: value, at: moment) } ?? false
+        return tryToWrite { try dailyHealth.mayAsk(for: value, at: moment) } ?? false
     }
 
     private func keep(_ answer: HealthAnswer, at moment: Moment) {

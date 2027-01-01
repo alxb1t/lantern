@@ -118,7 +118,7 @@ private func crashes(_ dates: [Date]) -> Crashes {
     #expect(await trial.engine.status(of: .disk) == nil)
 }
 
-/// The tools for the battery and the SSD are asked once a day.
+/// The tools for the battery and the SSD give their answer once a day.
 @Test(arguments: [true, false])
 func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws {
     let (heat, battery, drive) = (Counter(), Counter(), Counter())
@@ -133,7 +133,7 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
         }
         mac.drive = PretendReader {
             drive.add()
-            return nil
+            return .pretend
         }
     }
 
@@ -145,21 +145,78 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
     #expect(heat.value == (onMains ? 37 : 7))
 }
 
-/// Nothing came of the battery either: it was asked all the same.
-@Test func afterARestartTheToolsAreNotAskedAgainThatDay() async throws {
+/// A day counts as asked when an answer came: one that gave nothing, as a slow tool does just after a login, is asked
+/// again with the next reading of the health (plan 12, D3).
+@Test func aToolThatGaveNothingIsAskedAgainAnHourLater() async throws {
+    let asked = Counter()
+    let trial = try await trial { mac in
+        mac.battery = PretendReader {
+            asked.add()
+            return asked.value == 1 ? nil : .pretend
+        }
+    }
+
+    await trial.run(for: .seconds(hour - 1))
+    #expect(asked.value == 1)
+    #expect(await trial.engine.health.battery == nil)
+
+    await trial.run(for: .seconds(1))
+    #expect(asked.value == 2)
+    #expect(await trial.engine.health.battery?.value == .pretend)
+
+    await trial.run(for: .seconds(midnight - hour - 1))
+    #expect(asked.value == 2)
+}
+
+@Test func aToolThatGivesNothingIsAskedThreeTimesADay() async throws {
+    let (times, time) = (Times(), PretendTime())
+    let trial = try await trial(time: time) { mac in
+        mac.battery = PretendReader {
+            times.add(time.now.elapsed)
+            return nil
+        }
+    }
+
+    await trial.run(for: .seconds(midnight - 1))
+    #expect(times.take() == [0, hour, 2 * hour])
+
+    await trial.run(for: .seconds(6 * hour))
+    // To the second: a time late in the run comes out of the division a hair off.
+    #expect(times.take().map { $0.rounded() } == [midnight, midnight + hour, midnight + 2 * hour])
+}
+
+/// The wear comes from the drive itself, the self-test from the tool: without it the tool gave no answer.
+@Test func aDriveWithoutItsSelfTestIsAskedAgain() async throws {
+    let asked = Counter()
+    let wear = Drive(selfTest: nil, log: Drive.pretend.log)
+    let trial = try await trial { mac in
+        mac.drive = PretendReader {
+            asked.add()
+            return asked.value == 1 ? wear : .pretend
+        }
+    }
+
+    await trial.run(for: .seconds(1))
+    #expect(await trial.engine.health.drive?.value == wear)
+
+    await trial.run(for: .seconds(midnight - 2))
+    #expect(asked.value == 2)
+    #expect(await trial.engine.health.drive?.value == .pretend)
+}
+
+@Test func afterARestartAnAnswerIsNotAskedForAgainThatDay() async throws {
     let folder = try TemporaryFolder()
     let time = PretendTime()
     let (battery, drive) = (Counter(), Counter())
     let change: (inout Mac) -> Void = { mac in
         mac.battery = PretendReader {
             battery.add()
-            return nil
+            return .pretend
         }
         mac.drive = PretendReader {
             drive.add()
             return .pretend
         }
-        mac.disk = PretendReader(nil)
     }
     do {
         let first = try await trial(in: folder, time: time, changing: change)
@@ -169,13 +226,35 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
     let second = try await trial(in: folder, time: time, changing: change)
     // What was read that day is there at once.
     #expect(await second.engine.health.drive == Dated(.pretend, date: time.now.date - hour))
-    #expect(await second.engine.health.battery == nil)
-    await second.run(for: .seconds(hour))
+    await second.run(for: .seconds(3 * hour))
     #expect(battery.value == 1 && drive.value == 1)
-    #expect(await second.engine.health.drive?.value == .pretend)
 
     await second.run(for: .seconds(midnight))
     #expect(battery.value == 2 && drive.value == 2)
+}
+
+/// The record knows that there was a try, and not how many: the restart may add one.
+@Test func afterARestartAToolThatGaveNothingIsAskedOnceMore() async throws {
+    let folder = try TemporaryFolder()
+    let time = PretendTime()
+    let battery = Counter()
+    let change: (inout Mac) -> Void = { mac in
+        mac.battery = PretendReader {
+            battery.add()
+            return nil
+        }
+    }
+    do {
+        let first = try await trial(in: folder, time: time, changing: change)
+        await first.run(for: .seconds(1))
+    }
+
+    let second = try await trial(in: folder, time: time, changing: change)
+    await second.run(for: .seconds(4 * hour))
+    #expect(battery.value == 2)
+
+    await second.run(for: .seconds(midnight))
+    #expect(battery.value == 5)
 }
 
 /// The day before is no answer for today.

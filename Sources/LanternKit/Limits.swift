@@ -54,9 +54,12 @@ public enum Limits {
     /// So many of those are asked again at one reading, by turns, of the `checksAtAReading`, and after those that are
     /// not checked yet: on a real Mac some tens may have no print.
     static let failedPrintsAtAReading = 4
-    /// The health. The battery and the SSD are asked at the first of these readings of a day, and no other.
+    /// The health. The battery and the SSD are asked at the first of these readings of a day, and at no other once
+    /// their tool has answered.
     static let healthOnMains = Duration.seconds(3_600)
     static let healthOnBattery = Duration.seconds(6 * 3_600)
+    /// So many times in a day at the most they are asked while the tool gives no answer (plan 12, D3).
+    static let triesOfADay = 3
     /// How much later than its time a reading may come, as a part of the time between two: macOS then wakes the
     /// processor once for many.
     static let lateness = 0.1
