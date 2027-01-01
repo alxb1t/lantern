@@ -7,11 +7,15 @@ func say(_ words: String) {
     FileHandle.standardError.write(Data((words + "\n").utf8))
 }
 
-// Which of the variables of the trials count (plan 11, D8). A trial, and any start with a data folder of its own, stands
-// apart from the user.
+// How this start stands to the user, and which of the variables of the trials count (plan 11, D8; plan 13, D13). One that
+// is refused ends here, before the data folder and the lock are touched.
 let standing = Standing(
     environment: ProcessInfo.processInfo.environment, identifier: Bundle.main.bundleIdentifier)
 if let ignored = standing.ignored { say(ignored) }
+if case .refused(let words) = standing.answer {
+    say(words)
+    exit(1)
+}
 
 // Asked once, before the lock: one that is refused, such as for the files of somebody else in it, gets nothing written
 // into it.
@@ -38,12 +42,16 @@ if let name = Bundle.main.bundleIdentifier {
     }
 }
 
+// What acts on the Mac is the user's own start's alone.
+let notices: any NoticeCenter = standing.choose(
+    usersOwn: MacNoticeCenter(say: say), apart: SpokenNoticeCenter(say: say))
+let loginItems: any LoginItems = standing.choose(
+    usersOwn: MacLoginItems(), apart: UntouchedLoginItems())
+
 let lantern = LanternApp(
     engine: AppEngine { try Engine(mac: .real, folder: folder.get()) },
     folder: try? folder.get(), actions: MacFileActions(),
-    notices: standing.isApart ? SpokenNoticeCenter(say: say) : MacNoticeCenter(say: say),
-    loginItems: standing.isApart ? UntouchedLoginItems() : MacLoginItems(),
-    chooser: MacFolderChooser(),
+    notices: notices, loginItems: loginItems, chooser: MacFolderChooser(),
     // Also of a trial: the appearance is the app's own, and the choice that of its data folder.
     appearance: MacAppAppearance(),
     // The icon is there while the window is open. A trial, whose window nobody sees, never asks for it. Where macOS

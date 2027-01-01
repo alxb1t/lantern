@@ -1,9 +1,11 @@
 import Foundation
+import LanternPretend
 import Testing
 
 @testable import LanternKit
 
-// Which start stands apart from the user, and whose variables of the trials count (plan 11, D8).
+// How a start stands to the user, one of three ways, and whose variables of the trials count (plan 11, D8; plan 13,
+// D13).
 
 private let released = "io.github.alxb1t.lantern"
 private let both = ["LANTERN_FOLDER": "/tmp/a trial", "LANTERN_UNSEEN": "1"]
@@ -13,7 +15,7 @@ private let home = URL(filePath: "/Users/loom", directoryHint: .isDirectory)
 func theReleasedAppIgnoresTheVariablesOfTheTrials(identifier: String) throws {
     let standing = Standing(environment: both, identifier: identifier)
 
-    #expect(!standing.isApart)
+    #expect(standing.answer == .usersOwn)
     #expect(!standing.isWindowUnseen)
     #expect(
         try DataFolder.url(environment: standing.environment, home: home).path
@@ -35,7 +37,7 @@ func theLineNamesTheVariableThatIsSet(variable: String) throws {
 @Test func theReleasedAppWithoutThemSaysNothing() {
     let standing = Standing(environment: ["HOME": "/Users/loom"], identifier: released)
 
-    #expect(!standing.isApart && !standing.isWindowUnseen)
+    #expect(standing.answer == .usersOwn && !standing.isWindowUnseen)
     #expect(standing.ignored == nil)
 }
 
@@ -43,17 +45,70 @@ func theLineNamesTheVariableThatIsSet(variable: String) throws {
 func aTrialAndAStartWithoutABundleObeyThem(identifier: String?) throws {
     let standing = Standing(environment: both, identifier: identifier)
 
-    #expect(standing.isApart)
+    #expect(standing.answer == .apart)
     #expect(standing.isWindowUnseen)
     #expect(
         try DataFolder.url(environment: standing.environment, home: home).path == "/tmp/a trial")
     #expect(standing.ignored == nil)
 }
 
-/// Without a bundle the app has no name to be known by, and always stands apart. A trial without a folder of its own
-/// has the settings of the user, and so their login items and their notifications.
-@Test func withoutTheVariablesOnlyAStartWithoutABundleStandsApart() {
-    #expect(Standing(environment: [:], identifier: nil).isApart)
-    #expect(!Standing(environment: [:], identifier: released + ".trial").isApart)
-    #expect(!Standing(environment: [:], identifier: nil).isWindowUnseen)
+/// Without a bundle the app has no name to be known by, and no record of the user's is looked for under it.
+@Test func aStartWithoutABundleStandsApartAlsoWithoutTheVariables() {
+    let standing = Standing(environment: [:], identifier: nil)
+
+    #expect(standing.answer == .apart)
+    #expect(!standing.isWindowUnseen)
+}
+
+/// A trial without a folder of its own would take the app's record, which is locked for one engine: the app of the user,
+/// started after it, would go on without data.
+@Test(arguments: [[:], ["LANTERN_UNSEEN": "1"]])
+func aTrialWithoutAFolderOfItsOwnIsRefused(environment: [String: String]) throws {
+    let standing = Standing(environment: environment, identifier: released + ".trial")
+
+    guard case .refused(let words) = standing.answer else {
+        Issue.record("not refused, but \(standing.answer)")
+        return
+    }
+    #expect(words.contains("LANTERN_FOLDER"))
+    #expect(!words.contains("\n"))
+}
+
+/// `main.swift` gives the notifications and the login items of macOS as the user's own, and those that touch nothing as
+/// those apart. Here pretend ones stand for those of macOS: a test makes none of them (plan 13, D21). A start that is
+/// refused gets nothing of the user's, should it go on.
+@MainActor
+@Test(arguments: [
+    ([:], released, true), (both, released, true), (both, released + ".trial", false),
+    ([:], nil, false), ([:], released + ".trial", false),
+])
+func theUsersOwnStartAloneGetsWhatActsOnTheMac(
+    environment: [String: String], identifier: String?, isOwn: Bool
+) {
+    let standing = Standing(environment: environment, identifier: identifier)
+    let ofTheMac = PretendNoticeCenter()
+    let spoken = SpokenNoticeCenter(say: { _ in })
+    let entry = PretendLoginItems()
+    let untouched = UntouchedLoginItems()
+
+    let notices: any NoticeCenter = standing.choose(usersOwn: ofTheMac, apart: spoken)
+    let items: any LoginItems = standing.choose(usersOwn: entry, apart: untouched)
+
+    #expect(notices === (isOwn ? ofTheMac as any NoticeCenter : spoken))
+    #expect(items === (isOwn ? entry as any LoginItems : untouched))
+}
+
+/// What is not chosen is not made: the notifications of macOS end a program without a bundle.
+@MainActor
+@Test func onlyWhatIsChosenIsMade() {
+    var made: [String] = []
+    func part(_ name: String) -> String {
+        made.append(name)
+        return name
+    }
+
+    _ = Standing(environment: [:], identifier: nil)
+        .choose(usersOwn: part("of macOS"), apart: part("untouched"))
+
+    #expect(made == ["untouched"])
 }
