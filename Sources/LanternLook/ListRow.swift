@@ -122,16 +122,7 @@ private struct RowFace<Content: View>: View {
                     .padding(.leading, reach)
                     .padding(.trailing, reachRight)
             }
-            // Inside the edge of the row.
-            .overlay {
-                if isFocused {
-                    RoundedRectangle(
-                        cornerRadius: Dimension.radiusControl.points, style: .circular
-                    )
-                    .strokeBorder(
-                        Color(ColourToken.accent), lineWidth: Dimension.focusRingWidth.points)
-                }
-            }
+            .innerRing(isFocused)
             .contentShape(Rectangle())
     }
 }

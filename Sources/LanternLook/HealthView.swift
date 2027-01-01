@@ -10,58 +10,22 @@ struct HealthView: View {
     let content: HealthContent
     /// The room that a scroll bar of this Mac takes when it shows.
     let barRoom: Double
-    @FocusState private var focus: Part?
-    /// The ring shows where the keyboard is, once it is used.
-    @State private var isKeyboardUsed = false
-    /// Where the view is scrolled to, and what of it is seen.
-    @State private var scroll = ScrollPosition(idType: String.self)
-    @State private var place = ScrollPlace()
-
-    private enum Part: Hashable { case rows }
 
     var body: some View {
-        GeometryReader { outside in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if let words = content.firstDays {
-                        Text(words)
-                            .font(.token(.row))
-                            .foregroundStyle(Color(ColourToken.textSecondary))
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(minHeight: TypeToken.row.line)
-                            .padding(.bottom, Space.four.points)
-                    }
-                    VStack(spacing: Dimension.panelGapHealth.points) {
-                        ForEach(content.rows, id: \.value) { HealthPanel(row: $0) }
-                    }
-                }
-                .viewPadding()
-                .asWide(as: outside.size.width)
+        // At the head the ring reaches up a little, so that it does not run across the first panel.
+        ScrollingStop(barRoom: barRoom, ringAtHead: -Space.two.points) {
+            if let words = content.firstDays {
+                Text(words)
+                    .font(.token(.row))
+                    .foregroundStyle(Color(ColourToken.textSecondary))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: TypeToken.row.line)
+                    .padding(.bottom, Space.four.points)
             }
-            .keyScrolled($scroll, $place)
-            // Inside the edges at the sides and at the foot. At the head it reaches up a little, so that it does not run
-            // across the first panel.
-            .overlay {
-                if isKeyboardUsed, focus == .rows {
-                    RoundedRectangle(cornerRadius: Dimension.radiusControl.points, style: .circular)
-                        .strokeBorder(
-                            Color(ColourToken.accent), lineWidth: Dimension.focusRingWidth.points
-                        )
-                        .padding(.horizontal, Space.three.points)
-                        // Left of a bar that takes room (plan 10, D17).
-                        .padding(.trailing, place.room(ofBar: barRoom))
-                        .padding(.bottom, Space.three.points)
-                        .padding(.top, -Space.two.points)
-                        .allowsHitTesting(false)
-                }
-            }
-            .part(.rows, $focus) { key in
-                guard scroll.used(key, at: place) else { return false }
-                isKeyboardUsed = true
-                return true
+            VStack(spacing: Dimension.panelGapHealth.points) {
+                ForEach(content.rows, id: \.value) { HealthPanel(row: $0) }
             }
         }
-        .noteKeyboard(focus, in: $isKeyboardUsed)
     }
 }
 

@@ -34,6 +34,25 @@ extension View {
 }
 
 extension View {
+    /// The ring just inside the edges of what the keyboard is at, or so far further in as `insets` say. Where it is not
+    /// to take the pointer, a click goes to what is under it.
+    func innerRing(
+        _ isShown: Bool, insets: EdgeInsets = EdgeInsets(), takesPointer: Bool = true
+    ) -> some View {
+        overlay {
+            if isShown {
+                RoundedRectangle(cornerRadius: Dimension.radiusControl.points, style: .circular)
+                    .strokeBorder(
+                        Color(ColourToken.accent), lineWidth: Dimension.focusRingWidth.points
+                    )
+                    .padding(insets)
+                    .allowsHitTesting(takesPointer)
+            }
+        }
+    }
+}
+
+extension View {
     /// The ring of what stands at the right edge of a view that scrolls: beside a bar that takes room it stays whole.
     func focusRingAtEdge(_ isShown: Bool, radius: Dimension) -> some View {
         modifier(RingAtEdge(isShown: isShown, radius: radius))
