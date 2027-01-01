@@ -110,9 +110,9 @@ struct ServicesView: View {
             ) { press(.service(row.id)) }
             .accessibilityFocused($heard, equals: .service(row.id))
             // The stack builds a row when it comes near what is seen and drops it when it has left: the runs of Apple's
-            // are read for those rows alone (plan 12, R3-9).
-            .onAppear { if row.owner == .apple { take(.inSight(row.id)) } }
-            .onDisappear { if row.owner == .apple { take(.outOfSight(row.id)) } }
+            // are read for those rows alone (plan 12, R3-9). Every row is named: whose it is may change while it stays.
+            .onAppear { take(.inSight(row.id)) }
+            .onDisappear { take(.outOfSight(row.id)) }
         case .detail(let opened):
             ServiceDetailPanel(opened: opened, heard: $heard, hasRing: hasRing, press: press)
         case .group(let group):

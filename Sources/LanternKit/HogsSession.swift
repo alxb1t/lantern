@@ -32,7 +32,7 @@ public final class HogsSession {
     }
     /// Those of Apple's that the list had when it was built last.
     private(set) var listedApples: Set<ServiceID> = []
-    /// The rows that the view says are on screen, in the order in which they came.
+    /// The rows that the view says are on screen, whoever's they are, in the order in which they came.
     var inSight: [ServiceID] = []
     /// Whether the view is seen.
     private(set) var isSeen = false
@@ -198,6 +198,8 @@ public final class HogsSession {
         copies += 1
         listing = ServiceListing(now: date(), home: listing.home)
         listedApples = []
+        // Its rows are on no screen, also when it does not say so: a view that comes again names those that it builds.
+        inSight = []
         unread = []
     }
 

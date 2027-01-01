@@ -489,6 +489,53 @@ func aRowThatIsScrolledPastIsNotAskedFor() async throws {
     await trial.rest()
 }
 
+/// The view names every row that it shows: whose it is may change while it stays on screen, and it is Apple's only
+/// from then on that its count is asked for.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func aRowThatIsNamedBeforeItIsListedAsApplesIsAskedForOnceItIs() async throws {
+    let trial = try await Trial(apples: 3)
+    let named = ServiceID(label: "com.apple.11", domain: .system)
+
+    trial.session.take(.inSight(loom))
+    trial.session.take(.inSight(named))
+    await trial.session.settled()
+    #expect(trial.asked.ofApples == [])
+
+    trial.press(.group(.apple))
+    try await trial.wait { trial.apples.count == 3 }
+    await trial.session.settled()
+
+    #expect(trial.asked.ofApples == [named.label])
+    await trial.rest()
+}
+
+/// The rows of a view that was left are on no screen, also when it never says so.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func theRowsOfAViewThatWasLeftAreNoLongerTakenToBeOnScreen() async throws {
+    let trial = try await Trial(apples: 3)
+    trial.press(.group(.apple))
+    trial.seeApples()
+    await trial.session.settled()
+    let before = trial.asked.ofApples.count
+    #expect(before == 3)
+
+    await trial.rest()
+    trial.session.leave()
+    let told = trial.shown.all.count
+    trial.follow()
+    try await trial.wait {
+        trial.shown.all.count > told && trial.shown.list?.items.isEmpty == false
+    }
+    trial.press(.group(.apple))
+    try await trial.wait { trial.apples.count == 3 }
+    await trial.session.settled()
+
+    #expect(trial.asked.ofApples.count == before)
+    await trial.rest()
+}
+
 /// A print of Apple's that gives nothing is not asked for again while the list stays open: not when another row comes
 /// into sight, nor at a reading of the services, nor at the next minute. A list that is opened anew asks again.
 @MainActor
@@ -670,8 +717,12 @@ func leavingWhileTheCountsOfApplesAreReadDropsThem() async throws {
     try await trial.wait { trial.asked.ofApples.count == 1 }
     await trial.rest()
     trial.session.leave()
+    let told = trial.shown.all.count
     trial.follow()
-    try await trial.wait { trial.shown.list?.items.isEmpty == false }
+    // What the view is told anew: the rows that it names are of that.
+    try await trial.wait {
+        trial.shown.all.count > told && trial.shown.list?.items.isEmpty == false
+    }
     trial.press(.group(.apple))
     trial.seeApples()
 
