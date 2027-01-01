@@ -138,7 +138,7 @@ extension OnScreen.LanternWindowTests {
             return trial.pressed.first
         }
         // The keyboard is at the title of the group, and Down takes it to the first service.
-        #expect(try await row() == .group(.mine))
+        #expect(try await row() == ServiceStop.group(.mine))
         try key("\u{F701}", 125)
         #expect(try await row() == loom(100))
         let start = offset()
