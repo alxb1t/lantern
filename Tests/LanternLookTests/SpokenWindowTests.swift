@@ -445,12 +445,16 @@ extension OnScreen.LanternWindowTests {
 
     // R10-8.
 
-    /// The one element with this word has the words of these texts and no other, as those of a mark would be.
+    /// The one element with this word has the words of these texts and no other, as those of a mark would be. One of
+    /// another kind than `role`, where that is given, is none of them.
     private func expectOne(
-        with word: String, saying texts: [String], in window: NSWindow
+        with word: String, role: String? = nil, saying texts: [String], in window: NSWindow
     ) async throws {
-        let reading = await Spoken.read(window) { !$0.saying(word).isEmpty }
-        let found = reading.saying(word)
+        func those(in reading: SpokenReading) -> [SpokenElement] {
+            reading.saying(word).filter { role == nil || $0.role == role }
+        }
+        let reading = await Spoken.read(window) { !those(in: $0).isEmpty }
+        let found = those(in: reading)
         #expect(found.count == 1, "\(reading.list)")
         #expect(
             found.first?.words == texts.flatMap { SpokenElement.words(of: $0) }, "\(reading.list)")
@@ -477,13 +481,10 @@ extension OnScreen.LanternWindowTests {
         let window = hosted(LoadView(content: content), width: 700)
         defer { window.close() }
 
+        // The chart says the word too, in its value, with the rest of the peak that is chosen.
         try await expectOne(
-            with: LoadContent.Selection.overloaded,
+            with: LoadContent.Selection.overloaded, role: "AXStaticText",
             saying: [LoadContent.Selection.overloaded], in: window)
-        let reading = await Spoken.read(window)
-        #expect(
-            reading.saying(LoadContent.Selection.overloaded).map(\.role) == ["AXStaticText"],
-            "\(reading.list)")
     }
 
     @Test(.timeLimit(.minutes(2)))

@@ -66,6 +66,11 @@ private let toolCaches = "\(Mac.pretendHome)/.cache"
 private let appCaches = "\(Mac.pretendHome)/Library/Caches"
 private let ollama = "\(Mac.pretendHome)/.ollama/models"
 
+/// From the top of the window: the heights from the column headers of the known places to their last row, and those
+/// below them with the row of one project.
+private let placeHeights = 240.0..<446.0
+private let projectHeights = 446.0..<660.0
+
 extension OnScreen.LanternWindowTests {
     /// Waits until the sidebar has the keyboard, which it has soon after the window is there.
     private func ready(_ trial: DiskTrial) async throws {
@@ -305,9 +310,11 @@ extension OnScreen.LanternWindowTests {
         trial.forget()
     }
 
-    /// From the top of the window: the first line across half of it that is drawn in the accent, between the column
-    /// headers of the known places and their last row. It is the upper side of the ring round a place.
-    private func ringTop(_ window: NSWindow) throws -> Double? {
+    /// From the top of the window: the first line across half of it that is drawn in the accent, between these heights.
+    /// It is the upper side of the ring round a row.
+    private func ringTop(
+        _ window: NSWindow, in heights: Range<Double> = placeHeights
+    ) throws -> Double? {
         let content = try #require(window.contentView)
         content.layoutSubtreeIfNeeded()
         let picture = try #require(content.bitmapImageRepForCachingDisplay(in: content.bounds))
@@ -323,7 +330,8 @@ extension OnScreen.LanternWindowTests {
             return zip(parts, accent).allSatisfy { abs(Double($0) - $1) < 0.12 }
         }
         let across = Int(Dimension.sidebarWidth.points * scale)..<picture.pixelsWide
-        let row = (Int(240 * scale)..<Int(446 * scale)).first { y in
+        let lines = Int(heights.lowerBound * scale)..<Int(heights.upperBound * scale)
+        let row = lines.first { y in
             across.count(where: { isAccent($0, y) }) > across.count / 2
         }
         return row.map { Double($0) / scale }
@@ -339,7 +347,15 @@ extension OnScreen.LanternWindowTests {
         window.appearance = NSAppearance(named: .aqua)
         trial.model.disk = scanned(projects: 1)
         try await toTheSwitch(trial)
-        if part == .projects { try await tab(trial, "Tab from the switch") }
+        if part == .projects {
+            try await tab(trial, "Tab from the switch")
+            // A Tab of the user shows the ring. That of a test goes to the window past the app, which has no event of it
+            // then, so the ring comes with Up, which stays at the first project.
+            try await trial.send(
+                "Up at the first project",
+                until: { (try? ringTop(window, in: projectHeights)) != nil },
+                by: { try press(window, "\u{F700}", code: 126) })
+        }
         #expect(try ringTop(window) == nil)
 
         trial.model.disk = scanned(projects: 0)
