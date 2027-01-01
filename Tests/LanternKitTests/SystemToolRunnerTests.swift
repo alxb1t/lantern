@@ -92,8 +92,32 @@ func aToolThatFailsSaysHow(script: String, code: Int32) throws {
     #expect(tools.runner().run(.launchctlPrint(.system)) == .notStarted)
 }
 
-@Test func aToolHasTwoSeconds() {
-    #expect(SystemToolRunner().limit == .seconds(2))
+@Test func theRunnerGivesEachToolItsOwnTime() {
+    for tool in [SystemTool.ps, .launchctlPrint(.system), .systemProfiler(.battery)] {
+        #expect(SystemToolRunner().limit(of: tool) == tool.limit)
+    }
+}
+
+/// With the limits of the app: `system_profiler` is heard after 5 seconds.
+@Test(.timeLimit(.minutes(2)))
+func aSlowSystemInformationIsHeard() throws {
+    let tools = try StandInTools(.systemProfiler, script: "sleep 5; echo heard")
+
+    #expect(
+        tools.runnerWithTheLimitsOfTheApp().run(.systemProfiler(.battery)) == .output("heard\n"))
+}
+
+/// The same script in the place of `ps` or `launchctl` is stopped, after their 2 seconds.
+@Test(
+    .timeLimit(.minutes(2)),
+    arguments: [
+        (SystemTool.Program.ps, SystemTool.ps),
+        (.launchctl, .launchctlPrint(.system)),
+    ])
+func theOtherToolsAreStoppedAfterTwoSeconds(program: SystemTool.Program, tool: SystemTool) throws {
+    let tools = try StandInTools(program, script: "sleep 5; echo heard")
+
+    #expect(tools.runnerWithTheLimitsOfTheApp().run(tool) == .late)
 }
 
 /// A tool that has ended stays in the system's list until the one who started it asks for its end. An app that
@@ -161,5 +185,12 @@ func aLateToolIsStoppedWithAllThatItStarted(script: String) async throws {
             if count > 0 { wasUp = true }
             if count < 0 { try await Task.sleep(for: .milliseconds(10)) }
         }
+    }
+}
+
+extension StandInTools {
+    /// The real runner, with these tools, each with the time that the app gives it.
+    fileprivate func runnerWithTheLimitsOfTheApp() -> SystemToolRunner {
+        SystemToolRunner(toolsUnder: root.url.path, limit: nil)
     }
 }

@@ -29,6 +29,14 @@ public enum SystemTool: Hashable, Sendable {
         }
     }
 
+    /// How long it may take before it is stopped.
+    var limit: Duration {
+        switch program {
+        case .ps, .launchctl: Limits.tool
+        case .systemProfiler: Limits.profiler
+        }
+    }
+
     public var arguments: [String] {
         switch self {
         case .ps:

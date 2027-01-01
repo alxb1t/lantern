@@ -15,3 +15,13 @@ func aTimeThatIsOverIsNoTimeForPoll(microseconds: Int) {
     #expect(Duration.microseconds(1_200).timeForPoll == 2)
     #expect(Duration.seconds(2).timeForPoll == 2_000)
 }
+
+/// `system_profiler` may need far longer than the others, above all just after a login (plan 12, D3).
+@Test func systemInformationHasTenSecondsAndTheOtherToolsTwo() {
+    #expect(SystemTool.systemProfiler(.battery).limit == .seconds(10))
+    #expect(SystemTool.systemProfiler(.drive).limit == .seconds(10))
+    #expect(SystemTool.ps.limit == .seconds(2))
+    #expect(SystemTool.launchctlPrint(.system).limit == .seconds(2))
+    // Who asks for the health waits longer than that for it.
+    #expect(Limits.profiler < Limits.patienceWithHealth)
+}

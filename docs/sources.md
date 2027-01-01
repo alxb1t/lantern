@@ -287,10 +287,10 @@ pretend days on mains, with SQLite's pages of 4 KB as on a Mac.
 
 ## The runner
 
-`SystemToolRunner` starts a tool by its full path, without a shell, and stops it after 2 seconds with all that it
-started. A tool that is late or fails gives no value. **The 2 seconds hold for the tools only:** nothing limits a
-reading inside the app's own process, and a call into IOKit that hangs holds its thread for good. The engine therefore
-reads away from the main thread, and one reading that hangs must not hold up the others.
+`SystemToolRunner` starts a tool by its full path, without a shell, and stops it after 2 seconds, `system_profiler`
+after 10, with all that it started. A tool that is late or fails gives no value. **These limits hold for the tools
+only:** nothing limits a reading inside the app's own process, and a call into IOKit that hangs holds its thread for
+good. The engine therefore reads away from the main thread, and one reading that hangs must not hold up the others.
 
 **A tool answers by the kind of the process that started it.** Below a program that runs translated, such as a shell
 built for Intel, `system_profiler` runs translated too, and answers as on an Intel Mac: `SPPowerDataType` then has no

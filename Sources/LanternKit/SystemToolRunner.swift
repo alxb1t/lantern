@@ -2,24 +2,27 @@ import Darwin
 import Synchronization
 
 /// The one place in the package that starts a process: one of the three system tools, by its full path,
-/// without a shell. It blocks its thread until the tool has ended, and stops it after 2 seconds, or as soon as
-/// it has written more than `Limits.mostToolOutput`.
+/// without a shell. It blocks its thread until the tool has ended, and stops it when its time is up
+/// (`SystemTool.limit`), or as soon as it has written more than `Limits.mostToolOutput`.
 public struct SystemToolRunner: ToolRunner {
     private let root: String
-    let limit: Duration
+    /// One limit for every tool, in place of each one's own: for the tests.
+    private let oneLimit: Duration?
 
     public init() {
-        self.init(toolsUnder: "", limit: .seconds(2))
+        self.init(toolsUnder: "", limit: nil)
     }
 
     /// For the tests alone: the same three tools, looked for below a folder that holds stand-ins.
-    init(toolsUnder root: String, limit: Duration) {
+    init(toolsUnder root: String, limit: Duration?) {
         self.root = root
-        self.limit = limit
+        oneLimit = limit
     }
 
+    func limit(of tool: SystemTool) -> Duration { oneLimit ?? tool.limit }
+
     public func run(_ tool: SystemTool) -> ToolOutcome {
-        let end = SuspendingClock.now + limit
+        let end = SuspendingClock.now + limit(of: tool)
         guard let started = start(tool) else { return .notStarted }
         defer { close(started.output) }
         guard let output = started.readAll(until: end), let status = started.status(until: end)

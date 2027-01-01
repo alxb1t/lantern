@@ -67,7 +67,13 @@ public enum Limits {
     /// So many readings in a row are missed before what was read last is too old: too old to show, and too old for a
     /// row to go on from.
     static let missedReadings = 3
-    /// A reading that has not come by then is a missed one. A system tool has 2 seconds of these.
+    /// A system tool that has not ended by then is stopped: `ps` and `launchctl print`.
+    static let tool = Duration.seconds(2)
+    /// The same for `system_profiler`, which may need far longer, above all just after a login (plan 12, D3). The
+    /// readers that use it are those of the health, with their patience below.
+    static let profiler = Duration.seconds(10)
+
+    /// A reading that has not come by then is a missed one. A `ps` or a `launchctl print` has 2 seconds of these.
     static let patience = Duration.seconds(3)
     /// The same for the services, which are some thirty tools, one after the other. Nothing else waits for them.
     static let patienceWithServices = Duration.seconds(120)

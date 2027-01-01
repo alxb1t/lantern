@@ -5,7 +5,7 @@ import Foundation
 /// A folder that holds scripts in the places of the three system tools, so that a test says how a tool
 /// behaves. It is gone when the test lets go of it.
 struct StandInTools {
-    private let root: TemporaryFolder
+    let root: TemporaryFolder
 
     /// Puts a shell script in the place of one program. The others are missing.
     init(_ program: SystemTool.Program, script: String) throws {
