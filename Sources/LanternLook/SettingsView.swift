@@ -226,8 +226,7 @@ public struct SettingsView: View {
                 .lineLimit(1)
                 .frame(height: SettingsLook.note)
         }
-        // Under these two a hairline comes next.
-        if !lines.isEmpty, row == .startAtLogin || row == .overload {
+        if !lines.isEmpty, SettingsLook.isOverHairline(row) {
             Color.clear.frame(height: SettingsLook.belowNote)
         }
     }

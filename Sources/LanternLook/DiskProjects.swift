@@ -80,17 +80,12 @@ struct DiskProjects: View {
                         .id(DiskStop.showMore)
                 }
                 ForEach(dependencies.elsewhere, id: \.path) { row in
-                    withoutASize(
-                        row.path, name: row.name, words: DiskContent.notOnThisMac,
-                        spoken: row.spoken
-                    )
-                    .id(DiskStop.project(row.path))
+                    view(of: row)
+                        .id(DiskStop.project(row.path))
                 }
                 ForEach(dependencies.cutOff, id: \.path) { row in
-                    withoutASize(
-                        row.path, name: row.name, words: DiskContent.notRead, spoken: row.spoken
-                    )
-                    .id(DiskStop.project(row.path))
+                    view(of: row)
+                        .id(DiskStop.project(row.path))
                     DiskNote(words: DiskContent.notReadLine, isPastASign: false)
                         .padding(.bottom, Space.three.points)
                 }
@@ -123,14 +118,12 @@ struct DiskProjects: View {
 
     /// A code folder that is not on this Mac, or that was not read to its end: as a place that is not found, its name
     /// soft and no size.
-    private func withoutASize(_ path: String, name: String, words: String, spoken: String)
-        -> some View
-    {
+    private func view(of row: DiskContent.Unsized) -> some View {
         let soft = Color(ColourToken.textSecondary)
-        let stop = DiskStop.project(path)
+        let stop = DiskStop.project(row.path)
         return ListRow(isFocused: ringed == stop, isFlush: true) {
             ShareColumns(shares: DiskColumns.projects) {
-                Text(name)
+                Text(row.name)
                     .fontWeight(.medium)
                     .foregroundStyle(soft)
                     .truncationMode(.middle)
@@ -138,13 +131,13 @@ struct DiskProjects: View {
                     .cell(.leading)
                 Text("").cell()
                 // Wider than its column in a narrow window: the one before it is empty.
-                Text(words).foregroundStyle(soft).wholeCell()
+                Text(row.words).foregroundStyle(soft).wholeCell()
                 Text("").cell()
             }
         }
-        .help(path)
+        .help(row.path)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken)
+        .accessibilityLabel(row.spoken)
         .accessibilityFocused(heard, equals: stop)
     }
 

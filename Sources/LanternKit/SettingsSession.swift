@@ -64,18 +64,13 @@ public final class SettingsSession {
     public func take(_ step: SettingsStep) {
         switch step {
         case .startAtLogin(let isOn):
-            let before = settings.now
-            do {
+            keep(.startAtLogin) {
                 // The setting first: when it cannot be saved, the login items stay.
                 try settings.change { $0.startsAtLogin = isOn }
-                noteKept(since: before)
                 do { try login.set(isOn) } catch {
                     say("The login items could not be changed: \(error)")
                 }
-            } catch {
-                note(error, of: .startAtLogin)
             }
-            tell()
         case .appearance(let choice):
             keep(.appearance) { try appearance.set(choice) }
         case .tellOfOverload(let isOn):
