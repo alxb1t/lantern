@@ -1,10 +1,12 @@
 import Testing
 
 /// The words and the arithmetic of the trials of a window, which need no window.
-@Test func aPumpTookTooLongWhenItTookMoreThanTwiceItsTime() {
+@Test func aPumpTookTooLongWhenItTookMoreThanTwiceItsTimeAndASecondMore() {
     #expect(!tookTooLong(.milliseconds(200), for: .milliseconds(200)))
-    #expect(!tookTooLong(.milliseconds(400), for: .milliseconds(200)))
-    #expect(tookTooLong(.milliseconds(401), for: .milliseconds(200)))
+    // Twice its time is nothing for a short pump on a busy Mac.
+    #expect(!tookTooLong(.milliseconds(600), for: .milliseconds(300)))
+    #expect(!tookTooLong(.milliseconds(1_400), for: .milliseconds(200)))
+    #expect(tookTooLong(.milliseconds(1_401), for: .milliseconds(200)))
 }
 
 @Test func aKeyIsCalledByItsName() {

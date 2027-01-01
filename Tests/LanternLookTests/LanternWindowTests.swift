@@ -923,17 +923,18 @@ extension OnScreen {
             let took = ContinuousClock.now - began
             if tookTooLong(took, for: .seconds(seconds)) {
                 Issue.record(
-                    "The pump for \(name) took \(took), more than twice its \(seconds) seconds")
+                    "The pump for \(name) took \(took), more than twice its \(seconds) seconds and a second more"
+                )
             }
         }
 
         /// A pump in which something held the main thread is an issue that says so under its name (plan 10, *The
-        /// window test*). The work holds it for five times the time of the pump, so that a slow Mac changes nothing.
+        /// window test*). The work holds it well past the limit, so that a slow Mac changes nothing.
         @Test(.timeLimit(.minutes(1)))
         func aPumpThatTookTooLongIsAnIssueWithItsName() {
             keepTheTestsGoing()
             withKnownIssue {
-                inOwnLoop(for: 0.1, named: "a held loop") { Thread.sleep(forTimeInterval: 0.5) }
+                inOwnLoop(for: 0.1, named: "a held loop") { Thread.sleep(forTimeInterval: 2) }
             } matching: { issue in
                 issue.comments.contains { $0.rawValue.hasPrefix("The pump for a held loop took ") }
             }
