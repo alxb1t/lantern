@@ -56,8 +56,10 @@ private final class Trial {
         }
     }
 
-    func end() {
+    /// The engine is over and its record closed before its folder goes.
+    func end() async {
         window.window?.close()
+        await engine.close()
         try? FileManager.default.removeItem(at: folder)
     }
 }
@@ -67,7 +69,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func aClickOnTheOverloadOpensTheWindowOnLoadWithThePeakChosen() async throws {
             let trial = try await Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
 
             try trial.click(.overload)
 
@@ -81,7 +83,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func aClickOnTheOverloadTurnsAnOpenWindowToThePeak() async throws {
             let trial = try await Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
             trial.window.open(.disk)
             while trial.window.window?.isVisible != true {
                 try await Task.sleep(for: .milliseconds(10))
@@ -100,7 +102,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func aClickOnANotificationTakesTheSettingsSheetAway() async throws {
             let trial = try await Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
             trial.window.openSettings()
             while trial.window.settingsSheet == nil
                 || trial.window.window?.attachedSheet !== trial.window.settingsSheet
@@ -118,7 +120,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func aClickOnAWarningOfTheHealthOpensTheWindowOnHealth() async throws {
             let trial = try await Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
 
             try trial.click(.health(.battery))
 

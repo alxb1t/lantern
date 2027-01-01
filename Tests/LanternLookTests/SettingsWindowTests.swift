@@ -97,9 +97,11 @@ private final class SheetTrial {
         }
     }
 
-    func end() {
+    /// The engine is over and its record closed before its folder goes.
+    func end() async {
         window.closeSettings()
         window.window?.close()
+        await engine.close()
         try? FileManager.default.removeItem(at: folder)
     }
 }
@@ -159,7 +161,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func settingsOfTheSidebarOpensTheSheet() async throws {
         let trial = try SheetTrial()
-        defer { trial.end() }
+        defer { await trial.end() }
         let window = try await trial.openWindow()
 
         try await trial.send(
@@ -175,7 +177,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func asTheWindowIsClosedSettingsOpensItFirstAndAskedAgainTheSheetStays() async throws {
         let trial = try SheetTrial()
-        defer { trial.end() }
+        defer { await trial.end() }
 
         let sheet = try await trial.openSheet()
         #expect(trial.window.isOpen)
@@ -192,7 +194,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func doneReturnAndEscapeCloseTheSheet() async throws {
         let trial = try SheetTrial()
-        defer { trial.end() }
+        defer { await trial.end() }
         _ = try await trial.openWindow()
 
         var sheet = try await trial.openSheet()
@@ -211,7 +213,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func aClickChangesASwitch() async throws {
         let trial = try SheetTrial()
-        defer { trial.end() }
+        defer { await trial.end() }
         _ = try await trial.openWindow()
         let sheet = try await trial.openSheet()
 
@@ -237,7 +239,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func aSwitchThatMacOSRefusesGoesBack() async throws {
         let trial = try SheetTrial()
-        defer { trial.end() }
+        defer { await trial.end() }
         trial.login.refuses = true
         _ = try await trial.openWindow()
         let sheet = try await trial.openSheet()
@@ -267,7 +269,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func aSwitchThatCannotBeSavedGoesBackAndItsRowSaysSo() async throws {
         let trial = try SheetTrial()
-        defer { trial.end() }
+        defer { await trial.end() }
         _ = try await trial.openWindow()
         let sheet = try await trial.openSheet()
         try await trial.wait(for: "the three switches") { switches(sheet).count == 3 }
@@ -302,7 +304,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func withLinesUnderTheRowsTheKeyboardKeepsItsOrder() async throws {
         let trial = try SheetTrial()
-        defer { trial.end() }
+        defer { await trial.end() }
         // On, so that Space on it is a change.
         trial.login.state = .present
         _ = try await trial.openWindow()
@@ -348,7 +350,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func tabAndSpaceChangeASwitch() async throws {
         let trial = try SheetTrial()
-        defer { trial.end() }
+        defer { await trial.end() }
         _ = try await trial.openWindow()
         let sheet = try await trial.openSheet()
 
@@ -367,7 +369,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func tabReachesTheAppearanceAfterStartAtLoginAndLeftAndRightChooseThere() async throws {
         let trial = try SheetTrial()
-        defer { trial.end() }
+        defer { await trial.end() }
         _ = try await trial.openWindow()
         let sheet = try await trial.openSheet()
         #expect(trial.appearance.held == nil)
@@ -402,7 +404,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func underALoginThatIsTurnedOffTheKeyboardBeginsAtTheAppearance() async throws {
         let trial = try SheetTrial()
-        defer { trial.end() }
+        defer { await trial.end() }
         trial.login.state = .turnedOff
         _ = try await trial.openWindow()
         let sheet = try await trial.openSheet()
@@ -433,7 +435,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func aLoginThatIsTurnedOffUnderTheKeyboardHandsItOnToTheAppearance() async throws {
         let trial = try SheetTrial()
-        defer { trial.end() }
+        defer { await trial.end() }
         _ = try await trial.openWindow()
         let sheet = try await trial.openSheet()
         try await trial.wait(for: "the keyboard") { sheet.firstResponder !== sheet }
@@ -464,7 +466,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func aClickOnASegmentChangesTheAppearanceAtOnce() async throws {
         let trial = try SheetTrial()
-        defer { trial.end() }
+        defer { await trial.end() }
         _ = try await trial.openWindow()
         let sheet = try await trial.openSheet()
         try await trial.wait(for: "the control of the appearance") {
@@ -509,7 +511,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func addFolderAndTheMinusChangeTheListAndTheHeightOfTheSheet() async throws {
         let trial = try SheetTrial()
-        defer { trial.end() }
+        defer { await trial.end() }
         _ = try await trial.openWindow()
         let sheet = try await trial.openSheet()
         trial.chooser.choice = ["\(Mac.pretendHome)/Looms/"]
@@ -528,7 +530,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func refusedByMacOSASwitchTakesNoClickUntilItIsAllowedAgain() async throws {
         let trial = try SheetTrial(notices: .refused)
-        defer { trial.end() }
+        defer { await trial.end() }
         _ = try await trial.openWindow()
         let sheet = try await trial.openSheet()
         try await trial.wait(for: "the refusal") {
@@ -550,7 +552,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func inTheSmallestWindowTheListScrollsAndDoneStaysInSight() async throws {
         let trial = try SheetTrial(folders: 20)
-        defer { trial.end() }
+        defer { await trial.end() }
         let window = try await trial.openWindow()
         let sheet = try await trial.openSheet()
         #expect(sheet.frame.height == 480)
@@ -564,7 +566,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func theSheetGoesWithItsWindow() async throws {
         let trial = try SheetTrial()
-        defer { trial.end() }
+        defer { await trial.end() }
         let window = try await trial.openWindow()
         _ = try await trial.openSheet()
 
@@ -580,7 +582,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func aViewThatIsAskedForTakesTheSheetAway() async throws {
         let trial = try SheetTrial()
-        defer { trial.end() }
+        defer { await trial.end() }
         _ = try await trial.openWindow()
         _ = try await trial.openSheet()
 
@@ -595,7 +597,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func theAppOpensTheSheetAndQuittingTakesItAway() async throws {
         let trial = try SheetTrial()
-        defer { trial.end() }
+        defer { await trial.end() }
         let engine = trial.engine
         let app = LanternApp(
             engine: AppEngine { engine }, folder: trial.folder,
@@ -620,7 +622,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func aKeyThatIsHeldDownPressesNothingInTheSheet() async throws {
         let trial = try SheetTrial()
-        defer { trial.end() }
+        defer { await trial.end() }
         _ = try await trial.openWindow()
         let sheet = try await trial.openSheet()
         try await trial.wait(for: "the keyboard") { sheet.firstResponder !== sheet }
@@ -641,7 +643,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func aKeyThatIsHeldDownDoesNotOpenTheSheetFromTheSidebar() async throws {
         let trial = try SheetTrial()
-        defer { trial.end() }
+        defer { await trial.end() }
         let window = try await trial.openWindow()
         try await trial.wait(for: "the keyboard") { window.firstResponder !== window }
         let views = window.firstResponder
@@ -673,7 +675,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func spaceOnAMinusTakesItsFolderOffAndTheKeyboardGoesOnToTheNext() async throws {
         let trial = try SheetTrial(folders: 3)
-        defer { trial.end() }
+        defer { await trial.end() }
         _ = try await trial.openWindow()
         let sheet = try await trial.openSheet()
         try await tab(4, in: sheet, trial)
@@ -692,7 +694,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func aClickOnTheMinusThatHasTheKeyboardLeavesItInTheSheet() async throws {
         let trial = try SheetTrial(folders: 2)
-        defer { trial.end() }
+        defer { await trial.end() }
         _ = try await trial.openWindow()
         let sheet = try await trial.openSheet()
         try await tab(4, in: sheet, trial)
@@ -709,7 +711,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func aSwitchThatIsDisabledUnderTheKeyboardHandsItOn() async throws {
         let trial = try SheetTrial()
-        defer { trial.end() }
+        defer { await trial.end() }
         _ = try await trial.openWindow()
         let sheet = try await trial.openSheet()
         try await tab(2, in: sheet, trial)
@@ -727,7 +729,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func withAChooserOverTheSheetTheKeysAreItsOwnAndItGoesWithTheSheet() async throws {
         let trial = try SheetTrial()
-        defer { trial.end() }
+        defer { await trial.end() }
         _ = try await trial.openWindow()
         let sheet = try await trial.openSheet()
         let chooser = StandInChooser(
@@ -752,7 +754,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func settingsAskedForWhileTheWindowIsInTheDockBringsItBackWithTheSheet() async throws {
         let trial = try SheetTrial()
-        defer { trial.end() }
+        defer { await trial.end() }
         let window = try await trial.openWindow()
         window.miniaturize(nil)
         try await trial.wait(for: "the Dock") {
@@ -768,7 +770,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func theSheetStaysWhileTheWindowIsCovered() async throws {
         let trial = try SheetTrial()
-        defer { trial.end() }
+        defer { await trial.end() }
         let window = try await trial.openWindow()
         let sheet = try await trial.openSheet()
 
@@ -783,7 +785,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func theSheetHasItsOwnGroundUpToItsEdge() async throws {
         let trial = try SheetTrial()
-        defer { trial.end() }
+        defer { await trial.end() }
         _ = try await trial.openWindow()
         let sheet = try await trial.openSheet()
         let content = try #require(sheet.contentView)

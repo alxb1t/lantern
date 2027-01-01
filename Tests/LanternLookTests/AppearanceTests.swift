@@ -137,6 +137,8 @@ extension OnScreen {
             let folder = try ownFolder()
             defer { try? FileManager.default.removeItem(at: folder) }
             let engine = try Engine(mac: .pretend(), folder: folder)
+            // Before the folder goes.
+            defer { await engine.close() }
             let lantern = app(
                 engine: AppEngine { engine }, folder: folder, appearance: MacAppAppearance())
             defer {

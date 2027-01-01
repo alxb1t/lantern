@@ -139,9 +139,12 @@ private final class Trial {
         return view.map { $0.convert($0.bounds, to: nil) }
     }
 
-    func end() {
+    /// The engine is over and its record closed before its folder goes.
+    func end() async {
         reading?.cancel()
         window.window?.close()
+        await reading?.value
+        await engine.close()
         try? FileManager.default.removeItem(at: folder)
     }
 }
@@ -284,7 +287,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func aRowOpensItOnItsView() async throws {
             let trial = try Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
 
             let window = try await trial.open(.disk)
             #expect(trial.wordsSaid == ["The window shows Disk"])
@@ -302,7 +305,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func closedItIsLetGoAndOpensAgainWithItsPlaceItsViewAndItsChoices() async throws {
             let trial = try Trial(mac: .pretend(folders: CountedFolders()))
-            defer { trial.end() }
+            defer { await trial.end() }
             _ = try await trial.open(.disk)
             try await trial.wait { trial.window.diskContent != nil }
             trial.window.diskSession.take(.rescan)
@@ -359,7 +362,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func openedAtOnceAfterACloseTheNewWindowStays() async throws {
             let trial = try Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
             weak var old: MainWindow?
             do {
                 let window = try await trial.open(.health)
@@ -389,7 +392,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func closedItAsksForNothingAndOpensAgainAsItWas() async throws {
             let trial = try Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
 
             let window = try await trial.open(.hogs)
             try await trial.wait(isFollowing: true, "opened")
@@ -414,13 +417,13 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func aNewStartHasTheSizeThePlaceAndTheViewOfTheLast() async throws {
             let first = try Trial()
-            defer { first.end() }
+            defer { await first.end() }
             let frame = CGRect(x: 40, y: 150, width: 700, height: 500)
             try await first.open(.health).setFrame(frame, display: true)
             first.window.window?.performClose(nil)
 
             let second = try Trial(after: first)
-            defer { second.end() }
+            defer { await second.end() }
             let window = try await second.open()
             #expect(window.frame == frame)
             #expect(second.wordsSaid == ["The window shows Health"])
@@ -429,7 +432,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func theLoadViewIsFollowedOnlyWhileItIsSeen() async throws {
             let trial = try Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
             let window = try await trial.open(.load)
             try await trial.wait { trial.window.loadContent != nil }
             #expect(trial.window.isFollowingLoad)
@@ -448,7 +451,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func aClickOnTheChartChoosesAndTheKeysMoveAndClear() async throws {
             let trial = try Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
             let window = try await trial.open(.load)
             window.makeKey()
             try await trial.wait { trial.window.loadContent != nil }
@@ -488,7 +491,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func tabReachesTheChartAndGoesBack() async throws {
             let trial = try Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
             let window = try await trial.open(.load)
             window.makeKey()
             // The sidebar has the keyboard soon after the window is there.
@@ -521,7 +524,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func openedAgainTheSidebarHasTheKeyboard() async throws {
             let trial = try Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
             let window = try await trial.open(.load)
             window.makeKey()
             try await trial.wait { trial.window.loadContent != nil }
@@ -548,7 +551,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func theChoiceIsGoneWhenTheViewIsLeftOrTheWindowClosed() async throws {
             let trial = try Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
             let window = try await trial.open(.load)
             try await trial.wait { trial.window.loadContent != nil }
             trial.window.loadSession.take(.bar(100))
@@ -575,7 +578,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func aClickChangesTheSwitchesOfHogs() async throws {
             let trial = try Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
             let window = try await trial.open(.hogs)
             try await trial.wait { segments("List", in: window) != nil }
 
@@ -608,7 +611,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func tabReachesTheSwitchesOfHogsAndGoesBack() async throws {
             let trial = try Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
             let window = try await trial.open(.hogs)
             window.makeKey()
             try await trial.wait {
@@ -666,7 +669,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func whatIsChosenInHogsStays() async throws {
             let trial = try Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
             let window = try await trial.open(.hogs)
             try await trial.wait { trial.window.hogsContent != nil }
             #expect(trial.window.isFollowingHogs)
@@ -696,7 +699,7 @@ extension OnScreen {
             let folders = CountedFolders()
             let trial = try Trial(
                 mac: .pretend(folders: folders, power: Power(isOnMains: false, charge: 70)))
-            defer { trial.end() }
+            defer { await trial.end() }
             trial.read()
             let window = try await trial.open(.disk)
             window.setContentSize(NSSize(width: 760, height: 666))
@@ -717,7 +720,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func theDiskViewIsFollowedOnlyWhileItIsSeenAndForgottenWhenItIsLeft() async throws {
             let trial = try Trial(mac: .pretend(folders: CountedFolders()))
-            defer { trial.end() }
+            defer { await trial.end() }
             let window = try await trial.open(.disk)
             try await trial.wait { trial.window.diskContent != nil }
             #expect(trial.window.isFollowingDisk)
@@ -750,7 +753,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func theHealthViewIsFollowedOnlyWhileItIsSeenAndForgottenWhenItIsLeft() async throws {
             let trial = try Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
             let window = try await trial.open(.health)
             try await trial.wait { trial.window.healthContent != nil }
             #expect(trial.window.isFollowingHealth)
@@ -773,7 +776,7 @@ extension OnScreen {
         func afterOpenSystemSettingsTheRefusedPlacesAreReadOnceMore() async throws {
             let folders = CountedFolders()
             let trial = try Trial(mac: .pretend(folders: folders))
-            defer { trial.end() }
+            defer { await trial.end() }
             let window = try await trial.open(.disk)
             trial.window.diskSession.take(.rescan)
             try await trial.wait { trial.window.diskContent?.dependencies != nil }
@@ -802,7 +805,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func aClickOpensAServiceAndASecondFoldsIt() async throws {
             let (trial, window) = try await services()
-            defer { trial.end() }
+            defer { await trial.end() }
 
             try await trial.send(
                 "a click on the row", until: { trial.opened != nil },
@@ -817,7 +820,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func theTwoButtonsCopyThePathAndShowTheFile() async throws {
             let (trial, window) = try await services()
-            defer { trial.end() }
+            defer { await trial.end() }
             trial.window.hogsSession.take(.press(.service(Mac.failing)))
             try await trial.wait { trial.opened?.starts == "at login" }
 
@@ -836,7 +839,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func aClickUnfoldsAppleAndShowMoreShowsTheRest() async throws {
             let (trial, window) = try await services(apples: 8)
-            defer { trial.end() }
+            defer { await trial.end() }
             #expect(trial.apples == 0)
 
             try await trial.send(
@@ -853,7 +856,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func theRunsOfApplesAreReadForTheRowsOnScreen() async throws {
             let (trial, window) = try await services(apples: 200)
-            defer { trial.end() }
+            defer { await trial.end() }
             trial.window.hogsSession.take(.press(.group(.apple)))
             trial.window.hogsSession.take(.press(.more(.apple)))
             try await trial.wait { trial.apples == 200 && trial.runsOfApples.first == "4" }
@@ -889,7 +892,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func tabReachesTheServicesAndTheKeysOpenFoldAndUnfold() async throws {
             let (trial, window) = try await services()
-            defer { trial.end() }
+            defer { await trial.end() }
             try await trial.wait {
                 segments("List", in: window) != nil && window.firstResponder !== window
             }
@@ -922,7 +925,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func whatWasUnfoldedIsFoldedAgainAfterTheViewWasLeftOrTheWindowClosed() async throws {
             let (trial, window) = try await services()
-            defer { trial.end() }
+            defer { await trial.end() }
             func unfold() {
                 trial.window.hogsSession.take(.press(.service(Mac.failing)))
                 trial.window.hogsSession.take(.press(.group(.apple)))
@@ -951,7 +954,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func tabGoesIntoTheServicesAfterAClickOnTheirSwitch() async throws {
             let trial = try Trial(mac: .withAFailingService(apples: 1))
-            defer { trial.end() }
+            defer { await trial.end() }
             trial.read()
             let window = try await trial.open(.hogs)
             window.makeKey()
@@ -989,7 +992,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func openedOnAnotherViewTheSidebarHasTheKeyboard() async throws {
             let trial = try Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
             let window = try await trial.open(.load)
             window.makeKey()
             try await trial.wait { trial.window.loadContent != nil }
@@ -1121,7 +1124,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func minimisedItAsksForNothing() async throws {
             let trial = try Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
             let window = try await trial.open()
             try await trial.wait(isFollowing: true, "opened")
             #expect(trial.window.takesKeys)
@@ -1141,7 +1144,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func itAsksForNothingWhileMacOSSaysThatNobodySeesIt() async throws {
             let trial = try Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
             let window = try await trial.open()
             try await trial.wait(isFollowing: true, "opened")
 
@@ -1155,7 +1158,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func toldLateThatItIsNotSeenItStillOpensAgain() async throws {
             let trial = try Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
             let window = try await trial.open()
             window.performClose(nil)
 
@@ -1170,7 +1173,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func theArrowsGoFromViewToView() async throws {
             let trial = try Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
             let window = try await trial.open(.load)
             window.makeKey()
 
@@ -1194,7 +1197,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func aClickOnTheSidebarChoosesTheView() async throws {
             let trial = try Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
             let window = try await trial.open(.load)
 
             // Beside the name, where the item has nothing drawn.
@@ -1241,7 +1244,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func theWindowOfTheAppKeepsItsSmallestSize() async throws {
         let trial = try Trial()
-        defer { trial.end() }
+        defer { await trial.end() }
         func check(_ step: String, _ window: MainWindow) async throws {
             window.layoutIfNeeded()
             // SwiftUI takes the size away a turn later. A slower Mac can not turn this red.
@@ -1264,7 +1267,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(1)))
     func aResizeBelowTheSmallestSizeIsAnsweredWithTheSmallestSize() async throws {
         let trial = try Trial()
-        defer { trial.end() }
+        defer { await trial.end() }
         let window = try await trial.open()
         /// The size of the content of the frame that is answered, when one for a content of this size is asked for.
         func answer(_ width: Double, _ height: Double) throws -> CGSize {
