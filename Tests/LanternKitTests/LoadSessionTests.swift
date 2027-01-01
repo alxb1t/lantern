@@ -285,8 +285,9 @@ func aPeakThatGoesOnIsChosenWithItsNewEnd() async throws {
     let start = try #require(trial.shown.all.last?.chart.start)
     await trial.engine.run(for: .seconds(300))
     try await trial.shown.wait { $0.chart.start >= start + 300 }
-    let first = try #require(await trial.take(.bar(143)))
-    #expect(first.title == "Peak, 14:32 to 14:37")
+    // The clock can be at 14:37 before the row of that minute is written: the title is waited for.
+    trial.session.take(.bar(143))
+    try await trial.shown.wait { $0.selection?.title == "Peak, 14:32 to 14:37" }
 
     await trial.engine.run(for: .seconds(120))
     try await trial.shown.wait { $0.selection?.title == "Peak, 14:32 to 14:39" }

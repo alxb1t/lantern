@@ -118,7 +118,7 @@ One file each, in dark only, as `html/<name>.html` and `screenshots/<name>.png`:
 - One large number per view at most, and only in Load and Disk.
 - Numbers use tabular figures and line up in columns.
 - The line of words has seven fixed forms (section 4). Do not write new ones.
-- Keep the reserved slot and line in a row empty (section 10). Do not design for them.
+- No row keeps the reserved slot and line (section 10). Do not design for them.
 
 ## Before you build
 

@@ -485,6 +485,11 @@ extension OnScreen.LanternWindowTests {
         try await expectOne(
             with: LoadContent.Selection.overloaded, role: "AXStaticText",
             saying: [LoadContent.Selection.overloaded], in: window)
+        // And no other: a mark that is called by the word would be one more.
+        let reading = await Spoken.read(window)
+        #expect(
+            reading.saying(LoadContent.Selection.overloaded).map(\.role).sorted()
+                == ["AXStaticText", "AXUnknown"], "\(reading.list)")
     }
 
     @Test(.timeLimit(.minutes(2)))

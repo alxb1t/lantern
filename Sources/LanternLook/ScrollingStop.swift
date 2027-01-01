@@ -18,6 +18,8 @@ struct ScrollingStop<Content: View>: View {
 
     private enum Part: Hashable { case whole }
 
+    private var isRinged: Bool { isKeyboardUsed && focus == .whole }
+
     var body: some View {
         GeometryReader { outside in
             ScrollView {
@@ -29,11 +31,12 @@ struct ScrollingStop<Content: View>: View {
             }
             .keyScrolled($scroll, $place)
             .innerRing(
-                isKeyboardUsed && focus == .whole,
+                isRinged,
                 insets: EdgeInsets(
                     top: ringAtHead, leading: Space.three.points, bottom: Space.three.points,
-                    // Left of a bar that takes room (plan 10, D17).
-                    trailing: Space.three.points + place.room(ofBar: barRoom)),
+                    // Left of a bar that takes room (plan 10, D17). Without a ring the place is not read, so that a
+                    // scroll lays nothing out anew.
+                    trailing: Space.three.points + (isRinged ? place.room(ofBar: barRoom) : 0)),
                 takesPointer: false
             )
             .part(.whole, $focus) { key in

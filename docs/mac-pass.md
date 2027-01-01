@@ -98,8 +98,11 @@ equal=0
 for a in before/*.png; do
   name=${a#before/}
   if [ ! -f "after/$name" ]; then echo "$name: gone"; continue; fi
+  # Those of the picture before go first: a picture that is not converted is not compared.
+  rm -f before.bmp after.bmp
   sips -s format bmp "$a" --out before.bmp > /dev/null
   sips -s format bmp "after/$name" --out after.bmp > /dev/null
+  if [ ! -s before.bmp ] || [ ! -s after.bmp ]; then echo "$name: not converted"; continue; fi
   # The head of a BMP holds its length, width and height.
   if ! cmp -s <(head -c 54 before.bmp) <(head -c 54 after.bmp); then echo "$name: another size"; continue; fi
   # cmp gives each byte that differs, both values in octal.

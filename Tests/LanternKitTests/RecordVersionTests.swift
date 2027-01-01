@@ -154,6 +154,23 @@ private func rows(of database: Database) throws -> [String] {
     #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [5])
 }
 
+/// `rows(of:)` does not list the counts of the services and the last scan: they outlast the step too.
+@Test func aRecordOfTheFourthVersionKeepsItsCountsAndItsScan() throws {
+    let folder = try TemporaryFolder()
+    let file = folder.url.appending(path: "lantern.db")
+    try folder.write(Data(), to: file)
+    do {
+        let database = try Database(file: file)
+        for statement in versionFour { try database.run(statement) }
+    }
+
+    do { _ = try Record(folder: folder.url) }
+
+    let database = try Database(file: file)
+    #expect(try database.rows("SELECT runs FROM service_count") { $0.int(0) } == [4])
+    #expect(try database.rows("SELECT ends FROM scan") { $0.int(0) } == [1_798_714_060])
+}
+
 /// The step to the next version, cut off in the middle: half of it stands in the file, with the journal of what it wrote
 /// over beside it. The next opening takes it back and does the step anew.
 @Test func aStepThatWasCutOffIsDoneAnew() throws {
