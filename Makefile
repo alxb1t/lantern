@@ -31,6 +31,8 @@ tests:
 
 # Lantern.app, put together in .build/ and signed for this Mac alone. Nothing here installs it. A trial has an
 # identifier and a place of its own, so that macOS never takes it for the app of the operator.
+# It is signed with the hardened runtime and no entitlement, so that no other program's code is loaded into it with the
+# folders that the user has allowed it to read (plan 11, D2). The signature is read back.
 BUNDLE_ID := io.github.alxb1t.lantern
 IN := .build
 BUNDLE := $(IN)/Lantern.app
@@ -53,7 +55,7 @@ app:
 			--out "$$folder/Lantern.iconset/icon_$${points}x$${points}@2x.png" >/dev/null; \
 	done; \
 	iconutil --convert icns --output "$(BUNDLE)/Contents/Resources/Lantern.icns" "$$folder/Lantern.iconset"
-	codesign --force --sign - "$(BUNDLE)"
+	codesign --force --options runtime --sign - "$(BUNDLE)"
 	codesign --verify --strict --verbose=2 "$(BUNDLE)"
 	@signed=$$(codesign -dv "$(BUNDLE)" 2>&1); echo "$$signed" | grep "flags=" || true; \
 	echo "$$signed" | grep -q '^CodeDirectory .*flags=0x[0-9a-f]*([a-z,-]*runtime[,)]' || \
