@@ -40,6 +40,9 @@ tests:
 	[ "$$ended" -gt 0 ] && [ "$$began" = "$$ended" ] || \
 		{ echo "error: the tests have ended before their end: $$began began, $$ended ended"; exit 1; }
 
+# The folder of the design: the icon of the app, and the frames.
+DESIGN := docs/design
+
 # Lantern.app, put together in .build/ and signed for this Mac alone. Nothing here installs it. A trial has an
 # identifier and a place of its own, so that macOS never takes it for the app of the operator.
 # It is signed with the hardened runtime and no entitlement, so that no other program's code is loaded into it with the
@@ -47,7 +50,7 @@ tests:
 BUNDLE_ID := io.github.alxb1t.lantern
 IN := .build
 BUNDLE := $(IN)/Lantern.app
-APP_ICON := docs/design/icons/app-icon-alone-1024.png
+APP_ICON := $(DESIGN)/icons/app-icon-alone-1024.png
 
 app:
 	swift build -c release --product app
@@ -224,10 +227,10 @@ peak:
 CHROME ?= $(shell test -x /usr/bin/google-chrome && echo /usr/bin/google-chrome || echo "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 CHROME_AS_ROOT := $(shell test "$$(id -u)" = 0 && echo --no-sandbox)
 FRAMES := $(CURDIR)/.build/frames
-FRAME := docs/design/html/$(NAME).html
+FRAME := $(DESIGN)/html/$(NAME).html
 
 frame:
-	@test -f "$(FRAME)" || { echo "There is no frame $(FRAME): NAME is a file of docs/design/html, without .html"; exit 1; }
+	@test -f "$(FRAME)" || { echo "There is no frame $(FRAME): NAME is a file of $(DESIGN)/html, without .html"; exit 1; }
 	@mkdir -p $(FRAMES)
 	@size=$$(sed -n 's/.*<div style="width: \([0-9]*\)px; height: \([0-9]*\)px.*/\1,\2/p' "$(FRAME)" | head -1); \
 	test -n "$$size" || { echo "$(FRAME) does not say its size"; exit 1; }; \

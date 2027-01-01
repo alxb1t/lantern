@@ -13,7 +13,7 @@ private struct Frame {
     let labels: [String]
 
     init(_ scene: PopoverScene) throws {
-        let file = packageFolder.appending(path: "docs/design/html/\(scene.frame).dark.html")
+        let file = designFolder.appending(path: "html/\(scene.frame).dark.html")
         let page = try String(contentsOf: file, encoding: .utf8)
         let popover = try #require(page.range(of: "role=\"dialog\""))
         let html = page[popover.upperBound...]

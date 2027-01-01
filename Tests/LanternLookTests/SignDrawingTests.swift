@@ -71,7 +71,7 @@ private struct SignInTokens: Decodable {
 @Test func theSignIsThatOfTheTokens() throws {
     let sign = try JSONDecoder().decode(
         SignInTokens.self,
-        from: Data(contentsOf: packageFolder.appending(path: "docs/design/tokens.json"))
+        from: Data(contentsOf: designFolder.appending(path: "tokens.json"))
     ).lanternSign
 
     #expect(sign.sizes == ["popover": SignDrawing.side, "window": SignDrawing.sideInWindow])

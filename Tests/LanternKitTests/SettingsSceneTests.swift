@@ -30,7 +30,7 @@ private struct Frame {
     }
 
     init(_ scene: SettingsScene, look: String) throws {
-        let file = packageFolder.appending(path: "docs/design/html/\(scene.frame).\(look).html")
+        let file = designFolder.appending(path: "html/\(scene.frame).\(look).html")
         let page = try String(contentsOf: file, encoding: .utf8)
         let sheet = try #require(page.range(of: "role=\"dialog\" aria-label=\"Settings\""))
         let html = page[sheet.upperBound...]

@@ -31,8 +31,8 @@ private struct FrameChart {
 }
 
 private func charts(_ frame: String, isDark: Bool) throws -> [FrameChart] {
-    let file = "docs/design/html/\(frame).\(isDark ? "dark" : "light").html"
-    let page = try String(contentsOf: packageFolder.appending(path: file), encoding: .utf8)
+    let file = "html/\(frame).\(isDark ? "dark" : "light").html"
+    let page = try String(contentsOf: designFolder.appending(path: file), encoding: .utf8)
     return try page.matches(of: /<svg role="img" aria-label="CPU use by [^"]*"(.*?)<\/svg>/)
         .map { try FrameChart($0.output.1) }
 }

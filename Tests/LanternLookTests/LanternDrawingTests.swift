@@ -27,7 +27,7 @@ private struct Tokens: Decodable {
 
     static func read() throws -> Self {
         // The other charts of the file have other keys: only what is asked for is read.
-        let file = packageFolder.appending(path: "docs/design/tokens.json")
+        let file = designFolder.appending(path: "tokens.json")
         return try JSONDecoder().decode(Self.self, from: Data(contentsOf: file))
     }
 }

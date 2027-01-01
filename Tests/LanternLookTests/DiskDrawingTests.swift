@@ -4,7 +4,7 @@ import Testing
 @testable import LanternLook
 
 private func page(_ name: String) throws -> String {
-    let file = packageFolder.appending(path: "docs/design/html/disk-\(name).dark.html")
+    let file = designFolder.appending(path: "html/disk-\(name).dark.html")
     return try String(contentsOf: file, encoding: .utf8)
 }
 
@@ -123,7 +123,7 @@ private struct Motions: Decodable {
 }
 
 @Test func theMotionsAreThoseOfTheDesign() throws {
-    let file = packageFolder.appending(path: "docs/design/tokens.json")
+    let file = designFolder.appending(path: "tokens.json")
     let design = try JSONDecoder().decode(Motions.self, from: Data(contentsOf: file)).motion
 
     #expect(design.map(\.what) == MotionToken.allCases.map(\.rawValue))

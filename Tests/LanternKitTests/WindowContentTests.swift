@@ -14,7 +14,7 @@ private struct Frame {
     let header: [String]
 
     init(_ name: String) throws {
-        let file = packageFolder.appending(path: "docs/design/html/\(name).dark.html")
+        let file = designFolder.appending(path: "html/\(name).dark.html")
         let page = try String(contentsOf: file, encoding: .utf8)
         func part(_ tag: String) throws -> Substring {
             let start = try #require(page.range(of: "<\(tag) ")).upperBound

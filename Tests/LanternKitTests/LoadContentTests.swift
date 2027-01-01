@@ -272,7 +272,7 @@ private final class Shown {
 
 /// The words of one part of a frame, each cell and each text by itself.
 private func words(_ frame: String, from start: String, to end: String) throws -> [String] {
-    let file = packageFolder.appending(path: "docs/design/html/\(frame).dark.html")
+    let file = designFolder.appending(path: "html/\(frame).dark.html")
     let page = try String(contentsOf: file, encoding: .utf8)
     let part = page[try #require(page.range(of: start)).lowerBound...]
     return part[..<(try #require(part.range(of: end)).upperBound)]
@@ -317,7 +317,7 @@ func thePretendViewSaysTheWordsOfItsFrame(scene: LoadScene) throws {
 /// The two buttons of a frame are dimmed where there is no peak to go to.
 @Test(arguments: LoadScene.allCases)
 func thePretendViewHasTheButtonsOfItsFrame(scene: LoadScene) throws {
-    let file = packageFolder.appending(path: "docs/design/html/\(scene.frame).dark.html")
+    let file = designFolder.appending(path: "html/\(scene.frame).dark.html")
     let page = try String(contentsOf: file, encoding: .utf8)
     let dimmed = page.matches(of: /<button disabled [^>]*aria-label="(\w+) peak"/).map {
         String($0.output.1)
