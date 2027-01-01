@@ -560,6 +560,19 @@ func aBatteryThatHangsHoldsUpNoOther() async throws {
         ])
 }
 
+/// A day of the memory was once kept without its hours above normal: it is still read, and nobody counted them.
+@Test func aDayOfTheMemoryWithoutItsHoursIsReadAsOneThatNobodyCounted() throws {
+    let folder = try TemporaryFolder()
+    let record = try Record(folder: folder.url)
+    try record.database.run(
+        #"INSERT INTO health VALUES (20261231, 'memory', 1798714800, '{"pressure":2}')"#)
+    let day = Day(number: 20_261_231)
+
+    let memory = try record.health(from: day, to: day).first?.health.memory
+
+    #expect(memory?.value == MemoryUse(pressure: .warning, memory: nil))
+}
+
 @Test(.timeLimit(.minutes(2))) func theHealthIsToldOnceAReading() async throws {
     let trial = try await trial()
 
