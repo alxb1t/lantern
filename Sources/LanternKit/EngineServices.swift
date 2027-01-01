@@ -23,10 +23,6 @@ extension Engine {
         return await ask(runsAsker, for: id)
     }
 
-    private func service(_ id: ServiceID) -> KnownService? {
-        services?.first { $0.id == id }
-    }
-
     private func ask(_ asker: Asker<ServiceDetail>, for id: ServiceID) async -> ServiceDetail? {
         let reader = serviceDetail
         let detail = await asker.ask { reader.read(id.label, in: id.domain).value }

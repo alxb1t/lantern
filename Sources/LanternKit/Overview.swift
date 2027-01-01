@@ -61,7 +61,7 @@ public struct UnwellServices: Equatable, Sendable {
         self.crashLooping = crashLooping
     }
 
-    init(_ services: [KnownService]) {
+    init(_ services: some Sequence<KnownService>) {
         failing = services.count { $0.state == .failing }
         crashLooping = services.count { $0.state == .crashLooping }
     }
@@ -77,7 +77,7 @@ extension Engine {
         Overview(
             now: now, lastHour: lastHour,
             disk: Answer(health.disk?.value, isAsked: isHealthAsked),
-            services: Answer(services.map(UnwellServices.init), isAsked: areServicesAsked),
+            services: Answer(unwellServices, isAsked: areServicesAsked),
             health: healthAnswer)
     }
 

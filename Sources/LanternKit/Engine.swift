@@ -458,6 +458,16 @@ public actor Engine {
         areServicesRead ? knownServices.all : nil
     }
 
+    /// One service, without the list of all.
+    func service(_ id: ServiceID) -> KnownService? {
+        knownServices.service(id)
+    }
+
+    /// How many services are not well. Nothing before the first reading of them.
+    var unwellServices: UnwellServices? {
+        areServicesRead ? knownServices.unwell : nil
+    }
+
     /// Keeps the file of a service that a print has named.
     func note(definition: String, of id: ServiceID) {
         knownServices.note(definition: definition, of: id)
@@ -476,7 +486,7 @@ public actor Engine {
     public func status(of view: Topic) -> Status? {
         switch view {
         case .load: now?.load.level.status
-        case .hogs: services?.map(\.state.status).max()
+        case .hogs: areServicesRead ? knownServices.worst : nil
         case .disk: health.status(of: .disk)
         case .health: health.worstStatus
         }
