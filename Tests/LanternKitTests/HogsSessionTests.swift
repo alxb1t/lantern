@@ -207,3 +207,37 @@ func anAnswerThatComesTooLateCountsForNothing() async throws {
     following.cancel()
     await following.value
 }
+
+/// Tells of this from another thread, and holds the main thread until it is told: the view is handed the change, and has
+/// not looked at it yet.
+@MainActor
+private func handOver(_ change: Engine.Change, by engine: Engine) {
+    let isTold = DispatchSemaphore(value: 0)
+    Task.detached {
+        await engine.tell(change)
+        isTold.signal()
+    }
+    isTold.wait()
+}
+
+/// The window leaves the view and then cancels: a change that was handed over by then still comes (plan 12, R7-4).
+@MainActor
+@Test(
+    .timeLimit(.minutes(2)),
+    arguments: [
+        Engine.Change.asleep(DateInterval(start: .now, duration: 60)),
+        .minute(Minute(start: .now - 300, end: .now, load: 1, cores: 10)),
+    ])
+func aChangeThatComesAfterTheViewWasLeftPutsNothingBack(change: Engine.Change) async throws {
+    let trial = try await Trial()
+    await trial.session.settled()
+    let asked = trial.questions.all.count
+
+    handOver(change, by: trial.engine.engine)
+    trial.session.leave()
+    await trial.rest()
+    await trial.session.settled()
+
+    #expect(trial.questions.all.count == asked)
+    #expect(trial.session.content.processes == nil)
+}

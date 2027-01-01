@@ -144,6 +144,8 @@ public final class HogsSession {
         tell()
         readRuns()
         for await change in changes {
+            // One that was handed over as the view was left still comes: it is to put nothing back (plan 12, R7-4).
+            guard !Task.isCancelled else { return }
             switch change {
             case .minute:
                 rows += 1
