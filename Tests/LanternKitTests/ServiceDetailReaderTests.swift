@@ -153,7 +153,47 @@ func withoutAPrintThereIsNoDetail(outcome: ToolOutcome) {
         detail(from: .output(output)).value
             == ServiceDetail(
                 definition: "/Users/ada/Library/LaunchAgents/com.acme.loom.plist",
-                state: "not running", program: "/opt/acme/bin/loom", runs: 5, lastExit: .code(1)))
+                state: "not running", program: "/opt/acme/bin/loom", runs: nil, lastExit: .code(1)))
+}
+
+/// launchd writes these once, before the first block. The path of the definition is the service's to choose, and one
+/// with a line break in it writes lines there: which of two is launchd's cannot be told, so the print proves nothing.
+@Test(arguments: [
+    "\tpath = /System/Library/LaunchAgents/com.apple.shuttled.plist", "\tstate = running",
+    "\tprogram = /usr/libexec/shuttled",
+])
+func aPrintWithALineTwiceBeforeItsBlocksProvesNothing(line: String) {
+    let output = [
+        "gui/501/com.apple.shuttled = {",
+        "\tpath = /Users/ada/Library/LaunchAgents/a", line,
+        "\tpath = /Users/ada/Library/LaunchAgents/b", "\tstate = not running",
+        "\tprogram = /opt/acme/bin/loom", "\truns = 7", "\tlast exit code = 1", "}",
+    ].joined(separator: "\n")
+
+    #expect(
+        detail(from: .output(output)).value
+            == ServiceDetail(
+                definition: nil, state: nil, program: nil, runs: nil, lastExit: nil))
+}
+
+/// A count of runs or a last exit that stands twice at the margin is nobody's: a name in a block can write a line of
+/// its own past it (plan 11, R1-3).
+@Test(
+    arguments: [
+        ("\truns = 1", nil, LastExit.code(1)), ("\tlast exit code = 0", 900, nil),
+        ("\tlast terminating signal = Killed: 9\n\tlast terminating signal = Killed: 9", 900, nil),
+    ] as [(String, Int?, LastExit?)])
+func aCountOrAnExitThatStandsTwiceIsNobodys(lines: String, runs: Int?, exit: LastExit?) {
+    let output = [
+        "gui/501/com.acme.loom = {", "\tstate = running", "\truns = 900", "\tlast exit code = 1",
+        "\tendpoints = {", "\t\t\"com.acme.loom.warp", "\t}", lines, "}",
+    ].joined(separator: "\n")
+
+    let detail = detail(from: .output(output)).value
+
+    #expect(detail?.state == "running")
+    #expect(detail?.runs == runs)
+    #expect(detail?.lastExit == exit)
 }
 
 @Test(

@@ -46,6 +46,7 @@ public struct LaunchctlServiceReader: ServiceDetailReader {
 extension ServiceDetail {
     /// What launchd writes before the first block of a print. The arguments, the environment and the names in the
     /// blocks are the service's own, and could close a block and write such a line after it: it does not count there.
+    /// And the path of the definition, which stands among them, is the service's to choose too.
     private static let beforeTheBlocks: Set<Substring> = ["path", "state", "program"]
     /// What a count of runs can be: a service that started each second for thirty years.
     private static let counts = 0...1_000_000_000
@@ -58,6 +59,8 @@ extension ServiceDetail {
         let margin = lines[1].prefix(while: \.isWhitespace)
 
         var fields: [Substring: Substring] = [:]
+        // launchd writes each line once. One that stands twice, one of the two was written by the service.
+        var twice: Set<Substring> = []
         var firstArgument: Substring?
         var block: Substring?
         var isPastABlock = false
@@ -75,9 +78,15 @@ extension ServiceDetail {
                     block = name
                     isPastABlock = true
                 } else if !isPastABlock || !Self.beforeTheBlocks.contains(name) {
-                    fields[name] = value
+                    if fields.updateValue(value, forKey: name) != nil { twice.insert(name) }
                 }
             }
+        }
+        // Which of two lines before the blocks is launchd's cannot be told: the print then proves nothing, and so
+        // not that the service is Apple's.
+        guard twice.isDisjoint(with: Self.beforeTheBlocks) else {
+            self.init(definition: nil, state: nil, program: nil, runs: nil, lastExit: nil)
+            return
         }
         // What launchd writes in place of a service names no state.
         guard let state = fields["state"] else { return nil }
@@ -86,11 +95,15 @@ extension ServiceDetail {
             definition: fields["path"].flatMap { $0.hasPrefix("/") ? String($0) : nil },
             state: String(state),
             program: (fields["program"] ?? firstArgument).map(String.init),
-            runs: fields["runs"].flatMap { Int($0) }.flatMap {
-                Self.counts.contains($0) ? $0 : nil
-            },
-            lastExit: LastExit(
-                code: fields["last exit code"], signal: fields["last terminating signal"]))
+            runs: twice.contains("runs")
+                ? nil
+                : fields["runs"].flatMap { Int($0) }.flatMap {
+                    Self.counts.contains($0) ? $0 : nil
+                },
+            lastExit: twice.isDisjoint(with: ["last exit code", "last terminating signal"])
+                ? LastExit(
+                    code: fields["last exit code"], signal: fields["last terminating signal"])
+                : nil)
     }
 }
 
