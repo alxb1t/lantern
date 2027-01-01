@@ -114,7 +114,8 @@ build. The files are in `Sources/LanternKit/`.
   then not known. Of the runs between two readings all count as failed when the last one did: macOS gives only that one.
 - A lower count than before is that of a new login, and is added whole. A login that leaves the count as high as it was
   is not seen.
-- **Apple's run counts are not read each minute.** A screen asks for one service at a time.
+- **Apple's run counts are not read each minute.** A screen asks for one service at a time, and the Hogs view only for
+  those whose rows are on screen.
 
 **How a state is told**
 
