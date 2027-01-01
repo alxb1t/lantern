@@ -68,6 +68,9 @@ public enum Limits {
     /// holds, the service's own definition decides.
     static let mostToolOutput = 4 * 1_024 * 1_024
 
+    /// The largest file that is read as the definition of a service: 1 MB. A definition is a few hundred bytes.
+    static let mostDefinition = 1_024 * 1_024
+
     // What Lantern itself may cost (plan 01, D3).
 
     /// The CPU, as a part of one core, on average over a day.
