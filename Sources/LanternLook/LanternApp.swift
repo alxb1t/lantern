@@ -17,9 +17,8 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
     private var menu: AppMenu?
     /// The engine at work. To cancel it is the way to end the app.
     private var work: Task<Void, Never>?
-    private var isEngineOver = false
-    /// macOS has asked the app to end, as it does when the user logs out, and waits for the answer.
-    private var isAskedToEnd = false
+    /// Whether the app answers macOS or ends by itself, once the engine's run is over.
+    private let end = AppEnd()
 
     /// It says what the icon and the window show and what goes wrong: that is for a trial, and for who starts the app by
     /// hand. `folder` is that of the app's data. In a trial its window can be unseen. As the one `copy` it answers the
@@ -91,15 +90,10 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
                 }, say: say, activities: activities)
         }
         self.work = work
-        Task {
-            try? await work.value(cancelledBy: [SIGINT, SIGTERM])
-            isEngineOver = true
-            if isAskedToEnd {
-                NSApplication.shared.reply(toApplicationShouldTerminate: true)
-            } else {
-                NSApplication.shared.terminate(nil)
-            }
-        }
+        end.follow(
+            work, cancelledBy: [SIGINT, SIGTERM],
+            answer: { NSApplication.shared.reply(toApplicationShouldTerminate: true) },
+            terminate: { NSApplication.shared.terminate(nil) })
         oneCopy?.listen {
             guard !work.isCancelled else { return .ends }
             open(.lastView)
@@ -146,10 +140,7 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
         _ sender: NSApplication
     ) -> NSApplication.TerminateReply {
         window.closeSettings()
-        guard let work, !isEngineOver else { return .terminateNow }
-        isAskedToEnd = true
-        work.cancel()
-        return .terminateLater
+        return end.ask() ? .terminateLater : .terminateNow
     }
 
     public func applicationWillTerminate(_ notification: Notification) {

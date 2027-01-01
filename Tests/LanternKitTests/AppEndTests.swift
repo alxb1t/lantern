@@ -64,7 +64,20 @@ private final class Run {
     var isOver = false
 }
 
-/// The app answers macOS when this run is over (plan 12, D5).
+/// How the app ended: by which of the two, and how often.
+@MainActor
+private final class Ended {
+    var answers = 0
+    var terminations = 0
+
+    func follow(_ end: AppEnd, _ work: Task<Void, Never>) {
+        end.follow(
+            work, cancelledBy: [], answer: { self.answers += 1 },
+            terminate: { self.terminations += 1 })
+    }
+}
+
+/// macOS asks the app to end, and it answers when this run is over (plan 12, D5).
 @MainActor
 @Test(.timeLimit(.minutes(1)))
 func anEngineWhoseNoticeIsNeverAnsweredHasEndedFiveSecondsAfterItWasAsked() async throws {
@@ -80,23 +93,28 @@ func anEngineWhoseNoticeIsNeverAnsweredHasEndedFiveSecondsAfterItWasAsked() asyn
     trial.time.give(.seconds(3_600))
     let app = AppEngine { trial.engine }
     let (clock, ran) = (HeldClock(), Run())
+    let (end, ended) = (AppEnd(), Ended())
 
     let run = Task {
         await app.run(show: { _ in }, say: { _ in }, endingBy: clock)
         ran.isOver = true
     }
+    ended.follow(end, run)
     while !center.isAsked { try await Task.sleep(for: .milliseconds(5)) }
     // Nobody has asked for the end: the bound does not run.
     #expect(clock.asked == nil)
-    run.cancel()
+    #expect(end.ask())
     while clock.asked == nil { try await Task.sleep(for: .milliseconds(5)) }
 
     #expect(clock.asked == .seconds(5))
     try await Task.sleep(for: .milliseconds(100))
     #expect(!ran.isOver)
+    #expect(ended.answers == 0)
     clock.pass()
-    await run.value
+    while ended.answers == 0 { try await Task.sleep(for: .milliseconds(5)) }
     #expect(ran.isOver)
+    #expect(ended.answers == 1)
+    #expect(ended.terminations == 0)
     center.answerAtLast()
 }
 
@@ -120,4 +138,23 @@ func anEngineThatPutsAllInOrderIsNotKeptWaiting() async throws {
     // The clock never moves.
     await run.value
     clock.pass()
+}
+
+/// `Quit` and a signal: macOS has asked nothing and waits for nothing. One that asks when all is over is not told to
+/// wait, for no answer would come.
+@MainActor
+@Test(.timeLimit(.minutes(1)))
+func anAppWhoseWorkEndsByItselfTerminatesAndOwesNoAnswer() async throws {
+    let (end, ended) = (AppEnd(), Ended())
+    // Before the app has any work there is nothing to wait for.
+    #expect(!end.ask())
+    let work = Task<Void, Never> { try? await Task.sleep(for: .seconds(86_400)) }
+    ended.follow(end, work)
+
+    work.cancel()
+    while ended.terminations == 0 { try await Task.sleep(for: .milliseconds(5)) }
+
+    #expect(ended.terminations == 1)
+    #expect(ended.answers == 0)
+    #expect(!end.ask())
 }
