@@ -60,7 +60,6 @@ public struct SettingsView: View {
     private static let ringReach =
         Dimension.focusRingOffset.points + Dimension.focusRingWidth.points
     static let title = "Settings"
-    private static let notificationsTitle = "Notifications"
     private static let foldersTitle = "Folders that hold my code projects"
 
     init(_ model: SettingsModel) {
@@ -126,27 +125,39 @@ public struct SettingsView: View {
         }
     }
 
-    @ViewBuilder private var switches: some View {
-        row(
-            SettingsContent.startAtLoginTitle, .login, isOn: content.startsAtLogin,
-            isEnabled: !content.isLoginTurnedOff
-        ) { .startAtLogin($0) }
-        notes(under: .startAtLogin)
-        hairline
-        appearance
-        notes(under: .appearance)
-        heading(Self.notificationsTitle)
-        row(
-            SettingsContent.overloadTitle, .overload, isOn: content.tellsOfOverload,
-            isEnabled: !content.areNoticesTurnedOff
-        ) { .tellOfOverload($0) }
-        notes(under: .overload)
-        hairline
-        row(
-            SettingsContent.healthTitle, .health, isOn: content.tellsOfHealth,
-            isEnabled: !content.areNoticesTurnedOff
-        ) { .tellOfHealth($0) }
-        notes(under: .health)
+    /// The rows of the list, each with its lines under it.
+    private var switches: some View {
+        ForEach(SettingsLook.groups, id: \.rows) { group in
+            if let title = group.heading { heading(title) }
+            ForEach(group.rows, id: \.self) { setting in
+                control(of: setting)
+                notes(under: setting)
+                if SettingsLook.isOverHairline(setting) { hairline }
+            }
+        }
+    }
+
+    @ViewBuilder private func control(of setting: SettingsContent.Row) -> some View {
+        switch setting {
+        case .startAtLogin:
+            row(
+                SettingsContent.startAtLoginTitle, .login, isOn: content.startsAtLogin,
+                isEnabled: !content.isLoginTurnedOff
+            ) { .startAtLogin($0) }
+        case .appearance: appearance
+        case .overload:
+            row(
+                SettingsContent.overloadTitle, .overload, isOn: content.tellsOfOverload,
+                isEnabled: !content.areNoticesTurnedOff
+            ) { .tellOfOverload($0) }
+        case .health:
+            row(
+                SettingsContent.healthTitle, .health, isOn: content.tellsOfHealth,
+                isEnabled: !content.areNoticesTurnedOff
+            ) { .tellOfHealth($0) }
+        // No row of the list: the folders and `Add folder` stand below it.
+        case .folders: EmptyView()
+        }
     }
 
     private func row(
