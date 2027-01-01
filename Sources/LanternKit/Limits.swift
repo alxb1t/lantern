@@ -137,6 +137,9 @@ public enum Limits {
 
     // The record.
 
+    /// So long the record waits for a lock before it says that another has it (plan 12, D4).
+    static let waitForTheRecord = Duration.seconds(2)
+
     /// macOS sets its clock by the time of a server. When that puts it back by no more than this, no row makes room for
     /// the next one.
     static let clockIsPutRight = Duration.seconds(5)

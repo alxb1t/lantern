@@ -34,14 +34,19 @@ final class Record {
 
     /// Opens the record in this folder, or begins one. A test may say how many pages of 4 KB it may have: then SQLite
     /// refuses a row that needs more, as it does when the disk is full.
-    init(folder: URL, mostPages: Int? = nil) throws {
+    ///
+    /// A lock that another holds is waited for so long before that says `inUse`: a copy that is ending may not have let
+    /// go of it yet. The app holds its lock for good, so only another Lantern can make it wait (plan 12, D4).
+    init(
+        folder: URL, mostPages: Int? = nil, waitingForALock: Duration = Limits.waitForTheRecord
+    ) throws {
         let file = folder.appending(path: Self.fileName)
         if let found = try Self.writtenVersion(of: file), found > Self.version {
             throw RecordError.newer(version: found)
         }
         try DataFolder.makeFile(Self.fileName, in: folder)
         do {
-            database = try Database(file: file)
+            database = try Database(file: file, waitingForALock: waitingForALock)
             try prepare()
             if let mostPages { try database.run("PRAGMA max_page_count = \(mostPages)") }
         } catch let error as SQLError where error.isBusy {
