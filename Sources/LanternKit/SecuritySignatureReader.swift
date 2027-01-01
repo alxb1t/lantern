@@ -4,6 +4,10 @@ import Security
 /// The signature of a program, through the system's code-signing interface. It only reads. Which file it is, the
 /// service chooses: the interface is handed a plain file or a folder, which is how a bundle is signed, and nothing else,
 /// for the opening of a named pipe waits until somebody writes into it.
+///
+/// A reading has no limit of time of its own. What was tried answers: a bundle whose `Info.plist` is a named pipe, on
+/// GitHub's Mac (`LiveSignature`). Not shown, and not guarded against: a pipe in another place of a bundle, a program
+/// that is swapped for a pipe between the look at its kind and the call, and one on a volume that no longer answers.
 public struct SecuritySignatureReader: SignatureReader {
     public init() {}
 

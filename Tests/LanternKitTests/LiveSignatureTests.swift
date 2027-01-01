@@ -41,8 +41,9 @@ struct LiveSignature {
                 == Signature(team: nil))
     }
 
-    /// What the interface does with a bundle whose `Info.plist` is a named pipe, which it reads for the bundle as well
-    /// as for the program in it (plan 11, R1-4). Asked of the interface itself, on a thread of its own.
+    /// A bundle whose `Info.plist` is a named pipe, asked for as the bundle and as the program in it (plan 11, R1-4):
+    /// the interface answers, on GitHub's Mac with nothing for the bundle and with no team for the program, and waits on
+    /// nobody. It is asked itself, on a thread of its own, and the pipe is let go of if it waits after all.
     @Test(.timeLimit(.minutes(2)), arguments: ["", "Contents/MacOS/Loom"])
     func aBundleWithANamedPipeInItAnswers(asked: String) async throws {
         let files = FileManager.default
