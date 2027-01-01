@@ -88,10 +88,10 @@ private struct StartedTool {
         var all: [UInt8] = []
         var piece = [UInt8](repeating: 0, count: 65_536)
         while SuspendingClock.now < end {
-            let left = SuspendingClock.now.duration(to: end) / Duration.milliseconds(1)
+            let left = SuspendingClock.now.duration(to: end)
             var waiting = pollfd(fd: output, events: Int16(POLLIN), revents: 0)
             // Nothing yet, or a signal came between: the time that is left decides.
-            guard poll(&waiting, 1, Int32(left.rounded(.up))) > 0 else { continue }
+            guard poll(&waiting, 1, left.timeForPoll) > 0 else { continue }
             let count = read(output, &piece, piece.count)
             if count == 0 { return all }
             if count > 0 { all += piece[..<count] }
