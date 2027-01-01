@@ -100,8 +100,8 @@ report.
 
 **Green here, red on GitHub, with the same code.** GitHub's Mac is slower, has no battery, and may have no screen. Most
 likely the test counts on a fast machine or on this Mac, or the code does. Make the answers late to see which, and repair
-that. A reading that GitHub's Mac cannot give is no fault of the code: the test says what it needs and is skipped while
-`CI` is set, as `AGENTS.md` says. A run that is green the next time proves nothing.
+that. A reading that GitHub's Mac cannot give is no fault of the code: the test says what it needs and is skipped on a
+virtual Mac, as `AGENTS.md` says. A run that is green the next time proves nothing.
 
 **Done when** every phase is pushed, and green here and on GitHub.
 

@@ -15,9 +15,11 @@ the machine and shows its load, its resource hogs, its disk and its health. This
 | `docs/probes/` | four small programs that read the real Mac as the app will; `docs/sources.md` holds what they gave. Evidence to start from, outside the package: `make check` does not build them |
 | `docs/look.md` | the answers to the design's four tests of the look, and what only a real screen shows |
 | `docs/mac-pass.md` | every proof that needs the operator's Mac and was not run where the code was written, each with its command and, once run, its result |
+| `docs/release.md` | the steps of a release, in order; the tag and the release are made on the operator's MacBook alone |
+| `CHANGELOG.md`, `LICENSE` | what each version does, its number that of `Sources/app/Info.plist`; the MIT licence |
 | `Sources/LanternKit/` | all that has no looks: what is read from the Mac, what is kept of it, the rules. `Mac` holds a reader for each value |
 | `Sources/LanternLook/` | what is seen: the tokens, the drawings, the icon in the menu bar, the screens. The files of the tokens, of the drawings' coordinates and of the looks of a part name no SwiftUI and no AppKit, so that Linux tests them. A view is built from the parts that are there: `ListRow`, the controls of `Controls.swift`, the panel, `StateMark`, `HourChart`; what it shows goes into `ViewContent.swift` |
-| `Sources/app/` | the app itself, small, with its `Info.plist`. `make app` puts `Lantern.app` together in `.build/`; `make trial` starts one for a few seconds, under a name and with a folder of its own, and with `LANTERN_UNSEEN` set: its window is not seen |
+| `Sources/app/` | the app itself, small, with its `Info.plist`. `make app` puts `Lantern.app` together in `.build/`, and writes the commit into it; `make version` prints the version of the `Info.plist`, and `make dmg` makes `.build/Lantern-<version>.dmg` of the bundle; `make trial` starts one for a few seconds, under a name and with a folder of its own, and with `LANTERN_UNSEEN` set: its window is not seen, and its bundle is removed |
 | `Sources/pictures/` | `make pictures`: each screen drawn into `.build/pictures/`, under the name of its frame. No window appears |
 | `Sources/LanternPretend/` | the pretend Mac: the same readers, as a test fills them. The app never links it |
 | `Sources/readings/` | `make readings`: every value read from this Mac and printed, with its source and the time it took. No part of the app |
@@ -33,7 +35,10 @@ the machine and shows its load, its resource hogs, its disk and its health. This
 ## Rules
 
 - **`make check` is the one answer to "is it done".** A new kind of check is added to it. GitHub runs it too, on a
-  Mac that is not the operator's.
+  Mac that is not the operator's. Its Xcode stands in `.xcode-version`, and `make toolchain`, its first step, says when
+  another is in use. Its tests run in two steps: all but the suite `OnScreen`, the window tests, and then that suite.
+- **The Makefile holds on any Mac.** A path stands in quotes, for GitHub runs it in a folder with a space; `make` stops
+  in a translated shell (`arch -arm64 make …`).
 - **Test first.** A test fails for the right reason before the code that makes it pass.
 - **The app only reads.** It writes inside its own data folder and nowhere else, opens no network connection, and
   has no control that quits, stops, deletes or cleans. Besides its login item (plan 07, D1, by the operator) and
@@ -46,17 +51,18 @@ the machine and shows its load, its resource hogs, its disk and its health. This
   keeps for the app, in the app's preferences, the place of the icon in the menu bar and what that panel remembers.
 - **A reading comes from the system's own interfaces.** Where they refuse without a password, the app runs one of
   three system tools, read-only: `ps`, `launchctl print`, `system_profiler`. One runner starts them, by full path,
-  with fixed arguments and without a shell. Nothing else in the package starts a process, but for `make peak`, no part of
-  the app, which starts copies of its own program as busy loops.
+  with fixed arguments and without a shell. Nothing else in `Sources` starts a process, but for `make peak`, no part of
+  the app, which starts copies of its own program as busy loops. A test may start one of its own.
 - **A test reads a pretend Mac.** Every reading is behind an interface, and a test gives it the values. A test that
   reads the real Mac has `Live` in its name, only reads, and holds for any Mac: it checks the shape of a reading,
-  never a figure. Where a reading needs what GitHub's Mac lacks, a battery or a screen, the test says so and is
-  skipped while `CI` is set.
+  never a figure. Where a reading needs what a virtual Mac, as GitHub's, lacks, the drive or the sensors, the test says
+  so and is skipped there. A test of a window runs only where `CI` is set: `make check-screen` sets it, and windows open
+  and take the keyboard.
 - **A session and a test keep to their own.** The data folder is the test's own, given as `LANTERN_FOLDER`, a full
   path; without it `make engine` keeps its record in `.build/engine/`. A folder given so, with files in it and no
   record of Lantern's, is refused. `LANTERN_FOLDER` and `LANTERN_UNSEEN` count only in a program without a bundle and
-  in a bundle whose identifier ends in `.trial`: the released app ignores them. A trial of the app has a bundle
-  identifier of its own, opens its windows where nobody sees them, and stops only what it started, by its number.
+  in a bundle whose identifier ends in `.trial`: the released app ignores them. A trial's bundle without a folder of
+  its own refuses to start. A trial of the app has a bundle identifier of its own, opens its windows where nobody sees them, and stops only what it started, by its number.
   Installing into Applications, registering at login and answering a permission prompt of macOS are the operator's to
   do.
 - **One heavy thing at a time.** The operator's Mac has 16 GB: one build or one run of the tests, then the next.
