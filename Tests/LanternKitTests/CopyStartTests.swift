@@ -199,10 +199,11 @@ func aLockThatIsFreedWhileThePortSaysNothingIsTaken(patience: Duration) throws {
     #expect(start(nil, silent, patience: .milliseconds(300)) == .noAnswer)
 }
 
-/// Of two that start at the same moment, one has it.
+/// Of two that start at the same moment, one has it. Each time in a folder of its own: a program that a test beside this
+/// one is just starting may still have the file of the time before, and then neither would have it.
 @Test func theLockHasOneHolder() async throws {
-    let folder = try TemporaryFolder()
     for _ in 0..<20 {
+        let folder = try TemporaryFolder()
         let locks = [try CopyLock(in: folder.url), try CopyLock(in: folder.url)]
         let took = try await withThrowingTaskGroup(of: Bool.self) { group in
             for lock in locks {
