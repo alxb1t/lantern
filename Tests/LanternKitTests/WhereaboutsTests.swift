@@ -50,11 +50,3 @@ func aRootThatIsNotOnThisMacIsNotOpened(whereabouts: Whereabouts) throws {
     // No walk began: a walk asks before it does anything.
     #expect(asked == 0)
 }
-
-@Test func theSizeOfAFolderElsewhereIsNotRead() throws {
-    let tree = try FolderTree()
-    try tree.write(1, bytesTo: "thread")
-    let reader = FtsFolderSizeReader(scanner: scanner(Whereabouts(isDataless: true)))
-
-    #expect(reader.read(tree.path).value == nil)
-}

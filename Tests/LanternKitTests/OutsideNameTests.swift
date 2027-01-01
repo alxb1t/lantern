@@ -143,7 +143,8 @@ func aLongNameIsCutInTheLineOfHealth(name: String, shown: String) throws {
     }
     let clock = ClockStyle(has24Hours: true, timeZone: .gmt)
 
-    let report = mac.servicesReport(clock: clock)
+    // The list is what has each service printed.
+    _ = ServiceListReader(mac).read()
     var listing = ServiceListing(now: Date(), home: Mac.pretendHome)
     listing.services = [
         KnownService(
@@ -153,7 +154,6 @@ func aLongNameIsCutInTheLineOfHealth(name: String, shown: String) throws {
     let items = try #require(HogsContent.Services(listing, clock: clock)).items
 
     #expect(asked.withLock(\.self) == [label])
-    #expect(report.contains("\ncom.acme.loom  failing"))
     let names = items.compactMap { if case .service(let row) = $0 { row.name } else { nil } }
     #expect(names == ["com.acme.loom"])
     #expect(mac.report(folder: "/nowhere").contains("  com.acme.loom\n"))

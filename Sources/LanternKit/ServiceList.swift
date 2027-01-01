@@ -78,7 +78,6 @@ final class ServiceListReader: Reader {
     private let system: any Reader<[Service]>
     private let detail: any ServiceDetailReader
     private let checks = Mutex(Checks())
-    private let checksAtAReading: Int
     private let signature: any SignatureReader
     private let rule: OwnerRule
     /// Whether a developer has signed a program: each is asked for until there is an answer.
@@ -86,11 +85,10 @@ final class ServiceListReader: Reader {
     /// Who installed each service, as its last print told: a print that fails changes nothing.
     private let owners = Mutex<[ServiceID: ServiceOwner]>([:])
 
-    init(_ mac: Mac, checksAtAReading: Int = Limits.checksAtAReading) {
+    init(_ mac: Mac) {
         user = mac.userServices
         system = mac.systemServices
         detail = mac.serviceDetail
-        self.checksAtAReading = checksAtAReading
         signature = mac.signature
         rule = OwnerRule(home: mac.home)
     }
@@ -130,10 +128,10 @@ final class ServiceListReader: Reader {
             return inTurn.prefix(count).map(\.element.id)
         }
         let unchecked = first(
-            checksAtAReading, of: open.filter { !checks.hasFailedTooOften($0.element.id) }
+            Limits.checksAtAReading, of: open.filter { !checks.hasFailedTooOften($0.element.id) }
         ) { checks.failed[$0, default: 0] }
         let again = first(
-            min(Limits.failedPrintsAtAReading, checksAtAReading - unchecked.count),
+            min(Limits.failedPrintsAtAReading, Limits.checksAtAReading - unchecked.count),
             of: open.filter { checks.hasFailedTooOften($0.element.id) }
         ) { checks.askedAt[$0, default: 0] }
         self.checks.withLock { for id in again { $0.askedAt[id] = checks.readings } }

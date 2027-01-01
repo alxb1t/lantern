@@ -3,7 +3,7 @@
 # come first, the slowest last.
 CHECKS := toolchain format build tests
 
-.PHONY: check check-screen app version dmg trial readings services health disk engine cost cost-app peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
+.PHONY: check check-screen app version dmg trial readings disk engine cost cost-app peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
 .NOTPARALLEL:
 
 # What make starts below a shell for Intel runs translated, and system_profiler then answers as an Intel Mac: the battery
@@ -302,16 +302,6 @@ trial:
 # Of the folders it shows the size of one, .build here: `make readings FOLDER=~/.npm` asks for another.
 readings:
 	swift run -c release readings $(if $(FOLDER),"$(FOLDER)")
-
-# The services of this Mac, read once: how many, the groups with their counts, and each that fails. It writes nothing.
-# `make services APPLE=1` also reads the run counts of all of Apple's, one after the other, and says how long that
-# took: some half a minute.
-services:
-	swift run -c release services $(if $(APPLE),--apple)
-
-# The five values of the health of this Mac, each read once, with its state and its line. It writes nothing.
-health:
-	swift run -c release health
 
 # The known places that macOS does not guard, ~/.cache, ~/.npm, ~/go/pkg/mod and ~/.ollama/models, scanned at the
 # lowest priority: the size of each, when it was last used, and what the scan cost. Then, not beside it, `du -sk` reads
