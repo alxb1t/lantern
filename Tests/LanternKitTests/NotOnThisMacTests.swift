@@ -119,8 +119,13 @@ func theRowsStayWhileAScanRunsAndAPlaceIsAnewAsItIsRead() async throws {
     defer { held.open() }
     let second = try await trial(in: folder, time, held)
 
+    let changes = await second.engine.changes()
+
     await second.engine.scan()
     _ = await held.arrival()
+    // Its thread stands at the code folder. What it has said of the places may still be on its way to the engine.
+    var told = changes.makeAsyncIterator()
+    for _ in 0...KnownPlace.allCases.count { #expect(await told.next() == .scan) }
 
     let content = await second.disk
     #expect(content.isScanning)
