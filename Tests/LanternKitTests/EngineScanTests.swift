@@ -200,37 +200,40 @@ private struct CutOffScanner: FolderScanner {
     func isFolder(_ path: String) -> Bool { pretend.isFolder(path) }
 }
 
-@Test func aPlaceWhoseWalkAnErrorCutsOffIsNotAllowedAndTheScanGoesOn() async throws {
+@Test func aPlaceWhoseWalkAnErrorCutsOffIsNotReadAndTheScanGoesOn() async throws {
     let trial = try await trial(CutOffScanner(cut: [path(.appCaches)]))
 
     await trial.scan()
 
     let last = try #require(await trial.last)
-    #expect(last.places[.appCaches]?.answer == .notAllowed)
+    #expect(last.places[.appCaches]?.answer == .notRead)
     #expect(last.places[.npmCache]?.answer == used(500))
     #expect(last.projects == [shuttle])
 }
 
-/// The projects of a search that was cut off are not all of them: they are not to take the place of the last ones.
-@Test func aSearchThatIsCutOffLeavesTheLastScanAndTheNextBeginsAnew() async throws {
+/// The projects of a search that was cut off are not all of them: the folder has a row that says so, and the next scan
+/// begins anew.
+@Test func aCodeFolderWhoseSearchAnErrorCutsOffIsNotReadAndTheScanGoesOn() async throws {
     let scanner = GateScanner(pretend)
     let trial = try await trial(scanner)
     await trial.scan()
-    let first = try #require(await trial.last)
 
     scanner.now(CutOffScanner(cut: [code]))
     trial.time.pass(.seconds(100))
     await trial.scan()
 
     #expect(await trial.progress == nil)
-    #expect(await trial.last == first)
-    // All places again, from the first one on: nothing is kept of the scan that was cut off.
-    let order = DiskContent.order(last: first, progress: nil)
-    let before = scanner.asked.count
+    let cut = try #require(await trial.last)
+    #expect(cut.start == trial.time.now.date)
+    #expect(cut.foldersCutOff == [code])
+    #expect(cut.codeFolders == [])
+    #expect(cut.projects == [])
+    #expect(cut.places[.npmCache]?.answer == used(500))
+
     scanner.now(pretend)
     await trial.scan()
-    #expect(Array(scanner.asked.dropFirst(before)) == order.map(path) + [code])
-    #expect(await trial.last?.start == trial.time.now.date)
+    #expect(await trial.last?.foldersCutOff == [])
+    #expect(await trial.last?.projects == [shuttle])
 }
 
 /// Notes the priority of the thread on which it is asked.

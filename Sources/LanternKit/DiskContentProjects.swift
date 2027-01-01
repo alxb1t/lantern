@@ -9,6 +9,8 @@ extension DiskContent {
         public let rows: [Project]
         /// The code folders that are not on this Mac, each with a row of its own, at the end of the list.
         public let elsewhere: [Elsewhere]
+        /// The code folders whose search was cut off: they stand after those.
+        public let cutOff: [CutOff]
         /// Such as `Show 16 more`, when the list is not whole.
         public let more: String?
         /// Why the list is empty.
@@ -27,16 +29,22 @@ extension DiskContent {
 
         init(
             _ projects: [DependencyProject], codeFolders: [String], unread: [String],
-            unreadable: [String], elsewhere: [String], home: String, sort: DiskSort, isLong: Bool,
+            unreadable: [String], elsewhere: [String], cutOff: [String], home: String,
+            sort: DiskSort,
+            isLong: Bool,
             now: Date,
             clock: ClockStyle
         ) {
             // One that has its row needs no sentence.
             self.unread = Self.words(
-                forUnread: unread.filter { !elsewhere.contains($0) }, unreadable: unreadable,
+                forUnread: unread.filter { !elsewhere.contains($0) && !cutOff.contains($0) },
+                unreadable: unreadable,
                 home: home)
             self.elsewhere = codeFolders.filter(elsewhere.contains).map {
                 Elsewhere(path: $0, name: CodeFolder.name(of: $0, home: home))
+            }
+            self.cutOff = codeFolders.filter(cutOff.contains).map {
+                CutOff(path: $0, name: CodeFolder.name(of: $0, home: home))
             }
             self.sort = sort
             offersSettings = codeFolders.isEmpty
@@ -45,7 +53,8 @@ extension DiskContent {
                 message =
                     codeFolders.isEmpty
                     ? "No code folders are set."
-                    : self.elsewhere.isEmpty ? "No dependency folders found." : nil
+                    : self.elsewhere.isEmpty && self.cutOff.isEmpty
+                        ? "No dependency folders found." : nil
                 count = nil
                 rows = []
                 more = nil
@@ -102,6 +111,16 @@ extension DiskContent {
         public let name: String
 
         public var spoken: String { "\(name), \(DiskContent.notOnThisMac)" }
+    }
+
+    /// A code folder whose search an error cut off: it has no size, and its projects are not known.
+    public struct CutOff: Equatable, Sendable {
+        /// Its full path: the tooltip.
+        public let path: String
+        /// As it is written: `~/Code`.
+        public let name: String
+
+        public var spoken: String { "\(name), \(DiskContent.notRead)" }
     }
 
     public struct Project: Equatable, Sendable {

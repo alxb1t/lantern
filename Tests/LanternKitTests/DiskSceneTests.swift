@@ -41,3 +41,11 @@ import Testing
     #expect(elsewhere.dependencies?.elsewhere.map(\.name) == ["~/Work"])
     #expect(elsewhere.dependencies?.rows.isEmpty == false)
 }
+
+@Test func theSceneOfWhatWasNotReadHasAPlaceAndACodeFolder() {
+    let scene = DiskScene.notRead
+
+    #expect(scene.places.filter { $0.note != nil }.map(\.place) == [.docker])
+    #expect(scene.dependencies?.cutOff.map(\.name) == ["~/Work"])
+    #expect(scene.notAllowedLine == nil)
+}

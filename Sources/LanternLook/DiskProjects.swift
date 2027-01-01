@@ -80,8 +80,19 @@ struct DiskProjects: View {
                         .id(DiskStop.showMore)
                 }
                 ForEach(dependencies.elsewhere, id: \.path) { row in
-                    view(of: row)
-                        .id(DiskStop.project(row.path))
+                    withoutASize(
+                        row.path, name: row.name, words: DiskContent.notOnThisMac,
+                        spoken: row.spoken
+                    )
+                    .id(DiskStop.project(row.path))
+                }
+                ForEach(dependencies.cutOff, id: \.path) { row in
+                    withoutASize(
+                        row.path, name: row.name, words: DiskContent.notRead, spoken: row.spoken
+                    )
+                    .id(DiskStop.project(row.path))
+                    DiskNote(words: DiskContent.notReadLine, isPastASign: false)
+                        .padding(.bottom, Space.three.points)
                 }
             }
         }
@@ -110,13 +121,16 @@ struct DiskProjects: View {
         .accessibilityFocused(heard, equals: stop)
     }
 
-    /// A code folder that is not on this Mac: as a place that is not found, its name soft and no size.
-    private func view(of row: DiskContent.Elsewhere) -> some View {
+    /// A code folder that is not on this Mac, or that was not read to its end: as a place that is not found, its name
+    /// soft and no size.
+    private func withoutASize(_ path: String, name: String, words: String, spoken: String)
+        -> some View
+    {
         let soft = Color(ColourToken.textSecondary)
-        let stop = DiskStop.project(row.path)
+        let stop = DiskStop.project(path)
         return ListRow(isFocused: ringed == stop, isFlush: true) {
             ShareColumns(shares: DiskColumns.projects) {
-                Text(row.name)
+                Text(name)
                     .fontWeight(.medium)
                     .foregroundStyle(soft)
                     .truncationMode(.middle)
@@ -124,13 +138,13 @@ struct DiskProjects: View {
                     .cell(.leading)
                 Text("").cell()
                 // Wider than its column in a narrow window: the one before it is empty.
-                Text(DiskContent.notOnThisMac).foregroundStyle(soft).wholeCell()
+                Text(words).foregroundStyle(soft).wholeCell()
                 Text("").cell()
             }
         }
-        .help(row.path)
+        .help(path)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(row.spoken)
+        .accessibilityLabel(spoken)
         .accessibilityFocused(heard, equals: stop)
     }
 

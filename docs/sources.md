@@ -161,9 +161,12 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
   the byte, and nothing was refused.
 - **The size of a place that was read in part is a lower bound:** what was refused below it is not in it, and the view
   has no words for that. `make disk` prints for each place how much was refused. A place of which no file could be read,
-  while something was refused, is `not allowed`.
+  while something was refused, is `not allowed`. One whose walk an error cuts off in its middle (short memory, a path
+  past its length) is `not read` (plan 12): no code has seen that on a real Mac.
 - The memory of a scan grows with one very full folder, for `fts` keeps all its entries: tried on Linux, 300 000 files
   in one folder added about 80 MB at the peak, given back after. The limit for the app is 60 MB.
+- A file with several links is counted once: the scan keeps up to 250 000 of them in mind for a place or a project, and
+  past that counts such a file each time it is seen, so that a size is then too high at the worst (plan 12).
 - **Guarded folders.** macOS guards `~/Desktop`, `~/Documents`, `~/Downloads`, iCloud's folders and the containers of
   other apps. A program without Full Disk Access may see such a folder as an empty one, and is told nothing. No code has
   read one yet: iteration 8.

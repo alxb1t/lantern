@@ -96,6 +96,18 @@ let elsewhereDisk: [Picture] =
                 disk: DiskScene.elsewhere))
     }
 
+/// A known place and a code folder that were not read to their ends, in the window as it is and in the narrowest. No
+/// frame.
+let notReadDisk: [Picture] =
+    [("disk-not-read", 760.0), ("disk-not-read-narrow", Dimension.windowMinimumWidth.points)]
+    .flatMap { name, width in
+        Picture.ofWindow(
+            name, width: width, height: 780,
+            WindowView(
+                WindowContent(DiskScene.scanned.overview, clock: PopoverScene.clock), view: .disk,
+                disk: DiskScene.notRead))
+    }
+
 /// The window with the Health view.
 let health: [Picture] = HealthScene.allCases.flatMap { scene in
     let content = WindowContent(scene.overview, clock: PopoverScene.clock)
@@ -162,7 +174,7 @@ let screens: [Picture] =
     + hogs
     + serviceStates
     + disk
-    + narrowDisk + narrowScan + elsewhereDisk
+    + narrowDisk + narrowScan + elsewhereDisk + notReadDisk
     + health + narrowHealth
     + smallest
     + settings

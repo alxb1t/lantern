@@ -48,12 +48,13 @@ extension DiskScan {
                 read.filter { !removed.contains($0) }
                 + folders.filter { folder in
                     !read.contains(folder) && !unreadableFolders.contains(folder)
-                        && !foldersElsewhere.contains(folder)
+                        && !foldersElsewhere.contains(folder) && !foldersCutOff.contains(folder)
                         && gone.contains { CodeFolder.isReached(folder, from: $0) }
                 }
         }
         scan.unreadableFolders.removeAll(where: removed.contains)
         scan.foldersElsewhere.removeAll(where: removed.contains)
+        scan.foldersCutOff.removeAll(where: removed.contains)
         return scan
     }
 

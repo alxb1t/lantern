@@ -19,6 +19,7 @@ extension Record {
         let codeFolders: [String]?
         let unreadableFolders: [String]?
         let foldersElsewhere: [String]?
+        let foldersCutOff: [String]?
     }
 
     /// Keeps a scan in the place of the one before.
@@ -28,7 +29,8 @@ extension Record {
         encoder.outputFormatting = .sortedKeys
         let found = Found(
             places: scan.places, projects: scan.projects, codeFolders: scan.codeFolders,
-            unreadableFolders: scan.unreadableFolders, foldersElsewhere: scan.foldersElsewhere)
+            unreadableFolders: scan.unreadableFolders, foldersElsewhere: scan.foldersElsewhere,
+            foldersCutOff: scan.foldersCutOff)
         let json = String(decoding: try encoder.encode(found), as: UTF8.self)
         try database.run(
             "INSERT OR REPLACE INTO scan VALUES (1, ?, ?, ?)", .int(scan.start.second),
@@ -47,6 +49,7 @@ extension Record {
         return DiskScan(
             start: start, end: end, places: found.places, projects: found.projects,
             codeFolders: found.codeFolders, unreadableFolders: found.unreadableFolders ?? [],
-            foldersElsewhere: found.foldersElsewhere ?? [])
+            foldersElsewhere: found.foldersElsewhere ?? [],
+            foldersCutOff: found.foldersCutOff ?? [])
     }
 }

@@ -41,7 +41,7 @@ The levels scale with the core count: busy starts at 6 × cores, overloaded abov
 
 **Old and large is not a state.** A place of 5 GB or more, unused for 90 days or more, stands out by weight: name, size and age in semibold. A project does the same from 1 GB of dependency folders and 90 days untouched. Neither gets a colour, and neither changes the state of Disk.
 
-**Not states:** *not allowed* and *not available*. They are written in `text.secondary` and have no state mark.
+**Not states:** *not allowed*, *not available* and *not read*. They are written in `text.secondary` and have no state mark.
 
 ## 3. Menu bar icon
 
@@ -206,6 +206,7 @@ Sizes are space used on disk, not apparent size. *Last used* is the newest acces
 | Scanned | `Scanned today 09:12` and `Rescan` |
 | Scanning | `Scanning, 3 of 7 places`; `Rescan` disabled; a 3 pt progress line; `Grey sizes are from 09:12, until each folder is read again.` Each row has a symbol before its name and a value in the column `Read` (below). The free space is always current |
 | Not allowed | a lock, `not allowed`, and `Open System Settings`. Below: `macOS has not let Lantern read this folder. Its size is counted in everything else.` The row goes to the end of the list |
+| Not read | an error cut the walk through the folder off: `not read`, in `text.secondary`, with no lock and no button, and below the row `Lantern could not read this folder to its end.` Its size is counted in everything else. A code folder whose search was cut off has such a row and line at the end of *Dependency folders*, and its projects are not listed. No frame |
 | Empty | `0 GB` and `empty` |
 | Not found | the name in `text.secondary` and `not found`; no size |
 | Not on this Mac | a place or a code folder in a cloud folder that is not downloaded, or on a network share, is not read: nothing is fetched. A place: as *Not found*, with `not on this Mac` in `text.secondary`. A code folder has such a row too, at the end of *Dependency folders*, by its path from the home folder on, such as `~/Work`; with no project to show, no message stands there. No frame |
@@ -569,6 +570,7 @@ The key and the bar sit on one panel with padding 11, 12, 12; inside it the bar 
 | Disk, an empty place | `0 GB`, `empty` |
 | Disk, a place that does not exist | `not found` |
 | Disk, not allowed | `not allowed`, and the line in 5.3 |
+| Disk, a folder that was not read to its end | `not read`, and `Lantern could not read this folder to its end.` |
 | Disk, no code folders | `No code folders are set.` |
 | Disk, no dependency folders | `No dependency folders found.` |
 | Health, first day | `Trends start today, with one reading each. Crash reports go back 30 days.` |

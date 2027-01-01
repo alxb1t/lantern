@@ -61,7 +61,7 @@ public struct DiskCheck {
                 case .notFound: "not found"
                 case .notAllowed: "not allowed"
                 case .notOnThisMac: DiskContent.notOnThisMac
-                case nil: "not measured to its end"
+                case .notRead, nil: "not measured to its end"
                 }
             lines.append(line(path, words))
             switch answer {
@@ -69,7 +69,7 @@ public struct DiskCheck {
                 bytes += use.bytes
                 toCompare += "\(use.bytes)\t\(path)\n"
             // A walk that an error has cut off is no size, and no success.
-            case nil: toCompare += "-\t\(path)\n"
+            case .notRead, nil: toCompare += "-\t\(path)\n"
             case .notAllowed: toCompare += "\(Self.refused)\t\(path)\n"
             // What is not there, or not here, has no size to compare.
             case .notFound, .notOnThisMac: break
