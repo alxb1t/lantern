@@ -27,7 +27,11 @@ struct ServicesView: View {
     @AccessibilityFocusState private var heard: ServiceStop?
 
     private enum Part: Hashable { case list }
-    private final class Stands { var place = ScrollPlace() }
+    private final class Stands {
+        var place = ScrollPlace()
+        /// The row that the keyboard was at when a key last scrolled, until that row is built.
+        var sought: ServiceStop?
+    }
 
     var body: some View {
         ScrollViewReader { scroll in
@@ -43,6 +47,7 @@ struct ServicesView: View {
                             ServiceColumnHeader(isWide: services.isCrashLooping)
                             ForEach(services.items) { item in
                                 view(of: item, in: services)
+                                    .onAppear { hearAgain(item.id, in: services) }
                             }
                         } else {
                             Color.clear.frame(height: 1)
@@ -87,6 +92,8 @@ struct ServicesView: View {
             if let at { take(.press(at)) }
         case .pageUp, .pageDown:
             isKeyboardUsed = true
+            // Its row may be dropped now, and is built again when a page key brings it back.
+            stands.sought = at
             return position.used(key, at: stands.place)
         case .escape:
             guard let opened = services.opened?.id else { return false }
@@ -95,8 +102,23 @@ struct ServicesView: View {
         default: return false
         }
         isKeyboardUsed = true
-        if let at { scroll.scrollTo(services.item(of: at)) }
+        if let at {
+            stands.sought = at
+            scroll.scrollTo(services.item(of: at))
+        }
         return true
+    }
+
+    /// The stack drops a row that is far from what is seen, and VoiceOver's place goes with it: a place set for a row
+    /// that is not built falls back to nothing. So the keyboard's row takes VoiceOver when it is built after a key.
+    private func hearAgain(
+        _ item: HogsContent.ServiceItem.ID, in services: HogsContent.Services
+    ) {
+        guard focus == .list, let sought = stands.sought, services.item(of: sought) == item else {
+            return
+        }
+        stands.sought = nil
+        heard = sought
     }
 
     private func press(_ stop: ServiceStop) {
