@@ -2,11 +2,11 @@
 # For one look: the tests as `make check` runs them, over and over, and where the program stands when one run hangs.
 set -u
 began=$SECONDS; n=0; which=$1
-# 1 and 2: the tests in windows, 2 with busy loops beside them. 3: all the others of the window suite, many times.
+# The window suite: 1 as it is, 2 and 3 with busy loops beside it.
 case $which in
   1) some=(--filter LanternLookTests) ;;
   2) some=(--filter LanternLookTests); for i in 1 2 3; do yes > /dev/null & done ;;
-  3) some=(--filter LanternLookTests --skip OnScreen) ;;
+  3) some=(--filter LanternLookTests); for i in 1 2 3 4 5 6; do yes > /dev/null & done ;;
 esac
 while (( SECONDS - began < 960 )); do
   n=$((n+1)); start=$SECONDS
