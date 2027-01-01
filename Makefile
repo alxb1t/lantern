@@ -114,8 +114,22 @@ app:
 		{ echo "error: the signature does not name the hardened runtime"; exit 1; }
 	@echo "$(CURDIR)/$(BUNDLE)"
 
-# Starts the app from the build folder, with a record of its own, and waits until its icon shows the load of this Mac.
-# Then it starts it a second time, with the folder of the first: that one finds the lock held, ends by itself with its
+# The bundle that `trial` and `cost-app` put together. Both remove it when they end, however they end (plan 13, R11-7):
+# left there, it could be opened by hand. The path is written out, so that no empty variable can widen what is removed.
+TRIAL_APP := .build/trial/Lantern.app
+BUILD_TRIAL_APP = trap 'rm -rf "$(TRIAL_APP)"; exit 1' HUP INT TERM; \
+	$(MAKE) app BUNDLE_ID=$(BUNDLE_ID).trial IN=.build/trial || { rm -rf "$(TRIAL_APP)"; exit 1; }
+
+# The shell function `shows`, which `trial` and `cost-app` wait with: whether the file of what the app says has a line
+# of its icon that shows a load. That is one that begins `Lantern, `, but for the one without data: a trial waits for no
+# single word of the label (plan 13, D15). The test of `TrialWaitTests` runs this line.
+SHOWS_LOAD = shows() { grep -v -x 'Lantern, no data yet' "$$1" | grep -q '^Lantern, '; }
+
+# First it starts the app as somebody would who opens the trial's bundle by hand, without a folder of its own: that one
+# ends at once, with exit code 1 and the words that say why, and makes no data folder (D13). So that it could not reach
+# the user's even if it did not end there, it is given an empty home folder.
+# Then it starts the app from the build folder, with a record of its own, and waits until its icon shows the load of this
+# Mac. Then it starts it a second time, with the folder of the first: that one finds the lock held, ends by itself with its
 # own words, and the first opens its window, which nobody sees. What it proves of the second: that it ended at the lock,
 # before anything of the record is opened, and that it left no file that is not the first's. The first writes its record
 # all the time, so the record itself can show nothing of it.
@@ -123,16 +137,26 @@ app:
 # started on the same folder, while that one is ending. Each has to show the load: it has the lock and the record then
 # (plan 12, D4). At last the tenth is ended. For a few seconds a second lantern stands in the menu bar.
 # Each copy writes its words into a file of its own, so that one that is ending cannot speak for the next.
+# The bundle is gone at the end, and the last line is red when it is not.
 trial:
-	@$(MAKE) app BUNDLE_ID=$(BUNDLE_ID).trial IN=.build/trial
-	@folder=$$(mktemp -d "$(CURDIR)/.build/trial/record.XXXXXX"); said="$$folder/said.txt"; data="$$folder/data"; \
-	app=".build/trial/Lantern.app/Contents/MacOS/Lantern"; export LANTERN_UNSEEN=1; second=; next=; \
-	LANTERN_FOLDER="$$data" "$$app" 2> "$$said" & lantern=$$!; \
+	@$(BUILD_TRIAL_APP)
+	@lantern=; second=; next=; folder=; \
 	trap 'exit 1' HUP INT TERM; \
-	trap 'kill -9 $$lantern $$second $$next 2>/dev/null; rm -rf "$$folder"' EXIT; \
-	shows() { grep -q -e "load calm" -e "load busy" -e "overloaded" "$$1"; }; \
+	trap 'kill -9 $$lantern $$second $$next 2>/dev/null; rm -rf "$$folder" "$(TRIAL_APP)"' EXIT; \
+	folder=$$(mktemp -d "$(CURDIR)/.build/trial/record.XXXXXX"); said="$$folder/said.txt"; data="$$folder/data"; \
+	app="$(TRIAL_APP)/Contents/MacOS/Lantern"; export LANTERN_UNSEEN=1; \
+	$(SHOWS_LOAD); \
 	ends() { left=300; while kill -0 $$1 2>/dev/null; do \
 		[ $$left -gt 0 ] || return 1; sleep 0.1; left=$$((left - 1)); done; }; \
+	refused="$$folder/refused.txt"; \
+	env -u LANTERN_FOLDER CFFIXED_USER_HOME="$$folder/home" "$$app" 2> "$$refused" & lantern=$$!; \
+	ends $$lantern || { cat "$$refused"; echo "A trial without a folder of its own does not end"; exit 1; }; \
+	status=0; wait $$lantern || status=$$?; lantern=; cat "$$refused"; \
+	[ $$status = 1 ] && grep -q "needs a folder of its own" "$$refused" || \
+		{ echo "A trial without a folder of its own is not refused: exit $$status"; exit 1; }; \
+	[ ! -e "$$folder/home/Library/Application Support/$(BUNDLE_ID)" ] || \
+		{ echo "A trial that is refused has made a data folder"; exit 1; }; \
+	LANTERN_FOLDER="$$data" "$$app" 2> "$$said" & lantern=$$!; \
 	tenths=0; until shows "$$said" || [ $$tenths -ge 600 ]; do sleep 0.1; tenths=$$((tenths + 1)); done; \
 	shows "$$said" || { cat "$$said"; echo "The icon shows no load after a minute"; exit 1; }; \
 	echo "The load was there after about $$((tenths / 10)) seconds"; \
@@ -172,6 +196,7 @@ trial:
 	others=$$(ls -A "$$data" | grep -v -x -E 'lock|lantern\.db(-wal|-shm|-journal)?|settings\.json|window\.json' || true); \
 	[ -z "$$others" ] || { echo "The data folder holds what is not Lantern's: $$others"; exit 1; }; \
 	echo "The app has ended in order"
+	@[ ! -e "$(TRIAL_APP)" ] || { echo "The trial has left its bundle: $(TRIAL_APP)"; exit 1; }
 
 # Every value the app will show, read from this Mac and printed: what it is, how it was read, how long it took.
 # Of the folders it shows the size of one, .build here: `make readings FOLDER=~/.npm` asks for another.
@@ -203,9 +228,10 @@ disk:
 
 # The engine by itself, with a line for each minute that it records, for each service that begins to fail, for each
 # reading of the health, and when its schedule gives way. Ctrl-C ends it, and it goes on with the same
-# record the next time. A trial keeps its record away from the app's: `make engine LANTERN_FOLDER=/tmp/trial`.
+# record the next time. It keeps its record in .build/engine/: `make engine LANTERN_FOLDER=…` names another folder by
+# its full path, the app's own too (plan 13, D14).
 engine:
-	swift run -c release engine
+	LANTERN_FOLDER="$${LANTERN_FOLDER-$(CURDIR)/.build/engine}" swift run -c release engine
 
 # What the engine costs, held against its limits: it runs by itself for 20 minutes, with a record of its own that is gone
 # afterwards. Then the CPU, the memory and what gave way for them. It is red above a limit. `make cost MINUTES=2` is a
@@ -215,24 +241,27 @@ cost:
 
 # The same for the finished app: the bundle of a trial, with a record of its own, runs for 20 minutes without a window,
 # and the CPU time of it and of the tools it has started, and its memory, are read by its number. It is red above a
-# limit, and it stops only the app that it has started, however it ends. Its record stays in .build/trial/.
+# limit, and it stops only the app that it has started, however it ends. Its record stays in .build/trial/, and its
+# bundle does not.
 # `make cost-app MINUTES=2` is a trial. For that long a second lantern stands in the menu bar.
 # `make cost-app WINDOW=1` measures it with its window open (plan 12, D16): once the load is there the app is started a
 # second time, as `make trial` does, and the first opens its window, which nobody sees. It is red only above the limit
 # of the memory with a window, and when the window was not opened, for then nothing of a window was measured. What the
 # app said is in said.txt beside its record. Only `WINDOW=1` counts: `screen` sets a WINDOW of its own.
 cost-app:
-	@$(MAKE) app BUNDLE_ID=$(BUNDLE_ID).trial IN=.build/trial
 	swift build -c release --product cost
-	@folder=$$(mktemp -d "$(CURDIR)/.build/trial/record.XXXXXX"); lantern=; second=; said="$$folder/said.txt"; \
-	trap '[ -z "$$lantern$$second" ] || kill -9 $$lantern $$second 2>/dev/null' EXIT; trap 'exit 1' HUP INT TERM; \
-	cost="$$(swift build -c release --show-bin-path)/cost"; app=".build/trial/Lantern.app/Contents/MacOS/Lantern"; \
+	@$(BUILD_TRIAL_APP)
+	@lantern=; second=; \
+	trap '[ -z "$$lantern$$second" ] || kill -9 $$lantern $$second 2>/dev/null; rm -rf "$(TRIAL_APP)"' EXIT; \
+	trap 'exit 1' HUP INT TERM; \
+	folder=$$(mktemp -d "$(CURDIR)/.build/trial/record.XXXXXX"); said="$$folder/said.txt"; \
+	cost="$$(swift build -c release --show-bin-path)/cost"; app="$(TRIAL_APP)/Contents/MacOS/Lantern"; \
 	export LANTERN_UNSEEN=1; \
 	LANTERN_FOLDER="$$folder/data" "$$app" 2> "$$said" & lantern=$$!; \
 	if [ "$(WINDOW)" = 1 ]; then \
-		shows() { grep -q -e "load calm" -e "load busy" -e "overloaded" "$$said"; }; \
-		tenths=0; until shows || [ $$tenths -ge 600 ]; do sleep 0.1; tenths=$$((tenths + 1)); done; \
-		shows || { cat "$$said"; echo "The icon shows no load after a minute"; exit 1; }; \
+		$(SHOWS_LOAD); \
+		tenths=0; until shows "$$said" || [ $$tenths -ge 600 ]; do sleep 0.1; tenths=$$((tenths + 1)); done; \
+		shows "$$said" || { cat "$$said"; echo "The icon shows no load after a minute"; exit 1; }; \
 		LANTERN_FOLDER="$$folder/data" "$$app" 2> "$$folder/second.txt" & second=$$!; \
 		tenths=0; while kill -0 $$second 2>/dev/null; do \
 			[ $$tenths -lt 300 ] || { echo "The second start does not end"; exit 1; }; \
