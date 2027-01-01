@@ -56,8 +56,9 @@ the machine and shows its load, its resource hogs, its disk and its health. This
   path; without it `make engine` keeps its record in `.build/engine/`. A folder given so, with files in it and no
   record of Lantern's, is refused. `LANTERN_FOLDER` and `LANTERN_UNSEEN` count only in a program without a bundle and
   in a bundle whose identifier ends in `.trial`: the released app ignores them. A trial of the app has a bundle
-  identifier of its own, opens its windows where nobody sees them, and stops only what it started, by its number. Installing into
-  Applications, registering at login and answering a permission prompt of macOS are the operator's to do.
+  identifier of its own, opens its windows where nobody sees them, and stops only what it started, by its number.
+  Installing into Applications, registering at login and answering a permission prompt of macOS are the operator's to
+  do.
 - **One heavy thing at a time.** The operator's Mac has 16 GB: one build or one run of the tests, then the next.
 - **What wins:** an iteration's plan, then `docs/design/SPEC.md`, then `tokens.json`, then the HTML frames.
 - **`make frame NAME=load-now.dark`** draws a frame of the design as a picture, in `.build/frames/`. Where the design
