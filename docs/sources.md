@@ -82,6 +82,9 @@ build. The files are in `Sources/LanternKit/`.
   So `path`, `state` and `program` are read from before the first block only, where `launchctl` writes them, and a
   service with a line break in its label, its program or an argument is not printed at all. Whether `launchctl` writes
   such a line break as it is was not tried (plan 11, D5).
+- **A line that stands twice is nobody's:** the path of the definition stands among those lines, and a line break in it
+  writes more of them. With a second `path`, `state` or `program` there the print proves nothing; a count of runs or a
+  last exit that stands twice at the margin is none.
 
 **Who installed a service** (plan 04, D5)
 
