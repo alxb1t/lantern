@@ -41,8 +41,8 @@ the machine and shows its load, its resource hogs, its disk and its health. This
   on the clipboard: both stand on the detail of a service and on a place in Disk. `Open System Settings` stands on a
   place in Disk that macOS does not let it read, and opens Privacy & Security there. Three more things reach outside
   it and change nothing there. A port under the app's name lets a second start ask the running app to open its window:
-  it carries no data. While the popover is open, the app is told that a click happened in another app, not where or on
-  what, so that it can close. `Add folder` opens the system's own panel. macOS keeps for the app, in the app's
+  it carries no data. While the popover is open, macOS tells the app of a click in another app; it takes only that there
+  was one, not where or on what, so that the popover can close. `Add folder` opens the system's own panel. macOS keeps for the app, in the app's
   preferences, the place of the icon in the menu bar and what that panel remembers.
 - **A reading comes from the system's own interfaces.** Where they refuse without a password, the app runs one of
   three system tools, read-only: `ps`, `launchctl print`, `system_profiler`. One runner starts them, by full path,
