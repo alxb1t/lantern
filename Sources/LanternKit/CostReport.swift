@@ -1,13 +1,5 @@
 import Foundation
 
-/// How much there is in the record.
-struct RecordSize {
-    let bytes: Int
-    let rows: Int
-    /// Those since the first reading of the services, which found all of them.
-    let serviceChanges: Int
-}
-
 /// What the engine cost while it ran by itself, held against the two limits (plan 01, D3): `make cost`.
 public struct CostReport: Sendable {
     /// What was read meanwhile.

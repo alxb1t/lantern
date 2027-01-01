@@ -21,37 +21,6 @@ extension DateInterval {
     }
 }
 
-extension EngineCost {
-    /// What the engine costs and what now gives way for it, in words, on one line.
-    public func line(at time: Date, timeZone: TimeZone = .current) -> String {
-        "\(time.clock(in: timeZone))  The engine costs \(overADay.ofOneCore): "
-            + (givesWay?.words ?? "nothing gives way any more")
-    }
-}
-
-extension GivingWay {
-    /// The least time between two readings.
-    var words: String {
-        "the services are read each \(services.inWords)"
-            + (processes.map { ", the processes each \($0.inWords)" } ?? "")
-    }
-}
-
-extension Double {
-    /// A part of one core, such as `0.29% of one core`.
-    var ofOneCore: String { "\(percent) of one core" }
-
-    var percent: String { String(format: "%.2f%%", self * 100) }
-}
-
-extension Duration {
-    /// Whole minutes, or seconds: `5 min`, `20 s`.
-    var inWords: String {
-        let seconds = Int((self / .seconds(1)).rounded())
-        return seconds >= 60 && seconds.isMultiple(of: 60) ? "\(seconds / 60) min" : "\(seconds) s"
-    }
-}
-
 extension KnownService {
     /// The service in words, on one line: when it was read, its state and since when, and how its last run ended.
     public func line(at time: Date, timeZone: TimeZone = .current) -> String {
@@ -148,16 +117,6 @@ extension FolderAnswer {
 }
 
 extension Date {
-    /// The time of day, such as `17:05:09`.
-    func clock(in timeZone: TimeZone) -> String {
-        formatted(
-            Date.VerbatimFormatStyle(
-                format: """
-                    \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\
-                    \(minute: .twoDigits):\(second: .twoDigits)
-                    """, timeZone: timeZone, calendar: .gregorian(in: timeZone)))
-    }
-
     /// The day, such as `2026-12-31`.
     fileprivate func day(in timeZone: TimeZone) -> String {
         formatted(Date.ISO8601FormatStyle(timeZone: timeZone).year().month().day())
