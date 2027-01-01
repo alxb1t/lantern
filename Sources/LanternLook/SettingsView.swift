@@ -31,7 +31,7 @@ final class SettingsModel {
 ///
 /// Each switch, the control of the appearance and each button is a stop of the keyboard, in the order in which they
 /// stand. There Space presses, and Left and Right change the appearance. Return and Escape are the sheet's: they close
-/// it.
+/// it. A switch and the control of the appearance are each one element for VoiceOver, that of the stop.
 public struct SettingsView: View {
     private let model: SettingsModel
     @FocusState private var focus: Stop?
@@ -154,23 +154,26 @@ public struct SettingsView: View {
         step: @escaping @Sendable (Bool) -> SettingsStep
     ) -> some View {
         HStack(spacing: 0) {
-            // The switch says it to VoiceOver.
+            // VoiceOver has it as the label of the switch.
             Text(label).accessibilityHidden(true)
             Spacer(minLength: Space.six.points)
             OnOffSwitch(label, isOn: Binding(get: { isOn }, set: { click(step($0), on: stop) }))
                 .id(refusals)
                 .focusable(false)
                 .disabled(!isEnabled)
+                // VoiceOver has the stop behind it in its place.
+                .accessibilityHidden(true)
                 .focusRing(hasRing(stop), radius: .radiusControl)
                 // The stop stands behind the control, as that of a switch in a header does.
                 .background {
                     Color.clear.part(stop, $focus, isEnabled: isEnabled) { key in
                         guard key == .space else { return false }
-                        isKeyboardUsed = true
-                        model.take(step(!isOn))
+                        flip(stop, to: step(!isOn))
                         return true
                     }
-                    .accessibilityHidden(true)
+                    .spokenSwitch(label, isOn: isOn, isEnabled: isEnabled) {
+                        flip(stop, to: step(!isOn))
+                    }
                 }
         }
         .lineLimit(1)
@@ -180,7 +183,7 @@ public struct SettingsView: View {
     /// The system's segmented control at the right of its row (plan 09, D3). It is one stop, as a switch of a view is.
     private var appearance: some View {
         HStack(spacing: 0) {
-            // The control says it to VoiceOver.
+            // VoiceOver has it as the label of the control.
             Text(SettingsContent.appearanceTitle).accessibilityHidden(true)
             Spacer(minLength: Space.six.points)
             SegmentedSwitch(
@@ -191,25 +194,22 @@ public struct SettingsView: View {
             // A choice that could not be saved: the control is made again, as things are.
             .id(refusals)
             .focusable(false)
+            // VoiceOver has the stop behind it in its place.
+            .accessibilityHidden(true)
             .focusRing(hasRing(.appearance), radius: .radiusControl)
             // The stop stands behind the control: the view of AppKit that draws it takes no keyboard.
             .background {
                 Color.clear.part(.appearance, $focus) { key in
-                    let choices = Appearance.allCases
-                    let next: Appearance?
                     switch key {
-                    case .leftArrow: next = choices.next(to: content.appearance, by: -1)
-                    case .rightArrow: next = choices.next(to: content.appearance, by: 1)
+                    case .leftArrow: stepAppearance(by: -1)
+                    case .rightArrow: stepAppearance(by: 1)
                     default: return false
                     }
-                    isKeyboardUsed = true
-                    if let next { model.take(.appearance(next)) }
                     return true
                 }
-                // With the keyboard at it, VoiceOver is at it too: it says what the control says.
-                .accessibilityElement()
-                .accessibilityLabel(SettingsContent.appearanceTitle)
-                .accessibilityValue(content.appearance.name)
+                .spokenSegments(
+                    SettingsContent.appearanceTitle, value: content.appearance.name,
+                    step: { stepAppearance(by: $0) })
             }
         }
         .lineLimit(1)
@@ -333,6 +333,21 @@ public struct SettingsView: View {
     }
 
     private func hasRing(_ stop: Stop) -> Bool { isKeyboardUsed && focus == stop }
+
+    /// What Space does on a switch, and VoiceOver's press. VoiceOver may be at a switch where the keyboard is not: then
+    /// no ring comes to where the keyboard is.
+    private func flip(_ stop: Stop, to step: SettingsStep) {
+        if focus == stop { isKeyboardUsed = true }
+        model.take(step)
+    }
+
+    /// What Left and Right do at the appearance, and VoiceOver's steps, with the ring as for a switch.
+    private func stepAppearance(by places: Int) {
+        if focus == .appearance { isKeyboardUsed = true }
+        if let next = Appearance.allCases.next(to: content.appearance, by: places) {
+            model.take(.appearance(next))
+        }
+    }
 
     /// A click has moved the control already. When macOS refuses what it asks for, or it cannot be saved, the switch is
     /// as it was and nothing would draw the control anew: it is made again, as things are.

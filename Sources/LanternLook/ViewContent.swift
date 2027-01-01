@@ -192,7 +192,7 @@ private struct RescanButton: View {
 }
 
 /// A switch in the header, or beside a heading, as one stop of the keyboard: there Left and Right change it. The ring
-/// shows where the keyboard is, once it is used.
+/// shows where the keyboard is, once it is used. For VoiceOver it is one element, that of the stop.
 struct HeaderSwitch<Choice: Hashable & Sendable>: View {
     let label: String
     let choices: [Choice]
@@ -215,6 +215,8 @@ struct HeaderSwitch<Choice: Hashable & Sendable>: View {
             name: name
         )
         .focusable(false)
+        // VoiceOver has the stop behind it in its place.
+        .accessibilityHidden(true)
         .focusRingAtEdge(isKeyboardUsed && focus != nil, radius: .radiusControl)
         // The stop stands behind the control: the view of AppKit that draws it takes no keyboard, and as a stop it was
         // passed by.
@@ -225,13 +227,9 @@ struct HeaderSwitch<Choice: Hashable & Sendable>: View {
                 case .rightArrow: step(1)
                 default: return false
                 }
-                isKeyboardUsed = true
                 return true
             }
-            // With the keyboard at it, VoiceOver is at it too: it says what the control says.
-            .accessibilityElement()
-            .accessibilityLabel(label)
-            .accessibilityValue(name(chosen))
+            .spokenSegments(label, value: name(chosen), step: { step($0) })
         }
         .noteKeyboard(focus, in: $isKeyboardUsed)
         .onChange(of: focus) {
@@ -248,8 +246,16 @@ struct HeaderSwitch<Choice: Hashable & Sendable>: View {
         choose(choice)
     }
 
+    /// What Left and Right do, and VoiceOver's steps. VoiceOver may be here where the keyboard is not: then the keyboard
+    /// comes along as for a click, and no ring shows where it was. The stop that had it may go with the choice.
     private func step(_ by: Int) {
-        if let next = choices.next(to: chosen, by: by) { choose(next) }
+        let next = choices.next(to: chosen, by: by)
+        guard focus != nil else {
+            if let next { click(next) }
+            return
+        }
+        if let next { choose(next) }
+        isKeyboardUsed = true
     }
 }
 

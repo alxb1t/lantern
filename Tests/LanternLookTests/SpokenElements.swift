@@ -63,7 +63,9 @@ struct SpokenElement: CustomStringConvertible {
         subrole = Ask.words(object, "accessibilitySubrole")
         label = Ask.words(object, "accessibilityLabel")
         title = Ask.words(object, "accessibilityTitle")
-        value = Ask.words(object, "accessibilityValue")
+        // An element of SwiftUI of an unknown kind, as a segmented control's, gives its value only under the other name.
+        let shown = Ask.words(object, "accessibilityValue")
+        value = shown.isEmpty ? Ask.words(object, "accessibilityValueDescription") : shown
         help = Ask.words(object, "accessibilityHelp")
         customActions = (Ask.object(object, "accessibilityCustomActions") as? [AnyObject] ?? [])
             .compactMap { ($0 as? NSAccessibilityCustomAction)?.name }
@@ -167,13 +169,6 @@ struct SpokenReading {
     /// One object to a line, for a message of a failure. Those that VoiceOver walks through say so.
     var list: String {
         "Read \(way):\n" + all.map(\.description).joined(separator: "\n")
-    }
-
-    /// Into the log of the run, each line under the name of its screen.
-    func print(as screen: String) {
-        Swift.print("SPOKEN \(screen): read \(way), \(elements.count) elements of \(all.count)")
-        for element in all { Swift.print("SPOKEN \(screen) \(element)") }
-        fflush(stdout)
     }
 }
 

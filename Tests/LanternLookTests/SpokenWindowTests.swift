@@ -6,8 +6,7 @@ import Testing
 @testable import LanternKit
 @testable import LanternLook
 
-// What VoiceOver is given (plan 14). The first tests print each screen into the log, and the others say each by itself
-// whether one thing of R10-3 and R10-8 holds.
+// What VoiceOver is given (plan 14): that each screen gives its elements, and each thing of R10-3 and R10-8 by itself.
 
 /// A switch or a segmented control that the keyboard stops at.
 enum SpokenControl: String, CaseIterable, Sendable {
@@ -33,6 +32,23 @@ enum SpokenControl: String, CaseIterable, Sendable {
         case .list: [HogsList.processes.name]
         case .period: [HogsPeriod.day.name]
         case .sortBy: [DiskSort.size.name]
+        }
+    }
+}
+
+/// A screen of the app, with one element that it has.
+enum SpokenScreen: String, CaseIterable, Sendable {
+    case load, processes, services, disk, health, popover, settings
+
+    var element: (name: String, role: String) {
+        switch self {
+        case .load: ("Next peak", "AXButton")
+        case .processes: ("Hogs", "AXHeading")
+        case .services: ("Copy path", "AXButton")
+        case .disk: ("Rescan", "AXButton")
+        case .health: ("Health", "AXHeading")
+        case .popover: ("Open Lantern", "AXButton")
+        case .settings: ("Done", "AXButton")
         }
     }
 }
@@ -220,10 +236,11 @@ extension OnScreen.LanternWindowTests {
         defer { window.close() }
 
         let reading = await Spoken.read(window) { !$0.saying("Shuttle").isEmpty }
-        reading.print(as: "small view")
 
         #expect(reading.hasOfSwiftUI, "No element of SwiftUI in any way. \(reading.list)")
-        #expect(reading.named("Weave").count == 1, "\(reading.list)")
+        // The switch of SwiftUI stands beside its words and has no label of its own here.
+        let switches = reading.elements.filter { $0.subrole == "AXSwitch" }
+        #expect(switches.map(\.value) == ["1"], "\(reading.list)")
         let text = try #require(reading.saying("Shuttle").first, "\(reading.list)")
         #expect(text.help == "The shuttle of the loom", "\(reading.list)")
         let button = try #require(reading.named("Spin").first, "\(reading.list)")
@@ -234,68 +251,53 @@ extension OnScreen.LanternWindowTests {
         #expect(done.presses == 1, "\(reading.list)")
     }
 
-    // Each screen into the log. These never fail for what they find.
+    // Each screen.
 
-    /// Prints what is read, and where the keyboard is.
-    private func printSpoken(_ screen: String, _ window: NSWindow) async {
-        let reading = await Spoken.read(window)
-        reading.print(as: screen)
-        for element in Spoken.focused(in: window) {
-            print("SPOKEN \(screen) keyboard: \(element)")
+    /// The screen gives its elements: one of them is found by its name, with its kind.
+    private func expectElement(of screen: SpokenScreen, in window: NSWindow) async {
+        let (name, role) = screen.element
+        let reading = await Spoken.read(window) { !$0.named(name).isEmpty }
+        #expect(reading.named(name).contains { $0.role == role }, "\(reading.list)")
+        if screen == .disk {
+            // A place has its buttons as actions of its own.
+            #expect(
+                reading.elements.contains { $0.customActions.contains("Copy path") },
+                "\(reading.list)")
         }
-        fflush(stdout)
     }
 
-    @Test(.timeLimit(.minutes(2)))
-    func theSettingsSheetIsPrintedAsItIsRead() async throws {
-        let trial = try SpokenSheet()
-        defer { await trial.end() }
-        let sheet = try await trial.open()
-        await printSpoken("settings", sheet)
-    }
-
-    @Test(.timeLimit(.minutes(2)))
-    func loadWithAPeakChosenIsPrintedAsItIsRead() async throws {
-        let window = sceneWindow(.load, height: 900) { $0.load = LoadScene.peakSelected.content }
-        defer { window.close() }
-        await printSpoken("load", window)
-    }
-
-    @Test(.timeLimit(.minutes(2)))
-    func hogsProcessesIsPrintedAsItIsRead() async throws {
-        let window = sceneWindow(.hogs) { $0.hogs = HogsScene.processes.content }
-        defer { window.close() }
-        await printSpoken("hogs-processes", window)
-    }
-
-    @Test(.timeLimit(.minutes(2)))
-    func hogsServicesWithOneOpenedIsPrintedAsItIsRead() async throws {
-        let window = sceneWindow(.hogs, height: 900) { $0.hogs = HogsScene.services.content }
-        defer { window.close() }
-        await printSpoken("hogs-services", window)
-    }
-
-    @Test(.timeLimit(.minutes(2)))
-    func diskWithProjectsIsPrintedAsItIsRead() async throws {
-        let window = sceneWindow(.disk, height: 900) { $0.disk = DiskScene.scanned.content }
-        defer { window.close() }
-        await printSpoken("disk", window)
-    }
-
-    @Test(.timeLimit(.minutes(2)))
-    func healthIsPrintedAsItIsRead() async throws {
-        let window = sceneWindow(.health, height: 900) { $0.health = HealthScene.now.content }
-        defer { window.close() }
-        await printSpoken("health", window)
-    }
-
-    @Test(.timeLimit(.minutes(2)))
-    func thePopoverIsPrintedAsItIsRead() async throws {
-        let window = hosted(
-            PopoverView(PopoverContent(PopoverScene.normal.overview)),
-            width: PopoverView.size.width, height: PopoverView.size.height)
-        defer { window.close() }
-        await printSpoken("popover", window)
+    @Test(.timeLimit(.minutes(2)), arguments: SpokenScreen.allCases)
+    func aScreenGivesItsElements(screen: SpokenScreen) async throws {
+        switch screen {
+        case .settings:
+            let trial = try SpokenSheet()
+            defer { await trial.end() }
+            let sheet = try await trial.open()
+            await expectElement(of: screen, in: sheet)
+        case .popover:
+            let window = hosted(
+                PopoverView(PopoverContent(PopoverScene.normal.overview)),
+                width: PopoverView.size.width, height: PopoverView.size.height)
+            defer { window.close() }
+            await expectElement(of: screen, in: window)
+        case .load, .processes, .services, .disk, .health:
+            let view: Topic =
+                switch screen {
+                case .load: .load
+                case .disk: .disk
+                case .health: .health
+                default: .hogs
+                }
+            let window = sceneWindow(view, height: 900) { model in
+                model.load = LoadScene.peakSelected.content
+                model.hogs =
+                    (screen == .services ? HogsScene.services : HogsScene.processes).content
+                model.disk = DiskScene.scanned.content
+                model.health = HealthScene.now.content
+            }
+            defer { window.close() }
+            await expectElement(of: screen, in: window)
+        }
     }
 
     // R10-3.
@@ -395,6 +397,52 @@ extension OnScreen.LanternWindowTests {
         #expect(isThere(), "With the keyboard:\n\(found)\n\(Spoken.now(window).list)")
     }
 
+    /// A switch that macOS has turned off stays to be found, and VoiceOver's press does nothing there.
+    @Test(.timeLimit(.minutes(2)))
+    func aSwitchThatIsTurnedOffIsFoundOnceAndAPressDoesNothing() async throws {
+        let trial = try SpokenSheet()
+        defer { await trial.end() }
+        trial.login.state = .turnedOff
+        let sheet = try await trial.open()
+        let label = SpokenControl.login.rawValue
+
+        let reading = await Spoken.read(sheet) { !$0.named(label).isEmpty }
+        let found = reading.named(label)
+        #expect(found.map(\.value) == ["off"], "\(reading.list)")
+        for element in found {
+            nonisolated(unsafe) let acted = element
+            inOwnLoop(for: 0.3, named: "a press of a switch that is turned off") { acted.press() }
+        }
+
+        // What must not come is waited for a while.
+        let isAsked = await soon { !trial.login.asked.isEmpty }
+        #expect(!isAsked, "Asked of the login items: \(trial.login.asked). \(reading.list)")
+    }
+
+    /// With the keyboard elsewhere, a step of VoiceOver brings it along: Right goes on from there. The stop that had the
+    /// keyboard may go with what is chosen.
+    @Test(.timeLimit(.minutes(2)))
+    func aStepOfVoiceOverBringsTheKeyboardAlong() async throws {
+        let done = SceneDone()
+        let window = sceneWindow(.hogs, done: done) { $0.hogs = HogsScene.processes.content }
+        defer { window.close() }
+        let name = SpokenControl.period.rawValue
+        let reading = await Spoken.read(window) { !$0.named(name).isEmpty }
+        let period = try #require(reading.named(name).first, "\(reading.list)")
+
+        nonisolated(unsafe) let acted = period
+        inOwnLoop(for: 0.3, named: "a step of the period") { acted.increment() }
+        try await wait(for: "the step") { !done.periods.isEmpty }
+
+        // The content stays as it was, so Right asks for the same again.
+        try await tryUntil(
+            "Right goes on from the period",
+            state: { "Keyboard: \(String(describing: window.firstResponder))" },
+            until: { done.periods.count > 1 },
+            by: { try press(window, "\u{F703}", code: 124) })
+        #expect(done.periods.allSatisfy { $0 == .week }, "\(done.periods)")
+    }
+
     // R10-8.
 
     /// The one element with this word has the words of these texts and no other, as those of a mark would be.
@@ -423,12 +471,19 @@ extension OnScreen.LanternWindowTests {
 
     @Test(.timeLimit(.minutes(2)))
     func theWordOfAPeakIsSaidWithoutAWordOfItsMark() async throws {
-        let window = hosted(LoadView(content: LoadScene.peakSelected.content))
+        let content = LoadScene.peakSelected.content
+        #expect(content.selection?.isOverloaded == true)
+        // Wide enough for the word. Where it has no room, the mark stands alone and is called by the same word.
+        let window = hosted(LoadView(content: content), width: 700)
         defer { window.close() }
 
         try await expectOne(
             with: LoadContent.Selection.overloaded,
             saying: [LoadContent.Selection.overloaded], in: window)
+        let reading = await Spoken.read(window)
+        #expect(
+            reading.saying(LoadContent.Selection.overloaded).map(\.role) == ["AXStaticText"],
+            "\(reading.list)")
     }
 
     @Test(.timeLimit(.minutes(2)))
@@ -436,6 +491,8 @@ extension OnScreen.LanternWindowTests {
         let panel = try #require(DiskScene.crowded.panel)
         let key = try #require(panel.key.first { $0.word != nil })
         let word = try #require(key.word)
+        // With both, the key has its mark beside the word.
+        #expect(key.status != nil)
         let window = hosted(DiskPanel(panel: panel, pointed: nil, point: { _, _ in }), height: 200)
         defer { window.close() }
 
