@@ -33,8 +33,6 @@ public enum ColourToken: String, CaseIterable, Sendable {
     case glowInner = "glow.inner"
     /// Disc behind the now mark of a chart.
     case chartNow = "chart.now"
-    /// Selected segment, push button.
-    case surfaceRaised = "surface.raised"
     /// Segment track, disk parts, progress track.
     case surfaceTrack = "surface.track"
     /// Row or sidebar item under the pointer.
@@ -47,8 +45,6 @@ public enum ColourToken: String, CaseIterable, Sendable {
     case lineHair = "line.hair"
     /// Chart baseline, the line of the overload, bar outline.
     case lineScale = "line.scale"
-    /// Push button border.
-    case lineControl = "line.control"
     /// Names and figures; the now mark.
     case textPrimary = "text.primary"
     /// Labels, units, paths, ok.
@@ -57,8 +53,6 @@ public enum ColourToken: String, CaseIterable, Sendable {
     case accent = "accent"
     /// A switch that is on, the prominent button.
     case controlFill = "control.fill"
-    /// Knob of a switch, label of the prominent button.
-    case controlOn = "control.on"
     /// Bars and lines.
     case chartInk = "chart.ink"
     /// Bars outside the selection; everything else.
@@ -77,6 +71,16 @@ public enum ColourToken: String, CaseIterable, Sendable {
     case lanternIron = "lantern.iron"
     /// The small line drawing.
     case drawingLine = "drawing.line"
+
+    // No view uses those below: the system draws the controls that they colour (the selected segment and the push
+    // button, the button's border, the knob and the label of the prominent button). They are held for the design,
+    // whose `tokens.json` names them.
+    /// Selected segment, push button.
+    case surfaceRaised = "surface.raised"
+    /// Push button border.
+    case lineControl = "line.control"
+    /// Knob of a switch, label of the prominent button.
+    case controlOn = "control.on"
 
     /// Red, green and blue, two hexadecimal digits each.
     var dark: UInt32 { values.dark }

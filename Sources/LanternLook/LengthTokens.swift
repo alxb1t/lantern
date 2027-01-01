@@ -48,17 +48,22 @@ public enum Dimension: String, CaseIterable, Sendable {
     case radiusItem = "radius.item"
     case radiusControl = "radius.control"
     case radiusPanel = "radius.panel"
-    case radiusPopover = "radius.popover"
     case panelPaddingLeast = "panel.padding.0"
-    case panelPaddingMost = "panel.padding.1"
-    case panelGapPopover = "panel.gap.popover"
     case panelGapHealth = "panel.gap.health"
     case healthColumnFirst = "health.columns.0"
     case healthColumnLast = "health.columns.2"
     case healthColumnGap = "health.column.gap"
-    case diskBarWidthOnPanel = "disk.bar.width.onPanel"
     case focusRingWidth = "focus.ring.width"
     case focusRingOffset = "focus.ring.offset"
+
+    // No view uses those below. They are held for the design, whose `tokens.json` names them. macOS draws the corners
+    // of the popover and of the sheet; only `make pictures` reads the radius. The panels take the least of the design's
+    // 10 to 12, and the popover its gap between rows. The bar of the disk is as wide as its panel gives it; tests of
+    // its drawing read that width. The slot at the right of a row and the line under its name are for a later version.
+    case radiusPopover = "radius.popover"
+    case panelPaddingMost = "panel.padding.1"
+    case panelGapPopover = "panel.gap.popover"
+    case diskBarWidthOnPanel = "disk.bar.width.onPanel"
     case rowReservedControlWidth = "row.reservedControl.0"
     case rowReservedControlHeight = "row.reservedControl.1"
     case rowReservedLine = "row.reservedLine"
