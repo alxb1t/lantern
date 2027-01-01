@@ -88,8 +88,6 @@ struct KnownServices {
 
     /// How many are not well, as of the last reading.
     private(set) var unwell = UnwellServices()
-    /// The worst state of any. Nothing when there is no service.
-    var worst: Status? { follows.isEmpty ? nil : unwell.status }
     /// `all`, once somebody asked for it, until a service changes.
     private var sorted: [KnownService]?
 
