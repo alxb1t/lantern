@@ -77,6 +77,13 @@ let narrowDisk: [Picture] = Picture.ofWindow(
         WindowContent(DiskScene.notAllowed.overview, clock: PopoverScene.clock), view: .disk,
         disk: DiskScene.crowded))
 
+/// The same, as high as the projects need: one lies deep in its code folder, its name whole and its path cut. No frame.
+let narrowProjects: [Picture] = Picture.ofWindow(
+    "disk-projects-narrow", width: Dimension.windowMinimumWidth.points, height: 820,
+    WindowView(
+        WindowContent(DiskScene.notAllowed.overview, clock: PopoverScene.clock), view: .disk,
+        disk: DiskScene.crowded))
+
 /// The same while a scan runs. No frame.
 let narrowScan: [Picture] = Picture.ofWindow(
     "disk-scanning-narrow", width: Dimension.windowMinimumWidth.points,
@@ -208,7 +215,7 @@ let screens: [Picture] =
     + hogs
     + serviceStates
     + disk
-    + narrowDisk + narrowScan + elsewhereDisk + notReadDisk
+    + narrowDisk + narrowProjects + narrowScan + elsewhereDisk + notReadDisk
     + health + narrowHealth
     + smallest
     + settings + trouble + notSaved

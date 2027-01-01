@@ -50,7 +50,7 @@ private struct Stage {
 
 /// What was done in a window with a scene in it.
 @MainActor
-private final class SceneDone {
+final class SceneDone {
     var lists: [HogsList] = []
     var periods: [HogsPeriod] = []
     var disk: [DiskStep] = []
@@ -58,7 +58,7 @@ private final class SceneDone {
 
 /// A window of the app with what a pretend scene says in it.
 @MainActor
-private func sceneWindow(
+func sceneWindow(
     _ view: Topic, done: SceneDone = SceneDone(), height: Double = 666,
     fill: @MainActor (WindowModel) -> Void
 ) -> MainWindow {
