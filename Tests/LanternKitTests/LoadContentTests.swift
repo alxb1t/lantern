@@ -318,8 +318,8 @@ func thePretendViewHasTheButtonsOfItsFrame(scene: LoadScene) throws {
         String($0.output.1)
     }
     let selection = scene.content.selection
-    // On the last peak of the day `›` leads nowhere. The frame of it draws it as the other all the same; the plan of
-    // the iteration says that it is disabled.
+    // On the last peak of the day `›` leads nowhere, and the app disables it. The frame of it draws it as the other all
+    // the same.
     if scene == .peakSelected {
         #expect(selection?.hasPrevious == true && selection?.hasNext == false)
         return

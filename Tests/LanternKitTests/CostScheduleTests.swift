@@ -259,9 +259,8 @@ private final class Spent: Sendable {
 }
 
 // A Mac that is busy for a whole day (plan 12, row 8): the load and `ps` are read each ten seconds all of it (D7).
-// The costs are those of the Mac pass: a `ps` has 33 ms of CPU (`docs/sources.md`), and the engine alone cost 0.44% of
-// one core, 0.34% of it its tools and 0.10% its own (`docs/mac-pass.md`). A reading of the services is the rest of the
-// tools of a minute.
+// The costs are those of the Mac pass: a `ps` has 33 ms of CPU, and the engine alone cost 0.44% of one core, 0.34% of
+// it its tools and 0.10% its own. A reading of the services is the rest of the tools of a minute.
 private let aPs = Duration.milliseconds(33)
 private let theServices = Duration.milliseconds(171)
 private let itsOwn: @Sendable (Duration) -> Duration = { $0 * 0.001 }

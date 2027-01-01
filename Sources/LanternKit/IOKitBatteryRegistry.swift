@@ -1,8 +1,8 @@
 import Foundation
 import IOKit
 
-/// The battery in the registry, `AppleSmartBattery`. The power sources give a figure for its cycles too, and that one
-/// is wrong (`docs/sources.md`).
+/// The battery in the registry, `AppleSmartBattery`. The power sources give a figure for the cycles that it is made for
+/// too, and that one is wrong: they say 300 of a battery that is made for 1000.
 public struct IOKitBatteryRegistry: BatteryRegistry {
     public init() {}
 

@@ -6,7 +6,7 @@ import LanternPretend
 // Draws each screen that is built into a folder, `pictures <folder>`: each under the name of its frame in
 // `docs/design/html/`, for a reviewer who lays the two side by side. No window appears on the screen.
 
-/// The window with the Load view: the other views come with their own iterations.
+/// The window with the Load view.
 let windows: [Picture] = LoadScene.allCases.flatMap { scene in
     let content = WindowContent(scene.overview, clock: PopoverScene.clock)
     let height: Double =
@@ -192,7 +192,7 @@ let notSaved: [Picture] = {
     ) { sheet }
 }()
 
-/// All that is built so far: a new screen is added here.
+/// Every picture that is drawn: a new screen is added here.
 let screens: [Picture] =
     Picture.inBoth("icon-looks", width: 760, height: 250) { IconLooks(isDark: $0) }
     // The popover by itself: its frames show it under a menu bar, on a desktop.
@@ -219,7 +219,7 @@ let screens: [Picture] =
     + health + narrowHealth
     + smallest
     + settings + trouble + notSaved
-    // The parts that the later views are made of.
+    // The items of the sidebar, the controls and the marks of a state, each as it looks by itself.
     + Picture.inBoth("component-controls", width: 740, height: 880) { _ in ComponentControls() }
 
 guard let folder = CommandLine.arguments.dropFirst().first else {

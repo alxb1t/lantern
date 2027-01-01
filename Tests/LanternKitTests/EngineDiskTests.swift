@@ -46,7 +46,7 @@ private func settings(in folder: TemporaryFolder) throws -> [String: Any] {
     #expect(try settings(in: folder)["codeFolders"] as? [String] == [])
 }
 
-/// A later iteration keeps more in the file.
+/// An entry of the file that this Lantern does not know stays in it when the file is written.
 @Test func whatElseTheSettingsHoldIsNotLost() async throws {
     let folder = try TemporaryFolder()
     let file = folder.url.appending(path: "settings.json")

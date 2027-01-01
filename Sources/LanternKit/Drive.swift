@@ -30,8 +30,11 @@ public struct DriveLog: Codable, Equatable, Sendable {
 public enum DriveAnswer: Equatable, Sendable {
     /// The page as NVMe lays it out.
     case page([UInt8])
-    /// The step that gave up, with the code that it gave. `docs/sources.md` says which of them are a refusal,
-    /// which a fault, and which can be either.
+    /// The step that gave up, with IOKit's code. A refusal is `0xe00002c1`, not privileged, or `0xe00002e2`, not
+    /// permitted. A fault of the reader is `no plug-in, 0xe00002c7`, for macOS then knows no plug-in by that id; `no
+    /// interface`; `an empty plug-in` or `interface`; `a page that cannot be right`; or `no drive to ask` where `ioreg`
+    /// does list one. Any other can be either, above all `no plug-in, 0xe00002be`: a plug-in that cannot start always
+    /// gives that code, whatever kept it.
     case nothing(why: String)
 }
 
