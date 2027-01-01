@@ -43,7 +43,9 @@ struct Usage {
     mutating func add(_ name: String, app: String?, cpuTime: Duration, residentBytes: Int) {
         var row = rows[name] ?? Row()
         if cpuTime > .zero { row.cpuTimes[app, default: .zero] += cpuTime }
-        row.residentBytes += residentBytes
+        // Figures of a damaged record can each be one that there is, and their sum not.
+        let (sum, isTooMuch) = row.residentBytes.addingReportingOverflow(residentBytes)
+        row.residentBytes = isTooMuch ? .max : sum
         rows[name] = row
     }
 

@@ -23,14 +23,27 @@ build:
 # there have to be as many last lines as first ones.
 TESTS_SAID := $(CURDIR)/.build/tests.txt
 
+# They take under 4 minutes on GitHub's Mac. A run that hangs says nothing of itself, for no limit of a test ends one that
+# holds its thread: past this many seconds the stack of each thread is printed, and the run is ended and is red.
+TESTS_LIMIT := 600
+
 tests:
-	set -o pipefail; swift test --skip-build | tee $(TESTS_SAID)
+	@set -o pipefail; { \
+	swift test --skip-build & run=$$!; \
+	{ sleep $(TESTS_LIMIT) > /dev/null 2>&1; \
+		echo "error: the tests hang: they are not over after $(TESTS_LIMIT) seconds, and stand here:"; \
+		for tests in $$(pgrep -P $$run); do sample $$tests 1 -mayDie 2>&1; kill -9 $$tests; done; kill $$run; } & watch=$$!; \
+	ended=0; wait $$run || ended=$$?; \
+	pkill -P $$watch; kill $$watch 2> /dev/null; exit $$ended; \
+	} | tee $(TESTS_SAID)
 	@began=$$(grep -c "Test run started" $(TESTS_SAID)); ended=$$(grep -c "Test run with" $(TESTS_SAID)); \
 	[ "$$ended" -gt 0 ] && [ "$$began" = "$$ended" ] || \
 		{ echo "error: the tests have ended before their end: $$began began, $$ended ended"; exit 1; }
 
 # Lantern.app, put together in .build/ and signed for this Mac alone. Nothing here installs it. A trial has an
 # identifier and a place of its own, so that macOS never takes it for the app of the operator.
+# It is signed with the hardened runtime and no entitlement, so that no other program's code is loaded into it with the
+# folders that the user has allowed it to read (plan 11, D2). The signature is read back.
 BUNDLE_ID := io.github.alxb1t.lantern
 IN := .build
 BUNDLE := $(IN)/Lantern.app
@@ -53,30 +66,40 @@ app:
 			--out "$$folder/Lantern.iconset/icon_$${points}x$${points}@2x.png" >/dev/null; \
 	done; \
 	iconutil --convert icns --output "$(BUNDLE)/Contents/Resources/Lantern.icns" "$$folder/Lantern.iconset"
-	codesign --force --sign - "$(BUNDLE)"
+	codesign --force --options runtime --sign - "$(BUNDLE)"
 	codesign --verify --strict --verbose=2 "$(BUNDLE)"
+	@signed=$$(codesign -dv "$(BUNDLE)" 2>&1); echo "$$signed" | grep "flags=" || true; \
+	echo "$$signed" | grep -q '^CodeDirectory .*flags=0x[0-9a-f]*([a-z,-]*runtime[,)]' || \
+		{ echo "error: the signature does not name the hardened runtime"; exit 1; }
 	@echo "$(CURDIR)/$(BUNDLE)"
 
 # Starts the app from the build folder, with a record of its own, and waits until its icon shows the load of this Mac.
-# Then it starts it a second time: that one ends by itself and leaves no record, and the first opens its window, which
-# nobody sees. At last it ends the first as macOS would. For a few seconds a second lantern stands in the menu bar.
+# Then it starts it a second time, with the folder of the first: that one finds the lock held, ends by itself with its
+# own words, and the first opens its window, which nobody sees. At last it ends the first as macOS would. For a few
+# seconds a second lantern stands in the menu bar. What it proves of the second: that it ended at the lock, before
+# anything of the record is opened, and that it left no file that is not the first's. The first writes its record all
+# the time, so the record itself can show nothing of it.
 trial:
 	@$(MAKE) app BUNDLE_ID=$(BUNDLE_ID).trial IN=.build/trial
-	@folder=$$(mktemp -d "$(CURDIR)/.build/trial/record.XXXXXX"); said="$$folder/said.txt"; \
+	@folder=$$(mktemp -d "$(CURDIR)/.build/trial/record.XXXXXX"); said="$$folder/said.txt"; data="$$folder/data"; \
 	app=".build/trial/Lantern.app/Contents/MacOS/Lantern"; export LANTERN_UNSEEN=1; \
-	LANTERN_FOLDER="$$folder" "$$app" 2> "$$said" & lantern=$$!; \
+	LANTERN_FOLDER="$$data" "$$app" 2> "$$said" & lantern=$$!; \
 	trap 'kill -9 $$lantern 2>/dev/null; rm -rf "$$folder"' EXIT; \
 	shows() { grep -q -e "load calm" -e "load busy" -e "overloaded" "$$said"; }; \
 	tenths=0; until shows || [ $$tenths -ge 600 ]; do sleep 0.1; tenths=$$((tenths + 1)); done; \
 	shows || { cat "$$said"; echo "The icon shows no load after a minute"; exit 1; }; \
 	echo "The load was there after about $$((tenths / 10)) seconds"; \
-	LANTERN_FOLDER="$$folder/second" "$$app" & second=$$!; \
+	LANTERN_FOLDER="$$data" "$$app" 2> "$$folder/second.txt" & second=$$!; \
 	tenths=0; while kill -0 $$second 2>/dev/null; do \
 		[ $$tenths -lt 300 ] || { kill -9 $$second; echo "The second start does not end"; exit 1; }; \
 		sleep 0.1; tenths=$$((tenths + 1)); \
 	done; \
-	wait $$second || { echo "The second start has ended with an error: $$?"; exit 1; }; \
-	test ! -e "$$folder/second" || { echo "The second start has written something"; exit 1; }; \
+	wait $$second || { status=$$?; cat "$$folder/second.txt"; \
+		echo "The second start has ended with an error: $$status"; exit 1; }; \
+	cat "$$folder/second.txt"; \
+	grep -q -x "Lantern runs already, and opens its window" "$$folder/second.txt" || \
+		{ echo "The second start does not say that the app runs"; exit 1; }; \
+	kill -0 $$lantern 2>/dev/null || { echo "The first has ended with the second"; exit 1; }; \
 	opened() { grep -q "The window shows Load" "$$said"; }; \
 	tenths=0; until opened || [ $$tenths -ge 100 ]; do sleep 0.1; tenths=$$((tenths + 1)); done; \
 	cat "$$said"; \
@@ -87,7 +110,10 @@ trial:
 		sleep 0.1; tenths=$$((tenths + 1)); \
 	done; \
 	wait $$lantern || { echo "The app has ended with an error: $$?"; exit 1; }; \
-	test -s "$$folder/lantern.db" || { echo "The app has kept no record"; exit 1; }; \
+	test -s "$$data/lantern.db" || { echo "The app has kept no record"; exit 1; }; \
+	test -f "$$data/lock" || { echo "The app has taken no lock"; exit 1; }; \
+	others=$$(ls -A "$$data" | grep -v -x -E 'lock|lantern\.db(-wal|-shm|-journal)?|settings\.json|window\.json' || true); \
+	[ -z "$$others" ] || { echo "The data folder holds what is not Lantern's: $$others"; exit 1; }; \
 	echo "The app has ended in order"
 
 # Every value the app will show, read from this Mac and printed: what it is, how it was read, how long it took.
@@ -140,9 +166,9 @@ cost-app:
 	@folder=$$(mktemp -d "$(CURDIR)/.build/trial/record.XXXXXX"); lantern=; \
 	trap '[ -z "$$lantern" ] || kill -9 $$lantern 2>/dev/null' EXIT; trap 'exit 1' HUP INT TERM; \
 	cost="$$(swift build -c release --show-bin-path)/cost"; export LANTERN_UNSEEN=1; \
-	LANTERN_FOLDER="$$folder" .build/trial/Lantern.app/Contents/MacOS/Lantern 2> "$$folder/said.txt" & lantern=$$!; \
+	LANTERN_FOLDER="$$folder/data" .build/trial/Lantern.app/Contents/MacOS/Lantern 2> "$$folder/said.txt" & lantern=$$!; \
 	"$$cost" --process $$lantern $(MINUTES) || { tail -n 5 "$$folder/said.txt"; exit 1; }; \
-	test -s "$$folder/lantern.db" || { echo "The app has kept no record, so what it cost says nothing"; exit 1; }
+	test -s "$$folder/data/lantern.db" || { echo "The app has kept no record, so what it cost says nothing"; exit 1; }
 
 # A real peak on this Mac, printed with its processes: busy loops, a quarter more than the load above which the Mac is
 # overloaded (163 on 10 cores), run for 4 minutes, with an engine of its own that keeps its record in a folder that is gone afterwards.
@@ -155,7 +181,8 @@ peak:
 # A frame of the design as a picture, at twice its size: `make frame NAME=load-now.dark` writes
 # .build/frames/load-now.dark.png. The frame's size is read from the first line of its own style.
 # Chrome is where a cloud session has it, or where a Mac has it. As root, which a cloud session is, it needs
-# its sandbox off.
+# its sandbox off. It gets a profile folder of its own, beside the pictures: without one it writes in its usual folders,
+# outside .build/, and opens connections of its own (plan 11, D14).
 CHROME ?= $(shell test -x /usr/bin/google-chrome && echo /usr/bin/google-chrome || echo "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 CHROME_AS_ROOT := $(shell test "$$(id -u)" = 0 && echo --no-sandbox)
 FRAMES := $(CURDIR)/.build/frames
@@ -166,7 +193,8 @@ frame:
 	@mkdir -p $(FRAMES)
 	@size=$$(sed -n 's/.*<div style="width: \([0-9]*\)px; height: \([0-9]*\)px.*/\1,\2/p' "$(FRAME)" | head -1); \
 	test -n "$$size" || { echo "$(FRAME) does not say its size"; exit 1; }; \
-	"$(CHROME)" --headless=new $(CHROME_AS_ROOT) --hide-scrollbars --force-device-scale-factor=2 --window-size=$$size \
+	"$(CHROME)" --headless=new $(CHROME_AS_ROOT) --user-data-dir="$(FRAMES)/.chrome" --no-first-run \
+		--disable-background-networking --hide-scrollbars --force-device-scale-factor=2 --window-size=$$size \
 		--screenshot="$(FRAMES)/$(NAME).png" "file://$(CURDIR)/$(FRAME)" >/dev/null 2>&1; \
 	test -f "$(FRAMES)/$(NAME).png" || { echo "Chrome drew nothing: is it at $(CHROME)?"; exit 1; }
 	@echo "$(FRAMES)/$(NAME).png"

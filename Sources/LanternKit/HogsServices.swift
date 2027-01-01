@@ -230,7 +230,7 @@ extension HogsContent.Services {
             runs = (service.counts?.runs ?? service.runs).map(String.init) ?? notAvailable
         }
         return HogsContent.ServiceRow(
-            id: service.id, owner: service.owner, name: service.id.label, state: service.state,
+            id: service.id, owner: service.owner, name: service.id.name, state: service.state,
             stateWords: service.state.words,
             since: clock.isSameDay(service.since, listing.now)
                 ? clock.words(for: service.since)

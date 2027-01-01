@@ -44,6 +44,16 @@ public enum Limits {
     /// The services, with the run counts of those that are not Apple's.
     static let servicesOnMains = Duration.seconds(60)
     static let servicesOnBattery = Duration.seconds(300)
+    /// So many services with a label of Apple's are printed at one reading to see which file defines them, until all of
+    /// them are (plan 11, D4). A real Mac has about 960: on mains all are checked within the 60 readings of an hour, also
+    /// when some readings are missed, some prints fail and an update of macOS brings more of them.
+    static let checksAtAReading = 20
+    /// So many failed prints of such a one, and it stands with the others, not with Apple's: what makes its print fail,
+    /// such as a print that is longer than a tool may write, may be its own definition.
+    static let failedChecks = 3
+    /// So many of those are asked again at one reading, by turns, of the `checksAtAReading`, and after those that are
+    /// not checked yet: on a real Mac some tens may have no print.
+    static let failedPrintsAtAReading = 4
     /// The health. The battery and the SSD are asked at the first of these readings of a day, and no other.
     static let healthOnMains = Duration.seconds(3_600)
     static let healthOnBattery = Duration.seconds(6 * 3_600)
@@ -60,6 +70,13 @@ public enum Limits {
     static let patienceWithServices = Duration.seconds(120)
     /// The same for each value of the health.
     static let patienceWithHealth = Duration.seconds(30)
+
+    /// The most that one tool may write before it is stopped, as one that is late: 4 MB. What a print of a service
+    /// holds, the service's own definition decides.
+    static let mostToolOutput = 4 * 1_024 * 1_024
+
+    /// The largest file that is read as the definition of a service: 1 MB. A definition is a few hundred bytes.
+    static let mostDefinition = 1_024 * 1_024
 
     // What Lantern itself may cost (plan 01, D3).
 
@@ -114,6 +131,13 @@ public enum Limits {
     /// macOS sets its clock by the time of a server. When that puts it back by no more than this, no row makes room for
     /// the next one.
     static let clockIsPutRight = Duration.seconds(5)
+
+    /// The most scalars of a name that stands in a notification or in the line of Health, before its `…`: four to each
+    /// of its 40 characters, which a name in any language stays under.
+    static let mostScalarsOfAShortName = 160
+
+    /// No Mac has more cores: a row of the record that says so, or says none, was damaged, and is left out.
+    static let mostCores = 100_000
 
     /// The processes of a row: those with the most CPU time.
     static let processesOfAMinute = 15

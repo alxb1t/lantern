@@ -20,6 +20,7 @@ enum FolderWalk {
 
     /// Gives `visit` each entry below this path and the folder itself. A folder comes twice, when the walk enters it
     /// and when it leaves it. On entering, `visit` can say no: then the walk does not go into it, and leaves it next.
+    /// Nor does it go into a folder that is no longer the one that it saw.
     ///
     /// `goesOn` is asked before each entry.
     static func through(
@@ -39,8 +40,23 @@ enum FolderWalk {
             if entry.pointee.fts_level == FTS_ROOTLEVEL, entry.pointee.isRefusal {
                 return failure(entry.pointee.fts_errno)
             }
-            if !visit(entry.pointee) { fts_set(walk, entry, FTS_SKIP) }
+            // Looked at after `visit`, as near as can be to the moment in which the walk opens it.
+            if !visit(entry.pointee) || entry.pointee.kind == FTS_D && !isAsSeen(entry.pointee) {
+                fts_set(walk, entry, FTS_SKIP)
+            }
         }
+    }
+
+    /// Whether the folder that the walk is about to open is still the one that it saw (plan 11, R1-11). `fts` opens it
+    /// by its path, and follows a link that a program has put there since: what lies behind it is no part of the folder
+    /// that was asked for. This narrows the moment in which that can be done, and does not end it.
+    private static func isAsSeen(_ entry: FTSENT) -> Bool {
+        var now = stat()
+        guard let seen = entry.fts_statp?.pointee, lstat(entry.fts_path, &now) == 0 else {
+            return false
+        }
+        return now.st_mode & S_IFMT == S_IFDIR && now.st_dev == seen.st_dev
+            && now.st_ino == seen.st_ino
     }
 
     private static func failure(_ error: Int32) -> End {

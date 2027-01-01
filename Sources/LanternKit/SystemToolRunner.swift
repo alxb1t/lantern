@@ -2,7 +2,8 @@ import Darwin
 import Synchronization
 
 /// The one place in the package that starts a process: one of the three system tools, by its full path,
-/// without a shell. It blocks its thread until the tool has ended, and stops it after 2 seconds.
+/// without a shell. It blocks its thread until the tool has ended, and stops it after 2 seconds, or as soon as
+/// it has written more than `Limits.mostToolOutput`.
 public struct SystemToolRunner: ToolRunner {
     private let root: String
     let limit: Duration
@@ -72,7 +73,7 @@ private struct StartedTool {
     let id: pid_t
     let output: Int32
 
-    /// All that the tool writes, or nothing when it is not done by then.
+    /// All that the tool writes, or nothing when it is not done by then or writes more than it may.
     func readAll(until end: SuspendingClock.Instant) -> [UInt8]? {
         var all: [UInt8] = []
         var piece = [UInt8](repeating: 0, count: 65_536)
@@ -84,6 +85,7 @@ private struct StartedTool {
             let count = read(output, &piece, piece.count)
             if count == 0 { return all }
             if count > 0 { all += piece[..<count] }
+            if all.count > Limits.mostToolOutput { return nil }
         }
         return nil
     }

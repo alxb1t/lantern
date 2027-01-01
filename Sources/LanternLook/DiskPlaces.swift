@@ -104,7 +104,9 @@ struct DiskPlaces: View {
             }
         }
         // A long path ends before the size, as in the smallest window.
-        .padding(.trailing, Space.three.points)
+        .padding(
+            .trailing,
+            Space.three.points + (row.isElsewhere ? DiskColumns.elsewhereRoom : 0))
     }
 
     @ViewBuilder private func sign(_ sign: DiskContent.Place.Sign) -> some View {

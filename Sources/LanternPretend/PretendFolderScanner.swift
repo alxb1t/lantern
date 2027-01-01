@@ -31,4 +31,6 @@ public struct PretendFolderScanner: FolderScanner {
     public func isFolder(_ path: String) -> Bool {
         projects[path] != nil || folders[path] != nil
     }
+
+    public func isElsewhere(_ path: String) -> Bool { folders[path] == .notOnThisMac }
 }

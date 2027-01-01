@@ -41,6 +41,9 @@ final class Database {
         sqlite3_close(handle)
     }
 
+    /// How many statements are kept prepared: one for each text that was run.
+    var preparedStatements: Int { statements.count }
+
     func run(_ sql: String, _ values: SQLValue...) throws {
         _ = try rows(sql, values) { _ in }
     }

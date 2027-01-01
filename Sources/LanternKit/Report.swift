@@ -102,17 +102,18 @@ extension Mac {
         let rows = inOrder(services).map { state, service in
             row(
                 state.words, service.processID.map { "\($0)" } ?? "",
-                service.domain == .system ? "system" : "user", service.label)
+                service.domain == .system ? "system" : "user", service.label.cleanedName)
         }
         return "Every service, those first that ended with an error or by a signal\n\n"
             + ([row("state", "id", "of", "label")] + rows).joined(separator: "\n")
     }
 
-    /// The service to show in detail: one that is not Apple's where there is one, then the first of the
+    /// The service to show in detail: one with a label that is not Apple's where there is one, then the first of the
     /// list, for a run count that says something.
     private func sample(of services: [Service]) -> Service? {
-        let others = services.filter { !$0.hasLabelOfApples }
-        return inOrder(others.isEmpty ? services : others).first?.service
+        let printed = services.filter(\.isPrinted)
+        let others = printed.filter { !$0.hasLabelOfApples }
+        return inOrder(others.isEmpty ? printed : others).first?.service
     }
 
     /// Those first that ended with an error or by a signal, then those that run, then the idle ones.
@@ -130,7 +131,7 @@ extension Mac {
             case .never: ", none has ended"
             case nil: ""
             }
-        return "\(service.label), runs: \(runs)\(last)"
+        return "\(service.label.cleanedName), runs: \(runs)\(last)"
     }
 
     private func more(on detail: ServiceDetail) -> [String] {

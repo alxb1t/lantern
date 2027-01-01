@@ -47,6 +47,8 @@ public struct DiskContent: Equatable, Sendable {
     /// Nothing before the first full scan.
     public let dependencies: Dependencies?
 
+    /// What stands for the size of a folder that is not on this Mac.
+    public static let notOnThisMac = "not on this Mac"
     public static let rescanTitle = "Rescan"
     public static let showInFinderTitle = "Show in Finder"
     public static let copyPathTitle = "Copy path"
@@ -147,7 +149,7 @@ public struct DiskContent: Equatable, Sendable {
             Dependencies(
                 $0.projects, codeFolders: state.codeFolders,
                 unread: progress == nil ? $0.unread(of: state.codeFolders) : [],
-                unreadable: $0.unreadableFolders, home: home,
+                unreadable: $0.unreadableFolders, elsewhere: $0.foldersElsewhere, home: home,
                 sort: sort, isLong: isLong, now: now, clock: clock)
         }
     }

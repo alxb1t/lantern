@@ -14,7 +14,8 @@ extension DiskContent {
         public let path: String
         public let fullPath: String
         public let sign: Sign
-        /// The words in the column of the size, which may be `not allowed` or `not found`. Empty when nothing is known.
+        /// The words in the column of the size, which may be `not allowed`, `not found` or `not on this Mac`. Empty when
+        /// nothing is known.
         public let size: String
         /// The words in the column of the last use.
         public let used: String
@@ -28,6 +29,8 @@ extension DiskContent {
         /// `Show in Finder` and `Copy path`.
         public let hasButtons: Bool
         public let offersSettings: Bool
+        /// It is not on this Mac: its words for the size are long.
+        public let isElsewhere: Bool
         public let isCopied: Bool
         /// What it takes on disk, as far as it is known.
         let bytes: Int
@@ -76,6 +79,7 @@ extension DiskContent {
             var isNameSoft = false
             var hasButtons = true
             var isRefused = false
+            var isElsewhere = false
             switch reading?.answer {
             case .read(let use):
                 if let lastUsed = use.lastUsed, use.bytes > 0 {
@@ -90,6 +94,12 @@ extension DiskContent {
                 }
             case .notFound:
                 size = "not found"
+                isNameSoft = true
+                hasButtons = false
+            // As one that is not found (plan 11, D12).
+            case .notOnThisMac:
+                size = DiskContent.notOnThisMac
+                isElsewhere = true
                 isNameSoft = true
                 hasButtons = false
             case .notAllowed:
@@ -109,6 +119,7 @@ extension DiskContent {
             self.isOld = isOld
             self.isNameSoft = isNameSoft
             self.hasButtons = hasButtons
+            self.isElsewhere = isElsewhere
             offersSettings = isRefused && progress == nil
             // The refusal and the absence are soft; so is what waits to be read again.
             isSoft = reading == nil || isRefused || isNameSoft || (progress != nil && new == nil)
@@ -137,7 +148,7 @@ extension DiskContent {
                 case .read(let use):
                     use.bytes > 0 && use.lastUsed != nil
                         ? (0, -use.bytes, place.name) : (1, 0, place.name)
-                case nil, .notFound: (2, 0, place.name)
+                case nil, .notFound, .notOnThisMac: (2, 0, place.name)
                 case .notAllowed: (3, 0, place.name)
                 }
             }

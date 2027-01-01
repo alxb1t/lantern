@@ -87,20 +87,26 @@ extension Record {
             FROM service_count JOIN service ON service.id = service
             """
         ) { row -> (ServiceID, ServiceTally)? in
+            // Without a day from which it counts there are no counts: the next print begins them anew.
             guard let domain = row.text(0).flatMap(ServiceDomain.init(target:)),
-                let label = row.text(1)
+                let label = row.text(1), let firstSeen = Date(possibleSecond: row.int(5))
             else { return nil }
+            let lastRunAt = row.isNull(8) ? nil : Date(possibleSecond: row.int(8))
+            // An exit code or a signal that is no number of 32 bits says nothing of a run: then there is none.
             var result: LastExit?
+            var isPossible = true
             if !row.isNull(9) {
-                result = .code(Int32(row.int(9)))
+                result = Int32(exactly: row.int(9)).map(LastExit.code)
+                isPossible = result != nil
             } else if !row.isNull(10) {
-                result = row.int(10) == 0 ? .never : .signal(Int32(row.int(10)))
+                result =
+                    row.int(10) == 0 ? .never : Int32(exactly: row.int(10)).map(LastExit.signal)
+                isPossible = result != nil
             }
             let counts = ServiceCounts(
                 runs: row.int(2), seenRuns: row.int(3), failedRuns: row.int(4),
-                firstSeen: Date(second: row.int(5)),
-                lastRun: row.isNull(8)
-                    ? nil : ServiceRun(at: Date(second: row.int(8)), result: result))
+                firstSeen: firstSeen,
+                lastRun: isPossible ? lastRunAt.map { ServiceRun(at: $0, result: result) } : nil)
             return (
                 ServiceID(label: label, domain: domain),
                 ServiceTally(counts: counts, reported: row.int(6), reportedEnded: row.int(7))
@@ -140,5 +146,16 @@ extension Record {
         try database.run(
             "DELETE FROM service WHERE id NOT IN (SELECT service FROM service_state)")
         try database.run("DELETE FROM service_count WHERE service NOT IN (SELECT id FROM service)")
+    }
+}
+
+extension Date {
+    /// A time that a record can hold: nothing before 1970, and nothing after the year 4000. A number far beyond
+    /// that is a damaged one, and would trap on its way back into the record.
+    fileprivate init?(possibleSecond second: Int) {
+        guard second >= 0, second <= Int(Date.distantFuture.timeIntervalSince1970) else {
+            return nil
+        }
+        self.init(second: second)
     }
 }

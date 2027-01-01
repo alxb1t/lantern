@@ -30,8 +30,9 @@ struct AppFinder {
     /// The outermost bundle on the path: a helper's own lies inside that of its app.
     private func bundle(of path: String) -> String? {
         let ending = ".app"
-        return path.split(separator: "/").dropLast()
-            .first { $0.hasSuffix(ending) && $0.count > ending.count }
-            .map { String($0.dropLast(ending.count)) }
+        return path.split(separator: "/").dropLast().lazy
+            .filter { $0.hasSuffix(ending) }
+            .map { $0.dropLast(ending.count).cleanedName }
+            .first { !$0.isEmpty }
     }
 }

@@ -51,6 +51,18 @@ extension Record {
         }
     }
 
+    /// Takes the name of the crashed program out of each day of crashes that was read before this: the count stays
+    /// (plan 11, D10). It is a part of `deleteRows`. A value that is no JSON is left as it is, for SQLite's functions
+    /// would give up on it, and the clean with it.
+    func forgetCrashedPrograms(before end: SQLValue) throws {
+        try database.run(
+            """
+            UPDATE health SET value = json_remove(value, '$.newest')
+            WHERE what = ? AND read < ?
+                AND CASE WHEN json_valid(value) THEN json_type(value, '$.newest') IS NOT NULL END
+            """, .text(HealthValue.crashes.rawValue), end)
+    }
+
     /// The days from one to the other of which something is known, the oldest first.
     func health(from first: Day, to last: Day) throws -> [HealthDay] {
         let (first, last) = (SQLValue.int(first.number), SQLValue.int(last.number))

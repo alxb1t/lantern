@@ -85,6 +85,17 @@ let narrowScan: [Picture] = Picture.ofWindow(
         WindowContent(DiskScene.scanning.overview, clock: PopoverScene.clock), view: .disk,
         disk: DiskScene.crowdedScanning))
 
+/// A known place and a code folder that are not on this Mac, in the window as it is and in the narrowest. No frame.
+let elsewhereDisk: [Picture] =
+    [("disk-elsewhere", 760.0), ("disk-elsewhere-narrow", Dimension.windowMinimumWidth.points)]
+    .flatMap { name, width in
+        Picture.ofWindow(
+            name, width: width, height: 730,
+            WindowView(
+                WindowContent(DiskScene.scanned.overview, clock: PopoverScene.clock), view: .disk,
+                disk: DiskScene.elsewhere))
+    }
+
 /// The window with the Health view.
 let health: [Picture] = HealthScene.allCases.flatMap { scene in
     let content = WindowContent(scene.overview, clock: PopoverScene.clock)
@@ -151,7 +162,7 @@ let screens: [Picture] =
     + hogs
     + serviceStates
     + disk
-    + narrowDisk + narrowScan
+    + narrowDisk + narrowScan + elsewhereDisk
     + health + narrowHealth
     + smallest
     + settings

@@ -49,7 +49,7 @@ public enum ToolOutcome: Equatable, Sendable {
     case output(String)
     /// It ended with this exit code, or with the number of the signal that ended it, below zero.
     case failed(Int32)
-    /// It was stopped, because it had not ended in time.
+    /// It was stopped, because it had not ended in time, or wrote more than a tool may.
     case late
     case notStarted
 

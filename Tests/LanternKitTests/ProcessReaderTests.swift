@@ -47,6 +47,17 @@ func theCPUTimeOfPsIsRead(written: String, time: Duration) {
     #expect(processes(from: output)?.map(\.id) == [1, 8])
 }
 
+/// Its memory, in bytes, is no number that there is (plan 11, R1-7).
+@Test func aLineWhoseMemoryCannotBeTrueIsLeftOut() {
+    let output = """
+          1     0     0  10240  12:00.00 /sbin/launchd
+          7     1     0  9223372036854775807   0:01.00 /usr/libexec/spindled
+          8     1    88   2048   0:03.00 /usr/libexec/shuttled
+        """
+
+    #expect(processes(from: output)?.map(\.id) == [1, 8])
+}
+
 @Test(arguments: [ToolOutcome.late, .notStarted, .failed(1), .output("")])
 func withoutAnAnswerOfPsThereAreNoProcesses(outcome: ToolOutcome) {
     let reading = PsProcessReader(tools: PretendToolRunner([.ps: outcome])).read()

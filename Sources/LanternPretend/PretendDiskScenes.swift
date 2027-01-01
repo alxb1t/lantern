@@ -45,6 +45,17 @@ public enum DiskScene: String, CaseIterable, Sendable {
         return DiskContent(state, now: now, home: Mac.pretendHome, clock: clock)
     }
 
+    /// What no frame shows either: a known place and a code folder that are not on this Mac. The place is the one with
+    /// the longest path.
+    public static var elsewhere: DiskContent {
+        var state = DiskScene.scanned.state
+        let work = "\(Mac.pretendHome)/Work"
+        state.codeFolders.append(work)
+        state.last?.places[.docker] = PlaceReading(.notOnThisMac, date: now)
+        state.last?.foldersElsewhere = [work]
+        return DiskContent(state, now: now, home: Mac.pretendHome, clock: PopoverScene.clock)
+    }
+
     /// A large place that was last used ten months ago.
     private static let old = PlaceReading(
         .read(FolderUse(bytes: 10_000_000_000, lastUsed: now - 310 * 86_400)), date: now)

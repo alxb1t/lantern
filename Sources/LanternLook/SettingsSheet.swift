@@ -17,6 +17,8 @@ final class SettingsSheet: NSWindow {
         titlebarAppearsTransparent = true
         titlebarSeparatorStyle = .none
         isReleasedWhenClosed = false
+        // macOS saves nothing of it for the app, and brings none back (plan 11, R2-1).
+        isRestorable = false
         // The app can be quit while the sheet is there.
         preventsApplicationTerminationWhenModal = false
         for kind: NSWindow.ButtonType in [.closeButton, .miniaturizeButton, .zoomButton] {

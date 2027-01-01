@@ -10,8 +10,11 @@ public struct RunningProcess: Equatable, Sendable {
     /// Its program. A few give a bare name in place of a path.
     public let path: String
 
-    /// The last part of the path.
-    public var name: String { path.split(separator: "/").last.map(String.init) ?? path }
+    /// The last part of the path, cleaned as a name from outside is.
+    public var name: String {
+        let name = (path.split(separator: "/").last.map(String.init) ?? path).cleanedName
+        return name.isEmpty ? "unnamed" : name
+    }
 
     public init(
         id: Int32, parent: Int32, user: UInt32, residentBytes: Int, cpuTime: Duration, path: String
@@ -50,8 +53,10 @@ extension RunningProcess {
             let user = UInt32(columns[2]), let residentKB = Int(columns[3]),
             let cpuTime = Duration(clock: columns[4])
         else { return nil }
+        let (residentBytes, isTooMuch) = residentKB.multipliedReportingOverflow(by: 1024)
+        guard !isTooMuch else { return nil }
         self.init(
-            id: id, parent: parent, user: user, residentBytes: residentKB * 1024, cpuTime: cpuTime,
+            id: id, parent: parent, user: user, residentBytes: residentBytes, cpuTime: cpuTime,
             path: String(columns[5]))
     }
 }

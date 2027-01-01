@@ -20,6 +20,10 @@ extension Engine {
     }
 }
 
+extension Engine {
+    fileprivate var preparedStatements: Int { record.database.preparedStatements }
+}
+
 /// An engine on a pretend Mac, and the last whole minute of its time.
 private func trial() async throws -> (EngineTrial, Date) {
     let trial = try await EngineTrial()
@@ -53,6 +57,24 @@ private let loom: Program = ("loom", "Loom", 30, 2_048)
     #expect(woven.residentBytes == 4_096 * 1_024)
     #expect(week.processes.first?.byStretch.first == .seconds(90))
     #expect(week.hasRows.indices.filter { week.hasRows[$0] } == [0, 19, 20])
+}
+
+/// Hogs asks again each minute, for as long as it is open.
+@Test func theQuestionForOneMinuteAfterAnotherPreparesNothingMore() async throws {
+    let (trial, end) = try await trial()
+    try await trial.engine.keep(end, before: 0, [loom])
+    _ = await trial.engine.hogs(over: .day)
+    let first = await trial.engine.preparedStatements
+
+    for _ in 1..<60 {
+        trial.time.pass(.seconds(60))
+        _ = await trial.engine.hogs(over: .day)
+    }
+
+    #expect(await trial.engine.preparedStatements == first)
+    let day = await trial.engine.hogs(over: .day)
+    #expect(day.end == end + 59 * 60)
+    #expect(day.processes.map(\.cpuTime) == [.seconds(30)])
 }
 
 @Test func aDayHasTwentyFourStretchesOfAnHour() async throws {

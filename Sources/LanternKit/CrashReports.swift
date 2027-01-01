@@ -141,8 +141,9 @@ extension CrashReport {
         guard
             let date = head.timestamp.flatMap(date(ofReport:)) ?? written.contentModificationDate
         else { return nil }
+        let names = [head.name, head.appName, file.deletingPathExtension().lastPathComponent]
         self.init(
-            process: head.name ?? head.appName ?? file.deletingPathExtension().lastPathComponent,
+            process: names.compactMap { $0?.cleanedName }.first { !$0.isEmpty } ?? "unnamed",
             date: date, origin: origin)
     }
 }

@@ -121,7 +121,7 @@ extension Words {
         self.init(
             .value("\(crashes.count)"), unit: "\(reports) in \(Crashes.days) days",
             line: crashes.newest.map {
-                "Newest: \($0.process), \(clock.dayWords(for: $0.date))."
+                "Newest: \($0.process.shortName), \(clock.dayWords(for: $0.date))."
             } ?? "None on disk.")
     }
 }

@@ -70,6 +70,23 @@ struct LiveReadings {
         }
     }
 
+    /// launchd writes the path, the state and the program of a service once, before the first block: a print of a Mac's
+    /// own service is never taken for one that a service wrote lines into, which has no state (plan 11, R1-3).
+    @Test func noServiceOfThisMacIsTakenForOneThatWroteIntoItsPrint() {
+        let jobs = LaunchdJobs()
+        let services = [ServiceDomain.system, .user(getuid())].flatMap {
+            JobServiceReader(domain: $0, source: jobs).read().value ?? []
+        }
+        let reader = LaunchctlServiceReader(tools: patientTools)
+
+        // One that has ended since the list was read has no print, and says nothing.
+        let doubted = services.filter {
+            let detail = reader.read($0.label, in: $0.domain).value
+            return detail != nil && detail?.state == nil
+        }
+        #expect(doubted.map(\.label) == [])
+    }
+
     @Test func disk() throws {
         let disk = try #require(StatfsDiskReader().read().value)
 

@@ -62,7 +62,7 @@ build. The files are in `Sources/LanternKit/`.
   `-Wwarning DeprecatedDeclaration`.
 - They hold **no run count and no defining file**: only a print of the one service gives those.
 - `LastExitStatus` is a wait status: 256 is exit code 1. It is 0 also when no run has ended; only the print tells
-  `(never exited)`, so of Apple's services, which are not printed, nobody can tell the two apart.
+  `(never exited)`, so of Apple's services, which are printed once only, nobody can tell the two apart.
 - **Signal 9 is no failure:** macOS so ends a service that has nothing to do. `launchctl list` showed it for 215 of
   Apple's services on the operator's Mac. In the dictionaries it was not seen yet, GitHub's Mac had none: Mac pass.
 - launchd lists a running app as `application.…`. It is no service, and the reader leaves it out.
@@ -78,6 +78,14 @@ build. The files are in `Sources/LanternKit/`.
 - For a job that a program has submitted, the line `path` names no file, such as `(submitted by smd.392)`. By
   launchd's wording; not yet seen by this code.
 - About a third have no `program` line: the program is then the first of `arguments`.
+- **What stands in the blocks is the service's own:** its arguments, its environment, the names of its Mach services.
+  So `path`, `state` and `program` are read from before the first block only, where `launchctl` writes them, and a
+  service with a line break in its label, its program or an argument is not printed at all. Whether `launchctl` writes
+  such a line break as it is was not tried (plan 11, D5).
+- **A line that stands twice is nobody's:** the path of the definition stands among those lines, and a line break in it
+  writes more of them. With a second `path`, `state` or `program` there the print proves nothing; a count of runs or a
+  last exit that stands twice at the margin is none. How the last run ended launchd's own list says all the same; a
+  count that stands twice is left, and no run of that service is counted by it.
 
 **Who installed a service** (plan 04, D5)
 
@@ -110,15 +118,24 @@ build. The files are in `Sources/LanternKit/`.
 
 - **A failed start has no time.** macOS gives a count of runs, and the engine compares it with that of a minute before.
   When it has grown and the last run ended with an error, all that ended since count as failed starts of that minute.
-  Apple's services are not printed: there a new process number after a failed exit is one failed start.
+  Apple's services are not printed each minute: there a new process number after a failed exit is one failed start.
 - **One of Apple's cannot be told to crash-loop while the services are read each 5 minutes**, on battery or when the
   schedule gives way so far: two readings in ten minutes see two failed starts at the most. A count of runs shows them
   all.
 - What a count shows after a sleep, after a start of the engine or after more than ten minutes without a print is not put
   into ten minutes. The ten minutes go on only while the Mac is awake.
 - **Signal 15 is no failure either:** with it launchd asks a service to stop.
-- Apple's services are those whose label begins with `com.apple.`, and those whose print names a file in
-  `/System/Library`, such as `com.openssh.ssh-agent`. Each of the others is printed at each reading, one after the other.
+- **A service is known as Apple's by its print alone:** it names a defining file under `/System/Library/`, such as that
+  of `com.openssh.ssh-agent`. A label that begins with `com.apple.` is no proof, for anybody can give a service one.
+  It only says that the service is expected to be Apple's: such a one is printed once, 20 of them at a reading, the
+  user's domains before the system's, and stands with Apple's until then. On mains all of a Mac's are checked within
+  an hour of a start (about 960 of them: 540 and 420). A print that fails is no check, and is tried again once the
+  others have had their turn. After 3 failed prints it stands under *Other software* and is asked again by turns, 4 of
+  such at a reading, of the 20 and after those not checked yet, until a print succeeds: that one says whether it is
+  Apple's or a service as any other. Each of the others is printed at each reading, one after the other (plan 11, D3,
+  D4).
+- Some of Apple's are defined elsewhere, under `/Library/Apple/` or by a program that submits them with no file: they
+  stand with *other software*. How many they are: Mac pass.
 
 The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose every run ends with exit code 1.
 
@@ -147,6 +164,11 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
 - **Guarded folders.** macOS guards `~/Desktop`, `~/Documents`, `~/Downloads`, iCloud's folders and the containers of
   other apps. A program without Full Disk Access may see such a folder as an empty one, and is told nothing. No code has
   read one yet: iteration 8.
+- **A folder that is not on this Mac is not read** (plan 11). Before anything opens a folder, `lstat` and `statfs` are
+  asked of it (`Whereabouts.swift`): one with the flag `SF_DATALESS`, which a cloud provider has not downloaded, or on a
+  volume without `MNT_LOCAL`, a share, reads `not on this Mac`. Below a folder that is here, the thread of a scan has
+  macOS fetch nothing (`setiopolicy_np`, `ScanThread.swift`): a folder that is not downloaded is refused, and counted as
+  refused. No code has met either yet.
 - `FolderSizeReader` gives an empty folder a size, and counts what it was refused further down. It gives nothing for
   a folder that is not there, for one it cannot open, and for one of which no file could be read while something was
   refused. The scan has its own interface, `FolderScanner`, which
@@ -345,8 +367,10 @@ From the tests of the window and its pictures (2026-12-28):
 - **Whether a window can be seen**, macOS tells in `occlusionState`. On the runner it says of each window that it is not
   seen, also of one in front. So there it proves nothing.
 - macOS moves a window that opens partly under the Dock above it.
-- **One copy at a time:** a port with the app's bundle identifier as its name. A second process with the same name does not get it, and
-  through it asks the first to open its window. `make trial` proves that with two processes.
+- **One copy at a time:** the running app holds a lock (`flock`) on the file `lock` in its data folder, and that alone
+  says that a copy runs (plan 11, D7). A second start finds it held, and asks the first to open its window through a port
+  with the app's bundle identifier as its name. With the lock free, a start is the first, also when somebody else has
+  that name. `make trial` proves the two starts with two processes.
 
 ## GitHub's runner
 

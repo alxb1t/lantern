@@ -5,7 +5,7 @@ import Synchronization
 /// say that it is done.
 enum ScanStep: Sendable {
     case place(KnownPlace, FolderAnswer)
-    case projects([DependencyProject], unreadable: [String])
+    case projects([DependencyProject], unreadable: [String], elsewhere: [String])
 }
 
 /// The CPU time that the threads of the scans used, as they say it while they run.
@@ -64,11 +64,17 @@ struct ScanRun: Sendable {
             var projects: [DependencyProject] = []
             var read: [String] = []
             var unreadable: [String] = []
+            var elsewhere: [String] = []
             // Those around before those inside them, and else in the order of the list.
             func around(_ folder: String) -> Int {
                 codeFolders.count { $0 != folder && CodeFolder.isReached(folder, from: $0) }
             }
             for folder in codeFolders.sorted(by: { around($0) < around($1) }) {
+                // Before anything else: it is not opened, and the walk of one around it has not been into it either.
+                if scanner.isElsewhere(folder) {
+                    elsewhere.append(folder)
+                    continue
+                }
                 // What a walk before has been through is not read again. One inside a folder that could not be opened
                 // is read by itself.
                 if read.contains(where: { CodeFolder.isReached(folder, from: $0) }) { continue }
@@ -87,7 +93,8 @@ struct ScanRun: Sendable {
                 read.append(folder)
                 projects += found
             }
-            giver.yield(.projects(Self.once(projects), unreadable: unreadable))
+            let all = Self.once(projects)
+            giver.yield(.projects(all, unreadable: unreadable, elsewhere: elsewhere))
         }
         thread.name = "lantern.scan"
         thread.start()

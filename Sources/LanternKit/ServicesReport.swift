@@ -10,7 +10,8 @@ extension Mac {
         clock: ClockStyle, withRunsOfApples: Bool = false,
         timedBy timer: some Clock<Duration> = ContinuousClock()
     ) -> String {
-        guard let list = ServiceListReader(self).read().value else {
+        // One reading is all there is: it checks every label of Apple's, or the groups would count by the labels.
+        guard let list = ServiceListReader(self, checksAtAReading: .max).read().value else {
             return "The services are not available"
         }
         var known = KnownServices(changes: [], lastSeen: nil)
@@ -30,7 +31,7 @@ extension Mac {
     }
 
     private func lines(of failing: [KnownService], clock: ClockStyle) -> String {
-        let labels = failing.map(\.id.label.count).max() ?? 0
+        let labels = failing.map(\.id.name.count).max() ?? 0
         let exits = failing.map(\.lastExit.inColumn.count).max() ?? 0
         let groups = failing.map(\.owner.title.count).max() ?? 0
         return failing.map { service in
@@ -39,7 +40,7 @@ extension Mac {
                 rule.isGuarded(path) ? nil : definitions.read(path).value
             }
             return [
-                service.id.label.padded(to: labels),
+                service.id.name.padded(to: labels),
                 service.state.words,
                 service.owner.title.padded(to: groups),
                 "last exit \(service.lastExit.inColumn.padded(to: exits))",
@@ -51,7 +52,7 @@ extension Mac {
     private func runsOfApples(
         in services: [KnownService], timedBy timer: some Clock<Duration>
     ) -> String {
-        let apples = services.filter(\.isApples)
+        let apples = services.filter { $0.isApples && $0.isPrinted }
         var read = 0
         let start = timer.now
         for service in apples

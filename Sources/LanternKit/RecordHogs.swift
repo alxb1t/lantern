@@ -6,14 +6,17 @@ extension Record {
     /// one that ends after the last counts to that.
     func hogs(over period: HogsPeriod, until end: Date) throws -> HogsDay {
         let start = end.second - period.seconds
-        let inPeriod = "ends > \(start) AND ends - seconds < \(end.second)"
+        // The two times are bound: they are others each minute, and each text is kept prepared for good. The length of a
+        // stretch and their number are those of the period.
+        let inPeriod = "ends > ?1 AND ends - seconds < ?2"
         // All are whole numbers of ours.
-        let stretch =
-            "MIN(MAX((ends - \(start) - 1) / \(period.stretch), 0), \(period.stretches - 1))"
+        let stretch = "MIN(MAX((ends - ?1 - 1) / \(period.stretch), 0), \(period.stretches - 1))"
+        let (from, to) = (SQLValue.int(start), SQLValue.int(end.second))
 
         var hasRows = [Bool](repeating: false, count: period.stretches)
         for place in try database.rows(
-            "SELECT DISTINCT \(stretch) FROM minute WHERE \(inPeriod)", read: { $0.int(0) })
+            "SELECT DISTINCT \(stretch) FROM minute WHERE \(inPeriod)", from, to,
+            read: { $0.int(0) })
         {
             hasRows[place] = true
         }
@@ -28,8 +31,9 @@ extension Record {
         let rows = try database.rows(
             """
             SELECT name, app, \(stretch), SUM(cpu), MAX(memory)
-            FROM minute JOIN process ON minute = ends WHERE \(inPeriod) GROUP BY 1, 2, 3
-            """
+            FROM minute JOIN process ON minute = ends WHERE \(inPeriod) AND \(Self.possibleUse)
+            GROUP BY 1, 2, 3
+            """, from, to
         ) { row in
             (
                 name: row.int(0), app: row.isNull(1) ? nil : row.int(1), place: row.int(2),

@@ -22,6 +22,8 @@ public struct KnownService: Equatable, Identifiable, Sendable {
 
     public var isApples: Bool { owner == .apple }
 
+    var isPrinted: Bool { Service.isPrinted([id.label, program ?? ""] + arguments) }
+
     public init(
         id: ServiceID, state: ServiceState, since: Date, lastExit: LastExit, runs: Int? = nil,
         counts: ServiceCounts? = nil, owner: ServiceOwner, program: String? = nil,
@@ -120,7 +122,10 @@ struct KnownServices {
             let failedStarts = failedStarts(of: entry, after: follow, at: moment)
             let state = ServiceState(
                 processID: entry.service.processID, lastExit: entry.service.lastExit,
-                failedStarts: failedStarts.reduce(0) { $0 + $1.count })
+                failedStarts: failedStarts.reduce(0) { sum, start in
+                    let (more, isTooMuch) = sum.addingReportingOverflow(start.count)
+                    return isTooMuch ? .max : more
+                })
             if count(entry, after: follow, at: moment) { counted[id] = tallies[id] }
             if changes[id]?.state != state {
                 new.append(ServiceChange(id: id, state: state, since: moment.date.wholeSecond))
@@ -180,9 +185,11 @@ struct KnownServices {
                     abs(moment.date.timeIntervalSince($0)) <= Limits.crashLoopTime / .seconds(1)
                 } ?? false
             }
-        tally.take(
+        let isTaken = tally.take(
             runs: runs, isRunning: isRunning,
             lastExit: detail.lastExit ?? entry.service.lastExit, at: moment.date, isSeen: isSeen)
+        // Counts that cannot be summed are those of a damaged record: they begin anew.
+        if !isTaken { tally = ServiceTally(runs: runs, isRunning: isRunning, at: moment.date) }
         guard tally != tallies[id] else { return false }
         tallies[id] = tally
         return true
@@ -208,10 +215,13 @@ struct KnownServices {
         if let ended = entry.detail?.endedRuns, let before = last.ended {
             // A lower count is a new one, that began at a time nobody knows. After prints that failed, the runs may
             // lie further apart than ten minutes.
-            guard entry.detail?.lastExit?.isFailure == true, ended > before.runs,
+            // A print that does not say how the run ended hides nothing: macOS's own list says it too.
+            let lastExit = entry.detail?.lastExit ?? entry.service.lastExit
+            guard lastExit.isFailure, ended > before.runs,
                 moment.awake - before.at <= Limits.crashLoopTime
             else { return 0 }
-            return ended - before.runs
+            let (more, isTooMuch) = ended.subtractingReportingOverflow(before.runs)
+            return isTooMuch ? 0 : more
         }
         // Without a count, a new process after a failed exit is a failed start.
         guard !last.hasGap, entry.detail?.runs == nil, last.ended == nil,
@@ -232,7 +242,11 @@ struct KnownServices {
 
 extension ServiceDetail {
     /// The runs that are over. One that goes on is a start too, and nobody can say how it ends.
-    fileprivate var endedRuns: Int? { runs.map { state == "running" ? $0 - 1 : $0 } }
+    fileprivate var endedRuns: Int? {
+        guard let runs, state == "running" else { return runs }
+        let (ended, isTooMuch) = runs.subtractingReportingOverflow(1)
+        return isTooMuch ? nil : ended
+    }
 }
 
 extension KnownService {

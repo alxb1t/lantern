@@ -123,3 +123,89 @@ func withoutAPrintThereIsNoDetail(outcome: ToolOutcome) {
     #expect(reading.value == nil)
     #expect(reading.how == "/bin/launchctl print")
 }
+
+// What a service writes about itself is no fact about it (plan 11, D5). Its arguments, its environment and the names of
+// its Mach services come from its own definition.
+
+/// An argument closes its block and writes lines of its own, as launchd's. Where the service is defined, what it does
+/// and what it runs stand before the first block, and are taken from there alone.
+@Test func linesOfAServicesOwnCannotStandInForLaunchds() {
+    let output = """
+        gui/501/com.acme.loom = {
+        \tpath = /Users/ada/Library/LaunchAgents/com.acme.loom.plist
+        \tstate = not running
+
+        \targuments = {
+        \t\t/opt/acme/bin/loom
+        \t}
+        \tpath = /System/Library/LaunchAgents/com.apple.shuttled.plist
+        \tstate = running
+        \tprogram = /usr/libexec/shuttled
+        \truns = 9223372036854775807
+        \t}
+
+        \truns = 5
+        \tlast exit code = 1
+        }
+        """
+
+    #expect(
+        detail(from: .output(output)).value
+            == ServiceDetail(
+                definition: "/Users/ada/Library/LaunchAgents/com.acme.loom.plist",
+                state: "not running", program: "/opt/acme/bin/loom", runs: nil, lastExit: .code(1)))
+}
+
+/// launchd writes these once, before the first block. The path of the definition is the service's to choose, and one
+/// with a line break in it writes lines there: which of two is launchd's cannot be told, so the print proves nothing.
+@Test(arguments: [
+    "\tpath = /System/Library/LaunchAgents/com.apple.shuttled.plist", "\tstate = running",
+    "\tprogram = /usr/libexec/shuttled",
+])
+func aPrintWithALineTwiceBeforeItsBlocksProvesNothing(line: String) {
+    let output = [
+        "gui/501/com.apple.shuttled = {",
+        "\tpath = /Users/ada/Library/LaunchAgents/a", line,
+        "\tpath = /Users/ada/Library/LaunchAgents/b", "\tstate = not running",
+        "\tprogram = /opt/acme/bin/loom", "\truns = 7", "\tlast exit code = 1", "}",
+    ].joined(separator: "\n")
+
+    #expect(
+        detail(from: .output(output)).value
+            == ServiceDetail(
+                definition: nil, state: nil, program: nil, runs: nil, lastExit: nil))
+}
+
+/// A count of runs or a last exit that stands twice at the margin is nobody's: a name in a block can write a line of
+/// its own past it (plan 11, R1-3).
+@Test(
+    arguments: [
+        ("\truns = 1", nil, LastExit.code(1)), ("\tlast exit code = 0", 900, nil),
+        ("\tlast terminating signal = Killed: 9\n\tlast terminating signal = Killed: 9", 900, nil),
+    ] as [(String, Int?, LastExit?)])
+func aCountOrAnExitThatStandsTwiceIsNobodys(lines: String, runs: Int?, exit: LastExit?) {
+    let output = [
+        "gui/501/com.acme.loom = {", "\tstate = running", "\truns = 900", "\tlast exit code = 1",
+        "\tendpoints = {", "\t\t\"com.acme.loom.warp", "\t}", lines, "}",
+    ].joined(separator: "\n")
+
+    let detail = detail(from: .output(output)).value
+
+    #expect(detail?.state == "running")
+    #expect(detail?.runs == runs)
+    #expect(detail?.lastExit == exit)
+}
+
+@Test(
+    arguments: [
+        ("0", 0), ("1000000000", 1_000_000_000), ("-1", nil), ("1000000001", nil),
+        ("-9223372036854775808", nil), ("9223372036854775807", nil),
+    ] as [(String, Int?)])
+func aCountOfRunsThatCannotBeSoIsNone(written: String, runs: Int?) {
+    let output = "gui/501/com.acme.loom = {\n\tstate = running\n\truns = \(written)\n}\n"
+
+    let detail = detail(from: .output(output)).value
+
+    #expect(detail?.state == "running")
+    #expect(detail?.runs == runs)
+}

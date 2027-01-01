@@ -52,7 +52,7 @@ final class Record {
     /// The version that stands in the first bytes of the file: nothing without a file, or in an empty one. SQLite is
     /// not asked, for it writes beside a file when it opens it. A process that closes a file loses all its locks on
     /// it: a second engine in the same process, which the app never makes, is refused but frees the lock of the first.
-    private static func writtenVersion(of file: URL) throws -> Int? {
+    static func writtenVersion(of file: URL) throws -> Int? {
         guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else {
             return nil
         }
@@ -71,7 +71,14 @@ final class Record {
         // not in a folder of the system.
         try database.run("PRAGMA locking_mode = EXCLUSIVE")
         try database.run("PRAGMA temp_store = MEMORY")
+        // What is deleted is overwritten: it is not left to be read in the free pages of the file.
+        try database.run("PRAGMA secure_delete = ON")
         let found = try database.rows("PRAGMA user_version") { $0.int(0) }.first ?? 0
+        // Ours gets its tables and its number at once: a file with tables and no number is another program's.
+        let tables = "SELECT 1 FROM sqlite_master LIMIT 1"
+        if found == 0, try !database.rows(tables, read: { _ in true }).isEmpty {
+            throw RecordError.notARecord
+        }
         if found < Self.version {
             // A new version goes straight into the file, never into the one beside it: `writtenVersion` reads it there.
             try database.run("PRAGMA journal_mode = DELETE")
@@ -188,7 +195,8 @@ final class Record {
     }
 
     /// Deletes the rows that ended before this, their processes, the names that nothing has any more, and the sleeps
-    /// that were over by then; and what the services did before. The file keeps its size, and what comes next is written
+    /// that were over by then; what the services did before; and the names of the programs that crashed before (the
+    /// health itself is kept for good). The file keeps its size, and what comes next is written
     /// into the room.
     private func deleteRows(before date: Date) throws {
         let end = SQLValue.int(date.second)
@@ -201,6 +209,7 @@ final class Record {
                 SELECT name FROM process UNION SELECT app FROM process WHERE app IS NOT NULL)
             """)
         try deleteChanges(before: end)
+        try forgetCrashedPrograms(before: end)
     }
 
     private func id(of name: String) throws -> Int {
@@ -212,6 +221,14 @@ final class Record {
     }
 
     // MARK: Reading
+
+    // The app writes none of the rows that cannot be true. A file that was damaged or changed has them: each is left
+    // out here, or the value in it, so that none ends the app (plan 11, R1-7).
+
+    /// The rows of processes whose figures can be so: memory whose bytes can be counted, and CPU time, in milliseconds,
+    /// that can be added up over any stretch. 10¹² of them are 31 years of one core.
+    static let possibleUse =
+        "memory BETWEEN 0 AND \(Int.max / 1_024) AND cpu BETWEEN 0 AND 1000000000000"
 
     /// The pages in use, also those that are not in the main file yet.
     func size() throws -> RecordSize {
@@ -239,7 +256,7 @@ final class Record {
     func minutes(in stretch: DateInterval) throws -> [Minute] {
         let (start, end) = marks(of: stretch)
         return try database.rows(
-            "\(Self.selectMinutes) WHERE \(Self.inStretch) ORDER BY ends",
+            "\(Self.selectMinutes) AND \(Self.inStretch) ORDER BY ends",
             start, end, read: Self.minute)
     }
 
@@ -262,12 +279,13 @@ final class Record {
     func overloadedMinutes(until end: Date) throws -> [Minute] {
         try database.rows(
             """
-            \(Self.selectMinutes) WHERE over_from IS NOT NULL AND ends <= ?
+            \(Self.selectMinutes) AND over_from IS NOT NULL AND ends <= ?
             ORDER BY ends
             """, .int(end.second), read: Self.minute)
     }
 
-    /// The columns that `minute` reads. The last one is the load of the row before, when the overload of this one begins
+    /// The columns that `minute` reads, of the rows that do not end before they begin and have cores that a Mac can
+    /// have. The last one is the load of the row before, when the overload of this one begins
     /// where that row ended and was still on there.
     private static let selectMinutes = """
         SELECT ends, seconds, load, cores, over_from, over_until,
@@ -276,7 +294,7 @@ final class Record {
                 AND minute.over_from <= minute.ends - minute.seconds AND earlier.ends < minute.ends
                 AND earlier.over_until = earlier.ends
              ORDER BY earlier.ends DESC LIMIT 1)
-        FROM minute
+        FROM minute WHERE seconds >= 0 AND cores BETWEEN 1 AND \(Limits.mostCores)
         """
 
     private static let clockStep = Int(Limits.clockIsPutRight / .seconds(1))
@@ -293,7 +311,7 @@ final class Record {
             LoadLevel(load, cores: cores).isOverloaded
             || !row.isNull(6) && LoadLevel(row.real(6), cores: cores).isOverloaded
         let overload =
-            row.isNull(4) || !isBacked
+            row.isNull(4) || !isBacked || row.int(5) < row.int(4)
             ? nil : DateInterval(start: Date(second: row.int(4)), end: Date(second: row.int(5)))
         return Minute(start: start, end: end, load: load, cores: cores, overload: overload)
     }
@@ -302,7 +320,7 @@ final class Record {
     func asleep(in stretch: DateInterval) throws -> [DateInterval] {
         let (start, end) = marks(of: stretch)
         return try database.rows(
-            "SELECT starts, ends FROM asleep WHERE ends > ? AND starts < ? ORDER BY starts",
+            "SELECT starts, ends FROM asleep WHERE ends > ? AND starts < ? AND ends >= starts ORDER BY starts",
             start, end
         ) { DateInterval(start: Date(second: $0.int(0)), end: Date(second: $0.int(1))) }
     }
@@ -311,7 +329,7 @@ final class Record {
     private static let processesInStretch = """
         FROM minute JOIN process ON minute = ends JOIN name ON name.id = process.name
             LEFT JOIN name AS app ON app.id = process.app
-        WHERE \(inStretch)
+        WHERE \(inStretch) AND \(possibleUse)
         """
 
     /// Each process in the row in which it used the most CPU, the heaviest first.
