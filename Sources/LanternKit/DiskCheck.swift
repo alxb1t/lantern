@@ -60,6 +60,7 @@ public struct DiskCheck {
                         + cost(took, used)
                 case .notFound: "not found"
                 case .notAllowed: "not allowed"
+                case .notOnThisMac: "not on this Mac"
                 case nil: "not measured to its end"
                 }
             lines.append(line(path, words))
@@ -70,8 +71,8 @@ public struct DiskCheck {
             // A walk that an error has cut off is no size, and no success.
             case nil: toCompare += "-\t\(path)\n"
             case .notAllowed: toCompare += "\(Self.refused)\t\(path)\n"
-            // What is not there has no size to compare.
-            case .notFound: break
+            // What is not there, or not here, has no size to compare.
+            case .notFound, .notOnThisMac: break
             }
         }
         lines.append("In all".padded(to: 16) + "  \(size(bytes)); \(cost(time, cpu))")

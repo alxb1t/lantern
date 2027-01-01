@@ -4,11 +4,23 @@ import Foundation
 /// The folders of a scan, by a walk through them with `fts`.
 ///
 /// It counts as `du` does: the space on the disk, a file with several hard links once, a link itself and not what it
-/// leads to, and nothing beyond the volume that it started on.
+/// leads to, and nothing beyond the volume that it started on. A folder that is not on this Mac it does not open.
 public struct FtsFolderScanner: FolderScanner {
-    public init() {}
+    private let whereabouts: @Sendable (String) -> Whereabouts
+
+    public init() {
+        self.init(whereabouts: Whereabouts.of)
+    }
+
+    /// Takes what the system says of where a folder is from here.
+    init(whereabouts: @escaping @Sendable (String) -> Whereabouts) {
+        self.whereabouts = whereabouts
+    }
+
+    public func isElsewhere(_ path: String) -> Bool { whereabouts(path).isElsewhere }
 
     public func measure(_ path: String, goesOn: () -> Bool) -> FolderAnswer? {
+        if isElsewhere(path) { return .notOnThisMac }
         var tally = FolderTally()
         switch tally.add(path, goesOn: goesOn) {
         // Nothing of it could be read while something was refused: a size of nothing would say that it is empty.
@@ -21,7 +33,7 @@ public struct FtsFolderScanner: FolderScanner {
     }
 
     public func projects(in codeFolder: String, goesOn: () -> Bool) -> [DependencyProject]? {
-        ProjectSearch.projects(in: codeFolder, goesOn: goesOn)
+        isElsewhere(codeFolder) ? [] : ProjectSearch.projects(in: codeFolder, goesOn: goesOn)
     }
 
     public func isFolder(_ path: String) -> Bool {
@@ -30,7 +42,7 @@ public struct FtsFolderScanner: FolderScanner {
     }
 
     public func opens(_ path: String) -> Bool {
-        guard isFolder(path), let list = opendir(path) else { return false }
+        guard !isElsewhere(path), isFolder(path), let list = opendir(path) else { return false }
         closedir(list)
         return true
     }

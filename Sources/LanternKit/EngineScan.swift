@@ -119,12 +119,14 @@ extension Engine {
                 progress.reading = progress.order.first { progress.read[$0] == nil }
                 scanState.progress = progress
                 tell(.scan)
-            case .projects(let projects, let unreadable):
+            case .projects(let projects, let unreadable, let elsewhere):
                 let scan = DiskScan(
                     start: start, end: time.now.date.wholeSecond, places: progress.read,
                     projects: projects,
-                    codeFolders: folders.filter { !unreadable.contains($0) },
-                    unreadableFolders: unreadable)
+                    codeFolders: folders.filter {
+                        !unreadable.contains($0) && !elsewhere.contains($0)
+                    },
+                    unreadableFolders: unreadable, foldersElsewhere: elsewhere)
                 // A folder that was removed while it ran does not come back.
                 let now = settings.now.codeFolders ?? []
                 finish(scan.without(folders.filter { !now.contains($0) }, keeping: now))

@@ -14,7 +14,8 @@ extension DiskContent {
         public let path: String
         public let fullPath: String
         public let sign: Sign
-        /// The words in the column of the size, which may be `not allowed` or `not found`. Empty when nothing is known.
+        /// The words in the column of the size, which may be `not allowed`, `not found` or `not on this Mac`. Empty when
+        /// nothing is known.
         public let size: String
         /// The words in the column of the last use.
         public let used: String
@@ -92,6 +93,11 @@ extension DiskContent {
                 size = "not found"
                 isNameSoft = true
                 hasButtons = false
+            // As one that is not found (plan 11, D12).
+            case .notOnThisMac:
+                size = DiskContent.notOnThisMac
+                isNameSoft = true
+                hasButtons = false
             case .notAllowed:
                 size = "not allowed"
                 // While it scans, a place that is waited for or read says so: the lock is for one that this scan was
@@ -137,7 +143,7 @@ extension DiskContent {
                 case .read(let use):
                     use.bytes > 0 && use.lastUsed != nil
                         ? (0, -use.bytes, place.name) : (1, 0, place.name)
-                case nil, .notFound: (2, 0, place.name)
+                case nil, .notFound, .notOnThisMac: (2, 0, place.name)
                 case .notAllowed: (3, 0, place.name)
                 }
             }

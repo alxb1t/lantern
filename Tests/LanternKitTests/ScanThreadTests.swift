@@ -50,3 +50,20 @@ private func onAThreadOfItsOwn<Value: Sendable>(
     }
     #expect(background == 1)
 }
+
+/// Whether the calling thread has macOS fetch what is not on this Mac.
+private func fetchPolicy() -> Int32 {
+    getiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_THREAD)
+}
+
+/// To list a folder of a cloud provider that is not downloaded would have macOS download it. The thread of a scan asks
+/// for none of that, and the thread of the test keeps its own policy.
+@Test func theThreadOfAScanHasNothingFetched() async {
+    let scanning = await onAThreadOfItsOwn {
+        ScanThread.lowerPriority()
+        return fetchPolicy()
+    }
+
+    #expect(scanning == IOPOL_MATERIALIZE_DATALESS_FILES_OFF)
+    #expect(fetchPolicy() != IOPOL_MATERIALIZE_DATALESS_FILES_OFF)
+}

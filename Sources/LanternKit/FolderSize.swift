@@ -22,7 +22,15 @@ public protocol FolderSizeReader: Sendable {
 
 /// The size of a folder, by the walk of the scan.
 public struct FtsFolderSizeReader: FolderSizeReader {
-    public init() {}
+    private let scanner: FtsFolderScanner
+
+    public init() {
+        self.init(scanner: FtsFolderScanner())
+    }
+
+    init(scanner: FtsFolderScanner) {
+        self.scanner = scanner
+    }
 
     public func read(_ path: String) -> Reading<FolderSize> {
         Reading(size(of: path), how: "fts")
@@ -30,7 +38,7 @@ public struct FtsFolderSizeReader: FolderSizeReader {
 
     private func size(of path: String) -> FolderSize? {
         // Nothing asks it to stop, so there is always an answer.
-        guard case .read(let use) = FtsFolderScanner().measure(path, goesOn: { true })
+        guard case .read(let use) = scanner.measure(path, goesOn: { true })
         else { return nil }
         return FolderSize(bytes: use.bytes, refused: use.refused)
     }

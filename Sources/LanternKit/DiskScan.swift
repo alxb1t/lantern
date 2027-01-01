@@ -22,6 +22,8 @@ public enum FolderAnswer: Codable, Equatable, Sendable {
     /// It is there, and cannot be opened.
     case notAllowed
     case notFound
+    /// It is not on this Mac, in a cloud folder or on a share of a server, and was not opened.
+    case notOnThisMac
 }
 
 /// A project with dependency folders in it.
@@ -55,12 +57,16 @@ public protocol FolderScanner: Sendable {
     func projects(in codeFolder: String, goesOn: () -> Bool) -> [DependencyProject]?
     /// Whether a folder is there, and no link to one.
     func isFolder(_ path: String) -> Bool
+    /// Whether a folder is not on this Mac, so that it is not to be opened.
+    func isElsewhere(_ path: String) -> Bool
     /// Whether a code folder can be opened: it is such a folder, and its list can be read.
     func opens(_ path: String) -> Bool
 }
 
 extension FolderScanner {
     public func opens(_ path: String) -> Bool { true }
+
+    public func isElsewhere(_ path: String) -> Bool { false }
 }
 
 /// What a scan found in one of the known places.
@@ -90,10 +96,13 @@ public struct DiskScan: Codable, Equatable, Sendable {
     public var codeFolders: [String]?
     /// The code folders that it could not open: they are not among those that it has read.
     public var unreadableFolders: [String]
+    /// The code folders that are not on this Mac: nor are they among those that it has read.
+    public var foldersElsewhere: [String]
 
     public init(
         start: Date, end: Date, places: [KnownPlace: PlaceReading], projects: [DependencyProject],
-        codeFolders: [String]? = nil, unreadableFolders: [String] = []
+        codeFolders: [String]? = nil, unreadableFolders: [String] = [],
+        foldersElsewhere: [String] = []
     ) {
         self.start = start
         self.end = end
@@ -101,6 +110,7 @@ public struct DiskScan: Codable, Equatable, Sendable {
         self.projects = projects
         self.codeFolders = codeFolders
         self.unreadableFolders = unreadableFolders
+        self.foldersElsewhere = foldersElsewhere
     }
 }
 

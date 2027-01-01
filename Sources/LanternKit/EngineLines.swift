@@ -137,6 +137,7 @@ extension FolderAnswer {
         case .read(let use): BytesInWords.onDisk(use.bytes)
         case .notAllowed: "not allowed"
         case .notFound: "not found"
+        case .notOnThisMac: "not on this Mac"
         }
     }
 }

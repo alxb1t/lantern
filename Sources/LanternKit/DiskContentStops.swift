@@ -22,6 +22,7 @@ extension DiskContent {
         if dependencies.offersSettings { return [.settings] }
         return dependencies.rows.map { .project($0.path) }
             + (dependencies.more == nil ? [] : [.showMore])
+            + dependencies.elsewhere.map { .project($0.path) }
     }
 
     /// What a press does there. `Settings` is not here: it is that of the window.
