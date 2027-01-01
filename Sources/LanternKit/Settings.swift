@@ -39,7 +39,7 @@ public final class SettingsStore: Sendable {
     private let folder: URL?
     private let settings: Mutex<Settings>
 
-    /// Without a folder nothing is kept: the settings are those of a first start.
+    /// Without a folder nothing is kept: the settings are those of a first start, and no change can be saved.
     public init(folder: URL?) {
         self.folder = folder
         settings = Mutex(folder.map { Settings(Self.entries(in: $0)) } ?? Settings())
@@ -47,14 +47,28 @@ public final class SettingsStore: Sendable {
 
     public var now: Settings { settings.withLock(\.self) }
 
-    /// Changes them, at once. One that cannot be written holds until the app ends, and this throws the reason.
+    /// Why a change cannot be saved where there is no folder.
+    public struct NoFolder: Error {}
+
+    /// Changes them, at once. One that cannot be written is no change: they stay as the file holds them, and this
+    /// throws the reason (plan 12, D15).
     public func change(_ change: (inout Settings) -> Void) throws {
         try settings.withLock { settings in
             var new = settings
             change(&new)
             guard new != settings else { return }
+            guard let folder else { throw NoFolder() }
+            try Self.write(new, in: folder)
             settings = new
-            if let folder { try Self.write(new, in: folder) }
+        }
+    }
+
+    /// Takes the code folders that were looked for (plan 05, D2). They are no change of the user's: they hold also when
+    /// they cannot be written, and then this throws the reason.
+    func keepFound(codeFolders: [String]) throws {
+        try settings.withLock { settings in
+            settings.codeFolders = codeFolders
+            if let folder { try Self.write(settings, in: folder) }
         }
     }
 

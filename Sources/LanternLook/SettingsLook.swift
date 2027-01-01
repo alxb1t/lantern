@@ -39,9 +39,12 @@ enum SettingsLook {
     private static func around(_ content: SettingsContent) -> Double {
         // The two of the first group and the two of the notifications, each pair with its hairline.
         let rows = 4 * row + 2 * hairline
-        let notes =
-            (content.isLoginTurnedOff ? note + belowNote : 0)
-            + (content.areNoticesTurnedOff ? note : 0)
+        let notes = SettingsContent.Row.allCases.reduce(0) { height, row in
+            let lines = Double(content.notes(under: row).count)
+            // Under these two a hairline comes next, and the words would stand on it.
+            let isOverHairline = row == .startAtLogin || row == .overload
+            return height + lines * note + (isOverHairline && lines > 0 ? belowNote : 0)
+        }
         let foot = aboveDone + max(Double(LanternDrawing.groundSize.height), doneHeight)
         return paddingTop + TypeToken.title.line + belowTitle + rows + notes + 2 * heading
             + aboveAdd + addHeight + foot + paddingBottom

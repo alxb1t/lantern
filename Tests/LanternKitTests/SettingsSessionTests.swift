@@ -144,7 +144,128 @@ func theChoiceOfTheAppearanceHoldsAtOnceAndAfterANewStart(hasEngine: Bool) async
     #expect((written as? [String: Any])?["colour"] as? String == "green")
 }
 
-@MainActor @Test func aChangeThatCannotBeWrittenHoldsAndIsSaid() async throws {
+/// The settings file is there to be read and not to be written: a folder stands in its place.
+extension Sheet {
+    private var file: URL { folder.url.appending(path: "settings.json") }
+
+    func spoilTheFile() throws {
+        try? FileManager.default.removeItem(at: file)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
+    }
+
+    func mendTheFile() throws {
+        try FileManager.default.removeItem(at: file)
+    }
+}
+
+/// What can be done in the sheet, each with the row that says when it could not be saved.
+private let changes: [(SettingsStep, SettingsContent.Row)] = [
+    (.startAtLogin(false), .startAtLogin), (.appearance(.light), .appearance),
+    (.tellOfOverload(false), .overload), (.tellOfHealth(false), .health), (.addFolder, .folders),
+    (.removeFolder(looms), .folders),
+]
+
+/// Plan 12, D15.
+@MainActor
+@Test(arguments: changes, [true, false])
+func aSettingThatCannotBeSavedGoesBackAndItsRowSaysSo(
+    change: (step: SettingsStep, row: SettingsContent.Row), hasEngine: Bool
+) async throws {
+    let sheet = try Sheet(hasEngine: hasEngine)
+    sheet.loginItems.state = .present
+    _ = await sheet.open()
+    sheet.chooser.choice = [looms]
+    await sheet.take(.addFolder)
+    await sheet.engine?.scan()
+    await sheet.engine?.settle()
+    let before = try #require(sheet.content)
+    let projects = await sheet.engine?.diskState.last?.projects
+    sheet.chooser.choice = ["/Volumes/spool"]
+    try sheet.spoilTheFile()
+
+    await sheet.take(change.step)
+
+    var expected = before
+    expected.unsaved = [change.row]
+    #expect(sheet.content == expected)
+    #expect(sheet.content?.notes(under: change.row) == ["Could not be saved."])
+    // What the setting does elsewhere is as it was, too.
+    #expect(sheet.settings.now.codeFolders == before.folders.map(\.path))
+    #expect(sheet.settings.now.tellsOfOverload && sheet.settings.now.tellsOfHealth)
+    #expect(sheet.appearance.shown == .dark)
+    #expect(sheet.loginItems.asked == [])
+    #expect(await sheet.engine?.diskState.last?.projects == projects)
+    #expect(sheet.said.count == 1)
+    #expect(sheet.said.first?.hasPrefix("The settings could not be written: ") == true)
+}
+
+@MainActor @Test func theLinesStayUntilTheNextChangeThatIsKept() async throws {
+    let sheet = try await Sheet(notices: .allowed).open()
+    await sheet.take(.tellOfHealth(false))
+    try sheet.spoilTheFile()
+
+    await sheet.take(.tellOfOverload(false))
+    await sheet.take(.appearance(.dark))
+    #expect(sheet.content?.unsaved == [.overload, .appearance])
+    // Nothing that changes nothing is kept, and the lines stay, also on a look from System Settings.
+    sheet.chooser.choice = []
+    await sheet.take(.addFolder)
+    await sheet.take(.tellOfHealth(false))
+    await sheet.comeBack()
+    #expect(sheet.content?.unsaved == [.overload, .appearance])
+
+    try sheet.mendTheFile()
+    await sheet.take(.tellOfHealth(true))
+
+    #expect(sheet.content?.unsaved == [])
+    #expect(sheet.content?.notes(under: .overload) == [])
+}
+
+/// Each line stands under its row, and with one of macOS under the same row, below it.
+@Test func theLinesOfARowSayWhatIsSo() {
+    var content = SettingsContent(isLoginTurnedOff: true, areNoticesTurnedOff: true)
+    #expect(content.notes(under: .startAtLogin) == ["Turned off in System Settings"])
+    // One line for both switches, below the second.
+    #expect(content.notes(under: .overload) == [])
+    #expect(content.notes(under: .health) == ["Turned off in System Settings"])
+    #expect(content.notes(under: .appearance) == [])
+
+    content.unsaved = [.startAtLogin, .health]
+
+    #expect(
+        content.notes(under: .startAtLogin)
+            == ["Could not be saved.", "Turned off in System Settings"])
+    #expect(
+        content.notes(under: .health) == ["Could not be saved.", "Turned off in System Settings"])
+}
+
+/// Without a folder, as where the one of the data is refused, a change would be lost: it is not made.
+@Test func withoutAFolderNoChangeCanBeSaved() {
+    let settings = SettingsStore(folder: nil)
+
+    #expect(throws: SettingsStore.NoFolder.self) {
+        try settings.change { $0.tellsOfHealth = false }
+    }
+
+    #expect(settings.now == Settings())
+}
+
+/// Plan 05, D2: the folders that were looked for are no change of the user's.
+@Test func theFoldersThatWereFoundHoldAlsoWhenTheyCannotBeWritten() async throws {
+    let folder = try TemporaryFolder()
+    var mac = Mac.pretend()
+    mac.folders = folders
+    let engine = try Engine(mac: mac, folder: folder.url, time: PretendTime())
+    try FileManager.default.createDirectory(
+        at: folder.url.appending(path: "settings.json"), withIntermediateDirectories: true)
+
+    await engine.scan()
+    await engine.settle()
+
+    #expect(engine.settings.now.codeFolders == [code])
+}
+
+@MainActor @Test func aChangeThatCannotBeWrittenGoesBackAndIsSaid() async throws {
     let folder = try TemporaryFolder()
     // A file where the folder of the data should be: nothing can be written in it.
     let file = folder.url.appending(path: "taken")
@@ -166,10 +287,11 @@ func theChoiceOfTheAppearanceHoldsAtOnceAndAfterANewStart(hasEngine: Bool) async
     session.take(.addFolder)
     await session.settled()
 
-    #expect(content?.tellsOfOverload == false)
-    #expect(content?.appearance == .dark)
-    #expect(appearance.shown == .dark)
-    #expect(content?.folders.map(\.path) == [looms])
+    #expect(content?.tellsOfOverload == true)
+    #expect(content?.appearance == .auto)
+    #expect(appearance.shown == .light)
+    #expect(content?.folders == [])
+    #expect(content?.unsaved == [.overload, .appearance, .folders])
     #expect(said.count == 3)
     #expect(said.allSatisfy { $0.hasPrefix("The settings could not be written: ") })
 }

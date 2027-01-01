@@ -116,7 +116,12 @@ extension OnScreen {
         func itTakesTheChoiceOfTheAppAtOnce() async throws {
             let icon = try Icon()
             defer { icon.window.close() }
-            let chosen = ChosenAppearance(MacAppAppearance(), settings: SettingsStore(folder: nil))
+            // A choice is saved, so it needs a folder.
+            let folder = FileManager.default.temporaryDirectory.appending(
+                path: "lantern-test-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let chosen = ChosenAppearance(
+                MacAppAppearance(), settings: SettingsStore(folder: folder))
             defer { NSApplication.shared.appearance = nil }
             // Chosen before it opens.
             try chosen.set(.dark)

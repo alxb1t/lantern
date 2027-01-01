@@ -62,12 +62,11 @@ public final class StartAtLogin {
         }
     }
 
-    /// The user presses the switch. It acts on the login items at once. When the setting cannot be written it holds all
-    /// the same, the login items are set, and then this throws the reason.
+    /// The user presses the switch. It acts on the login items at once. When the setting cannot be written nothing is
+    /// done, and this throws the reason (plan 12, D15).
     public func set(_ isOn: Bool) throws {
-        let written = Result { try settings.change { $0.startsAtLogin = isOn } }
+        try settings.change { $0.startsAtLogin = isOn }
         try isOn ? add() : takeOut()
-        try written.get()
     }
 
     /// One that is there stays as it is, also when the user has turned it off.

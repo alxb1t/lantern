@@ -175,6 +175,6 @@ extension Engine {
         guard settings.now.codeFolders == nil else { return }
         let found = Settings.usualCodeFolders.sorted().map { "\(home)/\($0)" }
             .filter { folders.isFolder($0) }
-        tryToWrite { try settings.change { $0.codeFolders = found } }
+        tryToWrite { try settings.keepFound(codeFolders: found) }
     }
 }

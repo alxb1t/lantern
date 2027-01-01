@@ -37,7 +37,7 @@ public struct SettingsView: View {
     @FocusState private var focus: Stop?
     /// The ring shows where the keyboard is, once it is used.
     @State private var isKeyboardUsed = false
-    /// How often a click on a switch changed nothing.
+    /// How often a click on a control left it to show what it showed before.
     @State private var refusals = 0
 
     /// Where the keyboard can be in the sheet.
@@ -88,6 +88,7 @@ public struct SettingsView: View {
             heading(Self.foldersTitle)
             folders
             add
+            notes(under: .folders)
             foot
         }
         .padding(.horizontal, SettingsLook.paddingSide)
@@ -130,20 +131,22 @@ public struct SettingsView: View {
             "Start at login", .login, isOn: content.startsAtLogin,
             isEnabled: !content.isLoginTurnedOff
         ) { .startAtLogin($0) }
-        if content.isLoginTurnedOff { note.padding(.bottom, SettingsLook.belowNote) }
+        notes(under: .startAtLogin)
         hairline
         appearance
+        notes(under: .appearance)
         heading(Self.notificationsTitle)
         row(
             "Sustained overload", .overload, isOn: content.tellsOfOverload,
             isEnabled: !content.areNoticesTurnedOff
         ) { .tellOfOverload($0) }
+        notes(under: .overload)
         hairline
         row(
             "Health warning", .health, isOn: content.tellsOfHealth,
             isEnabled: !content.areNoticesTurnedOff
         ) { .tellOfHealth($0) }
-        if content.areNoticesTurnedOff { note }
+        notes(under: .health)
     }
 
     private func row(
@@ -154,7 +157,7 @@ public struct SettingsView: View {
             // The switch says it to VoiceOver.
             Text(label).accessibilityHidden(true)
             Spacer(minLength: Space.six.points)
-            OnOffSwitch(label, isOn: Binding(get: { isOn }, set: { click(step($0)) }))
+            OnOffSwitch(label, isOn: Binding(get: { isOn }, set: { click(step($0), on: stop) }))
                 .id(refusals)
                 .focusable(false)
                 .disabled(!isEnabled)
@@ -185,6 +188,8 @@ public struct SettingsView: View {
                 selection: Binding(get: { content.appearance }, set: { click(on: $0) }),
                 name: \.name
             )
+            // A choice that could not be saved: the control is made again, as things are.
+            .id(refusals)
             .focusable(false)
             .focusRing(hasRing(.appearance), radius: .radiusControl)
             // The stop stands behind the control: the view of AppKit that draws it takes no keyboard.
@@ -211,12 +216,20 @@ public struct SettingsView: View {
         .frame(height: SettingsLook.row)
     }
 
-    private var note: some View {
-        Text(SettingsContent.turnedOff)
-            .font(.token(.caption))
-            .foregroundStyle(Color(ColourToken.textSecondary))
-            .lineLimit(1)
-            .frame(height: SettingsLook.note)
+    /// The lines under a row: why its switch is disabled, and that its change was not saved.
+    @ViewBuilder private func notes(under row: SettingsContent.Row) -> some View {
+        let lines = content.notes(under: row)
+        ForEach(lines, id: \.self) { line in
+            Text(line)
+                .font(.token(.caption))
+                .foregroundStyle(Color(ColourToken.textSecondary))
+                .lineLimit(1)
+                .frame(height: SettingsLook.note)
+        }
+        // Under these two a hairline comes next.
+        if !lines.isEmpty, row == .startAtLogin || row == .overload {
+            Color.clear.frame(height: SettingsLook.belowNote)
+        }
     }
 
     private func heading(_ title: String) -> some View {
@@ -322,18 +335,28 @@ public struct SettingsView: View {
 
     private func hasRing(_ stop: Stop) -> Bool { isKeyboardUsed && focus == stop }
 
-    /// A click has moved the control already. When macOS refuses what it asks for, all stays as it was and nothing would
-    /// draw the control anew: it is made again, as things are.
-    private func click(_ step: SettingsStep) {
-        let before = content
+    /// A click has moved the control already. When macOS refuses what it asks for, or it cannot be saved, the switch is
+    /// as it was and nothing would draw the control anew: it is made again, as things are.
+    private func click(_ step: SettingsStep, on stop: Stop) {
+        let before = isOn(stop)
         press(step)
-        if content == before { refusals += 1 }
+        if isOn(stop) == before { refusals += 1 }
+    }
+
+    private func isOn(_ stop: Stop) -> Bool {
+        switch stop {
+        case .login: content.startsAtLogin
+        case .overload: content.tellsOfOverload
+        case .health: content.tellsOfHealth
+        case .appearance, .folder, .add, .done: false
+        }
     }
 
     /// A click on a segment takes the keyboard along, without a ring, as in a view: Left and Right go on from there.
     private func click(on choice: Appearance) {
         focus = .appearance
         press(.appearance(choice))
+        if content.unsaved.contains(.appearance) { refusals += 1 }
     }
 
     /// A press of the pointer: the ring goes.
