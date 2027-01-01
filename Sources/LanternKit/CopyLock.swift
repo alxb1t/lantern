@@ -1,8 +1,13 @@
 import Darwin
 import Foundation
 
-/// The proof that a copy of the app runs (plan 11, D7): a lock on the file `lock` in the data folder, which only a
-/// running Lantern holds. macOS frees it when the process ends, however it ends, or when this is let go of.
+/// The proof that a copy of the app runs (plan 11, D7): a lock on the file `lock` in the data folder, which a running
+/// Lantern holds. macOS frees it when the process ends, however it ends, or when this is let go of.
+///
+/// It is a proof against a program that only has the app's name, not against one that goes for the lock: any program
+/// of the user can lock the file, and Lantern then takes that one for a copy. Where no lock can be had, as with a
+/// folder or a link in the file's place, the port decides again. A program that can write in the data folder or lock
+/// its file can keep Lantern from starting in any case, and two copies after a real trouble with the folder are worse.
 public final class CopyLock {
     private let file: Int32
 

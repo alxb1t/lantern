@@ -2,8 +2,9 @@ import Foundation
 import LanternKit
 
 /// One copy of the app runs at a time (plan 02, D13; plan 11, D7). A running copy holds the lock of its data folder,
-/// and has a port under its bundle identifier, through which a second asks it to open its window. The lock alone says
-/// that a copy runs: a name in the session is had by whoever asks first. macOS takes both back however a process ends.
+/// and has a port under its bundle identifier, through which a second asks it to open its window. The lock says that a
+/// copy runs: a name in the session is had by whoever asks first. It does not hold against a program that goes for the
+/// lock itself (`CopyLock`). macOS takes both back however a process ends.
 /// A trial has an identifier and a folder of its own, and so never meets the app of the operator.
 @MainActor
 public final class OneCopy {
