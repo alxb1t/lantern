@@ -15,7 +15,7 @@ public enum DataFolder {
     public struct NotItsOwn: Error, CustomStringConvertible {
         let path: String
         public var description: String {
-            "\(variable) names \"\(path)\", which holds other files and no \(Record.fileName): "
+            "\(variable) names \"\(path)\", which holds other files and no \(Record.fileName) of \(Lantern.name)'s: "
                 + "give a folder that is empty, or not there yet, or that holds a record of \(Lantern.name)"
         }
     }
@@ -39,18 +39,32 @@ public enum DataFolder {
     /// The name of the file by which a running app is known, in its folder (plan 11, D7).
     static let lockName = "lock"
 
-    /// Whether the folder is there with files in it and no record. An empty `lock` alone is no file of somebody else's:
+    /// Whether the folder is there with files in it and no record. A file that only has the record's name is none: what
+    /// stands beside it would be rewritten. An empty `lock` alone is no file of somebody else's:
     /// a start that was stopped before it made the record leaves it.
     private static func isSomebodyElses(_ folder: URL) throws -> Bool {
         let files = FileManager.default
         let path = folder.path(percentEncoded: false)
         guard files.fileExists(atPath: path) else { return false }
         let names = try files.contentsOfDirectory(atPath: path)
-        if names.isEmpty || names.contains(Record.fileName) { return false }
+        if names.isEmpty { return false }
+        if names.contains(Record.fileName) {
+            return try !mayBeARecord(folder.appending(path: Record.fileName))
+        }
         guard names == [lockName] else { return true }
         let lock = try files.attributesOfItem(
             atPath: folder.appending(path: lockName).path(percentEncoded: false))
         return lock[.type] as? FileAttributeType != .typeRegular || lock[.size] as? Int != 0
+    }
+
+    /// A plain file that is empty, as one that was just made, or that is SQLite with the number of a record in its first
+    /// bytes. It is not opened by SQLite, which would write beside it.
+    private static func mayBeARecord(_ file: URL) throws -> Bool {
+        // The kind first: a pipe would never answer an open.
+        let kind = try FileManager.default.attributesOfItem(
+            atPath: file.resolvingSymlinksInPath().path(percentEncoded: false))[.type]
+        guard kind as? FileAttributeType == .typeRegular else { return false }
+        do { return try Record.writtenVersion(of: file) != 0 } catch is RecordError { return false }
     }
 
     /// Makes the folder when it is not there, for nobody but the user.

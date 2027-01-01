@@ -41,6 +41,42 @@ func aFolderWithSomebodyElsesFilesIsRefused(files: [String: String]) throws {
     #expect(words.contains("lantern.db"))
 }
 
+/// The name alone makes no record: what stands beside such a file is somebody else's too, and would be rewritten.
+@Test(arguments: ["no database", "a database without a number", "a folder", "a pipe"])
+func aFolderWithSomebodyElsesFileByTheNameOfTheRecordIsRefused(what: String) throws {
+    let folder = try TemporaryFolder()
+    let file = folder.url.appending(path: Record.fileName)
+    try folder.write(
+        Data("{\"compilerOptions\": {}}".utf8),
+        to: folder.url.appending(path: "settings.json"))
+    switch what {
+    case "no database": try folder.write(Data("a letter".utf8), to: file)
+    case "a database without a number":
+        try folder.write(Data(), to: file)
+        try Database(file: file).run("CREATE TABLE loom (thread TEXT)")
+    case "a folder":
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+    default: try #require(mkfifo(file.path, 0o600) == 0)
+    }
+
+    #expect(throws: DataFolder.NotItsOwn.self) { try named(folder.url) }
+}
+
+/// A record that Lantern has made is taken again, also one of a later form.
+@Test(arguments: [false, true])
+func aFolderWithARecordIsTaken(isOfALaterForm: Bool) throws {
+    let folder = try TemporaryFolder()
+    do {
+        let record = try Record(folder: folder.url)
+        if isOfALaterForm {
+            try record.database.run("PRAGMA journal_mode = DELETE")
+            try record.database.run("PRAGMA user_version = 99")
+        }
+    }
+
+    #expect(try named(folder.url).path == folder.url.path)
+}
+
 /// Empty, as `mktemp -d` makes it; not there yet; with a record and what stands beside it; and with the empty `lock`
 /// that a start leaves when it is stopped before it has made the record.
 @Test(arguments: [[], ["lantern.db", "settings.json", "a note"], ["lock"]])

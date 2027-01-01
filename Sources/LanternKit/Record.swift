@@ -52,7 +52,7 @@ final class Record {
     /// The version that stands in the first bytes of the file: nothing without a file, or in an empty one. SQLite is
     /// not asked, for it writes beside a file when it opens it. A process that closes a file loses all its locks on
     /// it: a second engine in the same process, which the app never makes, is refused but frees the lock of the first.
-    private static func writtenVersion(of file: URL) throws -> Int? {
+    static func writtenVersion(of file: URL) throws -> Int? {
         guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else {
             return nil
         }
