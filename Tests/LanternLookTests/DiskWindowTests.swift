@@ -18,13 +18,20 @@ private final class DiskTrial {
     let model: WindowModel
     let window: MainWindow
 
-    init(_ scene: DiskScene, width: Double = 760, height: Double) {
+    /// `then` does with each step what the app would do with it.
+    init(
+        _ scene: DiskScene, width: Double = 760, height: Double,
+        then: @escaping @MainActor (DiskStep) -> Void = { _ in }
+    ) {
         keepTheTestsGoing()
         NSApplication.shared.setActivationPolicy(.accessory)
         model = WindowModel(
             WindowContent(scene.overview, clock: PopoverScene.clock), view: .disk,
             openSettings: { [done] in done.settings += 1 },
-            takeDisk: { [done] in done.steps.append($0) })
+            takeDisk: { [done] in
+                done.steps.append($0)
+                then($0)
+            })
         model.disk = scene.content
         window = MainWindow(WindowView(model))
         window.setContentSize(NSSize(width: width, height: height))
@@ -104,6 +111,47 @@ extension OnScreen.LanternWindowTests {
                 let control = try #require(segments("Sort by", in: window))
                 try click(control, across: 0.75)
             })
+    }
+
+    /// Plan 14, D2: by its symbol and by the action of VoiceOver on the row, and nothing for `Show in Finder`.
+    @Test(.timeLimit(.minutes(2)))
+    func aPathCopiedByItsSymbolOrByItsActionIsAnnounced() async throws {
+        let announcer = PretendAnnouncer()
+        let session = DiskSession(
+            AppEngine { throw RecordError.inUse }, actions: PretendFileActions(),
+            announce: { announcer.announce($0) }, show: { _ in })
+        let trial = DiskTrial(.scanned, height: 666, then: { session.take($0) })
+        defer { trial.window.close() }
+        let window = trial.window
+
+        // The pointer is over the row of the Ollama models, which shows its two symbols.
+        trial.model.pointed = .ollamaModels
+        try await Task.sleep(for: .milliseconds(100))
+        try await trial.send(
+            "a click on Show in Finder", until: { trial.steps.contains(.showInFinder(ollama)) },
+            by: { try click(window, x: 699, y: 348) })
+        #expect(announcer.said == [])
+
+        trial.forget()
+        try await trial.send(
+            "a click on Copy path", until: { trial.steps.contains(.copyPath(ollama)) },
+            by: { try click(window, x: 726, y: 348) })
+        // Once for each time that the path was put on the clipboard.
+        #expect(announcer.said == trial.steps.map { _ in "Path copied" })
+
+        let row = try #require(
+            DiskScene.scanned.content.places.first { $0.place == .ollamaModels })
+        let reading = await Spoken.read(window) { !$0.named(row.spoken).isEmpty }
+        nonisolated(unsafe) let element = try #require(
+            reading.named(row.spoken).first, "\(reading.list)")
+        trial.forget()
+        let before = announcer.said
+        inOwnLoop(for: 0.3, named: "the action Copy path") {
+            _ = element.perform(DiskContent.copyPathTitle)
+        }
+        try await wait(for: "the action to copy") { trial.steps == [.copyPath(ollama)] }
+
+        #expect(announcer.said == before + ["Path copied"], "\(reading.list)")
     }
 
     /// The row that is not allowed is the last, and higher than the others.

@@ -44,10 +44,11 @@ the machine and shows its load, its resource hogs, its disk and its health. This
   has no control that quits, stops, deletes or cleans. Besides its login item (plan 07, D1, by the operator) and
   its notifications, three buttons are the only things in it that act outside it, and none changes a file. `Show in Finder` opens a Finder window on a file or folder, and `Copy path` puts its path
   on the clipboard: both stand on the detail of a service and on a place in Disk. `Open System Settings` stands on a
-  place in Disk that macOS does not let it read, and opens Privacy & Security there. Three more things reach outside
+  place in Disk that macOS does not let it read, and opens Privacy & Security there. Four more things reach outside
   it and change nothing there. A port under the app's name lets a second start ask the running app to open its window:
   it carries no data. While the popover is open, macOS tells the app of a click in another app; it takes only that
-  there was one, not where or on what, so that the popover can close. `Add folder` opens the system's own panel. macOS
+  there was one, not where or on what, so that the popover can close. `Add folder` opens the system's own panel.
+  An announcement gives macOS a few words of Lantern's for VoiceOver to say, with no data of the Mac in them. macOS
   keeps for the app, in the app's preferences, the place of the icon in the menu bar and what that panel remembers.
 - **A reading comes from the system's own interfaces.** Where they refuse without a password, the app runs one of
   three system tools, read-only: `ps`, `launchctl print`, `system_profiler`. One runner starts them, by full path,

@@ -598,7 +598,8 @@ extension OnScreen.LanternWindowTests {
             engine: AppEngine { engine }, folder: trial.folder,
             actions: PretendFileActions(), notices: PretendNoticeCenter(),
             loginItems: PretendLoginItems(), chooser: PretendFolderChooser(),
-            appearance: PretendAppAppearance(), dock: PretendDock(), isWindowUnseen: true,
+            appearance: PretendAppAppearance(), dock: PretendDock(),
+            announcer: PretendAnnouncer(), isWindowUnseen: true,
             say: { _ in })
         defer { app.window.window?.close() }
 

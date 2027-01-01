@@ -26,6 +26,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     private let say: @MainActor (String) -> Void
     private let settings: SettingsSources
     private let dock: (any Dock)?
+    private let announcer: (any Announcer)?
     private let scrollBars: (any ScrollBars)?
 
     /// That of the window that is there, and nothing while none is.
@@ -50,6 +51,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     /// The same one for the life of the app: which list and which period are chosen stays until it ends.
     private(set) lazy var hogsSession = HogsSession(
         self.engine, actions: self.actions,
+        announce: { [weak self] in self?.announce($0) },
         show: { [weak self] in
             self?.hogsContent = $0
             self?.model?.hogs = $0
@@ -59,6 +61,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     /// The same one for the life of the app: the sort of the projects stays until it ends.
     private(set) lazy var diskSession = DiskSession(
         self.engine, actions: self.actions,
+        announce: { [weak self] in self?.announce($0) },
         show: { [weak self] in
             self?.diskContent = $0
             self?.model?.disk = $0
@@ -79,6 +82,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         self.engine, settings: self.settings.store, login: self.settings.login,
         appearance: self.settings.appearance, notices: self.settings.notices,
         chooser: self.settings.chooser, say: self.say,
+        announce: { [weak self] in self?.announce($0) },
         show: { [weak self] in self?.showSettings($0) })
     /// The sheet over the window, while it is there.
     private(set) var settingsSheet: SettingsSheet?
@@ -99,16 +103,17 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     private var isFullScreen = false
 
     /// For a trial it can be `isUnseen`: it opens, but nobody sees it, and it takes neither the pointer nor the keyboard.
-    /// Without a `dock`, and unseen, it never asks for an icon there.
+    /// Without a `dock`, and unseen, it never asks for an icon there. Without an `announcer` VoiceOver is told nothing.
     init(
         engine: AppEngine, memory: WindowMemory, actions: any FileActions,
-        settings: SettingsSources, dock: (any Dock)? = nil,
+        settings: SettingsSources, dock: (any Dock)? = nil, announcer: (any Announcer)? = nil,
         scrollBars: (any ScrollBars)? = nil, isUnseen: Bool = false,
         say: @escaping @MainActor (String) -> Void = { _ in }
     ) {
         self.settings = settings
         // What nobody sees has no icon either (plan 09, D12).
         self.dock = isUnseen ? nil : dock
+        self.announcer = announcer
         self.engine = engine
         self.memory = memory
         self.actions = actions
@@ -118,6 +123,12 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         super.init()
         // Once, for every window there will be: also when the user sets another kind while the app runs.
         scrollBars?.listen { [weak self] in self?.model?.barRoom = self?.scrollBars?.room ?? 0 }
+    }
+
+    /// The one place through which the sessions say something to VoiceOver: only while the window is open, also when it
+    /// is minimised or on another space (plan 14, D3). So the end of a scan that comes after it was closed is not said.
+    private func announce(_ words: String) {
+        if isOpen { announcer?.announce(words) }
     }
 
     /// The room for a scroll bar that the window goes by.
