@@ -27,7 +27,7 @@ private let battery = "Battery: service recommended"
 
     // On again: the warning still holds, and is sent after the next reading of the health.
     try trial.engine.settings.change { $0.tellsOfHealth = true }
-    await trial.run(until: 3_600)
+    await trial.run(until: 3_610)
 
     #expect(await trial.titles == ["Overloaded for 5 minutes", battery])
 }

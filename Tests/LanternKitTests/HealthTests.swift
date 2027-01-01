@@ -8,6 +8,8 @@ private let hour = 3_600.0
 private let day = 86_400.0
 /// The time began at eleven, so the first day has thirteen hours left.
 private let midnight = 13 * hour
+/// The health is first read so long after the first tick (plan 12, D9).
+private let toTheHealth = Limits.healthAfterStart / .seconds(1)
 
 private func trial(
     in folder: TemporaryFolder? = nil, time: PretendTime = PretendTime(), onMains: Bool = true,
@@ -33,7 +35,7 @@ private func crashes(_ dates: [Date]) -> Crashes {
     #expect(await trial.engine.status(of: .health) == nil)
     #expect(await trial.engine.status(of: .disk) == nil)
 
-    await trial.run(for: .seconds(1))
+    await trial.run(for: .seconds(toTheHealth + 1))
 
     let health = await trial.engine.health
     let start = trial.time.now.date - 1
@@ -58,12 +60,34 @@ private func crashes(_ dates: [Date]) -> Crashes {
     #expect(await trial.engine.status(of: .disk) == .warn)
 }
 
+/// The first tick is in the seconds in which the app starts: the health, which reads much, comes after them (plan 12,
+/// D9). Whenever the engine begins to work, it is ten seconds after that.
+@Test func theHealthIsReadTenSecondsAfterTheFirstTickAndThenByItsSchedule() async throws {
+    let time = PretendTime()
+    let times = Times()
+    let trial = try await EngineTrial(
+        time: time,
+        changing: { mac in
+            mac.heat = PretendReader {
+                times.add(time.now.elapsed)
+                return .nominal
+            }
+        })
+    time.pass(.seconds(2))
+
+    await trial.run(for: .seconds(9))
+    #expect(times.take() == [])
+    await trial.run(for: .seconds(2 * 3_600))
+
+    #expect(times.take() == [12, 3_612])
+}
+
 @Test func aSwapOf8GBWithNormalPressureIsOK() async throws {
     let memory = Memory(
         bytes: 17_179_869_184, swapBytes: 9_663_676_416, swapUsedBytes: 8_589_934_592)
     let trial = try await trial { $0.memory = PretendReader(memory) }
 
-    await trial.run(for: .seconds(1))
+    await trial.run(for: .seconds(toTheHealth + 1))
 
     let health = await trial.engine.health
     #expect(health.memory?.value.memory == memory)
@@ -75,7 +99,7 @@ private func crashes(_ dates: [Date]) -> Crashes {
 @Test func withoutThePressureTheMemoryHasNoState() async throws {
     let trial = try await trial { $0.pressure = PretendReader(nil) }
 
-    await trial.run(for: .seconds(1))
+    await trial.run(for: .seconds(toTheHealth + 1))
 
     #expect(await trial.engine.health.memory?.value.memory == .pretend)
     #expect(await trial.engine.health.status(of: .memory) == nil)
@@ -88,7 +112,7 @@ private func crashes(_ dates: [Date]) -> Crashes {
         $0.crashes = PretendReader(crashes((0..<44).map { start - Double($0) * 50_000 }))
     }
 
-    await trial.run(for: .seconds(1))
+    await trial.run(for: .seconds(toTheHealth + 1))
 
     let health = await trial.engine.health
     #expect(health.crashes?.value.count == 44)
@@ -110,7 +134,7 @@ private func crashes(_ dates: [Date]) -> Crashes {
         mac.disk = PretendReader(nil)
     }
 
-    await trial.run(for: .seconds(1))
+    await trial.run(for: .seconds(toTheHealth + 1))
 
     #expect(await trial.engine.health == Health())
     #expect(await trial.engine.health.worst == nil)
@@ -156,7 +180,7 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
         }
     }
 
-    await trial.run(for: .seconds(hour - 1))
+    await trial.run(for: .seconds(toTheHealth + hour - 1))
     #expect(asked.value == 1)
     #expect(await trial.engine.health.battery == nil)
 
@@ -178,11 +202,18 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
     }
 
     await trial.run(for: .seconds(midnight - 1))
-    #expect(times.take() == [0, hour, 2 * hour])
+    #expect(
+        times.take().map { $0.rounded() } == [
+            toTheHealth, toTheHealth + hour, toTheHealth + 2 * hour,
+        ])
 
     await trial.run(for: .seconds(6 * hour))
     // To the second: a time late in the run comes out of the division a hair off.
-    #expect(times.take().map { $0.rounded() } == [midnight, midnight + hour, midnight + 2 * hour])
+    #expect(
+        times.take().map { $0.rounded() } == [
+            midnight + toTheHealth, midnight + toTheHealth + hour,
+            midnight + toTheHealth + 2 * hour,
+        ])
 }
 
 /// The wear comes from the drive itself, the self-test from the tool: without it the tool gave no answer.
@@ -196,7 +227,7 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
         }
     }
 
-    await trial.run(for: .seconds(1))
+    await trial.run(for: .seconds(toTheHealth + 1))
     #expect(await trial.engine.health.drive?.value == wear)
 
     await trial.run(for: .seconds(midnight - 2))
@@ -225,7 +256,9 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
 
     let second = try await trial(in: folder, time: time, changing: change)
     // What was read that day is there at once.
-    #expect(await second.engine.health.drive == Dated(.pretend, date: time.now.date - hour))
+    #expect(
+        await second.engine.health.drive
+            == Dated(.pretend, date: time.now.date - hour + toTheHealth))
     await second.run(for: .seconds(3 * hour))
     #expect(battery.value == 1 && drive.value == 1)
 
@@ -246,7 +279,7 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
     }
     do {
         let first = try await trial(in: folder, time: time, changing: change)
-        await first.run(for: .seconds(1))
+        await first.run(for: .seconds(toTheHealth + 1))
     }
 
     let second = try await trial(in: folder, time: time, changing: change)
@@ -263,7 +296,7 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
     let time = PretendTime()
     do {
         let first = try await trial(in: folder, time: time)
-        await first.run(for: .seconds(1))
+        await first.run(for: .seconds(toTheHealth + 1))
     }
     time.pass(.seconds(day))
 
@@ -300,7 +333,7 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
         }
     }
 
-    await trial.run(for: .seconds(midnight + day + 2 * hour))
+    await trial.run(for: .seconds(midnight + day + 2 * hour + toTheHealth))
 
     let trend = try await trial.engine.healthTrend(days: 30)
     #expect(trend.map(\.day.number) == [20_261_231, 20_270_101, 20_270_102])
@@ -330,7 +363,7 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
     }
     let second = try await trial(in: folder, time: time, changing: change)
     // It reads at 3.5 and at 4.5 hours, and at 5.5.
-    await second.run(for: .seconds(2 * hour))
+    await second.run(for: .seconds(2 * hour + toTheHealth))
     #expect(await second.engine.health.heat?.value.secondsAboveNominal == 3 * hour)
     await second.run(for: .seconds(midnight))
     #expect(await second.engine.health.heat?.value.secondsAboveNominal == 0)
@@ -342,7 +375,7 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
 @Test func theTimeAsleepIsNotAboveNominal() async throws {
     // It falls asleep ten minutes after a reading, and wakes hours later: the next reading is due at once.
     let trial = try await trial(
-        time: PretendTime(asleep: [.seconds(hour + 600) ..< .seconds(7 * hour)])
+        time: PretendTime(asleep: [.seconds(toTheHealth + hour + 600) ..< .seconds(7 * hour)])
     ) { $0.heat = PretendReader(.fair) }
 
     await trial.run(for: .seconds(7 * hour))
@@ -355,11 +388,12 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
     let time = PretendTime()
     let trial = try await trial(time: time) { mac in
         mac.heat = PretendReader {
-            (.seconds(1)..<(.seconds(5 * hour))).contains(time.now.elapsed) ? nil : .fair
+            (.seconds(toTheHealth + 1)..<(.seconds(5 * hour))).contains(time.now.elapsed)
+                ? nil : .fair
         }
     }
 
-    await trial.run(for: .seconds(5 * hour))
+    await trial.run(for: .seconds(5 * hour + toTheHealth))
 
     #expect(await trial.engine.health.heat?.value.secondsAboveNominal == hour)
 }
@@ -389,7 +423,7 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
         #expect(await seconds(first.engine) == 2 * hour)
     }
     let second = try await trial(in: folder, time: time, changing: change)
-    await second.run(for: .seconds(2 * hour))
+    await second.run(for: .seconds(2 * hour + toTheHealth))
     #expect(await seconds(second.engine) == 3 * hour)
     await second.run(for: .seconds(midnight))
     #expect(await seconds(second.engine) == 0)
@@ -414,7 +448,7 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
     #expect(await trial.engine.health.memory?.value.memory == .pretend)
     #expect(await seconds() == nil)
 
-    await trial.run(for: .seconds(1))
+    await trial.run(for: .seconds(toTheHealth + 1))
     #expect(await seconds() == 0)
     await trial.run(for: .seconds(2 * hour))
     #expect(await seconds() == 0)
@@ -433,7 +467,7 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
         }
     }
 
-    await trial.run(for: .seconds(hour))
+    await trial.run(for: .seconds(hour + toTheHealth))
 
     let trend = try await trial.engine.healthTrend(days: 60)
     #expect(trend.first?.day.number == 20_261_201)
@@ -479,7 +513,9 @@ func aBatteryThatHangsHoldsUpNoOther() async throws {
     let engine = try Engine(
         mac: mac, folder: folder.url, time: time, patience: .seconds(60), timeZone: .gmt)
     // The time stands still until the others are there.
-    time.beforeEachWait { [weak engine] in
+    time.beforeEachWait { [weak engine, time] in
+        // The health is asked for ten seconds after the first tick.
+        guard time.now.elapsed >= Limits.healthAfterStart else { return }
         while let health = await engine?.health,
             health.drive == nil || health.heat == nil || health.memory == nil || health.disk == nil
         { await Task.yield() }
@@ -503,7 +539,7 @@ func aBatteryThatHangsHoldsUpNoOther() async throws {
             mac.pressure = PretendReader(.warning)
             mac.heat = PretendReader(.fair)
         }
-        await trial.run(for: .seconds(1))
+        await trial.run(for: .seconds(toTheHealth + 1))
     }
 
     try await folder.engineIsGone()
@@ -513,19 +549,19 @@ func aBatteryThatHangsHoldsUpNoOther() async throws {
     ) { $0.text(0) ?? "" }
     #expect(
         rows == [
-            #"20261231 battery 1798714800 {"capacityPercent":96,"condition":"Good","cycles":120}"#,
-            #"20261231 crashes 1798714800 {"count":1,"newest":{"date":1798714800,"origin":"user","process":"weaver"}}"#,
-            #"20261231 disk 1798714800 {"bytes":500000000000,"freeBytes":200000000000}"#,
-            #"20261231 drive 1798714800 {"log":{"bytesWritten":8000000000000,"criticalWarning":0,"percentageUsed":2},"selfTest":"Verified"}"#,
-            #"20261231 heat 1798714800 {"degrees":42,"secondsAboveNominal":0,"state":1}"#,
-            #"20261231 memory 1798714800 {"memory":{"bytes":17179869184,"swapBytes":0,"swapUsedBytes":0},"pressure":2,"secondsAboveNormal":0}"#,
+            #"20261231 battery 1798714810 {"capacityPercent":96,"condition":"Good","cycles":120}"#,
+            #"20261231 crashes 1798714810 {"count":1,"newest":{"date":1798714800,"origin":"user","process":"weaver"}}"#,
+            #"20261231 disk 1798714810 {"bytes":500000000000,"freeBytes":200000000000}"#,
+            #"20261231 drive 1798714810 {"log":{"bytesWritten":8000000000000,"criticalWarning":0,"percentageUsed":2},"selfTest":"Verified"}"#,
+            #"20261231 heat 1798714810 {"degrees":42,"secondsAboveNominal":0,"state":1}"#,
+            #"20261231 memory 1798714810 {"memory":{"bytes":17179869184,"swapBytes":0,"swapUsedBytes":0},"pressure":2,"secondsAboveNormal":0}"#,
         ])
 }
 
 @Test func theHealthIsToldOnceAReading() async throws {
     let trial = try await trial()
 
-    #expect(await trial.told(in: .seconds(1)).count { $0 == .health } == 1)
+    #expect(await trial.told(in: .seconds(toTheHealth + 1)).count { $0 == .health } == 1)
     await trial.run(for: .seconds(hour - 60))
     #expect(await trial.told(in: .seconds(58)).count { $0 == .health } == 0)
     #expect(await trial.told(in: .seconds(1)).count { $0 == .health } == 1)
@@ -554,7 +590,7 @@ extension Engine {
     await trial.run(for: .seconds(hour))
     try await trial.engine.refuseTheRowsOfTheHealth()
 
-    await trial.run(for: .seconds(3 * hour))
+    await trial.run(for: .seconds(3 * hour + toTheHealth))
 
     let health = await trial.engine.health
     #expect(health.heat?.value.secondsAboveNominal == 4 * hour)
@@ -569,7 +605,7 @@ extension Engine {
             time.now.elapsed < .seconds(hour / 2) ? .normal : .critical
         }
     }
-    await trial.run(for: .seconds(1))
+    await trial.run(for: .seconds(toTheHealth + 1))
     try await trial.engine.loseTheTableOfTheHealth()
 
     // Into the next day, of which nothing was read yet.
@@ -584,10 +620,11 @@ extension Engine {
 
 @Test func aReadingInTheLastHalfSecondOfADayIsOfThatDay() async throws {
     // At noon and each hour from there, less 0.4 seconds: the thirteenth is the last of the day.
-    let time = PretendTime(date: Date(timeIntervalSince1970: 1_798_714_800 + hour - 0.4))
+    let time = PretendTime(
+        date: Date(timeIntervalSince1970: 1_798_714_800 + hour - 0.4 - toTheHealth))
     let trial = try await trial(time: time, changing: alwaysAboveNormal)
 
-    await trial.run(for: .seconds(14 * hour + 1))
+    await trial.run(for: .seconds(14 * hour + 1 + toTheHealth))
 
     let days = try await trial.engine.healthTrend(days: 2)
     #expect(days.map { $0.health.heat?.value.secondsAboveNominal } == [12 * hour, 2 * hour])

@@ -58,6 +58,9 @@ public enum Limits {
     /// their tool has answered.
     static let healthOnMains = Duration.seconds(3_600)
     static let healthOnBattery = Duration.seconds(6 * 3_600)
+    /// So long after its first tick the engine first reads it: not in the seconds in which the app starts (plan 12,
+    /// D9).
+    static let healthAfterStart = Duration.seconds(10)
     /// So many times in a day at the most they are asked while the tool gives no answer (plan 12, D3).
     static let triesOfADay = 3
     /// So long after a sleep, or a time in which the engine was held up, the services are read, and on battery the

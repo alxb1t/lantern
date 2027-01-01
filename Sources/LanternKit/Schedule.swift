@@ -26,6 +26,8 @@ struct Schedule {
     private var start = Duration.zero
     /// Whether it began anew after a gap: the errands that start many tools then wait a moment.
     private var isAfterAGap = false
+    /// When something was first done. Nothing before it.
+    private var firstTick: Duration?
 
     init(start: Duration) {
         begin(at: start)
@@ -82,6 +84,7 @@ struct Schedule {
 
     /// What is due by now. It counts as done.
     mutating func take(at now: Duration) -> Set<Errand> {
+        if firstTick == nil { firstTick = now }
         var taken = Set(Errand.allCases.filter { due($0) <= now })
         if taken.contains(.record) { taken.formUnion([.load, .processes]) }
         if taken.contains(.load) { taken.insert(.power) }
@@ -99,12 +102,12 @@ struct Schedule {
 
     /// How long after `start` an errand that was not done since is due.
     private func wait(before errand: Errand) -> Duration {
-        let isHeld =
-            switch errand {
-            case .services: isAfterAGap
-            case .processes: isAfterAGap && !isOnMains
-            case .power, .load, .record, .health: false
-            }
-        return isHeld ? Limits.afterAWake : .zero
+        switch errand {
+        case .services: isAfterAGap ? Limits.afterAWake : .zero
+        case .processes: isAfterAGap && !isOnMains ? Limits.afterAWake : .zero
+        // It reads much, and the first tick falls in the seconds in which the app starts (plan 12, D9).
+        case .health: max(.zero, (firstTick ?? start) + Limits.healthAfterStart - start)
+        case .power, .load, .record: .zero
+        }
     }
 }
