@@ -535,7 +535,7 @@ The frames draw the symbols by hand. Use these SF Symbols:
 
 ### State mark
 
-12 pt. *watch*: a ring with an exclamation mark, `exclamationmark.circle`. *warn*: a filled triangle with an exclamation mark, `exclamationmark.triangle.fill`. *ok*: the word, no mark. *not allowed*: `lock`. The word stands beside the mark everywhere except in the sidebar, where the accessibility label carries it: `Health, watch`.
+12 pt. *watch*: a ring with an exclamation mark, `exclamationmark.circle`. *warn*: a filled triangle with an exclamation mark, `exclamationmark.triangle.fill`. *ok*: the word, no mark. *not allowed*: `lock`. The word stands beside the mark everywhere except in the sidebar, where the accessibility label carries it: `Health, watch`, and in the line of a chosen peak that has no room for the word, where the mark is called by it. Beside its word, VoiceOver says the word alone.
 
 ### View switch
 
@@ -601,6 +601,8 @@ The key and the bar sit on one panel with padding 11, 12, 12; inside it the bar 
 
 - Everything can be reached and used from the keyboard. Tab goes through sidebar, header, content.
 - The scroll keys follow one rule. In a list where the arrows go from row to row, Services and the two lists of Disk, Up and Down move the row, and Page Up and Page Down scroll by what is seen and leave the row; the next arrow brings its row back into sight. Elsewhere, in Processes, Health and Load, Up, Down, Page Up and Page Down scroll, at every stop of the view under the header that does not use the key itself.
+- A switch and a segmented control that the keyboard stops at are one element each for VoiceOver, with the label of the row or of the switch, what shows as its value, and its action: a press of a switch, whose value is `on` or `off`, and a step forwards or back of a segmented control, whose value is the name of the choice, as Right and Left. With the keyboard at the control, VoiceOver is at that element. A switch that macOS has turned off is read as dimmed.
+- A tooltip has the whole text where it may be cut, whether it is cut or not: on the name of a process, in Hogs and in Load; on the label of a service, and on the `Runs` and `Defined in` of an opened one; and on a folder of the settings, with its full path. A project's has its full path. A part of the disk bar that is too narrow for its name has it there, with the size (section 5.3).
 - VoiceOver is told what happens with no element that has it, once each time: `Path copied`; `Scan finished`, for a scan that `Rescan` started, while the window is open; `<the row's label> was not changed`, when a press leaves a switch of the settings as it was; and `<the row's label>: Turned off in System Settings`, when a press ends with that line under the switch.
 - A chart is read as one sentence, for example: `Load, last 24 hours. Two peaks: 142 at 21:08, 189 at 10:41.` The arrow keys then read each bar.
 - With *Reduce motion* on, the lantern's light changes at once, the scan symbol stands still and the progress line moves in steps (section 10, Motion).
