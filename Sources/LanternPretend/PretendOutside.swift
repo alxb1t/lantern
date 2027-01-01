@@ -110,6 +110,16 @@ public final class PretendScrollBars: ScrollBars {
     public func listen(_ changed: @escaping @MainActor () -> Void) { listeners.append(changed) }
 }
 
+/// Keeps what was to be said to VoiceOver. Nobody hears it.
+@MainActor
+public final class PretendAnnouncer: Announcer {
+    public private(set) var said: [String] = []
+
+    public init() {}
+
+    public func announce(_ words: String) { said.append(words) }
+}
+
 /// A Dock that no screen shows.
 @MainActor
 public final class PretendDock: Dock {

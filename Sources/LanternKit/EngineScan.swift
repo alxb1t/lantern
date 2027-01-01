@@ -43,8 +43,9 @@ extension Engine {
     /// Scans the disk: the known places, one after the other, and then the code folders. It returns at once, and
     /// `diskState` says how far it is. While a scan runs it does nothing. A reading of the refused places that is at
     /// work ends. An engine that ends starts none.
-    public func scan() {
-        guard scanState.task == nil, !scanState.isEnding else { return }
+    @discardableResult
+    public func scan() -> Bool {
+        guard scanState.task == nil, !scanState.isEnding else { return false }
         // One place at a time: the reading of the refused places ends at its next question. This scan reads them anyway.
         scanState.again?.cancel()
         lookForCodeFolders()
@@ -60,6 +61,15 @@ extension Engine {
             await follow(steps, from: start, reading: folders)
             scanState.task = nil
         }
+        return true
+    }
+
+    /// Scans as `scan()` does, and returns when that scan is over: whether this call started one and the app did not
+    /// end meanwhile, which cuts it off.
+    func scanToItsEnd() async -> Bool {
+        guard scan() else { return false }
+        await scanEnded()
+        return !scanState.isEnding
     }
 
     /// Returns when the scan that runs is over, and at once when none does.

@@ -59,6 +59,8 @@ private final class Trial {
     let session: DiskSession
     let shown = Shown()
     let actions = PretendFileActions()
+    /// What was said to VoiceOver.
+    let announcer = PretendAnnouncer()
     let pauses = Pauses()
     private let dates = Dates()
     private var following: Task<Void, Never>?
@@ -83,6 +85,7 @@ private final class Trial {
             AppEngine { engine.engine }, actions: actions, clock: { clock },
             date: { [dates] in time.now.date + dates.later },
             pause: { [pauses] in await pauses.wait($0) },
+            announce: { [announcer] in announcer.announce($0) },
             show: { [shown] in shown.all.append($0) })
         follow()
         try await wait { shown.last != nil }
@@ -386,5 +389,99 @@ func leftTheViewDropsTheLongListAndTheCopyAndKeepsTheSort() async throws {
     #expect(trial.shown.last?.dependencies?.sort == .untouched)
     #expect(trial.shown.last?.dependencies?.more == "Show 1 more")
     #expect(trial.shown.last?.places.contains { $0.isCopied } == false)
+    await trial.rest()
+}
+
+/// Plan 14, D2: a path that was put on the clipboard is said, once for each press. `Show in Finder` says nothing.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func aCopiedPathIsSaidAndNothingElseThatIsPressed() async throws {
+    let trial = try await Trial()
+    try await trial.scan()
+    let told = trial.announcer.said
+
+    trial.session.take(.showInFinder(path(.toolCaches)))
+    trial.session.take(.openSystemSettings)
+    trial.session.take(.sort(.untouched))
+    trial.session.take(.showMore)
+    #expect(trial.announcer.said == told)
+
+    trial.session.take(.copyPath(path(.toolCaches)))
+    #expect(trial.announcer.said == told + ["Path copied"])
+    trial.session.take(.copyPath(path(.toolCaches)))
+    #expect(trial.announcer.said == told + ["Path copied", "Path copied"])
+    await trial.rest()
+}
+
+/// Plan 14, D3: the end of a scan that `Rescan` started is said once, also when the view has been left meanwhile. A
+/// second press while it runs started none.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func theEndOfAScanThatRescanStartedIsSaidOnce() async throws {
+    let trial = try await Trial(holding: [path(.docker)])
+    defer { trial.scanner.open() }
+
+    trial.session.take(.rescan)
+    try await trial.wait { trial.shown.last?.isScanning == true }
+    trial.session.take(.rescan)
+    await trial.rest()
+    trial.session.leave()
+    #expect(trial.announcer.said == [])
+
+    trial.scanner.letGo(path(.docker))
+    await trial.session.settled()
+    #expect(trial.announcer.said == ["Scan finished"])
+}
+
+/// Plan 14, D3: the scan of the day ends in silence.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func theEndOfTheScanOfTheDayIsNotSaid() async throws {
+    let trial = try await Trial()
+    try await trial.scan()
+    #expect(trial.announcer.said == ["Scan finished"])
+
+    trial.engine.time.pass(.seconds(2 * 86_400))
+    await trial.engine.run(for: .seconds(600))
+    await trial.engine.engine.settle()
+
+    #expect(trial.measured == 2)
+    #expect(trial.announcer.said == ["Scan finished"])
+    await trial.rest()
+}
+
+/// A `Rescan` while a scan runs that another began, as that of the day, started none: nothing is said for it.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func aRescanThatStartsNoScanSaysNothing() async throws {
+    let trial = try await Trial(holding: [path(.docker)])
+    defer { trial.scanner.open() }
+    await trial.engine.engine.scan()
+
+    trial.session.take(.rescan)
+    await trial.session.settled()
+    trial.scanner.letGo(path(.docker))
+    await trial.engine.engine.settle()
+
+    #expect(trial.announcer.said == [])
+    await trial.rest()
+}
+
+/// A scan that is cut off because the app ends has not finished.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func aScanThatIsCutOffAsTheAppEndsIsNotSaid() async throws {
+    let trial = try await Trial(holding: [path(.docker)])
+    defer { trial.scanner.open() }
+    let engine = trial.engine.engine
+    trial.session.take(.rescan)
+    try await trial.wait { trial.shown.last?.isScanning == true }
+
+    let running = Task { await engine.run() }
+    running.cancel()
+    await running.value
+    await trial.session.settled()
+
+    #expect(trial.announcer.said == [])
     await trial.rest()
 }

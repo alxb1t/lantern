@@ -12,6 +12,7 @@ public final class DiskSession {
     private let clock: @MainActor () -> ClockStyle
     private let date: @MainActor () -> Date
     private let pause: @Sendable (Duration) async -> Void
+    private let announce: @MainActor (String) -> Void
     private let show: @MainActor (DiskContent) -> Void
 
     /// Stays until the app ends.
@@ -38,6 +39,7 @@ public final class DiskSession {
         clock: @escaping @MainActor () -> ClockStyle = { .system },
         date: @escaping @MainActor () -> Date = { Date() },
         pause: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) },
+        announce: @escaping @MainActor (String) -> Void = { _ in },
         show: @escaping @MainActor (DiskContent) -> Void
     ) {
         let engine = app.engine
@@ -48,6 +50,7 @@ public final class DiskSession {
         self.clock = clock
         self.date = date
         self.pause = pause
+        self.announce = announce
         self.show = show
         state = DiskState()
     }
@@ -74,7 +77,9 @@ public final class DiskSession {
         switch step {
         case .rescan:
             guard let engine else { return }
-            run { await engine.scan() }
+            run { [announce] in
+                if await engine.scanToItsEnd() { announce(Announcement.scanFinished) }
+            }
         case .sort(let sort):
             self.sort = sort
             tell()
@@ -141,6 +146,7 @@ public final class DiskSession {
         copied = path
         copies += 1
         tell()
+        if actions != nil { announce(Announcement.pathCopied) }
         let number = copies
         run { [weak self, pause] in
             await pause(.seconds(2))
