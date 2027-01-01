@@ -108,7 +108,11 @@ extension HogsSession {
         let before = readBefore
         reading = Task { [weak self] in
             await before?.value
-            while !Task.isCancelled, let id = self?.nextOfApples() {
+            while !Task.isCancelled, self?.nextOfApples() != nil {
+                // The print before may still be out, for it was late: the engine would ask nothing now, and this row
+                // would pass for one that gave nothing. The list may be another one once it has come.
+                await engine.runsAreFree()
+                guard !Task.isCancelled, let id = self?.nextOfApples() else { break }
                 // A reading that has begun is waited for, also when the view is left meanwhile.
                 let detail = await Task { await engine.runs(of: id) }.value
                 guard !Task.isCancelled else { return }

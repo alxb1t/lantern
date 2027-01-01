@@ -86,10 +86,11 @@ private struct Print: Sendable {
 private func services(
     on time: PretendTime, apples: Int, asked: Asked,
     print: @escaping @Sendable (Double) -> Print, answers: @escaping @Sendable (String) -> Bool,
+    patience: Duration,
     changing: @escaping @Sendable (inout Mac) -> Void
 ) async throws -> EngineTrial {
     try await EngineTrial(
-        time: time,
+        time: time, patience: patience,
         changing: { mac in
             mac.userServices = PretendReader {
                 [
@@ -154,12 +155,13 @@ private final class Trial {
         apples: Int = 2, holdsTellings: Bool = false,
         print: @escaping @Sendable (Double) -> Print = { _ in Print(runs: 1) },
         answers: @escaping @Sendable (String) -> Bool = { _ in true },
+        patience: Duration = .seconds(60),
         changing: @escaping @Sendable (inout Mac) -> Void = { _ in }
     ) async throws {
         let time = PretendTime()
         let engine = try await services(
             on: time, apples: apples, asked: asked, print: print, answers: answers,
-            changing: changing)
+            patience: patience, changing: changing)
         self.engine = engine
         session = HogsSession(
             AppEngine { engine.engine }, actions: actions, clock: { clock },
@@ -537,6 +539,37 @@ func aCountOfApplesThatGaveNothingIsNotAskedForWhileTheListStaysOpen() async thr
     trial.seeApples()
     await trial.session.settled()
     #expect(times == 4)
+    await trial.rest()
+}
+
+/// A print that takes longer than the engine waits for it holds up the next question, which was then not asked: it is
+/// asked when the late one has come.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func aLatePrintKeepsNoOtherRowFromItsCount() async throws {
+    let gate = Gate()
+    let trial = try await Trial(
+        apples: 4,
+        answers: { label in
+            if label == "com.apple.10" { gate.pass() }
+            return true
+        }, patience: .seconds(2))
+    defer { gate.open() }
+    trial.press(.group(.apple))
+    trial.seeApples()
+    // The first one got no answer in time: it counts as one that gave nothing.
+    try await trial.wait { !trial.session.unread.isEmpty }
+    // Minutes pass with their readings, and the print is still out.
+    await trial.engine.run(for: .seconds(180))
+
+    #expect(trial.session.unread == [ServiceID(label: "com.apple.10", domain: .system)])
+    #expect(trial.asked.ofApples == ["com.apple.10"])
+
+    gate.open()
+    await trial.session.settled()
+
+    #expect(trial.apples == ["", "4", "4", "4"])
+    #expect(trial.asked.ofApples == (10..<14).map { "com.apple.\($0)" })
     await trial.rest()
 }
 

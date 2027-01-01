@@ -17,10 +17,15 @@ extension Engine {
     }
 
     /// The print of one service of Apple's, with its count of runs: they are not read each minute (plan 04, D6). Ask
-    /// for one after the other. Nothing also while the one before is not answered.
+    /// for one after the other, and after `runsAreFree`: nothing also while the one before is not answered.
     public func runs(of id: ServiceID) async -> ServiceDetail? {
         guard service(id)?.isPrinted == true else { return nil }
         return await ask(runsAsker, for: id)
+    }
+
+    /// Waits until the print of the runs before has come, also one that came too late for who asked for it.
+    func runsAreFree() async {
+        await runsAsker.free()
     }
 
     private func ask(_ asker: Asker<ServiceDetail>, for id: ServiceID) async -> ServiceDetail? {
