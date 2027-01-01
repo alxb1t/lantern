@@ -201,10 +201,13 @@ struct HeaderSwitch<Choice: Hashable & Sendable>: View {
     let choose: (Choice) -> Void
     /// Says that the keyboard has come to it, not by a click, so that a view that scrolls brings it into sight.
     var reached: () -> Void = {}
+    /// Says whether the ring shows, where the keyboard is at it, and nothing where it is not.
+    var keyboard: (Bool?) -> Void = { _ in }
     @FocusState private var focus: Part?
     @State private var isKeyboardUsed = false
 
     private enum Part: Hashable { case choices }
+    private var ring: Bool? { focus == nil ? nil : isKeyboardUsed }
 
     var body: some View {
         SegmentedSwitch(
@@ -234,6 +237,7 @@ struct HeaderSwitch<Choice: Hashable & Sendable>: View {
         .onChange(of: focus) {
             if focus != nil, !NSApplication.shared.isAtAClick { reached() }
         }
+        .onChange(of: ring) { keyboard(ring) }
     }
 
     /// A click takes the keyboard along, without a ring: the stop that had it may go with the choice, as the period

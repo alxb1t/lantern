@@ -92,10 +92,16 @@ extension NSApplication {
 }
 
 extension View {
-    /// Notes each time that the focus moves whether a key moved it: only then the ring shows.
-    func noteKeyboard(_ focus: some Equatable, in isKeyboardUsed: Binding<Bool>) -> some View {
+    /// Notes each time that the focus moves whether a key moved it: only then the ring shows. Where the view moves it
+    /// by itself, it says in `handed` what the ring is to do.
+    func noteKeyboard(
+        _ focus: some Equatable, in isKeyboardUsed: Binding<Bool>,
+        handed: Binding<Bool?> = .constant(nil)
+    ) -> some View {
         onChange(of: focus) {
-            isKeyboardUsed.wrappedValue = NSApplication.shared.currentEvent?.type == .keyDown
+            isKeyboardUsed.wrappedValue =
+                handed.wrappedValue ?? (NSApplication.shared.currentEvent?.type == .keyDown)
+            handed.wrappedValue = nil
         }
     }
 

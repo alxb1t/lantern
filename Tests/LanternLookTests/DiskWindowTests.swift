@@ -282,6 +282,108 @@ extension OnScreen.LanternWindowTests {
         try await expect(.showInFinder(toolCaches), "\r", code: 36)
     }
 
+    /// The scanned scene with so many of its projects, as a scan finds them.
+    private func scanned(projects: Int) -> DiskContent {
+        var state = DiskScene.scanned.state
+        state.last?.projects = Array((state.last?.projects ?? []).prefix(projects))
+        return DiskContent(
+            state, now: DiskScene.now, home: Mac.pretendHome, clock: PopoverScene.clock)
+    }
+
+    /// Tab to the switch of the sort, and Right there shows that the keyboard has arrived.
+    private func toTheSwitch(_ trial: DiskTrial) async throws {
+        try await ready(trial)
+        for name in [
+            "Tab from the views", "Tab from the settings", "Tab from Rescan", "Tab from the places",
+        ] {
+            try await tab(trial, name)
+        }
+        try await trial.send(
+            "Right at the switch", until: { trial.steps.contains(.sort(.untouched)) },
+            by: { try press(trial.window, "\u{F703}", code: 124) })
+        trial.forget()
+    }
+
+    /// From the top of the window: the first line across half of it that is drawn in the accent, between the column
+    /// headers of the known places and their last row. It is the upper side of the ring round a place.
+    private func ringTop(_ window: NSWindow) throws -> Double? {
+        let content = try #require(window.contentView)
+        content.layoutSubtreeIfNeeded()
+        let picture = try #require(content.bitmapImageRepForCachingDisplay(in: content.bounds))
+        content.cacheDisplay(in: content.bounds, to: picture)
+        let scale = Double(picture.pixelsWide) / content.bounds.width
+        let value = ColourToken.accent.value(in: .aqua)
+        let accent = [16, 8, 0].map { Double((value >> $0) & 0xFF) / 255 }
+        func isAccent(_ x: Int, _ y: Int) -> Bool {
+            guard let colour = picture.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else {
+                return false
+            }
+            let parts = [colour.redComponent, colour.greenComponent, colour.blueComponent]
+            return zip(parts, accent).allSatisfy { abs(Double($0) - $1) < 0.12 }
+        }
+        let across = Int(Dimension.sidebarWidth.points * scale)..<picture.pixelsWide
+        let row = (Int(240 * scale)..<Int(446 * scale)).first { y in
+            across.count(where: { isAccent($0, y) }) > across.count / 2
+        }
+        return row.map { Double($0) / scale }
+    }
+
+    /// Plan 14, R10-9: the keyboard is in the projects, or at the switch of the sort, and a scan finds no dependency
+    /// folder any more. It goes to the first of the known places, with its ring, and Down goes to the second.
+    @Test(.timeLimit(.minutes(2)), arguments: [DiskPart.projects, .sortBy])
+    func theKeyboardGoesToThePlacesWhenWhatItIsAtGoes(_ part: DiskPart) async throws {
+        let trial = DiskTrial(.scanned, height: 666)
+        defer { trial.window.close() }
+        let window = trial.window
+        window.appearance = NSAppearance(named: .aqua)
+        trial.model.disk = scanned(projects: 1)
+        try await toTheSwitch(trial)
+        if part == .projects { try await tab(trial, "Tab from the switch") }
+        #expect(try ringTop(window) == nil)
+
+        trial.model.disk = scanned(projects: 0)
+        try await wait(for: "the switch to go") { segments("Sort by", in: window) == nil }
+        try await wait(for: "the ring round a place") { try ringTop(window) != nil }
+        let first = try #require(try ringTop(window))
+        try await trial.send(
+            "Return at the first place",
+            until: { trial.steps.contains(.showInFinder(toolCaches)) },
+            by: { try press(window, "\r", code: 36) })
+        trial.forget()
+        try press(window, "\u{F701}", code: 125)
+        try await trial.send(
+            "Return at the second place",
+            until: { trial.steps.contains(.showInFinder(appCaches)) },
+            by: { try press(window, "\r", code: 36) })
+        try await wait(for: "the ring a row lower") {
+            guard let top = try ringTop(window) else { return false }
+            return abs(top - first - Dimension.rowHeight.points) < 3
+        }
+    }
+
+    /// The keyboard was in the projects and is back at `Rescan` when they go: it is not taken from there.
+    @Test(.timeLimit(.minutes(2)))
+    func theKeyboardStaysAtRescanWhenTheProjectsGo() async throws {
+        let trial = DiskTrial(.scanned, height: 666)
+        defer { trial.window.close() }
+        let window = trial.window
+        trial.model.disk = scanned(projects: 1)
+        try await toTheSwitch(trial)
+        try await tab(trial, "Tab from the switch")
+        for name in ["the projects", "the switch", "the places"] {
+            try await tab(trial, "Shift-Tab from \(name)", back: true)
+        }
+
+        trial.model.disk = scanned(projects: 0)
+        try await wait(for: "the switch to go") { segments("Sort by", in: window) == nil }
+        trial.forget()
+        try await trial.send(
+            "Space at Rescan", until: { !trial.steps.isEmpty },
+            by: { try press(window, " ", code: 49) })
+
+        #expect(trial.steps.allSatisfy { $0 == .rescan }, "\(trial.steps)")
+    }
+
     /// In the smallest window the switch of the sort is below the edge. Its place in the window says where the view is
     /// scrolled to.
     @Test(.timeLimit(.minutes(1)))

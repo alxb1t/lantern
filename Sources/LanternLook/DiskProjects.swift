@@ -7,6 +7,10 @@ struct DiskProjectsHeading: View {
     let take: (DiskStep) -> Void
     /// The keyboard has come to the switch.
     let reached: () -> Void
+    /// The switch has the keyboard: it stays until that is handed on, also where its count has gone.
+    let isHeld: Bool
+    /// What the switch says of the keyboard there.
+    let keyboard: (Bool?) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -35,7 +39,7 @@ struct DiskProjectsHeading: View {
             .font(.token(.body))
             .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
-            if dependencies.count != nil {
+            if dependencies.count != nil || isHeld {
                 Text(DiskContent.Dependencies.sortTitle)
                     .font(.token(.caption))
                     .foregroundStyle(Color(ColourToken.textSecondary))
@@ -43,7 +47,7 @@ struct DiskProjectsHeading: View {
                 HeaderSwitch(
                     label: DiskContent.Dependencies.sortTitle, choices: DiskSort.allCases,
                     chosen: dependencies.sort, name: \.name, choose: { take(.sort($0)) },
-                    reached: reached)
+                    reached: reached, keyboard: keyboard)
             }
         }
         .lineLimit(1)
