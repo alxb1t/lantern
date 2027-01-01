@@ -63,7 +63,7 @@ public actor Engine {
     private(set) var isHealthAsked = false
     private var dailyHealth: DailyHealth
     /// What was told of the free space last.
-    private var toldDisk = Answer<Disk>.notReadYet
+    private var toldDisk = Answer<ShownDisk>.notReadYet
     /// The newest changes that could not be written yet.
     private var unwritten: [ServiceID: ServiceChange] = [:]
     private var unwrittenTallies: [ServiceID: ServiceTally] = [:]
@@ -324,8 +324,9 @@ public actor Engine {
     }
 
     private func tellFreeSpace() {
-        guard diskState.disk != toldDisk else { return }
-        toldDisk = diskState.disk
+        let disk = Answer(health.disk.map { ShownDisk($0.value) }, isAsked: isHealthAsked)
+        guard disk != toldDisk else { return }
+        toldDisk = disk
         tell(.disk)
     }
 
@@ -499,6 +500,9 @@ public actor Engine {
     public var cost: EngineCost? {
         thrift.overADay.map { EngineCost(overADay: $0, givesWay: thrift.givesWay) }
     }
+
+    /// How often the record was asked for something, or given something.
+    var statementsRun: Int { record.database.statementsRun }
 
     /// How much there is in the record.
     var recordSize: RecordSize {

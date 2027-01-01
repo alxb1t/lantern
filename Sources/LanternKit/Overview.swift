@@ -74,8 +74,13 @@ public struct UnwellServices: Equatable, Sendable {
 
 extension Engine {
     public var overview: Overview {
+        overview(withLastHour: true)
+    }
+
+    /// The window shows nothing of the last hour: without it, no row is asked of the record (plan 12, row 10).
+    func overview(withLastHour: Bool) -> Overview {
         Overview(
-            now: now, lastHour: lastHour,
+            now: now, lastHour: withLastHour ? lastHour : nil,
             disk: Answer(health.disk?.value, isAsked: isHealthAsked),
             services: Answer(unwellServices, isAsked: areServicesAsked),
             health: healthAnswer)

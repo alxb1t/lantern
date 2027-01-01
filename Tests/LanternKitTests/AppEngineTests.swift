@@ -150,6 +150,27 @@ private func openWindow(_ app: AppEngine) async throws -> OpenScreen<WindowConte
     try await OpenScreen { await app.followWindow(clock: { PopoverScene.clock }, show: $0) }
 }
 
+/// The window shows nothing of the last hour, and of what is read each few seconds only what the engine holds itself
+/// (plan 12, row 10).
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func theOpenWindowAsksTheRecordForNothingAtAReading() async throws {
+    let trial = try await EngineTrial()
+    await trial.run(for: .seconds(900))
+    let window = try await openWindow(AppEngine { trial.engine })
+    let before = await trial.engine.statementsRun
+
+    await trial.engine.tell(.load)
+    await trial.engine.tell(.disk)
+    // Something that the window shows, so that it is known that those before it were taken.
+    trial.time.pass(.seconds(600))
+    await trial.engine.tell(.noData)
+    try await window.wait { $0.last?.readTime == "No reading yet" }
+
+    #expect(await trial.engine.statementsRun == before)
+    await window.close()
+}
+
 @MainActor
 @Test(.timeLimit(.minutes(2)))
 func anOpenPopoverFollowsTheEngine() async throws {

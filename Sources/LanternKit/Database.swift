@@ -46,6 +46,9 @@ final class Database {
     /// How many statements are kept prepared: one for each text that was run.
     var preparedStatements: Int { statements.count }
 
+    /// How often one was run. A test counts by it what asks the file for anything.
+    private(set) var statementsRun = 0
+
     func run(_ sql: String, _ values: SQLValue...) throws {
         _ = try rows(sql, values) { _ in }
     }
@@ -72,6 +75,7 @@ final class Database {
         -> [Row]
     {
         let statement = try statement(sql)
+        statementsRun += 1
         defer {
             sqlite3_reset(statement.handle)
             sqlite3_clear_bindings(statement.handle)

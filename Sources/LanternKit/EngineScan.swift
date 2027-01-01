@@ -16,6 +16,20 @@ struct ScanState {
     var isEnding = false
 }
 
+/// What a screen shows of the disk: its state, and its figures in words. A block more or less changes none of them
+/// (plan 12, row 10).
+struct ShownDisk: Equatable, Sendable {
+    let status: Status
+    /// Free, used and all.
+    let figures: [String]
+
+    init(_ disk: Disk) {
+        status = disk.status
+        figures = [disk.freeBytes, max(0, disk.bytes - disk.freeBytes), disk.bytes]
+            .map(BytesInWords.onDisk)
+    }
+}
+
 /// The scan of the disk. None of it holds up the round.
 extension Engine {
     /// All that is known of the disk.

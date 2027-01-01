@@ -65,7 +65,7 @@ public struct AppEngine: Sendable {
         clock: @escaping @MainActor () -> ClockStyle = { .system },
         show: @escaping @MainActor (PopoverContent) -> Void
     ) async {
-        await follow({ PopoverContent($0, clock: clock()) }, show: show)
+        await follow(withLastHour: true, { PopoverContent($0, clock: clock()) }, show: show)
     }
 
     /// Lasts for as long as the window is seen, until its task is cancelled.
@@ -74,22 +74,23 @@ public struct AppEngine: Sendable {
         clock: @escaping @MainActor () -> ClockStyle = { .system },
         show: @escaping @MainActor (WindowContent) -> Void
     ) async {
-        await follow({ WindowContent($0, clock: clock()) }, show: show)
+        await follow(withLastHour: false, { WindowContent($0, clock: clock()) }, show: show)
     }
 
     /// Shows at once what was read last, and then each thing that is new, and meanwhile the engine reads as often as for a
     /// screen.
     @MainActor
     private func follow<Content: Equatable>(
-        _ content: @MainActor (Overview) -> Content, show: @MainActor (Content) -> Void
+        withLastHour: Bool, _ content: @MainActor (Overview) -> Content,
+        show: @MainActor (Content) -> Void
     ) async {
         guard let engine else { return show(content(Overview())) }
         let changes = await engine.changes()
         await engine.setScreenOpen(true)
-        var last = content(await engine.overview)
+        var last = content(await engine.overview(withLastHour: withLastHour))
         if !Task.isCancelled { show(last) }
         for await change in changes where change.isInOverview {
-            let next = content(await engine.overview)
+            let next = content(await engine.overview(withLastHour: withLastHour))
             guard next != last, !Task.isCancelled else { continue }
             last = next
             show(next)

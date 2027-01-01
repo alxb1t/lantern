@@ -16,7 +16,7 @@ extension Engine {
         case services([KnownService])
         /// The health was read: all of it that is due and that answers.
         case health
-        /// The free space was read, and is another than before.
+        /// The free space was read, and what a screen shows of the disk is another than before.
         case disk
         /// A scan of the disk has begun, has read a place or is over; or a place was read once more.
         case scan
