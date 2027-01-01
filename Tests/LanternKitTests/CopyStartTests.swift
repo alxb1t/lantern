@@ -16,10 +16,16 @@ private final class PretendPort: CopyPort {
     var says: (Int) -> CopyAnswer? = { _ in nil }
     private(set) var asked = 0
     private(set) var isTaken = false
+    /// Who has the name takes all the time that it is given before it says nothing.
+    var takesAllItsTime = false
+    private(set) var longest = Duration.zero
 
     func ask(for time: Duration) -> CopyAnswer? {
         asked += 1
-        return says(asked)
+        longest = max(longest, time)
+        let answer = says(asked)
+        if takesAllItsTime { Thread.sleep(forTimeInterval: time / .seconds(1)) }
+        return answer
     }
 
     func take() -> String? {
@@ -128,6 +134,28 @@ func aStartWaitsForTheLockOfOneThatGoes(said: CopyAnswer?) throws {
     #expect(ends == .noAnswer)
     #expect(!port.isTaken)
     withExtendedLifetime(holder) {}
+}
+
+/// A copy is ended and started again at once: the old one goes while the new one waits for a port that says nothing.
+/// The lock is tried again all the while, and once more when the patience is over.
+@MainActor
+@Test(arguments: [Duration.seconds(10), .milliseconds(300)])
+func aLockThatIsFreedWhileThePortSaysNothingIsTaken(patience: Duration) throws {
+    let folder = try TemporaryFolder()
+    var holder: CopyLock? = try held(in: folder)
+    let port = PretendPort()
+    port.takesAllItsTime = true
+    port.says = { _ in
+        holder = nil
+        return nil
+    }
+
+    let ends = try start(CopyLock(in: folder.url), port, patience: patience)
+
+    #expect(ends == .first(port: "the port"))
+    #expect(holder == nil)
+    // No question takes all the patience: between two the lock is tried.
+    #expect(port.longest <= .seconds(1))
 }
 
 /// Where no lock can be had, the port alone says whether a copy runs.

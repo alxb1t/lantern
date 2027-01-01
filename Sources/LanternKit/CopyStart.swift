@@ -37,7 +37,7 @@ public enum CopyStart<Held> {
     ) -> Self where Port.Held == Held {
         var lock = lock
         let end = ContinuousClock.now + patience
-        repeat {
+        while true {
             var isLockTaken = false
             if let held = lock {
                 do { isLockTaken = try held.take() } catch {
@@ -48,11 +48,15 @@ public enum CopyStart<Held> {
             if isLockTaken {
                 return .first(take(port, until: min(end, ContinuousClock.now + .seconds(1))))
             }
-            if port.ask(for: end - ContinuousClock.now) == .opens { return .second }
+            // The lock has had its turn also when the patience is over.
+            let left = end - ContinuousClock.now
+            guard left > .zero else { return .noAnswer }
+            // A second at most: one that holds the name and says nothing may be the copy that is just going, and its
+            // lock is to be tried between the questions.
+            if port.ask(for: min(left, .seconds(1))) == .opens { return .second }
             if lock == nil, let held = port.take() { return .first(held) }
             Thread.sleep(forTimeInterval: 0.1)
-        } while ContinuousClock.now < end
-        return .noAnswer
+        }
     }
 
     /// A copy that has just ended may still have the name for a moment.
