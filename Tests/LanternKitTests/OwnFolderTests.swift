@@ -170,6 +170,8 @@ private func changes(in folder: URL) throws -> [String: [Date]] {
 
 /// What a file of the app's parts does on purpose, though the scan looks for it.
 private let writers = [
+    // The lock of the one copy, in the data folder (plan 11, D7).
+    "LanternKit/CopyLock.swift": ["O_CREAT"],
     "LanternKit/DataFolder.swift": ["createDirectory", "createFile"],
     "LanternKit/Database.swift": ["sqlite3_open_v2"],
     "LanternKit/Settings.swift": [".write("],

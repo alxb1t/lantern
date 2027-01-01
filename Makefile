@@ -61,8 +61,11 @@ app:
 	@echo "$(CURDIR)/$(BUNDLE)"
 
 # Starts the app from the build folder, with a record of its own, and waits until its icon shows the load of this Mac.
-# Then it starts it a second time: that one ends by itself and leaves no record, and the first opens its window, which
-# nobody sees. At last it ends the first as macOS would. For a few seconds a second lantern stands in the menu bar.
+# Then it starts it a second time, with the folder of the first: that one finds the lock held, ends by itself with its
+# own words, and the first opens its window, which nobody sees. At last it ends the first as macOS would. For a few
+# seconds a second lantern stands in the menu bar. What it proves of the second: that it ended at the lock, before
+# anything of the record is opened, and that it left no file that is not the first's. The first writes its record all
+# the time, so the record itself can show nothing of it.
 trial:
 	@$(MAKE) app BUNDLE_ID=$(BUNDLE_ID).trial IN=.build/trial
 	@folder=$$(mktemp -d "$(CURDIR)/.build/trial/record.XXXXXX"); said="$$folder/said.txt"; data="$$folder/data"; \
@@ -73,13 +76,17 @@ trial:
 	tenths=0; until shows || [ $$tenths -ge 600 ]; do sleep 0.1; tenths=$$((tenths + 1)); done; \
 	shows || { cat "$$said"; echo "The icon shows no load after a minute"; exit 1; }; \
 	echo "The load was there after about $$((tenths / 10)) seconds"; \
-	LANTERN_FOLDER="$$folder/second" "$$app" & second=$$!; \
+	LANTERN_FOLDER="$$data" "$$app" 2> "$$folder/second.txt" & second=$$!; \
 	tenths=0; while kill -0 $$second 2>/dev/null; do \
 		[ $$tenths -lt 300 ] || { kill -9 $$second; echo "The second start does not end"; exit 1; }; \
 		sleep 0.1; tenths=$$((tenths + 1)); \
 	done; \
-	wait $$second || { echo "The second start has ended with an error: $$?"; exit 1; }; \
-	test ! -e "$$folder/second" || { echo "The second start has written something"; exit 1; }; \
+	wait $$second || { status=$$?; cat "$$folder/second.txt"; \
+		echo "The second start has ended with an error: $$status"; exit 1; }; \
+	cat "$$folder/second.txt"; \
+	grep -q -x "Lantern runs already, and opens its window" "$$folder/second.txt" || \
+		{ echo "The second start does not say that the app runs"; exit 1; }; \
+	kill -0 $$lantern 2>/dev/null || { echo "The first has ended with the second"; exit 1; }; \
 	opened() { grep -q "The window shows Load" "$$said"; }; \
 	tenths=0; until opened || [ $$tenths -ge 100 ]; do sleep 0.1; tenths=$$((tenths + 1)); done; \
 	cat "$$said"; \
@@ -91,6 +98,9 @@ trial:
 	done; \
 	wait $$lantern || { echo "The app has ended with an error: $$?"; exit 1; }; \
 	test -s "$$data/lantern.db" || { echo "The app has kept no record"; exit 1; }; \
+	test -f "$$data/lock" || { echo "The app has taken no lock"; exit 1; }; \
+	others=$$(ls -A "$$data" | grep -v -x -E 'lock|lantern\.db(-wal|-shm|-journal)?|settings\.json|window\.json' || true); \
+	[ -z "$$others" ] || { echo "The data folder holds what is not Lantern's: $$others"; exit 1; }; \
 	echo "The app has ended in order"
 
 # Every value the app will show, read from this Mac and printed: what it is, how it was read, how long it took.

@@ -53,13 +53,18 @@ public enum DataFolder {
         return lock[.type] as? FileAttributeType != .typeRegular || lock[.size] as? Int != 0
     }
 
+    /// Makes the folder when it is not there, for nobody but the user.
+    static func make(_ folder: URL) throws {
+        try FileManager.default.createDirectory(
+            at: folder, withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
+    }
+
     /// Makes the folder when it is not there, and an empty file in it, both for nobody but the user: they tell what
     /// the user runs, and when.
     static func makeFile(_ name: String, in folder: URL) throws {
         let files = FileManager.default
-        try files.createDirectory(
-            at: folder, withIntermediateDirectories: true,
-            attributes: [.posixPermissions: 0o700])
+        try make(folder)
         let file = folder.appending(path: name).path(percentEncoded: false)
         if !files.fileExists(atPath: file) {
             guard
