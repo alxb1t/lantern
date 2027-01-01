@@ -128,7 +128,7 @@ public struct SettingsView: View {
 
     @ViewBuilder private var switches: some View {
         row(
-            "Start at login", .login, isOn: content.startsAtLogin,
+            SettingsContent.startAtLoginTitle, .login, isOn: content.startsAtLogin,
             isEnabled: !content.isLoginTurnedOff
         ) { .startAtLogin($0) }
         notes(under: .startAtLogin)
@@ -137,13 +137,13 @@ public struct SettingsView: View {
         notes(under: .appearance)
         heading(Self.notificationsTitle)
         row(
-            "Sustained overload", .overload, isOn: content.tellsOfOverload,
+            SettingsContent.overloadTitle, .overload, isOn: content.tellsOfOverload,
             isEnabled: !content.areNoticesTurnedOff
         ) { .tellOfOverload($0) }
         notes(under: .overload)
         hairline
         row(
-            "Health warning", .health, isOn: content.tellsOfHealth,
+            SettingsContent.healthTitle, .health, isOn: content.tellsOfHealth,
             isEnabled: !content.areNoticesTurnedOff
         ) { .tellOfHealth($0) }
         notes(under: .health)

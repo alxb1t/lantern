@@ -38,6 +38,8 @@ public final class PretendLoginItems: LoginItems {
     public var state: LoginState
     /// Whether they take nothing: what is asked for then throws `Refused`.
     public var refuses = false
+    /// Whether what is registered then waits for the user in System Settings: it is turned off until they allow it.
+    public var needsApproval = false
     /// What was asked for, in order.
     public private(set) var asked: [String] = []
 
@@ -45,8 +47,9 @@ public final class PretendLoginItems: LoginItems {
 
     public func register() throws {
         asked.append("register")
+        if needsApproval { state = .turnedOff }
         if refuses { throw Refused() }
-        state = .present
+        if !needsApproval { state = .present }
     }
     public func unregister() throws {
         asked.append("unregister")
