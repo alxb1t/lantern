@@ -190,9 +190,9 @@ private let writers = [
 /// write: a net against a slip, and no proof against a call that is hidden on purpose.
 @Test func nothingButTheRecordWrites() throws {
     let sources = packageFolder.appending(path: "Sources")
+    // Every file below the three, also in a subfolder (plan 11, R2-5).
     let names = try ["LanternKit", "LanternLook", "app"].flatMap { part in
-        try FileManager.default.contentsOfDirectory(atPath: sources.appending(path: part).path)
-            .filter { $0.hasSuffix(".swift") }.map { "\(part)/\($0)" }
+        try swiftFiles(below: sources.appending(path: part)).map { "\(part)/\($0)" }
     }
     #expect(Set(names).isSuperset(of: writers.keys))
     for name in names {
@@ -220,6 +220,14 @@ private let writers = [
     "@AppStorage(name) var isOn = true",
     "OutputStream(url: file, append: true)",
     #"try database.run("ATTACH ? AS other", .text(path))"#,
+    "@SceneStorage(name) var view = 0",
+    "CFPreferencesSetAppValue(key, value, name)",
+    "CFPreferencesSetValue(key, value, name, user, host)",
+    "NSUbiquitousKeyValueStore.default.set(true, forKey: name)",
+    "try files.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)",
+    "let log = Logger(subsystem: name, category: part)",
+    #"os_log("%{public}@", name)"#,
+    #"NSLog("%@", name)"#,
 ])
 func aWayToWriteIsFound(code: String) {
     #expect(!waysToWrite(in: code).isEmpty)
@@ -228,32 +236,30 @@ func aWayToWriteIsFound(code: String) {
 @Test(arguments: [
     "open(path, O_RDONLY)", "try FileHandle(forReadingFrom: file)",
     "/// It calls `createFile` for that.", "read(output, &piece, piece.count)",
+    "try files.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: false)",
+    "CFPreferencesCopyAppValue(key, name)",
 ])
 func whatOnlyReadsIsLeftAlone(code: String) {
     #expect(waysToWrite(in: code) == [])
 }
 
 private func waysToWrite(in source: String) -> Set<String> {
-    let text = source.split(separator: "\n")
-        .filter { !$0.drop { $0 == " " }.hasPrefix("//") }.joined(separator: "\n")
     let patterns = [
         #"\.write\w*\s*\("#, #"\bforWriting\w*|\bforUpdating\w*"#,
         #"\bcreate(File|Directory|SymbolicLink)\b"#,
         #"\b(remove|move|copy|link|trash|replace)Item\w*"#,
         #"\bsetAttributes\b|\bsetResourceValues?\b"#,
+        // `FileManager.url(for:in:appropriateFor:create:)` makes the folder that it names.
+        #"\bcreate:\s*true\b"#,
         #"\bO_(WRONLY|RDWR|CREAT|TRUNC|APPEND)\b"#,
         #"\b(fopen|freopen|creat|mkdir|mkdtemp|mkstemp|mkfifo|unlink|rmdir|rename|remove|truncate)\s*\("#,
         #"\b(symlink|link|chmod|chown|utimes|setxattr|copyfile|clonefile)\s*\("#,
-        #"\b(UserDefaults|AppStorage|OutputStream|NSKeyedArchiver|NSFileCoordinator)\b"#,
+        #"\b(UserDefaults|AppStorage|SceneStorage|OutputStream|NSKeyedArchiver|NSFileCoordinator)\b"#,
+        // What macOS keeps for the app, here or in the cloud.
+        #"\bCFPreferencesSet\w*|\bNSUbiquitousKeyValueStore\b"#,
+        // The system's log is a place too, and it keeps what is put into it.
+        #"\bLogger\b|\bos_log\w*|\bOSLog\w*|\bNSLog\b"#,
         #"\bsqlite3_open\w*|\bATTACH\b|\bVACUUM\b"#,
     ]
-    var found: Set<String> = []
-    for pattern in patterns {
-        var rest = text.startIndex..<text.endIndex
-        while let match = text.range(of: pattern, options: .regularExpression, range: rest) {
-            found.insert(String(text[match]))
-            rest = match.upperBound..<text.endIndex
-        }
-    }
-    return found
+    return Set(matches(of: patterns, in: source))
 }
