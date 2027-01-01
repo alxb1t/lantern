@@ -57,3 +57,14 @@ func wait(
 ) async throws {
     try await tryUntil(name, within: limit, every: .milliseconds(20), until: { try isSo() })
 }
+
+/// The smallest time that a pump of the loop runs, and how long the loop has to lie with nothing to do before what a
+/// click or a key asked for is taken to be done.
+let pumpAtLeast: Duration = .milliseconds(150)
+let pumpQuiet: Duration = .milliseconds(50)
+
+/// Whether a pump is over. Its full time ends it. It ends early when the work has been done and the loop has since gone
+/// to wait with nothing to do for a quiet stretch.
+func pumpIsOver(ran: Duration, of given: Duration, isWorkDone: Bool, quiet: Duration) -> Bool {
+    ran >= given || (isWorkDone && ran >= pumpAtLeast && quiet >= pumpQuiet)
+}

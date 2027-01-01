@@ -68,3 +68,24 @@ import Testing
             == "The pump for Return in weave() in the test theLoomWeaves() took 4.0 seconds, more "
             + "than twice its 1.0 seconds and a second more")
 }
+
+/// R8-10: a pump ends early only once the work is done, it has run its smallest time and the loop has since lain a quiet
+/// stretch with nothing to do. Its full time ends it in any case.
+@Test(arguments: [
+    // Ran, done, quiet and whether it is over, of a time of 300 ms.
+    (150, true, 50, true),
+    (149, true, 50, false),
+    (150, false, 50, false),
+    (150, true, 49, false),
+    (299, false, 0, false),
+    (300, false, 0, true),
+    (2_000, true, 0, true),
+])
+func aPumpEndsEarlyOnlyAfterTheWorkAndAQuietStretch(
+    ran: Int, isWorkDone: Bool, quiet: Int, isOver: Bool
+) {
+    #expect(
+        pumpIsOver(
+            ran: .milliseconds(ran), of: .milliseconds(300), isWorkDone: isWorkDone,
+            quiet: .milliseconds(quiet)) == isOver)
+}

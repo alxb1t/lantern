@@ -50,6 +50,16 @@ extension SettingsSources {
     }
 }
 
+/// What a pump of the loop knows of its work and of the last wait of the loop. Only the main thread reads and writes
+/// it.
+private final class Rest: @unchecked Sendable {
+    var isWorkDone = false
+    /// When the loop went to wait, once the work was done.
+    var since: ContinuousClock.Instant?
+    /// How long it waited the last time.
+    var quiet = Duration.zero
+}
+
 /// A window of the app with a folder of its own, on a pretend Mac.
 @MainActor
 private final class Trial {
@@ -1043,23 +1053,48 @@ extension OnScreen {
             }
         }
 
-        /// Does this in a loop of its own, and lets that run on for a while. While AppKit waits for the release of a click
-        /// it stops the loop of the main thread, and what it does late for a click or a key may do so too. So that of the
-        /// tests is not the one that is stopped. No limit of a test can end this: one that took much longer than it was
-        /// given says so in the log, and gives back that line.
+        /// Does this in a loop of its own, and lets that run on until it is quiet. While AppKit waits for the release of a
+        /// click it stops the loop of the main thread, and what it does late for a click or a key may do so too. So that
+        /// of the tests is not the one that is stopped. No limit of a test can end this: one that took much longer than
+        /// it was given says so in the log, and gives back that line.
+        ///
+        /// The time given is its upper bound. It ran it in full each time, also for a key that was handled at once, and
+        /// that made the window tests slow (plan 13, R8-10, D16). It ends early when the work has been done, it has run
+        /// its smallest time, and the loop has since gone to wait and was woken by nothing for a quiet stretch. What
+        /// AppKit does late wakes the loop, and the stretch begins anew. An observer of the loop says how long it has
+        /// just waited.
         @discardableResult
         func inOwnLoop(
             for seconds: Double, named name: String = #function,
             _ work: @escaping @MainActor () -> Void
         ) -> String? {
             let began = ContinuousClock.now
+            let rest = Rest()
+            // The last of the observers: what the others do before a wait is not part of it.
+            let observer = CFRunLoopObserverCreateWithHandler(
+                nil, CFRunLoopActivity([.beforeWaiting, .afterWaiting]).rawValue, true, CFIndex.max
+            ) { _, activity in
+                if activity == .beforeWaiting {
+                    rest.since = rest.isWorkDone ? ContinuousClock.now : nil
+                } else if let since = rest.since {
+                    rest.quiet = ContinuousClock.now - since
+                }
+            }
+            CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .defaultMode)
+            defer { CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, .defaultMode) }
             RunLoop.main.perform(inModes: [.default]) {
                 MainActor.assumeIsolated(work)
+                rest.isWorkDone = true
             }
             let end = Date(timeIntervalSinceNow: seconds)
+            // In slices twice as long as the quiet stretch, so that a wait that nothing ends is long enough to count.
+            let slice = (pumpQuiet * 2) / .seconds(1)
             repeat {
-                RunLoop.main.run(mode: .default, before: end)
-            } while Date() < end
+                RunLoop.main.run(
+                    mode: .default, before: min(end, Date(timeIntervalSinceNow: slice)))
+            } while !pumpIsOver(
+                ran: ContinuousClock.now - began, of: .seconds(seconds),
+                isWorkDone: rest.isWorkDone, quiet: rest.quiet)
             let took = ContinuousClock.now - began
             let said = slowPump(
                 name, in: Test.current?.name ?? "none", took: took, given: .seconds(seconds))
