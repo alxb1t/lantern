@@ -176,11 +176,10 @@ struct SpokenReading {
 /// The reader.
 @MainActor
 enum Spoken {
-    /// What the app had for `AXEnhancedUserInterface` before the reader set it. Nothing while it has not.
-    private static var before: NSNumber?
+    /// Whether the app is told that an assistive program is there.
+    private static var isTold = false
     /// Whether a test has had to set it: the next one that finds no element sets it at once.
     private static var wasNeeded = false
-    private static let enhanced = "AXEnhancedUserInterface" as NSString
 
     /// The tree under this root, as it is now.
     static func now(_ root: NSObject) -> SpokenReading {
@@ -198,8 +197,7 @@ enum Spoken {
         }
         walk(root, depth: 0)
         let way =
-            before == nil
-            ? "through the children, as it is" : "after AXEnhancedUserInterface was set"
+            isTold ? "after AXEnhancedUserInterface was set" : "through the children, as it is"
         return SpokenReading(all: found, way: way)
     }
 
@@ -219,7 +217,7 @@ enum Spoken {
             }
             let waited = ContinuousClock.now - began
             if waited > .seconds(8) { return reading }
-            if !reading.hasOfSwiftUI, before == nil, wasNeeded || waited > .seconds(2) { ask() }
+            if !reading.hasOfSwiftUI, !isTold, wasNeeded || waited > .seconds(2) { ask() }
             try? await Task.sleep(for: .milliseconds(100))
         }
     }
@@ -231,31 +229,27 @@ enum Spoken {
             .map { SpokenElement($0, depth: 0) }
     }
 
-    /// Tells the app that an assistive program is there, and keeps what it had before.
+    /// Tells the app that an assistive program is there.
     private static func ask() {
         wasNeeded = true
-        let app = NSApplication.shared
-        let selector = NSSelectorFromString("accessibilityAttributeValue:")
-        let had =
-            app.responds(to: selector)
-            ? app.perform(selector, with: enhanced)?.takeUnretainedValue() as? NSNumber : nil
-        before = had ?? NSNumber(value: false)
-        set(NSNumber(value: true))
+        isTold = true
+        tell(true)
     }
 
     /// Takes back what `ask` told the app.
     static func leave() {
-        guard let before else { return }
-        set(before)
-        Self.before = nil
+        guard isTold else { return }
+        isTold = false
+        tell(false)
     }
 
     /// The old way to set an attribute, which is deprecated and so is not written as a call.
-    private static func set(_ value: NSNumber) {
+    private static func tell(_ isThere: Bool) {
         let app = NSApplication.shared
         let selector = NSSelectorFromString("accessibilitySetValue:forAttribute:")
         guard app.responds(to: selector) else { return }
-        _ = app.perform(selector, with: value, with: enhanced)
+        _ = app.perform(
+            selector, with: NSNumber(value: isThere), with: "AXEnhancedUserInterface" as NSString)
     }
 }
 
