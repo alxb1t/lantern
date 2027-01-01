@@ -47,9 +47,8 @@ public final class PretendLoginItems: LoginItems {
 
     public func register() throws {
         asked.append("register")
-        if needsApproval { state = .turnedOff }
+        if needsApproval { state = .turnedOff } else if !refuses { state = .present }
         if refuses { throw Refused() }
-        if !needsApproval { state = .present }
     }
     public func unregister() throws {
         asked.append("unregister")

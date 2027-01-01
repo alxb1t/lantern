@@ -13,9 +13,9 @@ extension StringProtocol {
         split { $0.isNewline || $0 == "\t" }.joined(separator: " ").cleanedName
     }
 
-    /// The same as `cleanedName`, cut to 40 characters with `…` at its end: for where Lantern speaks in its own name. A view cuts a
-    /// line itself. A letter with all its marks counts as one character, and can be as long as its writer likes: so
-    /// the scalars have a limit too.
+    /// The same as `cleanedName`, cut to 40 characters with `…` at its end: for where Lantern speaks in its own name.
+    /// A view cuts a line itself. A letter with all its marks counts as one character, and can be as long as its writer
+    /// likes: so the scalars have a limit too.
     var shortName: String {
         let name = cleanedName
         let most = Limits.mostScalarsOfAShortName
