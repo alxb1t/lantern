@@ -1,12 +1,20 @@
 # `make check` is the one answer to "is it done". Its steps run in this order, stop at the first red
 # one, and change no file in git. A new check is a new target here, added to CHECKS: the quick ones
 # come first, the slowest last.
-CHECKS := format build tests
+CHECKS := toolchain format build tests
 
 .PHONY: check check-screen app trial readings services health disk engine cost cost-app peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
 .NOTPARALLEL:
 
 check: $(CHECKS)
+
+# The Xcode that `make check` is held to stands in .xcode-version, and the workflow takes its Xcode from there (plan 13,
+# D10). The lint and the warnings change with the toolchain, so another Xcode in use is said, in one line and not as an
+# error. Where there is no Xcode, nothing is said.
+toolchain:
+	@used=$$(xcodebuild -version 2> /dev/null | head -n 1); held="Xcode $$(cat .xcode-version)"; \
+	[ -z "$$used" ] || [ "$$used" = "$$held" ] || \
+		echo "note: $$used is in use, and make check is held to $$held (.xcode-version)"
 
 # The format and the lint rules, both: it changes nothing.
 # `swift format --in-place --recursive Package.swift Sources Tests` repairs the format.
