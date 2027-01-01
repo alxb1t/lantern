@@ -209,12 +209,21 @@ func anAnswerThatComesTooLateCountsForNothing() async throws {
     await following.value
 }
 
+/// Runs a task, and the actor it asks, each time on a new thread: the pool that all tests share may have none free for
+/// a long time, and who waits with a held thread would wait as long.
+private final class OwnThreads: TaskExecutor {
+    func enqueue(_ job: consuming ExecutorJob) {
+        let job = UnownedJob(job)
+        Thread.detachNewThread { job.runSynchronously(on: self.asUnownedTaskExecutor()) }
+    }
+}
+
 /// Tells of this from another thread, and holds the main thread until it is told: the view is handed the change, and has
 /// not looked at it yet.
 @MainActor
 private func handOver(_ change: Engine.Change, by engine: Engine) {
     let isTold = DispatchSemaphore(value: 0)
-    Task.detached {
+    Task.detached(executorPreference: OwnThreads()) {
         await engine.tell(change)
         isTold.signal()
     }

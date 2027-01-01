@@ -11,8 +11,11 @@ private final class Held: @unchecked Sendable {
         record = try Record(folder: folder.url)
     }
 
+    /// A thread of its own: the queues that all share may give a block no thread while the long tests keep every core
+    /// busy, and the wait would be over before the lock was let go of.
     func letGo(after time: Duration) {
-        DispatchQueue.global().asyncAfter(deadline: .now() + time / .seconds(1)) {
+        Thread.detachNewThread {
+            Thread.sleep(forTimeInterval: time / .seconds(1))
             self.record = nil
         }
     }
