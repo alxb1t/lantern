@@ -285,7 +285,8 @@ extension OnScreen.LanternWindowTests {
     /// The scanned scene with so many of its projects, as a scan finds them.
     private func scanned(projects: Int) -> DiskContent {
         var state = DiskScene.scanned.state
-        state.last?.projects = Array((state.last?.projects ?? []).prefix(projects))
+        let all = state.last?.projects ?? []
+        state.last?.projects = Array(all.prefix(projects))
         return DiskContent(
             state, now: DiskScene.now, home: Mac.pretendHome, clock: PopoverScene.clock)
     }
