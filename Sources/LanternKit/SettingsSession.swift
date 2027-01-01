@@ -1,5 +1,20 @@
 import Foundation
 
+/// What the settings sheet needs beside the engine and the outside: what is kept, and the two that hold to it.
+@MainActor
+public struct SettingsSources {
+    public let store: SettingsStore
+    public let login: StartAtLogin
+    public let appearance: ChosenAppearance
+
+    /// `bundle` is the path of the app that runs. From here on its appearance is the one that was chosen.
+    public init(store: SettingsStore, outside: Outside, bundle: String) {
+        self.store = store
+        login = StartAtLogin(outside.loginItems, settings: store, bundle: bundle)
+        appearance = ChosenAppearance(outside.appearance, settings: store)
+    }
+}
+
 /// The settings sheet for as long as the app lives: it says what the sheet shows each time that this is new, while the
 /// sheet is open, and does what is done there.
 @MainActor
@@ -24,25 +39,22 @@ public final class SettingsSession {
     /// How often it was asked, so that a late answer does not take the place of a later one.
     private var asks = 0
     private var isChoosing = false
-    private var errands: [Int: Task<Void, Never>] = [:]
-    private var number = 0
+    private let errands = Errands()
 
-    /// `settings` are those of the engine, when there is one.
+    /// The settings of the `sources` are those of the engine, when there is one.
     public init(
-        _ app: AppEngine, settings: SettingsStore, login: StartAtLogin,
-        appearance: ChosenAppearance, notices: any NoticeCenter, chooser: any FolderChooser,
-        say: @escaping @MainActor (String) -> Void,
+        _ app: AppEngine, sources: SettingsSources, outside: Outside,
         announce: @escaping @MainActor (String) -> Void = { _ in },
         show: @escaping @MainActor (SettingsContent) -> Void
     ) {
         engine = app.engine
         home = app.engine?.home ?? NSHomeDirectory()
-        self.settings = settings
-        self.login = login
-        self.appearance = appearance
-        self.notices = notices
-        self.chooser = chooser
-        self.say = say
+        settings = sources.store
+        login = sources.login
+        appearance = sources.appearance
+        notices = outside.notices
+        chooser = outside.chooser
+        say = outside.say
         self.announce = announce
         self.show = show
     }
@@ -83,20 +95,18 @@ public final class SettingsSession {
         case .addFolder:
             addFolder()
         case .removeFolder(let folder):
-            run { [weak self] in await self?.remove(folder) }
+            errands.run { [weak self] in await self?.remove(folder) }
         }
     }
 
     /// Waits until all that was asked is answered.
-    func settled() async {
-        while let task = errands.values.first { await task.value }
-    }
+    func settled() async { await errands.settled() }
 
     /// Has the chooser open once: it stays until the user has chosen.
     private func addFolder() {
         guard !isChoosing else { return }
         isChoosing = true
-        run { [weak self, chooser] in
+        errands.run { [weak self, chooser] in
             let chosen = await chooser.choose()
             self?.isChoosing = false
             if !chosen.isEmpty { await self?.add(chosen) }
@@ -171,20 +181,11 @@ public final class SettingsSession {
     private func askPermission() {
         asks += 1
         let number = asks
-        run { [weak self, notices] in
+        errands.run { [weak self, notices] in
             let permission = await notices.permission()
             guard let self, number == asks else { return }
             areNoticesRefused = permission == .refused
             tell()
-        }
-    }
-
-    private func run(_ work: @escaping @MainActor () async -> Void) {
-        number += 1
-        let number = number
-        errands[number] = Task { [weak self] in
-            await work()
-            self?.errands[number] = nil
         }
     }
 

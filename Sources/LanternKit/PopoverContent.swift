@@ -21,7 +21,7 @@ public struct PopoverContent: Equatable, Sendable {
         }
         rows = [
             .load(now, lastHour: overview.lastHour),
-            PopoverRow(.disk, overview.disk) { ($0.words, $0.status) },
+            PopoverRow(.disk, overview.disk) { ($0.popoverWords, $0.status) },
             PopoverRow(.hogs, overview.services) { ([.strong($0.words)], $0.status) },
             PopoverRow(.health, overview.health) { health in
                 guard let worst = health.worst, let words = health.words(for: worst) else {
@@ -53,8 +53,10 @@ public struct PopoverContent: Equatable, Sendable {
         return "All quiet."
     }
 
+    /// In figures where there is no word for it.
     private static func inWords(_ count: Int) -> String {
-        ["No", "One", "Two", "Three", "Four"][count]
+        let words = ["No", "One", "Two", "Three", "Four"]
+        return count < words.count ? words[count] : "\(count)"
     }
 }
 
@@ -165,19 +167,6 @@ extension Topic {
 
 // The values in words, as short as a row needs them.
 
-extension Disk {
-    fileprivate var words: [PopoverRow.Words] {
-        let free = BytesInWords.onDisk(freeBytes)
-        let all = BytesInWords.onDisk(bytes)
-        // `86 GB free of 460`: a unit that is that of the first number is not said twice.
-        let unit = free.drop { $0 != " " }
-        return [
-            .strong(free),
-            .soft("free of " + (all.hasSuffix(unit) ? String(all.dropLast(unit.count)) : all)),
-        ]
-    }
-}
-
 extension UnwellServices {
     fileprivate var words: String {
         let (count, kind) =
@@ -191,27 +180,13 @@ extension Health {
     /// One value, such as `battery 80%`. Nothing for what is not there, and for what has no state.
     fileprivate func words(for value: HealthValue) -> String? {
         switch value {
-        case .battery: battery?.value.words
-        case .drive: drive?.value.words
-        case .heat: (heat?.value.state).map { "heat \($0 == .nominal ? "normal" : "\($0)")" }
-        // The pressure carries the state, so it is told, and not the swap (plan 06, D8).
-        case .memory: (memory?.value.pressure).map { "memory pressure \($0)" }
-        case .crashes, .disk: nil
+        case .battery: battery?.value.popoverWords
+        case .drive: drive?.value.popoverWords
+        case .heat: heat?.value.popoverWords
+        case .memory: memory?.value.popoverWords
+        case .crashes: crashes?.value.popoverWords
+        // The disk has a row of its own.
+        case .disk: nil
         }
-    }
-}
-
-extension Battery {
-    fileprivate var words: String {
-        status == .warn ? "battery needs service" : "battery \(capacityPercent)%"
-    }
-}
-
-extension Drive {
-    fileprivate var words: String {
-        if hasFailed { return "SSD failing" }
-        // The wear is told only when it is what is wrong.
-        if let log, (status ?? .ok) > .ok { return "SSD wear \(log.percentageUsed)%" }
-        return "SSD verified"
     }
 }

@@ -1,15 +1,6 @@
 import AppKit
 import LanternKit
 
-/// What the settings sheet needs beside the engine.
-struct SettingsSources {
-    let store: SettingsStore
-    let login: StartAtLogin
-    let appearance: ChosenAppearance
-    let notices: any NoticeCenter
-    let chooser: any FolderChooser
-}
-
 /// The one window of the app: when it opens, where it stands, and what it asks of the engine.
 ///
 /// While nobody can see it, for it is closed, minimised, on another space or wholly under other windows, it draws nothing and
@@ -21,15 +12,13 @@ struct SettingsSources {
 final class LanternWindow: NSObject, NSWindowDelegate {
     private let engine: AppEngine
     private let memory: WindowMemory
-    private let actions: any FileActions
     private let isUnseen: Bool
-    private let say: @MainActor (String) -> Void
     private let settings: SettingsSources
+    private let outside: Outside
+    /// That of the outside, and none for a window that nobody sees.
     private let dock: (any Dock)?
-    private let announcer: (any Announcer)?
-    private let scrollBars: (any ScrollBars)?
 
-    /// That of the window that is there, and nothing while none is.
+    /// From the opening to the close, and nothing while the window is closed. What the views say is kept in it.
     private(set) var model: WindowModel?
     /// The same one from when it has something to show until it is closed.
     private(set) var window: MainWindow?
@@ -37,51 +26,16 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     private var following: Task<Void, Never>?
     /// Follows what a view says, while that view is seen.
     private var followingViews: [Topic: Task<Void, Never>] = [:]
-    /// What the Load view said last.
-    private(set) var loadContent: LoadContent?
-    /// The same one for the life of the app: what is chosen on the chart stays while the window is open and not seen.
-    private(set) lazy var loadSession = LoadSession(
-        self.engine,
-        show: { [weak self] in
-            self?.loadContent = $0
-            self?.model?.load = $0
-        })
-    /// What the Hogs view said last.
-    private(set) var hogsContent: HogsContent?
-    /// The same one for the life of the app: which list and which period are chosen stays until it ends.
-    private(set) lazy var hogsSession = HogsSession(
-        self.engine, actions: self.actions,
+    /// Those of the views. What they say is in the model.
+    private(set) lazy var sessions = WindowSessions(
+        self.engine, outside: self.outside,
         announce: { [weak self] in self?.announce($0) },
-        show: { [weak self] in
-            self?.hogsContent = $0
-            self?.model?.hogs = $0
-        })
-    /// What the Disk view said last.
-    private(set) var diskContent: DiskContent?
-    /// The same one for the life of the app: the sort of the projects stays until it ends.
-    private(set) lazy var diskSession = DiskSession(
-        self.engine, actions: self.actions,
-        announce: { [weak self] in self?.announce($0) },
-        show: { [weak self] in
-            self?.diskContent = $0
-            self?.model?.disk = $0
-        })
-    /// What the Health view said last.
-    private(set) var healthContent: HealthContent?
-    /// The same one for the life of the app.
-    private(set) lazy var healthSession = HealthSession(
-        self.engine,
-        show: { [weak self] in
-            self?.healthContent = $0
-            self?.model?.health = $0
-        })
+        model: { [weak self] in self?.model })
     /// What the settings sheet shows, while it is open.
     private(set) var settingsContent: SettingsContent?
     /// The same one for the life of the app.
     private(set) lazy var settingsSession = SettingsSession(
-        self.engine, settings: self.settings.store, login: self.settings.login,
-        appearance: self.settings.appearance, notices: self.settings.notices,
-        chooser: self.settings.chooser, say: self.say,
+        self.engine, sources: self.settings, outside: self.outside,
         announce: { [weak self] in self?.announce($0) },
         show: { [weak self] in self?.showSettings($0) })
     /// The sheet over the window, while it is there.
@@ -103,41 +57,36 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     private var isFullScreen = false
 
     /// For a trial it can be `isUnseen`: it opens, but nobody sees it, and it takes neither the pointer nor the keyboard.
-    /// Without a `dock`, and unseen, it never asks for an icon there. Without an `announcer` VoiceOver is told nothing.
+    /// Unseen, it never asks for an icon in the Dock.
     init(
-        engine: AppEngine, memory: WindowMemory, actions: any FileActions,
-        settings: SettingsSources, dock: (any Dock)? = nil, announcer: (any Announcer)? = nil,
-        scrollBars: (any ScrollBars)? = nil, isUnseen: Bool = false,
-        say: @escaping @MainActor (String) -> Void = { _ in }
+        engine: AppEngine, memory: WindowMemory, settings: SettingsSources, outside: Outside,
+        isUnseen: Bool = false
     ) {
         self.settings = settings
+        self.outside = outside
         // What nobody sees has no icon either (plan 09, D12).
-        self.dock = isUnseen ? nil : dock
-        self.announcer = announcer
+        dock = isUnseen ? nil : outside.dock
         self.engine = engine
         self.memory = memory
-        self.actions = actions
         self.isUnseen = isUnseen
-        self.say = say
-        self.scrollBars = scrollBars
         super.init()
         // Once, for every window there will be: also when the user sets another kind while the app runs.
-        scrollBars?.listen { [weak self] in self?.model?.barRoom = self?.scrollBars?.room ?? 0 }
+        outside.scrollBars.listen { [weak self] in
+            self?.model?.barRoom = self?.outside.scrollBars.room ?? 0
+        }
     }
 
     /// The one place through which the sessions say something to VoiceOver: only while the window is open, also when it
     /// is minimised or on another space (plan 14, D3). So the end of a scan that comes after it was closed is not said.
     private func announce(_ words: String) {
-        if isOpen { announcer?.announce(words) }
+        if isOpen { outside.announcer.announce(words) }
     }
 
     /// The room for a scroll bar that the window goes by.
     var barRoom: Double? { model?.barRoom }
     var isFollowing: Bool { following != nil }
-    var isFollowingLoad: Bool { followingViews[.load] != nil }
-    var isFollowingHogs: Bool { followingViews[.hogs] != nil }
-    var isFollowingDisk: Bool { followingViews[.disk] != nil }
-    var isFollowingHealth: Bool { followingViews[.health] != nil }
+    /// Whether what this view says is followed.
+    func isFollowing(_ view: Topic) -> Bool { followingViews[view] != nil }
     /// The known place under the pointer in the Disk view.
     var pointed: KnownPlace? { model?.pointed }
     /// Whether it takes the keys when the popover is put away: it is open and not minimised. One that is still awaited
@@ -151,7 +100,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
             closeSettings()
             memory.remember { $0.view = view }
             // What had the keyboard in the view that is left goes with it: the sidebar takes it.
-            if isOpen, let model, model.view != view { model.openingsAgain += 1 }
+            if window != nil, let model, model.view != view { model.openingsAgain += 1 }
             model?.view = view
         }
         guard !isOpen else {
@@ -160,6 +109,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         }
         isOpen = true
         isAwaited = true
+        model = newModel()
         follow()
     }
 
@@ -169,7 +119,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         case .health: open(.health)
         case .peak(let stretch):
             open(.load)
-            loadSession.open(peak: stretch)
+            sessions.open(peak: stretch)
         }
     }
 
@@ -236,7 +186,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
 
     /// The app is the active one again, seen or not.
     func appBecameActive() {
-        diskSession.appBecameActive()
+        sessions.appBecameActive()
         settingsSession.appBecameActive()
     }
 
@@ -252,92 +202,58 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         followView()
     }
 
-    private func followView() {
-        follow(.load, forget: forgetLoad) { [loadSession] in await loadSession.follow() }
-        follow(.hogs, forget: forgetHogs) { [hogsSession] in await hogsSession.follow() }
-        follow(.disk, forget: forgetDisk) { [diskSession] in await diskSession.follow() }
-        follow(.health, forget: forgetHealth) { [healthSession] in await healthSession.follow() }
-    }
-
     /// A view reads the record only while the window is seen and it is the view that is chosen. Once it is left, it is
     /// forgotten.
-    private func follow(
-        _ view: Topic, forget: @MainActor () -> Void, by work: @escaping @MainActor () async -> Void
-    ) {
-        let isChosen = (model?.view ?? memory.place.view) == view
-        if !isChosen { forget() }
-        guard following != nil, isChosen else {
-            followingViews.removeValue(forKey: view)?.cancel()
-            return
+    private func followView() {
+        let chosen = model?.view ?? memory.place.view
+        for view in Topic.allCases {
+            if view != chosen { forget(view) }
+            guard following != nil, view == chosen else {
+                followingViews.removeValue(forKey: view)?.cancel()
+                continue
+            }
+            guard followingViews[view] == nil else { continue }
+            followingViews[view] = sessions.following(view)
         }
-        guard followingViews[view] == nil else { return }
-        followingViews[view] = Task { await work() }
     }
 
     /// The view is left, or the window closes: what was chosen there and what it said are dropped, so that an old number
     /// never stands beside a new read time.
-    private func forgetLoad() {
-        loadSession.leave()
-        loadContent = nil
-        model?.load = nil
-    }
-
-    private func forgetHogs() {
-        hogsSession.leave()
-        hogsContent = nil
-        model?.hogs = nil
-    }
-
-    private func forgetDisk() {
-        diskSession.leave()
-        diskContent = nil
-        model?.disk = nil
-        model?.pointed = nil
-    }
-
-    private func forgetHealth() {
-        healthSession.leave()
-        healthContent = nil
-        model?.health = nil
+    private func forget(_ view: Topic) {
+        sessions[view].leave()
+        model?.forget(view)
     }
 
     private func show(_ content: WindowContent) {
         // What was on its way as it was closed must not make a window that nobody asked for.
-        guard isOpen else { return }
-        if let model {
-            model.content = content
-        } else {
-            make(content)
-        }
+        guard isOpen, let model else { return }
+        model.content = content
+        if window == nil { makeWindow(model) }
         guard isAwaited else { return }
         isAwaited = false
         bringToFront()
     }
 
-    private func make(_ content: WindowContent) {
-        let model = WindowModel(
-            content, view: memory.place.view,
+    /// The model of a window that is opened, with nothing to show yet.
+    private func newModel() -> WindowModel {
+        let steps = sessions.steps(
             viewChanged: { [weak self, memory] view in
                 memory.remember { $0.view = view }
-                self?.followView()
+                // Without a window the view that is followed stays: `makeWindow` follows the one chosen by then.
+                if self?.window != nil { self?.followView() }
             },
-            openSettings: { [weak self] in self?.openSettings() },
-            takeStep: { [weak self] in self?.loadSession.take($0) },
-            takeList: { [weak self] in self?.hogsSession.choose($0) },
-            takePeriod: { [weak self] in self?.hogsSession.choose($0) },
-            takeService: { [weak self] in self?.hogsSession.take($0) },
-            takeDisk: { [weak self] in self?.diskSession.take($0) })
-        model.load = loadContent
-        model.hogs = hogsContent
-        model.disk = diskContent
-        model.health = healthContent
-        model.barRoom = scrollBars?.room ?? 0
-        self.model = model
+            openSettings: { [weak self] in self?.openSettings() })
+        let model = WindowModel(WindowContent(Overview()), view: memory.place.view, steps: steps)
+        model.barRoom = outside.scrollBars.room
+        return model
+    }
+
+    private func makeWindow(_ model: WindowModel) {
         let window = MainWindow(WindowView(model))
         window.center()
         window.delegate = self
         self.window = window
-        // Another view may have been asked for while there was no model to tell of it.
+        // Another view may have been asked for while there was no window.
         followView()
     }
 
@@ -368,7 +284,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
             while let sheet = front.attachedSheet { front = sheet }
             if front !== window { front.makeKey() }
         }
-        say("The window shows \(model.view.name)")
+        outside.say("The window shows \(model.view.name)")
         if isSettingsAwaited { presentSettings() }
     }
 
@@ -390,10 +306,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         isOpen = false
         isAwaited = false
         isFullScreen = false
-        forgetLoad()
-        forgetHogs()
-        forgetDisk()
-        forgetHealth()
+        for view in Topic.allCases { forget(view) }
         rest()
         memory.finish()
         letGo()
@@ -402,10 +315,10 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     /// The window, its model and its views are let go. macOS is still closing it: it is kept until this turn of the main
     /// thread is over, and from now on nothing that it tells is heard. An opening that comes before that makes a new one.
     private func letGo() {
+        defer { model = nil }
         guard let closing = window else { return }
         closing.delegate = nil
         window = nil
-        model = nil
         Task { closing.contentView = nil }
     }
 

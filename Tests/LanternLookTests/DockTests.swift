@@ -20,11 +20,8 @@ private final class AppTrial {
         let engine = try Engine(mac: .pretend(), folder: folder)
         self.engine = engine
         app = LanternApp(
-            engine: AppEngine { engine }, folder: folder, actions: PretendFileActions(),
-            notices: PretendNoticeCenter(), loginItems: PretendLoginItems(),
-            chooser: PretendFolderChooser(), appearance: PretendAppAppearance(),
-            dock: dock ?? self.dock, announcer: PretendAnnouncer(),
-            isWindowUnseen: isWindowUnseen, say: { _ in })
+            engine: AppEngine { engine }, folder: folder,
+            outside: .pretend(dock: dock ?? self.dock), isWindowUnseen: isWindowUnseen)
     }
 
     /// Opens the window as the popover, the menus and a second start do, and waits until it is there.

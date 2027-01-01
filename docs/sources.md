@@ -209,7 +209,7 @@ The worked example of a failing service: the operator's Mac has one of their own
   gives it: the registry has the capacities only, and they make 78%. The JSON says `Good` where System Information says
   `Normal`. When one of the three figures is missing, the whole reading is `not available`. The cycles that it is made
   for may be missing alone: the line then names no design. Both words for normal are *ok*, any other is *warn*
-  (`Status.swift`, plan 06, D1).
+  (`HealthBattery.swift`, plan 06, D1).
 - **SSD.** Two sources, and each may be missing alone. The page on health is that of the Mac's own drive, not of an
   external one: the percentage used, which can go past 100, the bytes written, and the bits of a warning. No Mac has
   answered yet. macOS may list more than one entry that says it has the page: the first that gives one counts. When

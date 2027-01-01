@@ -5,13 +5,11 @@ import LanternKit
 @MainActor
 public final class LanternApp: NSObject, NSApplicationDelegate {
     private let engine: AppEngine
-    private let say: @MainActor (String) -> Void
+    private let outside: Outside
     private let memory: WindowMemory
     let window: LanternWindow
     private let oneCopy: OneCopy?
-    private let notices: any NoticeCenter
     private let login: StartAtLogin
-    private let activities: (any AppActivities)?
     private var icon: StatusIcon?
     private var popover: IconPopover?
     private var menu: AppMenu?
@@ -20,44 +18,29 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
     /// Whether the app answers macOS or ends by itself, once the engine's run is over.
     private let end = AppEnd()
 
-    /// It says what the icon and the window show and what goes wrong: that is for a trial, and for who starts the app by
-    /// hand. `folder` is that of the app's data. In a trial its window can be unseen. As the one `copy` it answers the
-    /// others. From here on its `appearance` is the one that was chosen (plan 09). Its icon is in the `dock` while its
-    /// window is open. Which Dock that is has to be said: a start that left it out would never show the icon, and no test
-    /// would tell. So it is with the `announcer`, through which VoiceOver is told what has happened. `activities`
-    /// are told what the app does, by which macOS treats its readings (plan 12, D10).
+    /// `folder` is that of the app's data. In a trial its window can be unseen. As the one `copy` it answers the others.
     public init(
-        engine: AppEngine, folder: URL?, actions: any FileActions, notices: any NoticeCenter,
-        loginItems: any LoginItems, chooser: any FolderChooser, appearance: any AppAppearance,
-        dock: any Dock, announcer: any Announcer,
-        scrollBars: (any ScrollBars)? = nil, activities: (any AppActivities)? = nil,
-        isWindowUnseen: Bool = false, copy: OneCopy? = nil,
-        say: @escaping @MainActor (String) -> Void
+        engine: AppEngine, folder: URL?, outside: Outside, isWindowUnseen: Bool = false,
+        copy: OneCopy? = nil
     ) {
         self.engine = engine
+        self.outside = outside
         oneCopy = copy
-        self.say = say
-        self.notices = notices
-        self.activities = activities
         // Without an engine the settings are still there.
-        let settings = engine.engine?.settings ?? SettingsStore(folder: folder)
-        let login = StartAtLogin(loginItems, settings: settings, bundle: Bundle.main.bundlePath)
-        self.login = login
-        let memory = WindowMemory(folder: folder, say: say)
+        let settings = SettingsSources(
+            store: engine.engine?.settings ?? SettingsStore(folder: folder), outside: outside,
+            bundle: Bundle.main.bundlePath)
+        login = settings.login
+        let memory = WindowMemory(folder: folder, outside: outside)
         self.memory = memory
         window = LanternWindow(
-            engine: engine, memory: memory, actions: actions,
-            settings: SettingsSources(
-                store: settings, login: login,
-                appearance: ChosenAppearance(appearance, settings: settings), notices: notices,
-                chooser: chooser),
-            dock: dock, announcer: announcer, scrollBars: scrollBars, isUnseen: isWindowUnseen,
-            say: say)
+            engine: engine, memory: memory, settings: settings, outside: outside,
+            isUnseen: isWindowUnseen)
     }
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
         do { try login.appStarted() } catch {
-            say("The login items could not be changed: \(error)")
+            outside.say("The login items could not be changed: \(error)")
         }
         let quit = { [weak self] in
             self?.popover?.close()
@@ -77,11 +60,13 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
         self.menu = menu
         NSApplication.shared.mainMenu = menu.menu
         // In this method, for a click on a notification may be what has started the app: macOS tells of it after.
-        notices.listen { [weak self] target in
+        outside.notices.listen { [weak self] target in
             self?.popover?.close()
             self?.window.open(clicked: target)
         }
-        let work = Task { [engine, say, notices, activities] in
+        let work = Task {
+            [engine, say = outside.say, notices = outside.notices, activities = outside.activities]
+            in
             // Before the engine runs, so that the first round can tell.
             if let opened = engine.engine {
                 await opened.sendNotices(through: Notifier(notices, settings: opened.settings))

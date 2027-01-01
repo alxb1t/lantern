@@ -80,7 +80,12 @@ extension Health {
         return "\(time.clock(in: timeZone))  " + values.joined(separator: "; ")
     }
 
-    private func name(of value: HealthValue) -> String { value == .drive ? "SSD" : "\(value)" }
+    private func name(of value: HealthValue) -> String {
+        switch value {
+        case .drive: value.name
+        case .battery, .heat, .memory, .crashes, .disk: value.name.lowercased()
+        }
+    }
 
     private func words(for value: HealthValue) -> String? {
         switch value {
@@ -90,8 +95,7 @@ extension Health {
             }
         case .drive:
             drive.map(\.value).map {
-                "SSD \($0.selfTest ?? "not available"), wear "
-                    + ($0.log.map { "\($0.percentageUsed)%" } ?? "not available")
+                "\(Drive.name) \($0.selfTest ?? "not available"), wear \($0.wearInWords)"
             }
         case .heat:
             heat.map(\.value).map {
@@ -137,8 +141,8 @@ extension FolderAnswer {
         case .read(let use): BytesInWords.onDisk(use.bytes)
         case .notAllowed: "not allowed"
         case .notFound: "not found"
-        case .notOnThisMac: DiskContent.notOnThisMac
-        case .notRead: DiskContent.notRead
+        case .notOnThisMac: FolderAnswer.notOnThisMacWords
+        case .notRead: FolderAnswer.notReadWords
         }
     }
 }

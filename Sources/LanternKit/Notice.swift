@@ -2,9 +2,22 @@ import Foundation
 
 /// A notification: `docs/design/SPEC.md`, section 6. It has no sound and no button.
 public struct Notice: Equatable, Sendable {
+    /// What the user switches on and off, each with its switch in the settings. The engine never has more than one of each
+    /// under way, and waits for them in this order.
+    public enum Subject: CaseIterable, Sendable {
+        case overload, health
+    }
+
     public enum Kind: Hashable, Sendable {
         case overload
         case health(HealthWarning)
+
+        public var subject: Subject {
+            switch self {
+            case .overload: .overload
+            case .health: .health
+            }
+        }
     }
 
     public let kind: Kind
@@ -95,8 +108,16 @@ public enum NoticeAnswer: Equatable, Sendable {
 
 /// Through which the engine tells the user.
 public protocol NoticeSender: Sendable {
+    /// Whether the user wants to be told of this at this moment. It costs nothing, so it is asked before there is a look for
+    /// what to tell. `send` has the last word, for the user may change their mind meanwhile.
+    nonisolated func isWanted(_ subject: Notice.Subject) -> Bool
     /// It returns soon after its task is cancelled, also while the user is still being asked.
     func send(_ notice: Notice) async -> NoticeAnswer
+}
+
+extension NoticeSender {
+    /// A sender without switches wants all of them.
+    public nonisolated func isWanted(_ subject: Notice.Subject) -> Bool { true }
 }
 
 /// The one of a trial, and of a program without a bundle, which has no notifications: it says what the app would send.

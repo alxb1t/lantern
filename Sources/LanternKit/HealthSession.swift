@@ -17,28 +17,19 @@ extension Engine {
     }
 }
 
-extension Record {
-    /// The first day that the table of the health has a row of.
-    fileprivate func healthBegan() throws -> Day? {
-        try database.rows("SELECT MIN(day) FROM health") { $0.int(0) }
-            .first.flatMap { $0 == 0 ? nil : Day(number: $0) }
-    }
-}
-
 /// The Health view for as long as the app lives: what it was told of the engine. It says what the view shows each time
 /// that this is new.
 @MainActor
 public final class HealthSession {
     private let engine: Engine?
     private let clock: @MainActor () -> ClockStyle
-    private let date: @MainActor () -> Date
     private let show: @MainActor (HealthContent) -> Void
 
     /// What the engine said last of the health.
     private var history = HealthHistory()
     private var shown: HealthContent?
-    /// When the content was built last: its words of days are those of that day.
-    private var built: Date?
+    /// When the content was built last.
+    private let day: DayOfWords
 
     public init(
         _ app: AppEngine, clock: @escaping @MainActor () -> ClockStyle = { .system },
@@ -47,7 +38,7 @@ public final class HealthSession {
     ) {
         engine = app.engine
         self.clock = clock
-        self.date = date
+        day = DayOfWords(clock: clock, date: date)
         self.show = show
     }
 
@@ -63,7 +54,7 @@ public final class HealthSession {
         for await change in changes {
             switch change {
             case .health: await read(engine)
-            case .minute, .asleep, .load, .noData: turnOver()
+            case .minute, .asleep, .load, .noData: day.turnOver { tell() }
             case .processes, .power, .services, .disk, .scan, .notRecorded, .givesWay: continue
             }
         }
@@ -73,7 +64,7 @@ public final class HealthSession {
     public func leave() {
         history = HealthHistory()
         shown = nil
-        built = nil
+        day.forget()
     }
 
     private func read(_ engine: Engine) async {
@@ -83,15 +74,8 @@ public final class HealthSession {
         tell()
     }
 
-    /// Says it anew when the day is another than the one it was said on.
-    private func turnOver() {
-        guard !Task.isCancelled, let built, !clock().isSameDay(built, date()) else { return }
-        tell()
-    }
-
     private func tell() {
-        let now = date()
-        built = now
+        let now = day.now()
         let content = HealthContent(history, now: now, clock: clock())
         guard content != shown else { return }
         shown = content

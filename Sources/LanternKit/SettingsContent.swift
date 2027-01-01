@@ -36,6 +36,8 @@ public struct SettingsContent: Equatable, Sendable {
     public static let healthTitle = "Health warning"
     /// Of the row of the appearance: the word of System Settings.
     public static let appearanceTitle = "Appearance"
+    /// The heading over the two kinds of notifications.
+    public static let notificationsTitle = "Notifications"
     public static let turnedOff = "Turned off in System Settings"
     public static let notSaved = "Could not be saved."
 

@@ -172,3 +172,32 @@ private let shapes: [Minute] = {
         peaks.map { $0.stretch }
             == [DateInterval(start: noticeMorning(began), end: noticeMorning(now))])
 }
+
+/// The bound and the peak that began before it, of one stretch (plan 16, row 2).
+@Test func aStretchIsReadWithThePeakThatGoesOnIntoItAndWithNoOverloadBeforeThat() async throws {
+    let old = (0..<5).map {
+        row(now - day + Double($0) * minute, now - day + Double($0 + 1) * minute)
+    }
+    // From two hours before the end to half an hour before it: it began before the last hour.
+    let goingOn = (0..<90).map {
+        row(now - 7_200 + Double($0) * minute, now - 7_200 + Double($0 + 1) * minute)
+    }
+    let folder = try folder(with: old + goingOn)
+    // The record is closed again at once: the engine takes it after that.
+    let read = try Record(folder: folder.url).overloadedMinutes(
+        from: noticeMorning(now - 3_600), until: noticeMorning(now))
+    let time = PretendTime()
+    time.pass(.seconds(now) + .seconds(30))
+    let trial = try await EngineTrial(in: folder, time: time)
+
+    let before = await trial.engine.rowsRead
+    let peaks = try await trial.engine.peaks(over: .hour)
+    let rowsRead = await trial.engine.rowsRead - before
+
+    #expect(read == goingOn)
+    // The engine asks with that bound too: the rows of a day before are not read for the last hour.
+    #expect(rowsRead == goingOn.count)
+    #expect(
+        peaks.map { $0.stretch }
+            == [DateInterval(start: noticeMorning(now - 7_200), end: noticeMorning(now - 1_800))])
+}

@@ -2,7 +2,10 @@ import Foundation
 import Synchronization
 
 /// What the user can set (plan 07).
-public struct Settings: Equatable, Sendable {
+///
+/// The name of a property is the name of its entry in the file: one that is renamed loses what the file holds of it
+/// (plan 16, D8). A new one stands here, and in the line that reads it.
+public struct Settings: Equatable, Sendable, Encodable {
     /// Whether macOS starts Lantern when the user logs in.
     public var startsAtLogin = true
     /// Whether the app follows macOS, or holds light or dark.
@@ -26,15 +29,6 @@ public struct Settings: Equatable, Sendable {
 /// none.
 public final class SettingsStore: Sendable {
     static let fileName = "settings.json"
-
-    /// The names stand in the file: they never change.
-    fileprivate enum Name {
-        static let startsAtLogin = "startsAtLogin"
-        static let appearance = "appearance"
-        static let tellsOfOverload = "tellsOfOverload"
-        static let tellsOfHealth = "tellsOfHealth"
-        static let codeFolders = "codeFolders"
-    }
 
     private let folder: URL?
     private let settings: Mutex<Settings>
@@ -75,11 +69,10 @@ public final class SettingsStore: Sendable {
     /// The file is the old one or the whole new one.
     private static func write(_ settings: Settings, in folder: URL) throws {
         var entries = entries(in: folder)
-        entries[Name.startsAtLogin] = settings.startsAtLogin
-        entries[Name.appearance] = settings.appearance.rawValue
-        entries[Name.tellsOfOverload] = settings.tellsOfOverload
-        entries[Name.tellsOfHealth] = settings.tellsOfHealth
-        entries[Name.codeFolders] = settings.codeFolders
+        // Every entry of a setting goes before the new ones come: a setting that holds nothing has none.
+        for case (let name?, _) in Mirror(reflecting: settings).children { entries[name] = nil }
+        let set = try JSONSerialization.jsonObject(with: JSONEncoder().encode(settings))
+        entries.merge(set as? [String: Any] ?? [:]) { _, new in new }
         try DataFolder.makeFile(fileName, in: folder)
         try JSONSerialization.data(withJSONObject: entries, options: [.prettyPrinted, .sortedKeys])
             .write(to: folder.appending(path: fileName), options: .atomic)
@@ -94,13 +87,11 @@ public final class SettingsStore: Sendable {
 extension Settings {
     /// An entry that is missing, or no such value, is as at a first start.
     fileprivate init(_ entries: [String: Any]) {
-        typealias Name = SettingsStore.Name
-        startsAtLogin = entries[Name.startsAtLogin] as? Bool ?? startsAtLogin
-        appearance =
-            (entries[Name.appearance] as? String).flatMap(Appearance.init(rawValue:))
-            ?? appearance
-        tellsOfOverload = entries[Name.tellsOfOverload] as? Bool ?? tellsOfOverload
-        tellsOfHealth = entries[Name.tellsOfHealth] as? Bool ?? tellsOfHealth
-        codeFolders = entries[Name.codeFolders] as? [String]
+        func entry(_ name: CodingKeys) -> Any? { entries[name.stringValue] }
+        startsAtLogin = entry(.startsAtLogin) as? Bool ?? startsAtLogin
+        appearance = (entry(.appearance) as? String).flatMap(Appearance.init) ?? appearance
+        tellsOfOverload = entry(.tellsOfOverload) as? Bool ?? tellsOfOverload
+        tellsOfHealth = entry(.tellsOfHealth) as? Bool ?? tellsOfHealth
+        codeFolders = entry(.codeFolders) as? [String]
     }
 }

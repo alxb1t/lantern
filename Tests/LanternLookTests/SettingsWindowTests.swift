@@ -28,12 +28,11 @@ private final class SheetTrial {
             $0.codeFolders = (0..<folders).map { "\(Mac.pretendHome)/Loom \($0)" }
         }
         self.notices = PretendNoticeCenter(notices)
+        let outside = Outside.pretend(
+            notices: self.notices, loginItems: login, chooser: chooser, appearance: appearance)
         window = LanternWindow(
             engine: AppEngine { engine }, memory: WindowMemory(folder: folder),
-            actions: PretendFileActions(),
-            settings: .pretend(
-                engine, notices: self.notices, chooser: chooser, login: login,
-                appearance: appearance))
+            settings: .pretend(engine, outside), outside: outside)
     }
 
     var settings: Settings { engine.settings.now }
@@ -595,12 +594,8 @@ extension OnScreen.LanternWindowTests {
         defer { await trial.end() }
         let engine = trial.engine
         let app = LanternApp(
-            engine: AppEngine { engine }, folder: trial.folder,
-            actions: PretendFileActions(), notices: PretendNoticeCenter(),
-            loginItems: PretendLoginItems(), chooser: PretendFolderChooser(),
-            appearance: PretendAppAppearance(), dock: PretendDock(),
-            announcer: PretendAnnouncer(), isWindowUnseen: true,
-            say: { _ in })
+            engine: AppEngine { engine }, folder: trial.folder, outside: .pretend(),
+            isWindowUnseen: true)
         defer { app.window.window?.close() }
 
         app.open(.settings)

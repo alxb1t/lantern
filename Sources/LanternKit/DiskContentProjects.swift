@@ -45,8 +45,8 @@ extension DiskContent {
                     Unsized(path: $0, name: CodeFolder.name(of: $0, home: home), words: words)
                 }
             }
-            self.elsewhere = unsized(elsewhere, DiskContent.notOnThisMac)
-            self.cutOff = unsized(cutOff, DiskContent.notRead)
+            self.elsewhere = unsized(elsewhere, FolderAnswer.notOnThisMacWords)
+            self.cutOff = unsized(cutOff, FolderAnswer.notReadWords)
             self.sort = sort
             offersSettings = codeFolders.isEmpty
             guard !codeFolders.isEmpty, !projects.isEmpty else {

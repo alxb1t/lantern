@@ -9,7 +9,7 @@ import Testing
     var chosen: [Topic] = []
     let model = WindowModel(
         WindowContent(PopoverScene.normal.overview), view: .hogs,
-        viewChanged: { chosen.append($0) })
+        steps: WindowSteps(viewChanged: { chosen.append($0) }))
 
     for _ in 0..<3 { model.move(.down) }
     #expect(model.view == .health)

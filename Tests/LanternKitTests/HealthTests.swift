@@ -142,6 +142,11 @@ private func crashes(_ dates: [Date]) -> Crashes {
     #expect(await trial.engine.overview.status(of: .disk) == nil)
 }
 
+/// The value says so itself: `Engine.mayAsk` asks it.
+@Test func onlyTheBatteryAndTheSsdAreAskedOnceADay() {
+    #expect(HealthValue.allCases.filter(\.isAskedOnceADay) == [.battery, .drive])
+}
+
 /// The tools for the battery and the SSD give their answer once a day.
 @Test(arguments: [true, false])
 func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws {

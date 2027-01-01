@@ -33,20 +33,36 @@ func keepTheTestsGoing() {
 }
 
 extension SettingsSources {
-    /// Those of a trial of the window: what is outside Lantern is pretend.
-    @MainActor static func pretend(
-        _ engine: Engine, notices: PretendNoticeCenter? = nil,
-        chooser: PretendFolderChooser? = nil, login: PretendLoginItems? = nil,
-        appearance: PretendAppAppearance? = nil
-    ) -> SettingsSources {
+    /// Those of a trial of the window, in an Applications folder as far as they know.
+    @MainActor static func pretend(_ engine: Engine, _ outside: Outside) -> SettingsSources {
         SettingsSources(
-            store: engine.settings,
-            login: StartAtLogin(
-                login ?? PretendLoginItems(), settings: engine.settings,
-                bundle: "/Applications/Lantern.app"),
-            appearance: ChosenAppearance(
-                appearance ?? PretendAppAppearance(), settings: engine.settings),
-            notices: notices ?? PretendNoticeCenter(), chooser: chooser ?? PretendFolderChooser())
+            store: engine.settings, outside: outside, bundle: "/Applications/Lantern.app")
+    }
+}
+
+// What a test asks of one view by name.
+
+extension LanternWindow {
+    var loadSession: LoadSession { sessions.load }
+    var hogsSession: HogsSession { sessions.hogs }
+    var diskSession: DiskSession { sessions.disk }
+    var healthSession: HealthSession { sessions.health }
+    var loadContent: LoadContent? { model?.load }
+    var hogsContent: HogsContent? { model?.hogs }
+    var diskContent: DiskContent? { model?.disk }
+    var healthContent: HealthContent? { model?.health }
+    var isFollowingLoad: Bool { isFollowing(.load) }
+    var isFollowingHogs: Bool { isFollowing(.hogs) }
+    var isFollowingDisk: Bool { isFollowing(.disk) }
+    var isFollowingHealth: Bool { isFollowing(.health) }
+    /// Whether the model has what this view says.
+    func shows(_ view: Topic) -> Bool {
+        switch view {
+        case .load: loadContent != nil
+        case .hogs: hogsContent != nil
+        case .disk: diskContent != nil
+        case .health: healthContent != nil
+        }
     }
 }
 
@@ -63,8 +79,9 @@ private final class Trial {
     private let words = Words()
     @MainActor private final class Words { var all: [String] = [] }
 
-    /// As after a new start it can go on with the place that another has kept.
-    init(after other: Trial? = nil, mac: Mac = .pretend()) throws {
+    /// As after a new start it can go on with the place that another has kept. With `isRefused` the app has no engine,
+    /// as when another Lantern has the record.
+    init(after other: Trial? = nil, mac: Mac = .pretend(), isRefused: Bool = false) throws {
         keepTheTestsGoing()
         NSApplication.shared.setActivationPolicy(.accessory)
         folder = FileManager.default.temporaryDirectory.appending(
@@ -72,10 +89,14 @@ private final class Trial {
         let engine = try Engine(mac: mac, folder: folder)
         self.engine = engine
         memory = WindowMemory(folder: other?.folder ?? folder)
+        let outside = Outside.pretend(actions: actions, say: { [words] in words.all.append($0) })
+        let app = AppEngine {
+            if isRefused { throw RecordError.inUse }
+            return engine
+        }
         window = LanternWindow(
-            engine: AppEngine { engine }, memory: memory, actions: actions,
-            settings: .pretend(engine),
-            say: { [words] in words.all.append($0) })
+            engine: app, memory: memory, settings: .pretend(engine, outside),
+            outside: outside)
     }
 
     /// Has the engine read the Mac, as the app does.
@@ -304,6 +325,30 @@ extension OnScreen {
             _ = try await trial.open(.health)
             #expect(trial.wordsSaid.last == "The window shows Health")
             #expect(trial.window.window === window)
+        }
+
+        /// Without an engine a view says all it has at the first turn of its following, and no more. One that is cancelled
+        /// before that turn must not say it to nobody, else the view is blank from then on.
+        @Test(.timeLimit(.minutes(1)))
+        func closedBeforeItsViewIsFollowedItShowsThatViewAtTheNextOpening() async throws {
+            let trial = try Trial(isRefused: true)
+            defer { await trial.end() }
+
+            for view in Topic.allCases {
+                // On another view, so that this one is chosen anew while the window is there.
+                let window = try await trial.open(view == .load ? .hogs : .load)
+                // In one turn: the following of the view is asked for, and the window closed before it has begun.
+                trial.window.open(view)
+                #expect(trial.window.isFollowing(view))
+                window.performClose(nil)
+                #expect(!trial.window.isOpen)
+                // The cancelled following has its turn while there is no model.
+                try await Task.sleep(for: .milliseconds(100))
+
+                _ = try await trial.open(view)
+                try await trial.wait { trial.window.shows(view) }
+                trial.window.window?.performClose(nil)
+            }
         }
 
         /// Plan 12, *The window*: after a close the window, its model and its hosting view are gone. The next opening has

@@ -33,7 +33,7 @@ public struct HealthContent: Equatable, Sendable {
         self.rows = rows
     }
 
-    /// The words of each value are in `HealthWords.swift`.
+    /// What each value says stands in its own file, such as `HealthBattery.swift`.
     public init(_ history: HealthHistory, now: Date, clock: ClockStyle) {
         self.init(
             firstDays: Self.firstDays(since: history.began, now: now, clock: clock),

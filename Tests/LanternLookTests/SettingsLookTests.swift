@@ -96,3 +96,20 @@ func inTheSmallestWindowALineOfRefusalTakesFromThe40AndFrom470OnTheyHold(
         #expect(SettingsLook.height(refused, inWindow: 469) == 430)
     }
 }
+
+/// Plan 16: the height is counted from the list of the rows, so that a further row needs no count of its own.
+@Test func aRowMoreInTheListMakesTheSheetHigher() {
+    var longer = SettingsLook.groups
+    longer[0].rows.append(.health)
+    let alone = SettingsLook.groups + [SettingsLook.RowGroup(rows: [.health])]
+
+    #expect(SettingsLook.height(SettingsContent(), inWindow: 520, groups: longer) == 360 + 39)
+    #expect(SettingsLook.height(SettingsContent(), inWindow: 520, groups: alone) == 360 + 38)
+}
+
+/// The sheet draws the list: a row that is not in it is not seen. Only the folders stand below it.
+@Test func everyRowButThatOfTheFoldersStandsInTheListOnce() {
+    #expect(
+        SettingsLook.groups.flatMap(\.rows)
+            == SettingsContent.Row.allCases.filter { $0 != .folders })
+}

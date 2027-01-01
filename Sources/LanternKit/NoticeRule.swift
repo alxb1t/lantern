@@ -17,8 +17,9 @@ struct NoticeState {
     var overloadSent: Duration?
     /// The start of a level run that the record has shown to be of the told peak, so that it is asked once for a run.
     var runOfToldPeak: Duration?
-    var overload: Task<Void, Never>?
-    var health: Task<Void, Never>?
+    var underWay: [Notice.Subject: Task<Void, Never>] = [:]
+    /// That of the overload: a test waits until it is there.
+    var overload: Task<Void, Never>? { underWay[.overload] }
 
     /// With what the record has, for an engine that starts at this moment. A date that lies ahead, for the clock was set
     /// back, counts as now.
@@ -30,8 +31,7 @@ struct NoticeState {
     }
 
     func cancel() {
-        overload?.cancel()
-        health?.cancel()
+        for task in underWay.values { task.cancel() }
     }
 }
 
@@ -44,12 +44,23 @@ extension Engine {
     /// Looks whether an overload is to be told, at the end of each round.
     func noticeOverload() {
         // A quit in the middle of the round: nothing is told any more.
-        guard !Task.isCancelled, let sender = notices.sender, notices.overload == nil,
-            overloadToTell(at: time.now) != nil
-        else { return }
-        notices.overload = Task {
-            await tellOverload(through: sender)
-            notices.overload = nil
+        guard !Task.isCancelled, let sender = notices.sender else { return }
+        goTelling(
+            .overload, through: sender, when: { overloadToTell(at: time.now) != nil },
+            run: { await $0.tellOverload(through: sender) })
+    }
+
+    /// Has it go beside the round, when none of its subject is under way, the sender wants it and there is something to
+    /// tell. The last is asked only then, for it may ask the record for its peaks: while the switch of the overload is off,
+    /// no round does that for a notice that nobody wants (plan 16, D9).
+    private func goTelling(
+        _ subject: Notice.Subject, through sender: any NoticeSender, when isDue: () -> Bool,
+        run work: @escaping @Sendable (isolated Engine) async -> Void
+    ) {
+        guard notices.underWay[subject] == nil, sender.isWanted(subject), isDue() else { return }
+        notices.underWay[subject] = Task {
+            await work(self)
+            notices.underWay[subject] = nil
         }
     }
 
@@ -72,9 +83,9 @@ extension Engine {
     /// Nothing when no overload is to be told at this moment. The record is asked only when nothing else speaks against it:
     /// that is the dearest of these looks.
     private func overloadToTell(at moment: Moment) -> Notice? {
-        guard settings.now.tellsOfOverload,
-            let run = levelRun, run.level.isOverloaded, let load = lastLoad?.load,
-            let dataEnds, moment.awake < dataEnds,
+        guard let run = loadState.levelRun, run.level.isOverloaded,
+            let load = loadState.lastLoad?.load,
+            let dataEnds = loadState.dataEnds, moment.awake < dataEnds,
             // Asleep since the round began: what was read is not of now, and the next round counts anew.
             moment.asleep(since: lastTick) <= Limits.noSleep,
             moment.elapsed - run.start >= Limits.overloadIsTold
@@ -90,7 +101,7 @@ extension Engine {
             }
         }
         return Notice(
-            overload: load, lasted: moment.elapsed - run.start, heaviest: heaviest.first,
+            overload: load, lasted: moment.elapsed - run.start, heaviest: loadState.heaviest.first,
             stretch: DateInterval(start: run.began(by: moment), end: moment.date))
     }
 
@@ -109,11 +120,9 @@ extension Engine {
     func noticeHealth() {
         guard let sender = notices.sender else { return }
         forgetWhatIsWell()
-        guard notices.health == nil, warningToTell(but: []) != nil else { return }
-        notices.health = Task {
-            await tellHealth(through: sender)
-            notices.health = nil
-        }
+        goTelling(
+            .health, through: sender, when: { warningToTell(but: []) != nil },
+            run: { await $0.tellHealth(through: sender) })
     }
 
     private func tellHealth(through sender: any NoticeSender) async {
@@ -157,11 +166,11 @@ extension Health {
     /// Whether this value is at *warn*. Nothing when it cannot be read.
     fileprivate func warns(_ warning: HealthWarning) -> Bool? {
         switch warning {
-        case .battery: (battery?.value).map { $0.status == .warn }
-        case .selfTest: (drive?.value).flatMap { $0.selfTest == nil ? nil : $0.hasFailed }
-        case .wear: (drive?.value.log).map { $0.percentageUsed >= Limits.warnWearPercent }
-        case .heat: (heat?.value).map { $0.state.status == .warn }
-        case .memory: (memory?.value.pressure).map { $0.status == .warn }
+        case .battery: battery?.value.warns
+        case .selfTest: drive?.value.selfTestWarns
+        case .wear: drive?.value.wearWarns
+        case .heat: heat?.value.warns
+        case .memory: memory?.value.warns
         }
     }
 }

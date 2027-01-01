@@ -26,6 +26,11 @@ public enum FolderAnswer: Codable, Equatable, Sendable {
     case notOnThisMac
     /// An error cut the walk through it off: it has no size (plan 12, D12).
     case notRead
+
+    /// What stands for the size of a folder that is not on this Mac.
+    static let notOnThisMacWords = "not on this Mac"
+    /// What stands for the size of a folder that an error kept Lantern from reading to its end.
+    static let notReadWords = "not read"
 }
 
 /// A project with dependency folders in it.

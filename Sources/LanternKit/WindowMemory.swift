@@ -10,18 +10,18 @@ public final class WindowMemory {
     private var kept: WindowPlace
     private let folder: URL?
     private let settle: Duration
-    private let say: @MainActor (String) -> Void
+    private let outside: Outside?
     /// Waits until nothing changes any more.
     private var waiting: Task<Void, Never>?
 
-    /// A file that is missing or broken gives the place of a first start. Without a folder nothing is kept.
+    /// A file that is missing or broken gives the place of a first start. Without a folder nothing is kept. A write that
+    /// fails is said through the `outside`.
     public init(
-        folder: URL?, settle: Duration = .seconds(1),
-        say: @escaping @MainActor (String) -> Void = { _ in }
+        folder: URL?, settle: Duration = .seconds(1), outside: Outside? = nil
     ) {
         self.folder = folder
         self.settle = settle
-        self.say = say
+        self.outside = outside
         let data = folder.flatMap { try? Data(contentsOf: $0.appending(path: Self.name)) }
         place =
             data.flatMap { try? JSONDecoder().decode(WindowPlace.self, from: $0) } ?? WindowPlace()
@@ -53,7 +53,7 @@ public final class WindowMemory {
                 to: folder.appending(path: Self.name), options: .atomic)
             kept = place
         } catch {
-            say("The place of the window could not be written: \(error)")
+            outside?.say("The place of the window could not be written: \(error)")
         }
     }
 }

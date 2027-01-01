@@ -46,6 +46,43 @@ private let battery = "Battery: service recommended"
     #expect(await trial.titles == [battery, "Overloaded for 10 minutes"])
 }
 
+/// The peak of a told overload is looked for in the record before another is told. While the switch is off, none will be:
+/// a round of a new peak asks the record for no more than one of an engine that tells nobody (plan 16, D9).
+@Test func withTheSwitchOfTheOverloadOffARoundOfANewPeakAsksTheRecordNothingForIt() async throws {
+    // Told at 900. The second peak would be told at 5100, more than the hour after it.
+    let busy = [600.0..<1_560, 4_800..<6_000]
+    let off = try await NoticeTrial(busy: busy)
+    let untold = try await NoticeTrial(busy: busy, isTold: false)
+    await off.run(until: 1_800)
+    await untold.run(until: 1_800)
+    #expect(await off.sent.count == 1)
+    try off.engine.settings.change { $0.tellsOfOverload = false }
+    await off.run(until: 4_800)
+    await untold.run(until: 4_800)
+    let before = (await off.engine.statementsRun, await untold.engine.statementsRun)
+
+    await off.run(until: 5_900)
+    await untold.run(until: 5_900)
+
+    let asked = await off.engine.statementsRun - before.0
+    let needed = await untold.engine.statementsRun - before.1
+    #expect(needed > 0)
+    #expect(asked == needed)
+}
+
+/// The user may turn a switch off after the engine has asked for it, as while macOS asks them.
+@Test func aNoticeWhoseSwitchIsOffAtTheSendingIsNotSent() async throws {
+    let trial = try await NoticeTrial()
+    let notifier = await Notifier(trial.center, settings: trial.engine.settings)
+    let notice = Notice(
+        kind: .overload, title: "Overloaded", text: "Load 189 on 10 cores.", target: .health)
+    try trial.engine.settings.change { $0.tellsOfOverload = false }
+
+    #expect(await notifier.send(notice) == .notSent)
+
+    #expect(await trial.sent == [])
+}
+
 @Test func refusedNothingIsSentAndNobodyIsAskedAgain() async throws {
     let center = await PretendNoticeCenter(.refused)
     let trial = try await both(center: center)

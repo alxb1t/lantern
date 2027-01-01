@@ -45,16 +45,17 @@ private final class Sheet {
         if let engine { folder.engine = engine }
         settings = engine?.settings ?? SettingsStore(folder: folder.url)
         self.notices = PretendNoticeCenter(notices)
+        let outside = Outside.pretend(
+            notices: self.notices, loginItems: loginItems, chooser: chooser,
+            appearance: appearance, say: { [weak self] in self?.said.append($0) })
         session = SettingsSession(
             AppEngine {
                 guard let engine else { throw CocoaError(.featureUnsupported) }
                 return engine
-            }, settings: settings,
-            login: StartAtLogin(
-                loginItems, settings: settings, bundle: "/Applications/Lantern.app"),
-            appearance: ChosenAppearance(appearance, settings: settings),
-            notices: self.notices, chooser: chooser,
-            say: { [weak self] in self?.said.append($0) },
+            },
+            sources: SettingsSources(
+                store: settings, outside: outside, bundle: "/Applications/Lantern.app"),
+            outside: outside,
             announce: { [announcer] in announcer.announce($0) },
             show: { [weak self] in self?.shown.append($0) })
     }
@@ -277,12 +278,12 @@ func aSettingThatCannotBeSavedGoesBackAndItsRowSaysSo(
     var content: SettingsContent?
     let settings = SettingsStore(folder: file)
     let appearance = PretendAppAppearance(.light)
+    let outside = Outside.pretend(
+        chooser: PretendFolderChooser([looms]), appearance: appearance, say: { said.append($0) })
     let session = SettingsSession(
-        AppEngine { throw CocoaError(.featureUnsupported) }, settings: settings,
-        login: StartAtLogin(PretendLoginItems(), settings: settings, bundle: ""),
-        appearance: ChosenAppearance(appearance, settings: settings),
-        notices: PretendNoticeCenter(), chooser: PretendFolderChooser([looms]),
-        say: { said.append($0) }, show: { content = $0 })
+        AppEngine { throw CocoaError(.featureUnsupported) },
+        sources: SettingsSources(store: settings, outside: outside, bundle: ""), outside: outside,
+        show: { content = $0 })
     session.open()
 
     session.take(.tellOfOverload(false))

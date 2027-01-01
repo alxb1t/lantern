@@ -47,10 +47,7 @@ public struct DiskContent: Equatable, Sendable {
     /// Nothing before the first full scan.
     public let dependencies: Dependencies?
 
-    /// What stands for the size of a folder that is not on this Mac.
-    public static let notOnThisMac = "not on this Mac"
-    /// What stands for the size of a folder that an error kept Lantern from reading to its end, and the line below it.
-    public static let notRead = "not read"
+    /// The line below a folder that an error kept Lantern from reading to its end.
     public static let notReadLine = "Lantern could not read this folder to its end."
     public static let rescanTitle = "Rescan"
     public static let showInFinderTitle = "Show in Finder"
@@ -126,7 +123,7 @@ public struct DiskContent: Equatable, Sendable {
                 last.map { "Scanned \(clock.scanWords(for: $0.end, seenFrom: now))" }
                 ?? "Not scanned yet"
         }
-        let order = Self.order(last: last, progress: progress)
+        let order = KnownPlace.order(last: last, progress: progress)
         places = order.map {
             Place(
                 $0, last: last, progress: progress, home: home, copied: copied, now: now,
