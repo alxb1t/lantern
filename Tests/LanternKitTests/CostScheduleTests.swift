@@ -1,5 +1,6 @@
 import Foundation
 import LanternPretend
+import Synchronization
 import Testing
 
 @testable import LanternKit
@@ -17,9 +18,10 @@ private struct PricedTrial {
         time: PretendTime = PretendTime(), aReadingOfServices: Duration = .zero,
         ofProcesses: Duration = .zero, load: @escaping @Sendable (Duration) -> Double = { _ in 1 },
         other: @escaping @Sendable (Duration) -> Duration = { _ in .zero },
-        drawing: @escaping @Sendable (Duration) -> Duration = { _ in .zero }
+        drawing: @escaping @Sendable (Duration) -> Duration = { _ in .zero },
+        dearer: @escaping @Sendable (Duration) -> Int = { _ in 1 }
     ) async throws {
-        let (readServices, readProcesses) = (Counter(), Counter())
+        let tools = Spent()
         trial = try await EngineTrial(
             time: time,
             load: { [loads] time in
@@ -28,22 +30,21 @@ private struct PricedTrial {
             },
             processes: { [processes] time in
                 processes.add(time)
-                readProcesses.add()
+                tools.add(ofProcesses * dearer(time))
                 return [PretendProgram(id: 20, path: "/opt/acme/bin/loom", cores: 0.5)]
                     .running(at: time)
             },
             changing: { [services] mac in
                 mac.systemServices = PretendReader {
                     services.add(time.now.elapsed)
-                    readServices.add()
+                    tools.add(aReadingOfServices * dearer(time.now.elapsed))
                     return .pretendOfSystem
                 }
                 mac.cost = PretendReader {
                     let drawn = drawing(time.now.elapsed)
                     return Cost(
                         own: other(time.now.elapsed) + drawn,
-                        tools: aReadingOfServices * readServices.value
-                            + ofProcesses * readProcesses.value,
+                        tools: tools.total,
                         mainThread: drawn, memoryBytes: 0, mostMemoryBytes: 0)
                 }
             })
@@ -76,6 +77,14 @@ private struct PricedTrial {
 }
 
 private let aDay = 24 * 60
+
+/// The CPU time of the tools that have run.
+private final class Spent: Sendable {
+    private let spent = Mutex(Duration.zero)
+
+    var total: Duration { spent.withLock(\.self) }
+    func add(_ time: Duration) { spent.withLock { $0 += time } }
+}
 
 /// 0.3 s of the services and 0.2 s of the processes a minute are 0.83% of one core.
 @Test func aCostUnderTheLimitChangesNothing() async throws {
@@ -247,6 +256,42 @@ private let aDay = 24 * 60
         in: DateInterval(start: end - 60, end: end))
     #expect(last.map(\.cpuTime) == [.seconds(30)])
     #expect(last.map(\.over) == [.seconds(60)])
+}
+
+// A Mac that is busy for a whole day (plan 12, row 8): the load and `ps` are read each ten seconds all of it (D7).
+// The costs are those of the Mac pass: a `ps` has 33 ms of CPU (`docs/sources.md`), and the engine alone cost 0.44% of
+// one core, 0.34% of it its tools and 0.10% its own (`docs/mac-pass.md`). A reading of the services is the rest of the
+// tools of a minute.
+private let aPs = Duration.milliseconds(33)
+private let theServices = Duration.milliseconds(171)
+private let itsOwn: @Sendable (Duration) -> Duration = { $0 * 0.001 }
+
+/// 0.72% of one core: under the limit, and all is read as on any busy Mac.
+@Test func aBusyDayAtTheCostsOfTheMacPassStaysUnderTheLimit() async throws {
+    let priced = try await PricedTrial(
+        aReadingOfServices: theServices, ofProcesses: aPs, load: { _ in 80 }, other: itsOwn)
+
+    #expect(await priced.run(minutes: aDay) == ([60], [10], [10]))
+    #expect(await priced.trial.engine.cost?.givesWay == nil)
+}
+
+/// A Mac in such trouble may well take longer for each tool, which the Mac pass did not measure: here three times as
+/// long while it is busy. The services give way first, twice, and then the processes. The load is read to the end. The
+/// day after is calm, and the way back is taken to the last step.
+@Test func aBusyDayWithDearToolsGivesWayInItsOrderAndComesBack() async throws {
+    let busy = Duration.seconds(86_400)
+    let priced = try await PricedTrial(
+        aReadingOfServices: theServices, ofProcesses: aPs, load: { $0 < busy ? 80 : 1 },
+        other: itsOwn, dearer: { $0 < busy ? 3 : 1 })
+    let ways = Limits.givingWay
+
+    #expect(await priced.steps(in: 3 * 60) == [nil, ways[0], ways[1], ways[2]])
+    // Over the whole day, the load is read each ten seconds and no rarer.
+    #expect(await priced.run(minutes: aDay - 3 * 60) == ([60, 120, 300], [10, 20], [10]))
+
+    #expect(await priced.steps(in: aDay) == [ways[2], ways[1], ways[0], nil])
+    await priced.run(minutes: 10)
+    #expect(await priced.run(minutes: 60) == ([60], [60], [60]))
 }
 
 /// Failed starts between readings that lie further apart are not counted.
