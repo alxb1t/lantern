@@ -16,7 +16,8 @@ public enum IconLook: CaseIterable, Sendable {
 /// What the icon in the menu bar shows.
 public struct MenuBarIcon: Equatable, Sendable {
     public var look: IconLook
-    /// Whether it carries the dot: some view is at *warn*. A *watch* gives none (plan 02, D2).
+    /// Whether it carries the dot: some view is at *warn*. A *watch* gives none (plan 02, D2), and without data there is
+    /// none (plan 12, D13).
     public var isMarked: Bool
 
     public init(look: IconLook = .noData, isMarked: Bool = false) {
@@ -71,8 +72,10 @@ struct IconRule {
 }
 
 extension Engine {
-    /// Whether any view is at *warn*.
+    /// Whether any view is at *warn*, by the one rule of the popover and the window (plan 12, row 18): without data no
+    /// view has a state. The last hour is not in it, so no row is asked of the record.
     var hasWarning: Bool {
-        Topic.allCases.contains { status(of: $0) == .warn }
+        let overview = overview(withLastHour: false)
+        return Topic.allCases.contains { overview.status(of: $0) == .warn }
     }
 }

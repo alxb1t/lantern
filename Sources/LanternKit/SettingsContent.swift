@@ -22,15 +22,36 @@ public struct SettingsContent: Equatable, Sendable {
     /// macOS sends none of Lantern's notifications: both switches are disabled.
     public var areNoticesTurnedOff: Bool
     public var folders: [Folder]
+    /// The settings that could not be saved, until a change is kept (plan 12, D15). Each is as the file holds it.
+    public var unsaved: Set<Row>
+
+    /// A setting, by the row under which a line about it stands: that of the folders is `Add folder`.
+    public enum Row: CaseIterable, Sendable {
+        case startAtLogin, appearance, overload, health, folders
+    }
 
     /// Of the row of the appearance: the word of System Settings.
     public static let appearanceTitle = "Appearance"
     public static let turnedOff = "Turned off in System Settings"
+    public static let notSaved = "Could not be saved."
+
+    /// The lines that stand under a row, from the top down.
+    public func notes(under row: Row) -> [String] {
+        let isTurnedOff =
+            switch row {
+            case .startAtLogin: isLoginTurnedOff
+            // One line for both switches of the notifications, below the second.
+            case .health: areNoticesTurnedOff
+            case .appearance, .overload, .folders: false
+            }
+        return (unsaved.contains(row) ? [Self.notSaved] : [])
+            + (isTurnedOff ? [Self.turnedOff] : [])
+    }
 
     public init(
         startsAtLogin: Bool = true, isLoginTurnedOff: Bool = false,
         appearance: Appearance = .auto, tellsOfOverload: Bool = true, tellsOfHealth: Bool = true,
-        areNoticesTurnedOff: Bool = false, folders: [Folder] = []
+        areNoticesTurnedOff: Bool = false, folders: [Folder] = [], unsaved: Set<Row> = []
     ) {
         self.startsAtLogin = startsAtLogin
         self.isLoginTurnedOff = isLoginTurnedOff
@@ -39,6 +60,7 @@ public struct SettingsContent: Equatable, Sendable {
         self.tellsOfHealth = tellsOfHealth
         self.areNoticesTurnedOff = areNoticesTurnedOff
         self.folders = folders
+        self.unsaved = unsaved
     }
 }
 

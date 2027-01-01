@@ -35,7 +35,7 @@ public final class HealthSession {
     private let show: @MainActor (HealthContent) -> Void
 
     /// What the engine said last of the health.
-    private var history: HealthHistory
+    private var history = HealthHistory()
     private var shown: HealthContent?
     /// When the content was built last: its words of days are those of that day.
     private var built: Date?
@@ -49,7 +49,6 @@ public final class HealthSession {
         self.clock = clock
         self.date = date
         self.show = show
-        history = Self.unknown(app.engine)
     }
 
     /// Lasts for as long as the Health view is seen, until its task is cancelled. The record is read when the health was,
@@ -72,13 +71,9 @@ public final class HealthSession {
 
     /// The view is left, or the window closes: what was read is dropped, so that no old number is seen again.
     public func leave() {
-        history = Self.unknown(engine)
+        history = HealthHistory()
         shown = nil
         built = nil
-    }
-
-    private static func unknown(_ engine: Engine?) -> HealthHistory {
-        HealthHistory(isAsked: engine == nil)
     }
 
     private func read(_ engine: Engine) async {

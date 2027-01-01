@@ -36,6 +36,8 @@ build. The files are in `Sources/LanternKit/`.
   with all of its CPU time.
 - The record keeps the 15 heaviest names of each minute. What a process used over a day or over 7 days is added up from
   these rows, so a small, steady process reads low.
+- After a sleep the services are read 15 seconds after the wake, and on battery the processes too; the health is read
+  no sooner: a wake that is over before then starts no tool (`Limits.afterAWake`).
 - A sleep is seen at the first reading after it. The minute in which it began has no row, unless the load was read more
   often then; what the processes used in it is not counted.
 - A peak is as long as the readings saw the load above 13 times the cores: each 10 seconds once it is busy, from 6
@@ -112,7 +114,8 @@ build. The files are in `Sources/LanternKit/`.
   then not known. Of the runs between two readings all count as failed when the last one did: macOS gives only that one.
 - A lower count than before is that of a new login, and is added whole. A login that leaves the count as high as it was
   is not seen.
-- **Apple's run counts are not read each minute.** A screen asks for one service at a time.
+- **Apple's run counts are not read each minute.** A screen asks for one service at a time, and the Hogs view only for
+  those whose rows are on screen.
 
 **How a state is told**
 
@@ -158,9 +161,12 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
   the byte, and nothing was refused.
 - **The size of a place that was read in part is a lower bound:** what was refused below it is not in it, and the view
   has no words for that. `make disk` prints for each place how much was refused. A place of which no file could be read,
-  while something was refused, is `not allowed`.
+  while something was refused, is `not allowed`. One whose walk an error cuts off in its middle (short memory, a path
+  past its length) is `not read` (plan 12): no code has seen that on a real Mac.
 - The memory of a scan grows with one very full folder, for `fts` keeps all its entries: tried on Linux, 300 000 files
   in one folder added about 80 MB at the peak, given back after. The limit for the app is 60 MB.
+- A file with several links is counted once: the scan keeps up to 250 000 of them in mind for a place or a project, and
+  past that counts such a file each time it is seen, so that a size is then too high at the worst (plan 12).
 - **Guarded folders.** macOS guards `~/Desktop`, `~/Documents`, `~/Downloads`, iCloud's folders and the containers of
   other apps. A program without Full Disk Access may see such a folder as an empty one, and is told nothing. No code has
   read one yet: iteration 8.
@@ -189,12 +195,12 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
 | degrees, when the controller gives none | read in code | `IOHIDEventSystemClient` | the same; `PowerUnitSensors.swift` | no sensor | 63 answer, none of them on a core |
 | the memory; the swap and what is used of it | read in code | `sysctlbyname`: `hw.memsize`, `vm.swapusage` | `SysctlMemoryReader`, `Memory.swift` | 7 GB, no swap, under 1 ms | 8.6 of 9 GB of swap |
 | the memory pressure | read in code | `sysctlbyname`: `kern.memorystatus_vm_pressure_level` | `SysctlPressureReader`, `Memory.swift` | | 1, normal; an hour before 2, warning. 4 is critical |
-| the crashes of 30 days, and the newest | read in code | the first line of each `.ips` file in the `DiagnosticReports` folders of the user and of the system, and in the folders below them | `CrashReportReader`, `CrashReports.swift` | 6, 3 of them the system's, in 2 to 29 ms | 44, 7 of them the system's, all readable |
+| the crashes of 30 days, and the newest | read in code | the first line of each `.ips` file that was changed in those days, in the `DiagnosticReports` folders of the user and of the system, and in the folders below them | `CrashReportReader`, `CrashReports.swift` | 6, 3 of them the system's, in 2 to 29 ms | 44, 7 of them the system's, all readable |
 
-- **How often.** Each hour on mains and each 6 hours on battery. The battery and the SSD go through the slow tool, and
-  are asked once a calendar day, at the first of these readings; the record notes it before they are asked, so they are
-  not asked again after a restart, or when nothing came. A reading that gives nothing leaves what was read earlier the same
-  day, with its time.
+- **How often.** First 10 seconds after the first tick, then each hour on mains and each 6 hours on battery. The battery
+  and the SSD go through the slow tool, and are asked once a calendar day for an answer: while none has come, again with
+  the next of these readings, three times a day at the most; a restart may add one try. A reading that gives nothing
+  leaves what was read earlier the same day, with its time.
 - **On mains or on battery** is read with each reading of the load, and each five seconds while a screen is open: on
   battery the load rests for five minutes, and the plug may go in meanwhile.
 - **The hours above nominal** are the engine's own: a reading above nominal stands for the time since the one before, at
@@ -257,12 +263,18 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
 | value | state | read with | reader | GitHub's Mac, this code | the operator's Mac, the probe |
 |---|---|---|---|---|---|
 | the CPU time of the process, and that of the tools it has started | read in code | `getrusage`, for itself and for its children | `OwnCostReader`, `OwnCost.swift` | | yes: `ps` with 33 ms, `launchctl` with 6 |
+| the CPU time of its main thread alone, on which the app draws | read in code | `thread_info`, `THREAD_BASIC_INFO`, by the port that `pthread_mach_thread_np` gives on the main thread | the same | `LiveCostTests` | not yet |
 | its memory as Activity Monitor shows it, now and at its highest | read in code | `task_info`, `phys_footprint` | the same | | 6 to 9 MB |
 
 - **A tool counts once it has ended and the runner has asked for its end**, also `ps`, which runs as root. The helper that
   `system_profiler` starts counts when the tool has waited for it.
 - **What others do for the engine is in no figure:** launchd, for one, which answers each `launchctl print`.
-- The engine looks at its cost with each row. When the average over a day is above 1% of one core, the services are read
+- **What the app tells macOS that it does** (`ProcessInfo.beginActivity`): with no screen open the activity `.background`,
+  with the popover or the window open `.userInitiatedAllowingIdleSystemSleep`. Whether the readings are on time under the
+  first is for the Mac pass (`docs/mac-pass.md`).
+- The engine looks at its cost with each row. Left out of it is what giving way cannot make cheaper: the scans of the
+  disk, and what the main thread used, which is what is drawn. The app says when the schedule gives way and when it
+  comes back. When the average over a day is above 1% of one core, the services are read
   each 2 minutes, then each 5, then the processes each 20 seconds at most, then once a minute: one step, and ten minutes
   to see what it did. Below half the limit it goes a step back, an hour after the last. The steps are in `Limits.swift`.
   They are not kept over a restart.
@@ -285,12 +297,16 @@ pretend days on mains, with SQLite's pages of 4 KB as on a Mac.
   somebody has set the clock, and nobody can say which: what is too old then goes a day later.
 - With the month in it, the CPU time of all processes over 7 days takes 0.15 s, and over a day 0.03 s.
 
+**With the window.** A window that is closed is let go, with its model and its views, and built anew at the next opening.
+`make cost-app` measures the finished app without a window, against 60 MB; `make cost-app WINDOW=1` with its window
+open, which nobody sees, against 90 MB. What it comes to on a Mac is for the Mac pass (`docs/mac-pass.md`).
+
 ## The runner
 
-`SystemToolRunner` starts a tool by its full path, without a shell, and stops it after 2 seconds with all that it
-started. A tool that is late or fails gives no value. **The 2 seconds hold for the tools only:** nothing limits a
-reading inside the app's own process, and a call into IOKit that hangs holds its thread for good. The engine therefore
-reads away from the main thread, and one reading that hangs must not hold up the others.
+`SystemToolRunner` starts a tool by its full path, without a shell, and stops it after 2 seconds, `system_profiler`
+after 10, with all that it started. A tool that is late or fails gives no value. **These limits hold for the tools
+only:** nothing limits a reading inside the app's own process, and a call into IOKit that hangs holds its thread for
+good. The engine therefore reads away from the main thread, and one reading that hangs must not hold up the others.
 
 **A tool answers by the kind of the process that started it.** Below a program that runs translated, such as a shell
 built for Intel, `system_profiler` runs translated too, and answers as on an Intel Mac: `SPPowerDataType` then has no

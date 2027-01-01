@@ -16,6 +16,8 @@ public final class SettingsSession {
 
     private var isOpen = false
     private var shown: SettingsContent?
+    /// The settings that could not be saved since the last change that was kept.
+    private var unsaved: Set<SettingsContent.Row> = []
     /// What macOS said last.
     private var areNoticesRefused = false
     /// How often it was asked, so that a late answer does not take the place of a later one.
@@ -62,17 +64,19 @@ public final class SettingsSession {
     public func take(_ step: SettingsStep) {
         switch step {
         case .startAtLogin(let isOn):
-            do { try login.set(isOn) } catch {
-                say("The login items could not be changed: \(error)")
+            keep(.startAtLogin) {
+                // The setting first: when it cannot be saved, the login items stay.
+                try settings.change { $0.startsAtLogin = isOn }
+                do { try login.set(isOn) } catch {
+                    say("The login items could not be changed: \(error)")
+                }
             }
-            tell()
         case .appearance(let choice):
-            do { try appearance.set(choice) } catch { sayNotWritten(error) }
-            tell()
+            keep(.appearance) { try appearance.set(choice) }
         case .tellOfOverload(let isOn):
-            change { $0.tellsOfOverload = isOn }
+            keep(.overload) { try settings.change { $0.tellsOfOverload = isOn } }
         case .tellOfHealth(let isOn):
-            change { $0.tellsOfHealth = isOn }
+            keep(.health) { try settings.change { $0.tellsOfHealth = isOn } }
         case .addFolder:
             addFolder()
         case .removeFolder(let folder):
@@ -97,37 +101,54 @@ public final class SettingsSession {
     }
 
     private func add(_ folders: [String]) async {
+        let before = settings.now
         do {
             if let engine {
                 try await engine.add(codeFolders: folders)
             } else {
                 try settings.change { $0.add(codeFolders: folders) }
             }
+            noteKept(since: before)
         } catch {
-            sayNotWritten(error)
+            note(error, of: .folders)
         }
         tell()
     }
 
     private func remove(_ folder: String) async {
+        let before = settings.now
         do {
             if let engine {
                 try await engine.remove(codeFolder: folder)
             } else {
                 try settings.change { $0.remove(codeFolder: folder) }
             }
+            noteKept(since: before)
         } catch {
-            sayNotWritten(error)
+            note(error, of: .folders)
         }
         tell()
     }
 
-    private func change(_ change: (inout Settings) -> Void) {
-        do { try settings.change(change) } catch { sayNotWritten(error) }
+    /// Does this to one setting, and says what the sheet shows then.
+    private func keep(_ row: SettingsContent.Row, by change: () throws -> Void) {
+        let before = settings.now
+        do {
+            try change()
+            noteKept(since: before)
+        } catch {
+            note(error, of: row)
+        }
         tell()
     }
 
-    private func sayNotWritten(_ error: any Error) {
+    /// A change that is kept takes all lines away. Nothing is kept where nothing is other than `before`.
+    private func noteKept(since before: Settings) {
+        if settings.now != before { unsaved = [] }
+    }
+
+    private func note(_ error: any Error, of row: SettingsContent.Row) {
+        unsaved.insert(row)
         say("The settings could not be written: \(error)")
     }
 
@@ -162,7 +183,7 @@ public final class SettingsSession {
             areNoticesTurnedOff: areNoticesRefused,
             folders: (now.codeFolders ?? []).map {
                 SettingsContent.Folder(path: $0, name: CodeFolder.name(of: $0, home: home))
-            })
+            }, unsaved: unsaved)
         guard content != shown else { return }
         shown = content
         show(content)

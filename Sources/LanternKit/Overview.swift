@@ -9,17 +9,21 @@ public struct Overview: Equatable, Sendable {
     public var disk: Answer<Disk>
     public var services: Answer<UnwellServices>
     public var health: Answer<Health>
+    /// Nothing when all is well with the app's own work.
+    public var trouble: Trouble?
 
     /// Without a word, all is as before the first reading.
     public init(
         now: Now? = nil, lastHour: [Minute]? = nil, disk: Answer<Disk> = .notReadYet,
-        services: Answer<UnwellServices> = .notReadYet, health: Answer<Health> = .notReadYet
+        services: Answer<UnwellServices> = .notReadYet, health: Answer<Health> = .notReadYet,
+        trouble: Trouble? = nil
     ) {
         self.now = now
         self.lastHour = lastHour
         self.disk = disk
         self.services = services
         self.health = health
+        self.trouble = trouble
     }
 
     /// The worst state inside a view. Nothing when nothing is known of it: without data that is so of all.
@@ -61,7 +65,7 @@ public struct UnwellServices: Equatable, Sendable {
         self.crashLooping = crashLooping
     }
 
-    init(_ services: [KnownService]) {
+    init(_ services: some Sequence<KnownService>) {
         failing = services.count { $0.state == .failing }
         crashLooping = services.count { $0.state == .crashLooping }
     }
@@ -74,11 +78,16 @@ public struct UnwellServices: Equatable, Sendable {
 
 extension Engine {
     public var overview: Overview {
+        overview(withLastHour: true)
+    }
+
+    /// The window shows nothing of the last hour: without it, no row is asked of the record (plan 12, row 10).
+    func overview(withLastHour: Bool) -> Overview {
         Overview(
-            now: now, lastHour: lastHour,
+            now: now, lastHour: withLastHour ? lastHour : nil,
             disk: Answer(health.disk?.value, isAsked: isHealthAsked),
-            services: Answer(services.map(UnwellServices.init), isAsked: areServicesAsked),
-            health: healthAnswer)
+            services: Answer(unwellServices, isAsked: areServicesAsked),
+            health: healthAnswer, trouble: isMinuteLost ? .minuteNotRecorded : nil)
     }
 
     /// The health is told by its worst value. While some may still come, a value that is well is not known to be that.

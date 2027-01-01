@@ -96,6 +96,18 @@ let elsewhereDisk: [Picture] =
                 disk: DiskScene.elsewhere))
     }
 
+/// A known place and a code folder that were not read to their ends, in the window as it is and in the narrowest. No
+/// frame.
+let notReadDisk: [Picture] =
+    [("disk-not-read", 760.0), ("disk-not-read-narrow", Dimension.windowMinimumWidth.points)]
+    .flatMap { name, width in
+        Picture.ofWindow(
+            name, width: width, height: 780,
+            WindowView(
+                WindowContent(DiskScene.scanned.overview, clock: PopoverScene.clock), view: .disk,
+                disk: DiskScene.notRead))
+    }
+
 /// The window with the Health view.
 let health: [Picture] = HealthScene.allCases.flatMap { scene in
     let content = WindowContent(scene.overview, clock: PopoverScene.clock)
@@ -139,6 +151,40 @@ let settings: [Picture] = SettingsScene.allCases.flatMap { scene in
     ) { sheet }
 }
 
+/// What the app says when it cannot do its work (plan 12, D14 and D15), in its longest words. No frames.
+let lost: Overview = {
+    var overview = PopoverScene.normal.overview
+    overview.trouble = .minuteNotRecorded
+    return overview
+}()
+let trouble: [Picture] =
+    Picture.inBoth("popover-record-in-use", width: 320, height: 247) { _ in
+        PopoverView(PopoverContent(Overview(trouble: .recordInUse), clock: PopoverScene.clock))
+    }
+    + Picture.inBoth("popover-minute-not-recorded", width: 320, height: 247) { _ in
+        PopoverView(PopoverContent(lost, clock: PopoverScene.clock))
+    }
+    + Picture.ofWindow(
+        "load-record-in-use", width: Dimension.windowMinimumWidth.points,
+        height: Dimension.windowDefaultHeight.points,
+        WindowView(
+            WindowContent(Overview(trouble: .recordInUse), clock: PopoverScene.clock), view: .load,
+            load: LoadScene.noData.content))
+
+/// The settings sheet after changes that could not be saved, under a row of each kind.
+let notSaved: [Picture] = {
+    let load = LoadScene.now
+    var content = SettingsScene.on.content
+    content.unsaved = [.startAtLogin, .overload, .folders]
+    let sheet = SettingsView(content, windowHeight: 520)
+    return Picture.ofSheet(
+        "settings-not-saved", sheetHeight: sheet.height,
+        under: WindowView(
+            WindowContent(load.overview, clock: PopoverScene.clock), view: .load,
+            load: load.content)
+    ) { sheet }
+}()
+
 /// All that is built so far: a new screen is added here.
 let screens: [Picture] =
     Picture.inBoth("icon-looks", width: 760, height: 250) { IconLooks(isDark: $0) }
@@ -162,10 +208,10 @@ let screens: [Picture] =
     + hogs
     + serviceStates
     + disk
-    + narrowDisk + narrowScan + elsewhereDisk
+    + narrowDisk + narrowScan + elsewhereDisk + notReadDisk
     + health + narrowHealth
     + smallest
-    + settings
+    + settings + trouble + notSaved
     // The parts that the later views are made of.
     + Picture.inBoth("component-row", width: 740, height: 644) { _ in ComponentRows() }
     + Picture.inBoth("component-controls", width: 740, height: 880) { _ in ComponentControls() }

@@ -64,7 +64,12 @@ extension OnScreen {
                 contentRect: CGRect(x: 0, y: 0, width: 10, height: 10), styleMask: .borderless,
                 backing: .buffered, defer: true)
             witness.isReleasedWhenClosed = false
-            let chosen = ChosenAppearance(MacAppAppearance(), settings: SettingsStore(folder: nil))
+            // A choice is saved, so it needs a folder.
+            let folder = FileManager.default.temporaryDirectory.appending(
+                path: "lantern-test-\(UUID().uuidString)")
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let chosen = ChosenAppearance(
+                MacAppAppearance(), settings: SettingsStore(folder: folder))
             defer { NSApplication.shared.appearance = nil }
 
             let ofTheApp: [NSAppearance.Name?] = [.darkAqua, .aqua, .darkAqua]

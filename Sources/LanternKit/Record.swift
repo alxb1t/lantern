@@ -34,14 +34,19 @@ final class Record {
 
     /// Opens the record in this folder, or begins one. A test may say how many pages of 4 KB it may have: then SQLite
     /// refuses a row that needs more, as it does when the disk is full.
-    init(folder: URL, mostPages: Int? = nil) throws {
+    ///
+    /// A lock that another holds is waited for so long before that says `inUse`: a copy that is ending may not have let
+    /// go of it yet. The app holds its lock for good, so only another Lantern can make it wait (plan 12, D4).
+    init(
+        folder: URL, mostPages: Int? = nil, waitingForALock: Duration = Limits.waitForTheRecord
+    ) throws {
         let file = folder.appending(path: Self.fileName)
         if let found = try Self.writtenVersion(of: file), found > Self.version {
             throw RecordError.newer(version: found)
         }
         try DataFolder.makeFile(Self.fileName, in: folder)
         do {
-            database = try Database(file: file)
+            database = try Database(file: file, waitingForALock: waitingForALock)
             try prepare()
             if let mostPages { try database.run("PRAGMA max_page_count = \(mostPages)") }
         } catch let error as SQLError where error.isBusy {
@@ -274,14 +279,33 @@ final class Record {
         ).first
     }
 
-    /// The rows that have a stretch of an overload written to them, the oldest first. A row from before the limit moved
-    /// may have one and give none.
-    func overloadedMinutes(until end: Date) throws -> [Minute] {
-        try database.rows(
-            """
-            \(Self.selectMinutes) AND over_from IS NOT NULL AND ends <= ?
-            ORDER BY ends
-            """, .int(end.second), read: Self.minute)
+    /// The rows of the overloads that a peak of the time from `start` to `end` can be made of, the oldest first: those
+    /// that end in it, and before it those that go on to them without a pause that ends a peak, as far back as they
+    /// go (plan 12, R3-5). A row has a stretch of an overload written to it: one from before the limit moved may have one
+    /// and give none.
+    func overloadedMinutes(from start: Date, until end: Date) throws -> [Minute] {
+        // No row and no pause is measured more finely than the clock of the Mac is put right.
+        var reached = start - Self.clockStep
+        var rows = try overloaded(from: reached.second, through: end.second)
+        var earliest = rows.compactMap(\.overload?.start).min()
+        // A step back for as long as the earliest overload that was found lets one before it be of the same peak.
+        while let next = earliest.map({ $0 - Limits.peakIsOver / .seconds(1) - Self.clockStep }),
+            next < reached
+        {
+            let before = try overloaded(from: next.second, through: reached.second - 1)
+            rows = before + rows
+            reached = next
+            earliest = before.compactMap(\.overload?.start).min() ?? earliest
+        }
+        return rows
+    }
+
+    private func overloaded(from first: Int, through last: Int) throws -> [Minute] {
+        try database.rows(Self.selectOverloaded, .int(first), .int(last), read: Self.minute)
+    }
+
+    static var selectOverloaded: String {
+        "\(selectMinutes) AND over_from IS NOT NULL AND ends BETWEEN ? AND ? ORDER BY ends"
     }
 
     /// The columns that `minute` reads, of the rows that do not end before they begin and have cores that a Mac can
@@ -290,14 +314,14 @@ final class Record {
     private static let selectMinutes = """
         SELECT ends, seconds, load, cores, over_from, over_until,
             (SELECT earlier.load FROM minute AS earlier
-             WHERE earlier.ends BETWEEN minute.over_from - \(clockStep) AND minute.over_from + \(clockStep)
+             WHERE earlier.ends BETWEEN minute.over_from - \(Int(clockStep)) AND minute.over_from + \(Int(clockStep))
                 AND minute.over_from <= minute.ends - minute.seconds AND earlier.ends < minute.ends
                 AND earlier.over_until = earlier.ends
              ORDER BY earlier.ends DESC LIMIT 1)
         FROM minute WHERE seconds >= 0 AND cores BETWEEN 1 AND \(Limits.mostCores)
         """
 
-    private static let clockStep = Int(Limits.clockIsPutRight / .seconds(1))
+    private static let clockStep = Limits.clockIsPutRight / .seconds(1)
 
     private static func minute(_ row: Statement) -> Minute {
         let end = Date(second: row.int(0))

@@ -8,7 +8,9 @@ extension DiskContent {
         public let sort: DiskSort
         public let rows: [Project]
         /// The code folders that are not on this Mac, each with a row of its own, at the end of the list.
-        public let elsewhere: [Elsewhere]
+        public let elsewhere: [Unsized]
+        /// The code folders whose search was cut off: they stand after those.
+        public let cutOff: [Unsized]
         /// Such as `Show 16 more`, when the list is not whole.
         public let more: String?
         /// Why the list is empty.
@@ -27,17 +29,24 @@ extension DiskContent {
 
         init(
             _ projects: [DependencyProject], codeFolders: [String], unread: [String],
-            unreadable: [String], elsewhere: [String], home: String, sort: DiskSort, isLong: Bool,
+            unreadable: [String], elsewhere: [String], cutOff: [String], home: String,
+            sort: DiskSort,
+            isLong: Bool,
             now: Date,
             clock: ClockStyle
         ) {
             // One that has its row needs no sentence.
             self.unread = Self.words(
-                forUnread: unread.filter { !elsewhere.contains($0) }, unreadable: unreadable,
+                forUnread: unread.filter { !elsewhere.contains($0) && !cutOff.contains($0) },
+                unreadable: unreadable,
                 home: home)
-            self.elsewhere = codeFolders.filter(elsewhere.contains).map {
-                Elsewhere(path: $0, name: CodeFolder.name(of: $0, home: home))
+            func unsized(_ folders: [String], _ words: String) -> [Unsized] {
+                codeFolders.filter(folders.contains).map {
+                    Unsized(path: $0, name: CodeFolder.name(of: $0, home: home), words: words)
+                }
             }
+            self.elsewhere = unsized(elsewhere, DiskContent.notOnThisMac)
+            self.cutOff = unsized(cutOff, DiskContent.notRead)
             self.sort = sort
             offersSettings = codeFolders.isEmpty
             guard !codeFolders.isEmpty, !projects.isEmpty else {
@@ -45,7 +54,8 @@ extension DiskContent {
                 message =
                     codeFolders.isEmpty
                     ? "No code folders are set."
-                    : self.elsewhere.isEmpty ? "No dependency folders found." : nil
+                    : self.elsewhere.isEmpty && self.cutOff.isEmpty
+                        ? "No dependency folders found." : nil
                 count = nil
                 rows = []
                 more = nil
@@ -94,14 +104,17 @@ extension DiskContent {
         }
     }
 
-    /// A code folder that is not on this Mac: it has no size, and nothing of it is known.
-    public struct Elsewhere: Equatable, Sendable {
+    /// A code folder without a size: one that is not on this Mac, and nothing of it is known, or one whose search an
+    /// error cut off, and its projects are not known.
+    public struct Unsized: Equatable, Sendable {
         /// Its full path: the tooltip.
         public let path: String
         /// As it is written: `~/Code`.
         public let name: String
+        /// What stands for its size.
+        public let words: String
 
-        public var spoken: String { "\(name), \(DiskContent.notOnThisMac)" }
+        public var spoken: String { "\(name), \(words)" }
     }
 
     public struct Project: Equatable, Sendable {

@@ -167,7 +167,8 @@ func atAStartTheAppHoldsWhatWasChosenBefore(
     #expect(trial.mac.held == nil)
 }
 
-@MainActor @Test func aChoiceThatCannotBeWrittenHoldsAndIsThrown() throws {
+/// Plan 12, D15.
+@MainActor @Test func aChoiceThatCannotBeWrittenGoesBackAndIsThrown() throws {
     let folder = try TemporaryFolder()
     // A file where the folder of the data should be: nothing can be written in it.
     let file = folder.url.appending(path: "taken")
@@ -177,6 +178,6 @@ func atAStartTheAppHoldsWhatWasChosenBefore(
 
     #expect(throws: (any Error).self) { try chosen.set(.light) }
 
-    #expect(chosen.now == .light)
-    #expect(mac.shown == .light)
+    #expect(chosen.now == .auto)
+    #expect(mac.shown == .dark)
 }

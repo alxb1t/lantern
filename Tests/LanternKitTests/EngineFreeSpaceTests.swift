@@ -8,14 +8,17 @@ import Testing
 /// A disk of which a test sets how much is free, and counts how often it was asked.
 private final class FreeSpace: Sendable {
     private let free = Mutex<Int?>(200)
+    private let bytes: Int
     let asked = Counter()
+
+    init(bytes: Int = 1_000) { self.bytes = bytes }
 
     func set(_ bytes: Int?) { free.withLock { $0 = bytes } }
 
     var reader: PretendReader<Disk> {
         PretendReader { [self] in
             asked.add()
-            return free.withLock(\.self).map { Disk(bytes: 1_000, freeBytes: $0) }
+            return free.withLock(\.self).map { Disk(bytes: bytes, freeBytes: $0) }
         }
     }
 }
@@ -39,21 +42,40 @@ private func disk(_ free: Int) -> Answer<Disk> { .read(Disk(bytes: 1_000, freeBy
     #expect(await trial.engine.health.disk?.value == Disk(bytes: 1_000, freeBytes: 150))
 }
 
-@Test func theFreeSpaceIsToldOnlyWhenItIsAnother() async throws {
-    let space = FreeSpace()
+private let gigabyte = 1_000_000_000
+
+/// A block more or less at each reading is the way of a Mac in use: no screen shows it (plan 12, row 10).
+@Test func theFreeSpaceIsToldOnlyWhenWhatAScreenShowsOfItIsAnother() async throws {
+    let space = FreeSpace(bytes: 500 * gigabyte)
+    space.set(200 * gigabyte)
     let trial = try await EngineTrial(changing: { $0.disk = space.reader })
+    var told: [Int] = []
 
-    let first = await trial.told(in: .seconds(60))
-    let same = await trial.told(in: .seconds(60))
-    space.set(150)
-    let other = await trial.told(in: .seconds(60))
-    space.set(150)
-    let again = await trial.told(in: .seconds(60))
+    // The first answer, the same again, a block less, and then a gigabyte less, which the words show.
+    for free in [200 * gigabyte, 200 * gigabyte, 200 * gigabyte - 4_096, 199 * gigabyte] {
+        space.set(free)
+        told.append(await trial.told(in: .seconds(60)).count { $0 == .disk })
+    }
 
-    #expect(first.count { $0 == .disk } == 1)
-    #expect(!same.contains(.disk))
-    #expect(other.count { $0 == .disk } == 1)
-    #expect(!again.contains(.disk))
+    #expect(told == [1, 0, 0, 1])
+    // The view still has it as it was read.
+    #expect(
+        await trial.engine.diskState.disk
+            == .read(Disk(bytes: 500 * gigabyte, freeBytes: 199 * gigabyte)))
+}
+
+/// A tenth of the disk and more is *ok*, less is *watch*: a block may make that difference, in the same words.
+@Test func aStateThatChangesIsToldThoughTheWordsDoNot() async throws {
+    let space = FreeSpace(bytes: 500 * gigabyte)
+    space.set(50 * gigabyte)
+    let trial = try await EngineTrial(changing: { $0.disk = space.reader })
+    await trial.run(for: .seconds(60))
+
+    space.set(50 * gigabyte - 4_096)
+    let told = await trial.told(in: .seconds(120))
+
+    #expect(told.count { $0 == .disk } == 1)
+    #expect(await trial.engine.overview.status(of: .disk) == .watch)
 }
 
 /// The record gets it each hour, as before.

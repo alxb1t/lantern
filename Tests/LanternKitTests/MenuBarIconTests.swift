@@ -78,13 +78,15 @@ private func icon(
         $0.disk = PretendReader(Disk(bytes: 100_000, freeBytes: 4_000))
     }
     #expect(disk == MenuBarIcon(look: .calm, isMarked: true))
+}
 
-    // Also when the load itself is not known.
+/// With no data no view has a state, so none holds a *warn* (plan 12, D13): the unlit lantern stands alone.
+@Test func withNoDataTheIconCarriesNoDot() async throws {
     let battery = try await icon(load: nil) {
         $0.battery = PretendReader(
             Battery(cycles: 900, capacityPercent: 60, condition: "Service Recommended"))
     }
-    #expect(battery == MenuBarIcon(look: .noData, isMarked: true))
+    #expect(battery == MenuBarIcon(look: .noData, isMarked: false))
 }
 
 @Test func watchAloneGivesNoMark() async throws {
@@ -101,7 +103,7 @@ private func icon(
     }
 
     for view in [Topic.load, .disk, .health] {
-        #expect(await trial.engine.status(of: view) == .watch)
+        #expect(await trial.engine.overview.status(of: view) == .watch)
     }
     #expect(rule.icon == MenuBarIcon(look: .overloaded, isMarked: false))
 }

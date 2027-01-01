@@ -76,7 +76,7 @@ extension EngineTrial {
     #expect(!loom.isApples)
     #expect(loom.definition == "/Library/LaunchAgents/com.acme.plist")
     #expect(loom.since == trial.time.now.date - 180 * 60)
-    #expect(await trial.engine.status(of: .hogs) == .watch)
+    #expect(await trial.engine.overview.status(of: .hogs) == .watch)
 }
 
 @Test func fiveFailedStartsInTenMinutesAreACrashLoop() async throws {
@@ -113,7 +113,7 @@ extension EngineTrial {
     ).trial()
 
     #expect(await trial.states(of: "com.acme.loomd", minutes: 2) == [.crashLooping, .crashLooping])
-    #expect(await trial.engine.status(of: .hogs) == .warn)
+    #expect(await trial.engine.overview.status(of: .hogs) == .warn)
 }
 
 /// A service can write a second line of how its last run ended into its print, which then says nothing of that. The
@@ -181,7 +181,7 @@ extension EngineTrial {
     #expect(await trial.service("com.apple.shuttled")?.state == .idle)
     #expect(await trial.service("com.apple.spindled")?.state == .running)
     #expect(await trial.service("com.apple.spindled")?.isApples == true)
-    #expect(await trial.engine.status(of: .hogs) == .ok)
+    #expect(await trial.engine.overview.status(of: .hogs) == .ok)
 }
 
 /// Its run count is not read. A new process number after a failed exit is a failed start.
@@ -364,7 +364,7 @@ extension EngineTrial {
     await trial.run(for: .seconds(120))
 
     #expect(await trial.engine.services == nil)
-    #expect(await trial.engine.status(of: .hogs) == nil)
+    #expect(await trial.engine.overview.status(of: .hogs) == nil)
 }
 
 /// The runs that the next print shows are then those of more than ten minutes, and nobody knows of which.

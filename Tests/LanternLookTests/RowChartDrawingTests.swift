@@ -90,3 +90,12 @@ func theChartOfARowIsThatOfItsFrame(frame: String, isDark: Bool) throws {
     let parts = RowChartDrawing.parts(of: [1, 1], isLit: false)
     #expect(parts.map(\.colour) == [.chartInk, .chartInk, .lineScale])
 }
+
+/// Plan 12, row 22: the bars of a row are filled colour by colour, and its line after them.
+@Test func aRowIsThreeFillsAtTheMost() {
+    let parts = RowChartDrawing.parts(of: Array(repeating: 0.5, count: 24), isLit: true)
+    let fills = Fill.of(parts)
+
+    #expect(fills.map(\.colour) == [.chartInk, .textPrimary, .lineScale])
+    #expect(fills.flatMap(\.parts) == parts.map(\.part))
+}

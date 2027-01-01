@@ -13,7 +13,7 @@ extension Record {
         "CREATE TABLE crash_day (day INTEGER PRIMARY KEY, reports INTEGER NOT NULL)",
     ]
 
-    /// Notes that a value is asked for on this day. Says no when it was asked for already.
+    /// Notes that a value is asked for on this day. Says no when that was noted already.
     func noteAsked(_ value: HealthValue, on day: Day, at date: Date) throws -> Bool {
         let isAsked = try database.rows(
             "SELECT 1 FROM health WHERE day = ? AND what = ?", .int(day.number),

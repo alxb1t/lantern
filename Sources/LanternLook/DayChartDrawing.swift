@@ -26,6 +26,8 @@ struct DayChartDrawing {
 
     /// The bars and lines, the lowest first.
     private(set) var parts: [ColouredPart] = []
+    /// The same, as they are filled: few fills in place of a view for each bar and line.
+    private(set) var fills: [Fill] = []
     /// The words of the axis and of the line of the limit.
     private(set) var words: [Words] = []
     /// The numbers over the peaks, the oldest first.
@@ -92,6 +94,7 @@ struct DayChartDrawing {
             Self.line(from: CGPoint(0, Self.base + 0.5), to: CGPoint(plot, Self.base + 0.5)))
         addAxis(chart.ticks)
         addPeaks(chart.peaks, width: width)
+        fills = Fill.of(parts)
 
         // The note and the drawing stand in the empty part, before the history, when it has room for both.
         if let text = chart.historyNote, let bar = chart.historyBar,
@@ -227,5 +230,20 @@ struct DayChartDrawing {
             part: DrawnPart(
                 .outline([.move(start), .line(end)]), .line(width: 1, hasRoundEnds: false)),
             colour: .lineScale)
+    }
+}
+
+/// Keeps the drawing of the day's chart that was made last: it is made anew only when the chart or the width is another,
+/// not at each pass of the view (plan 12, row 22).
+final class KeptDayChart {
+    private var last: (chart: DayChart, width: Double, drawing: DayChartDrawing)?
+    private(set) var makings = 0
+
+    func drawing(of chart: DayChart, width: Double) -> DayChartDrawing {
+        if let last, last.width == width, last.chart == chart { return last.drawing }
+        let drawing = DayChartDrawing(chart, width: width)
+        makings += 1
+        last = (chart, width, drawing)
+        return drawing
     }
 }

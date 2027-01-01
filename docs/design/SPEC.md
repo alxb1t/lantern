@@ -41,7 +41,7 @@ The levels scale with the core count: busy starts at 6 × cores, overloaded abov
 
 **Old and large is not a state.** A place of 5 GB or more, unused for 90 days or more, stands out by weight: name, size and age in semibold. A project does the same from 1 GB of dependency folders and 90 days untouched. Neither gets a colour, and neither changes the state of Disk.
 
-**Not states:** *not allowed* and *not available*. They are written in `text.secondary` and have no state mark.
+**Not states:** *not allowed*, *not available* and *not read*. They are written in `text.secondary` and have no state mark.
 
 ## 3. Menu bar icon
 
@@ -54,7 +54,7 @@ The levels scale with the core count: busy starts at 6 × cores, overloaded abov
 | overloaded | above 130 | Lantern, overloaded |
 | no data yet | there is no data (section 8) | Lantern, no data yet |
 
-**The mark** is a dot at the top right. It shows on any look while any view holds a *warn*. It does not show for *watch*.
+**The mark** is a dot at the top right. It shows on any look while any view holds a *warn*. It does not show for *watch*. With no data no view has a state (sections 4, 5 and 8), so no view holds a *warn* then: the unlit lantern stands alone until the next reading of the load (plan 12, D13).
 
 The look is drawn from the 1-minute load average. It changes only after two readings in a row agree, so that it does not flicker. Each look is a fixed drawing. It is not a live value.
 
@@ -96,6 +96,16 @@ Footer, without a hairline: `Read 14:32:05` at the left; `Open Lantern` and the 
 | 6 | all *ok*, and the load is busy | `Busy since 14:10.` |
 | 7 | all *ok*, and the load is calm | `All quiet.` |
 
+**Trouble** (plan 12, D14). When the engine does not run, the popover is as with no data, and its line says why in place of `No reading yet.`:
+
+| The record | Line |
+|---|---|
+| another Lantern has it | `Another Lantern is using the record.` |
+| a newer Lantern wrote it | `The record is from a newer Lantern.` |
+| it cannot be opened for any other reason, such as a folder that is refused or cannot be written | `Lantern cannot open its record.` |
+
+When the row of the last minute was not written, the line reads `The last minute was not recorded.` until a row is written again, in place of cases 2 to 7. The views stay as they are. With no data, the line of the lantern that is out comes first.
+
 A view counts once, by its state (section 2). Load counts as a view at *watch* while it is overloaded. Case 2 counts the views at *warn* only. A time is when that level began. On battery the line stays as it is. With a fifth view the counts go on to five.
 
 Keys: Up and Down move between rows, Return opens, Escape closes.
@@ -124,6 +134,8 @@ The app remembers size, position and last view. When the window grows, the name 
 On battery the lantern is dim, in every view. Frame: `load-on-battery`.
 
 **With no data** (section 8) the lantern is out, and Load and Health read `No reading yet` in place of the read time. As in the popover, no view has a state then, so the sidebar shows no marks. Load shows the one word `reading`, in `type.title` and `text.secondary`, in place of its number and level; its chart shows the history it has, and its *now* list is empty. Hogs, Disk and Health show what they last read. Frame: `load-no-data`.
+
+When the engine does not run (section 4, *Trouble*), Load and Health read the same words as the popover's line in place of `No reading yet`, and each value reads `reading`.
 
 ### 5.1 Load
 
@@ -206,6 +218,7 @@ Sizes are space used on disk, not apparent size. *Last used* is the newest acces
 | Scanned | `Scanned today 09:12` and `Rescan` |
 | Scanning | `Scanning, 3 of 7 places`; `Rescan` disabled; a 3 pt progress line; `Grey sizes are from 09:12, until each folder is read again.` Each row has a symbol before its name and a value in the column `Read` (below). The free space is always current |
 | Not allowed | a lock, `not allowed`, and `Open System Settings`. Below: `macOS has not let Lantern read this folder. Its size is counted in everything else.` The row goes to the end of the list |
+| Not read | an error cut the walk through the folder off: `not read`, in `text.secondary`, with no lock and no button, and below the row `Lantern could not read this folder to its end.` Its size is counted in everything else. A code folder whose search was cut off has such a row and line at the end of *Dependency folders*, and its projects are not listed. No frame |
 | Empty | `0 GB` and `empty` |
 | Not found | the name in `text.secondary` and `not found`; no size |
 | Not on this Mac | a place or a code folder in a cloud folder that is not downloaded, or on a network share, is not read: nothing is fetched. A place: as *Not found*, with `not on this Mac` in `text.secondary`. A code folder has such a row too, at the end of *Dependency folders*, by its path from the home folder on, such as `~/Work`; with no project to show, no message stands there. No frame |
@@ -297,6 +310,8 @@ A sheet over the window, 420 wide, on `ground.popover`, with the title `Settings
 | Folders that hold my code projects | empty; `Add folder` opens the folder chooser; the minus removes a folder from this list only |
 
 With no folders set, the list is empty and only `Add folder` stands under the heading. Frame: `settings-off-and-empty`, which also shows both notifications off.
+
+A change that cannot be saved is not made (plan 12, D15): the switch or the choice is as the settings file holds it, what it does elsewhere is as before, and under its row stands `Could not be saved.`, in the style of `Turned off in System Settings`, until the next change that is kept. That of the folders stands under `Add folder`. Where both lines belong to one row, this one is the upper.
 
 Changes apply at once. `Done`, Return or Escape closes the sheet. `Done` is the prominent button, and the switches are the system's (section 10, Controls). If macOS has notifications turned off for Lantern, both switches are disabled, with `Turned off in System Settings` below them.
 
@@ -558,6 +573,10 @@ The key and the bar sit on one panel with padding 11, 12, 12; inside it the bar 
 | Popover, Load, first 10 minutes | `no history yet` |
 | Popover, with no data | `reading` in each row, and the line `No reading yet.` |
 | Window, with no data | `No reading yet` in the header of Load and Health; `reading` in place of the load |
+| Popover and window, another Lantern has the record | `Another Lantern is using the record.` as the popover's line and in the header of Load and Health; each value `reading` |
+| Popover and window, the record of a newer Lantern | `The record is from a newer Lantern.`, in the same places |
+| Popover and window, the record cannot be opened | `Lantern cannot open its record.`, in the same places |
+| Popover, the last minute was not written | the line `The last minute was not recorded.` |
 | Load chart, first day | `History starts today at 13:44.` |
 | Load, a moment before the history began | `No record for this time.` |
 | Load, a moment while the Mac slept | `The Mac was asleep.` |
@@ -569,12 +588,14 @@ The key and the bar sit on one panel with padding 11, 12, 12; inside it the bar 
 | Disk, an empty place | `0 GB`, `empty` |
 | Disk, a place that does not exist | `not found` |
 | Disk, not allowed | `not allowed`, and the line in 5.3 |
+| Disk, a folder that was not read to its end | `not read`, and `Lantern could not read this folder to its end.` |
 | Disk, no code folders | `No code folders are set.` |
 | Disk, no dependency folders | `No dependency folders found.` |
 | Health, first day | `Trends start today, with one reading each. Crash reports go back 30 days.` |
 | Health, no crash reports | `0 reports in 30 days`, `None on disk.` |
 | Any value the Mac does not give | `not available` |
 | Settings, no code folders | no text: only `Add folder` under the heading |
+| Settings, a change that cannot be saved | `Could not be saved.` under its row |
 
 ## 12. Accessibility
 

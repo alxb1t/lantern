@@ -63,7 +63,9 @@ public actor Engine {
     private(set) var isHealthAsked = false
     private var dailyHealth: DailyHealth
     /// What was told of the free space last.
-    private var toldDisk = Answer<Disk>.notReadYet
+    private var toldDisk = Answer<ShownDisk>.notReadYet
+    /// Whether the last row of the minute could not be written.
+    private(set) var isMinuteLost = false
     /// The newest changes that could not be written yet.
     private var unwritten: [ServiceID: ServiceChange] = [:]
     private var unwrittenTallies: [ServiceID: ServiceTally] = [:]
@@ -205,8 +207,10 @@ public actor Engine {
     /// Looks at what the engine costs, and has the schedule give way when that is too much, or no more.
     private func weigh(at moment: Moment) async {
         guard let cost = await ownCost.ask() else { return }
-        // What the scans used is left out: to give way makes no scan cheaper, and one a day is by plan (A5).
-        thrift.take(cost.cpuTime - scanCost.total, at: moment.awake, hadScreen: hadScreen)
+        // Only what to give way can change is weighed. No scan is cheaper for it, and one a day is by plan (A5); nor is
+        // what is drawn, on the main thread (plan 12, D6).
+        thrift.take(
+            cost.cpuTime - scanCost.total - cost.mainThread, at: moment.awake, hadScreen: hadScreen)
         hadScreen = schedule.isScreenOpen
         guard schedule.givesWay != thrift.givesWay else { return }
         change { $0.givesWay = thrift.givesWay }
@@ -255,7 +259,7 @@ public actor Engine {
         meter = CPUMeter()
         heaviest = []
         knownServices.noticeGap()
-        schedule.begin(at: moment.elapsed)
+        schedule.beginAfterAGap(at: moment.elapsed)
         if isAsleep { keepSleep(of: slept, until: moment) }
     }
 
@@ -322,8 +326,9 @@ public actor Engine {
     }
 
     private func tellFreeSpace() {
-        guard diskState.disk != toldDisk else { return }
-        toldDisk = diskState.disk
+        let disk = Answer(health.disk.map { ShownDisk($0.value) }, isAsked: isHealthAsked)
+        guard disk != toldDisk else { return }
+        toldDisk = disk
         tell(.disk)
     }
 
@@ -373,10 +378,10 @@ public actor Engine {
         noticeHealth()
     }
 
-    /// The battery and the SSD are asked through a slow tool: once a day (plan 00, D3).
+    /// The battery and the SSD are asked through a slow tool: until it answers, once a day (plan 00, D3; plan 12, D3).
     private func mayAsk(for value: HealthValue, at moment: Moment) -> Bool {
         guard value == .battery || value == .drive else { return true }
-        return tryToWrite { try dailyHealth.askOnceADay(for: value, at: moment) } ?? false
+        return tryToWrite { try dailyHealth.mayAsk(for: value, at: moment) } ?? false
     }
 
     private func keep(_ answer: HealthAnswer, at moment: Moment) {
@@ -398,10 +403,12 @@ public actor Engine {
     private func keep(_ stretch: Stretch, until end: Moment) {
         guard let minute = stretch.row(endingAt: end) else { return }
         lastSleep = nil
+        isMinuteLost = true
         tryToWrite {
             // First, so that a full disk gets some room.
             try record.clean(at: end.date)
             try record.add(minute, stretch.usage)
+            isMinuteLost = false
             tell(.minute(minute))
         }
     }
@@ -458,6 +465,16 @@ public actor Engine {
         areServicesRead ? knownServices.all : nil
     }
 
+    /// One service, without the list of all.
+    func service(_ id: ServiceID) -> KnownService? {
+        knownServices.service(id)
+    }
+
+    /// How many services are not well. Nothing before the first reading of them.
+    var unwellServices: UnwellServices? {
+        areServicesRead ? knownServices.unwell : nil
+    }
+
     /// Keeps the file of a service that a print has named.
     func note(definition: String, of id: ServiceID) {
         knownServices.note(definition: definition, of: id)
@@ -472,21 +489,14 @@ public actor Engine {
         try dailyHealth.trend(days: days, until: time.now.date)
     }
 
-    /// The state of a view: the worst that is in it. Nothing when nothing is known of it.
-    public func status(of view: Topic) -> Status? {
-        switch view {
-        case .load: now?.load.level.status
-        case .hogs: services?.map(\.state.status).max()
-        case .disk: health.status(of: .disk)
-        case .health: health.worstStatus
-        }
-    }
-
-    /// What the engine costs, and what gives way for it. Nothing for its first ten minutes, and when macOS does not
-    /// say.
+    /// What the engine costs, without what is drawn and without the scans, and what gives way for it. Nothing for its
+    /// first ten minutes, and when macOS does not say.
     public var cost: EngineCost? {
         thrift.overADay.map { EngineCost(overADay: $0, givesWay: thrift.givesWay) }
     }
+
+    /// How often the record was asked for something, or given something.
+    var statementsRun: Int { record.database.statementsRun }
 
     /// How much there is in the record.
     var recordSize: RecordSize {

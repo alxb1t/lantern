@@ -318,3 +318,62 @@ private func lines(_ drawing: DayChartDrawing) -> [Double] {
     #expect(late.words.box.maxX < 500)
     #expect(drawing.pointer(at: CGPoint(x: 540, y: 50), chart: chart) == nil)
 }
+
+/// The pixels of a screen at twice the size that both parts may touch.
+private func touch(_ one: DrawnPart, _ other: DrawnPart) -> Bool {
+    let (a, b) = (one.pixels, other.pixels)
+    return a.minX < b.maxX && b.minX < a.maxX && a.minY < b.maxY && b.minY < a.maxY
+}
+
+/// Plan 12, row 22: filled colour by colour, the chart is the same to the pixel. Each part is in one fill, and of two
+/// parts that share a pixel the later one is filled later, and not with the other.
+@Test(arguments: LoadScene.allCases, [440.0, 564, 709.2, 1_600])
+func theFillsDrawWhatThePartsDraw(scene: LoadScene, width: Double) {
+    let drawing = DayChartDrawing(scene.content.chart, width: width)
+
+    var places: [Int] = []
+    var left = drawing.fills.map { Array($0.parts) }
+    for part in drawing.parts {
+        // The first fill of its colour that has it next.
+        guard
+            let place = left.indices.first(where: {
+                drawing.fills[$0].colour == part.colour && left[$0].first == part.part
+            })
+        else {
+            Issue.record("A part is in no fill, or not in its order")
+            return
+        }
+        left[place].removeFirst()
+        places.append(place)
+    }
+    #expect(left.allSatisfy { $0.isEmpty })
+    for later in places.indices {
+        for earlier in 0..<later
+        where touch(drawing.parts[earlier].part, drawing.parts[later].part) {
+            #expect(places[earlier] < places[later], "parts \(earlier) and \(later)")
+        }
+    }
+    // Some 200 parts, and a few fills.
+    #expect(drawing.fills.count <= 12)
+}
+
+@Test func theDrawingOfTheDayIsMadeOnceForAChartAndAWidth() {
+    let kept = KeptDayChart()
+    let chart = LoadScene.now.content.chart
+
+    #expect(kept.drawing(of: chart, width: 564).parts == DayChartDrawing(chart, width: 564).parts)
+    _ = kept.drawing(of: chart, width: 564)
+    // The same chart read again, as every 5 seconds.
+    _ = kept.drawing(of: LoadScene.now.content.chart, width: 564)
+    #expect(kept.makings == 1)
+
+    let wider = kept.drawing(of: chart, width: 600)
+    #expect(kept.makings == 2)
+    #expect(wider.parts == DayChartDrawing(chart, width: 600).parts)
+
+    let other = LoadScene.peakSelected.content.chart
+    #expect(other != chart)
+    let drawn = kept.drawing(of: other, width: 600)
+    #expect(kept.makings == 3)
+    #expect(drawn.parts == DayChartDrawing(other, width: 600).parts)
+}

@@ -60,14 +60,14 @@ struct LiveEngine {
             #expect(abs(service.since.timeIntervalSinceNow) < 300)
             #expect(service.isApples ? service.runs == nil : service.runs ?? 0 >= 0)
         }
-        #expect(await engine.status(of: .hogs) != nil)
+        #expect(await engine.overview.status(of: .hogs) != nil)
 
         // Not every Mac has a battery, and one may refuse the rest of these.
         let health = await engine.health
         #expect(health.memory?.value.pressure != nil && health.memory?.value.memory != nil)
         #expect(health.heat?.value.secondsAboveNominal == 0)
-        #expect(await engine.status(of: .disk) != nil)
-        #expect(await engine.status(of: .health) != nil)
+        #expect(await engine.overview.status(of: .disk) != nil)
+        #expect(await engine.overview.status(of: .health) != nil)
         let today = try #require(try await engine.healthTrend(days: 2).last)
         #expect(today.health.memory == health.memory)
         // The free space is asked with each reading of the load, and the record has that of the last reading of the

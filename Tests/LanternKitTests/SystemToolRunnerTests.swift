@@ -55,6 +55,30 @@ func aToolThatWritesWithoutEndIsNoOutputBeforeItsTimeIsUp() throws {
     #expect(start.duration(to: clock.now) < limit)
 }
 
+/// The app ignores SIGINT and SIGTERM for its whole process, and what is ignored stays ignored in a program that it
+/// starts. A tool starts with every signal at its default. SIGUSR1 stands for them here: nothing else in the run
+/// uses it.
+@Test func aToolEndsByASignalThatItsStarterIgnores() throws {
+    let before = signal(SIGUSR1, SIG_IGN)
+    defer { signal(SIGUSR1, before) }
+    let tools = try StandInTools(.ps, script: "kill -USR1 $$; echo lived")
+
+    #expect(tools.runner().run(.ps) == .failed(-SIGUSR1))
+}
+
+/// The mask of the thread that starts a tool is not the tool's: it starts with no signal held back.
+@Test func aToolStartsWithNoSignalHeldBack() throws {
+    var held = sigset_t()
+    var before = sigset_t()
+    sigemptyset(&held)
+    sigaddset(&held, SIGUSR2)
+    pthread_sigmask(SIG_BLOCK, &held, &before)
+    defer { pthread_sigmask(SIG_SETMASK, &before, nil) }
+    let tools = try StandInTools(.ps, script: "kill -USR2 $$; echo lived")
+
+    #expect(tools.runner().run(.ps) == .failed(-SIGUSR2))
+}
+
 @Test(arguments: [("echo half; exit 113", Int32(113)), ("kill -9 $$", -9)])
 func aToolThatFailsSaysHow(script: String, code: Int32) throws {
     let tools = try StandInTools(.launchctl, script: script)
@@ -68,8 +92,32 @@ func aToolThatFailsSaysHow(script: String, code: Int32) throws {
     #expect(tools.runner().run(.launchctlPrint(.system)) == .notStarted)
 }
 
-@Test func aToolHasTwoSeconds() {
-    #expect(SystemToolRunner().limit == .seconds(2))
+@Test func theRunnerGivesEachToolItsOwnTime() {
+    for tool in [SystemTool.ps, .launchctlPrint(.system), .systemProfiler(.battery)] {
+        #expect(SystemToolRunner().limit(of: tool) == tool.limit)
+    }
+}
+
+/// With the limits of the app: `system_profiler` is heard after 5 seconds.
+@Test(.timeLimit(.minutes(2)))
+func aSlowSystemInformationIsHeard() throws {
+    let tools = try StandInTools(.systemProfiler, script: "sleep 5; echo heard")
+
+    #expect(
+        tools.runnerWithTheLimitsOfTheApp().run(.systemProfiler(.battery)) == .output("heard\n"))
+}
+
+/// The same script in the place of `ps` or `launchctl` is stopped, after their 2 seconds.
+@Test(
+    .timeLimit(.minutes(2)),
+    arguments: [
+        (SystemTool.Program.ps, SystemTool.ps),
+        (.launchctl, .launchctlPrint(.system)),
+    ])
+func theOtherToolsAreStoppedAfterTwoSeconds(program: SystemTool.Program, tool: SystemTool) throws {
+    let tools = try StandInTools(program, script: "sleep 5; echo heard")
+
+    #expect(tools.runnerWithTheLimitsOfTheApp().run(tool) == .late)
 }
 
 /// A tool that has ended stays in the system's list until the one who started it asks for its end. An app that
@@ -137,5 +185,12 @@ func aLateToolIsStoppedWithAllThatItStarted(script: String) async throws {
             if count > 0 { wasUp = true }
             if count < 0 { try await Task.sleep(for: .milliseconds(10)) }
         }
+    }
+}
+
+extension StandInTools {
+    /// The real runner, with these tools, each with the time that the app gives it.
+    fileprivate func runnerWithTheLimitsOfTheApp() -> SystemToolRunner {
+        SystemToolRunner(toolsUnder: root.url.path, limit: nil)
     }
 }

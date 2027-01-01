@@ -29,6 +29,14 @@ public enum SystemTool: Hashable, Sendable {
         }
     }
 
+    /// How long it may take before it is stopped.
+    var limit: Duration {
+        switch program {
+        case .ps, .launchctl: Limits.tool
+        case .systemProfiler: Limits.profiler
+        }
+    }
+
     public var arguments: [String] {
         switch self {
         case .ps:
@@ -61,4 +69,10 @@ public enum ToolOutcome: Equatable, Sendable {
 /// Runs a system tool and gives what it wrote.
 public protocol ToolRunner: Sendable {
     func run(_ tool: SystemTool) -> ToolOutcome
+}
+
+extension Duration {
+    /// How long `poll` may wait when this much of a tool's time is left, in milliseconds: never below 0, which `poll`
+    /// takes as no limit at all.
+    var timeForPoll: Int32 { Int32(max(0, (self / .milliseconds(1)).rounded(.up))) }
 }

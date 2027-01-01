@@ -118,7 +118,8 @@ extension EngineTrial {
     #expect(try await trial.numbers() == [8, 3, 3])
 }
 
-/// macOS runs a job that it missed in a sleep when it wakes: the reading before is a minute of waking time old.
+/// macOS runs a job that it missed in a sleep when it wakes: the reading before is a minute of waking time old. The
+/// services are read a quarter of a minute after the wake (plan 12, D8).
 @Test func aRunRightAfterASleepIsSeen() async throws {
     let time = PretendTime(asleep: [.seconds(100)..<(.seconds(30_000))])
     let trial = try await trial(time: time) { Print(runs: $0 < 1_000 ? 1 : 2) }
@@ -126,7 +127,7 @@ extension EngineTrial {
     await trial.run(for: .seconds(30_100))
 
     #expect(try await trial.numbers() == [2, 1, 1])
-    #expect(try await trial.lastRun() == "30000 code(1)")
+    #expect(try await trial.lastRun() == "30015 code(1)")
 }
 
 /// Ten minutes and more without a print: what ran then, nobody saw.

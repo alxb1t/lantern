@@ -86,15 +86,32 @@ struct KnownServices {
         self.lastSeen = lastSeen
     }
 
-    /// By label.
+    /// How many are not well, as of the last reading.
+    private(set) var unwell = UnwellServices()
+    /// `all`, once somebody asked for it, until a service changes.
+    private var sorted: [KnownService]?
+
+    /// By label. There are some thousand of them, so they are sorted for who wants the list, and for nothing that is
+    /// asked at each tick (plan 12, row 6).
     var all: [KnownService] {
-        follows.values.map(\.known).sorted {
+        mutating get {
+            let all = sorted ?? Self.byLabel(follows.values.map(\.known))
+            sorted = all
+            return all
+        }
+    }
+
+    func service(_ id: ServiceID) -> KnownService? { follows[id]?.known }
+
+    private static func byLabel(_ services: [KnownService]) -> [KnownService] {
+        services.sorted {
             ($0.id.label, $0.id.domain.target) < ($1.id.label, $1.id.domain.target)
         }
     }
 
     mutating func note(definition: String, of id: ServiceID) {
         follows[id]?.known.definition = definition
+        sorted = nil
     }
 
     /// Nobody was there for a while.
@@ -152,7 +169,10 @@ struct KnownServices {
             changes[id] = new.last
             if follows.removeValue(forKey: id) != nil { isNew = true }
         }
-        return (new, counted, isNew ? all.filter { toTell.contains($0.id) } : nil)
+        guard isNew else { return (new, counted, nil) }
+        sorted = nil
+        unwell = UnwellServices(follows.values.lazy.map(\.known))
+        return (new, counted, Self.byLabel(toTell.compactMap { service($0) }))
     }
 
     /// Takes the count of a print. Says whether the counts are new to the record.

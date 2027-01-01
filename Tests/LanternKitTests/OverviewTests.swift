@@ -62,6 +62,24 @@ import Testing
     #expect(await trial.engine.overview.services == .read(UnwellServices(failing: 2)))
 }
 
+/// A time that is at the first reading of the health at once, and stands there.
+private final class TimeOfTheHealth: EngineTime {
+    private let start = Date.now
+    private let elapsed = Mutex(Duration.zero)
+
+    var now: Moment {
+        let passed = elapsed.withLock(\.self)
+        return Moment(date: start + passed / .seconds(1), elapsed: passed, awake: passed)
+    }
+
+    func wait(until elapsed: Duration, tolerance: Duration) async throws {
+        guard elapsed > Limits.healthAfterStart else {
+            return self.elapsed.withLock { $0 = elapsed }
+        }
+        try await Task.sleep(for: .seconds(1_000_000))
+    }
+}
+
 /// The battery takes its time. Until all have answered, that the others are well says nothing of the worst value.
 @Test(
     .timeLimit(.minutes(2)),
@@ -77,7 +95,7 @@ func theHealthWaitsForItsLastValueUnlessOneIsNotWell(heat: HeatState, isTold: Bo
         return .pretend
     }
     let folder = try TemporaryFolder()
-    let engine = try Engine(mac: mac, folder: folder.url, time: StandingTime())
+    let engine = try Engine(mac: mac, folder: folder.url, time: TimeOfTheHealth())
     let run = Task { await engine.run() }
     while await engine.health.heat == nil { try await Task.sleep(for: .milliseconds(5)) }
 

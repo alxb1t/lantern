@@ -54,9 +54,18 @@ public enum Limits {
     /// So many of those are asked again at one reading, by turns, of the `checksAtAReading`, and after those that are
     /// not checked yet: on a real Mac some tens may have no print.
     static let failedPrintsAtAReading = 4
-    /// The health. The battery and the SSD are asked at the first of these readings of a day, and no other.
+    /// The health. The battery and the SSD are asked at the first of these readings of a day, and at no other once
+    /// their tool has answered.
     static let healthOnMains = Duration.seconds(3_600)
     static let healthOnBattery = Duration.seconds(6 * 3_600)
+    /// So long after its first tick the engine first reads it: not in the seconds in which the app starts (plan 12,
+    /// D9).
+    static let healthAfterStart = Duration.seconds(10)
+    /// So many times in a day at the most they are asked while the tool gives no answer (plan 12, D3).
+    static let triesOfADay = 3
+    /// So long after a sleep, or a time in which the engine was held up, the services are read, and on battery the
+    /// processes too (plan 12, D8), and the health no sooner: a wake that is over before then starts no tool.
+    static let afterAWake = Duration.seconds(15)
     /// How much later than its time a reading may come, as a part of the time between two: macOS then wakes the
     /// processor once for many.
     static let lateness = 0.1
@@ -64,7 +73,13 @@ public enum Limits {
     /// So many readings in a row are missed before what was read last is too old: too old to show, and too old for a
     /// row to go on from.
     static let missedReadings = 3
-    /// A reading that has not come by then is a missed one. A system tool has 2 seconds of these.
+    /// A system tool that has not ended by then is stopped: `ps` and `launchctl print`.
+    static let tool = Duration.seconds(2)
+    /// The same for `system_profiler`, which may need far longer, above all just after a login (plan 12, D3). The
+    /// readers that use it are those of the health, with their patience below.
+    static let profiler = Duration.seconds(10)
+
+    /// A reading that has not come by then is a missed one. A `ps` or a `launchctl print` has 2 seconds of these.
     static let patience = Duration.seconds(3)
     /// The same for the services, which are some thirty tools, one after the other. Nothing else waits for them.
     static let patienceWithServices = Duration.seconds(120)
@@ -84,6 +99,9 @@ public enum Limits {
     static let cost = 0.01
     /// The memory, as Activity Monitor shows it: 60 MB. No schedule makes it less, so it is measured alone.
     static let memoryBytes = 60 * 1_024 * 1_024
+    /// The memory with the window open: 90 MB, until the Mac pass has a figure (plan 12, D16). It is red only above this
+    /// in `make cost-app WINDOW=1`, which judges nothing else.
+    static let memoryWithAWindowBytes = 90 * 1_024 * 1_024
     /// The time of that average, while the Mac is awake.
     static let costDay = Duration.seconds(86_400)
     /// What it costs is known after so much time without a screen, or after so much in all. It is also the least time
@@ -107,6 +125,11 @@ public enum Limits {
     /// Before so much is recorded, a chart of the last hour says that there is no history yet.
     static let shortestHistory = Duration.seconds(600)
 
+    /// The most files with several links of which a scan keeps in mind that they are counted: some MB (plan 12, D11).
+    static let mostLinkedFiles = 250_000
+    /// A scan reads what it has used of the processor once in so many questions whether it is to go on.
+    static let entriesToAClockReading = 256
+
     // Sleep.
 
     /// macOS has a clock that goes on while the Mac sleeps and one that stands still. They are read one after the
@@ -126,7 +149,15 @@ public enum Limits {
     /// A scan of the disk starts by itself so long after the start of the last one (plan 05, D9).
     static let betweenDailyScans = Duration.seconds(86_400)
 
+    // The end.
+
+    /// So long after its end was asked for the app ends, whatever has not returned (plan 12, D5).
+    static let longestEnd = Duration.seconds(5)
+
     // The record.
+
+    /// So long the record waits for a lock before it says that another has it (plan 12, D4).
+    static let waitForTheRecord = Duration.seconds(2)
 
     /// macOS sets its clock by the time of a server. When that puts it back by no more than this, no row makes room for
     /// the next one.

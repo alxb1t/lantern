@@ -24,9 +24,21 @@ struct Schedule {
     private var last: [Errand: Duration] = [:]
     /// When it began, or began anew. An errand that was not done since is due from then on.
     private var start = Duration.zero
+    /// Whether it began anew after a gap: the errands that start tools then wait a moment.
+    private var isAfterAGap = false
+    /// When something was first done. Nothing before it.
+    private var firstTick: Duration?
 
     init(start: Duration) {
         begin(at: start)
+    }
+
+    /// Begins anew after a sleep, or a time in which the engine was held up: as `begin`, but the services wait, and on
+    /// battery the processes too (plan 12, D8), and the health when it is due by then. A Mac that is woken in the
+    /// background may sleep again at once.
+    mutating func beginAfterAGap(at start: Duration) {
+        begin(at: start)
+        isAfterAGap = true
     }
 
     /// Begins anew: the readings are due at once, and the first row a minute later. The health keeps its time: what it
@@ -73,6 +85,7 @@ struct Schedule {
 
     /// What is due by now. It counts as done.
     mutating func take(at now: Duration) -> Set<Errand> {
+        if firstTick == nil { firstTick = now }
         var taken = Set(Errand.allCases.filter { due($0) <= now })
         if taken.contains(.record) { taken.formUnion([.load, .processes]) }
         if taken.contains(.load) { taken.insert(.power) }
@@ -85,6 +98,20 @@ struct Schedule {
     }
 
     private func due(_ errand: Errand) -> Duration {
-        last[errand].map { $0 + interval(of: errand) } ?? start
+        let due = last[errand].map { $0 + interval(of: errand) } ?? start + wait(before: errand)
+        // The health keeps its time over a gap, which may have run out in it: its tools are as slow as any.
+        guard errand == .health, isAfterAGap else { return due }
+        return max(due, start + Limits.afterAWake)
+    }
+
+    /// How long after `start` an errand that was not done since is due.
+    private func wait(before errand: Errand) -> Duration {
+        switch errand {
+        case .services: isAfterAGap ? Limits.afterAWake : .zero
+        case .processes: isAfterAGap && !isOnMains ? Limits.afterAWake : .zero
+        // It reads much, and the first tick falls in the seconds in which the app starts (plan 12, D9).
+        case .health: max(.zero, (firstTick ?? start) + Limits.healthAfterStart - start)
+        case .power, .load, .record: .zero
+        }
     }
 }

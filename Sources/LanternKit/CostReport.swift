@@ -76,21 +76,24 @@ public struct CostReport: Sendable {
     }
 }
 
-/// What something has cost, held against the two limits (plan 01, D3).
+/// What something has cost, held against the two limits (plan 01, D3). With a window open only the memory is judged, by
+/// a limit of its own (plan 12, D16).
 struct AgainstLimits {
     /// Of one core.
     let cpuShare: Double
     let mostMemoryBytes: Int
+    var hasWindow = false
 
-    private var isCPUOver: Bool { cpuShare > Limits.cost }
-    private var isMemoryOver: Bool { mostMemoryBytes > Limits.memoryBytes }
+    var memoryLimit: Int { hasWindow ? Limits.memoryWithAWindowBytes : Limits.memoryBytes }
+    private var isCPUOver: Bool { !hasWindow && cpuShare > Limits.cost }
+    private var isMemoryOver: Bool { mostMemoryBytes > memoryLimit }
 
     var isUnder: Bool { !isCPUOver && !isMemoryOver }
 
     var verdict: String {
         let over = (isCPUOver ? ["of the CPU"] : []) + (isMemoryOver ? ["of the memory"] : [])
-        return over.isEmpty
-            ? "Under both limits." : "Over the limit " + over.joined(separator: " and ") + "."
+        guard over.isEmpty else { return "Over the limit " + over.joined(separator: " and ") + "." }
+        return hasWindow ? "Under the limit of the memory." : "Under both limits."
     }
 }
 

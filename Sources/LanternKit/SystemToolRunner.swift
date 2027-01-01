@@ -2,24 +2,27 @@ import Darwin
 import Synchronization
 
 /// The one place in the package that starts a process: one of the three system tools, by its full path,
-/// without a shell. It blocks its thread until the tool has ended, and stops it after 2 seconds, or as soon as
-/// it has written more than `Limits.mostToolOutput`.
+/// without a shell. It blocks its thread until the tool has ended, and stops it when its time is up
+/// (`SystemTool.limit`), or as soon as it has written more than `Limits.mostToolOutput`.
 public struct SystemToolRunner: ToolRunner {
     private let root: String
-    let limit: Duration
+    /// One limit for every tool, in place of each one's own: for the tests.
+    private let oneLimit: Duration?
 
     public init() {
-        self.init(toolsUnder: "", limit: .seconds(2))
+        self.init(toolsUnder: "", limit: nil)
     }
 
     /// For the tests alone: the same three tools, looked for below a folder that holds stand-ins.
-    init(toolsUnder root: String, limit: Duration) {
+    init(toolsUnder root: String, limit: Duration?) {
         self.root = root
-        self.limit = limit
+        oneLimit = limit
     }
 
+    func limit(of tool: SystemTool) -> Duration { oneLimit ?? tool.limit }
+
     public func run(_ tool: SystemTool) -> ToolOutcome {
-        let end = SuspendingClock.now + limit
+        let end = SuspendingClock.now + limit(of: tool)
         guard let started = start(tool) else { return .notStarted }
         defer { close(started.output) }
         guard let output = started.readAll(until: end), let status = started.status(until: end)
@@ -50,8 +53,18 @@ public struct SystemToolRunner: ToolRunner {
         var attributes: posix_spawnattr_t?
         posix_spawnattr_init(&attributes)
         defer { posix_spawnattr_destroy(&attributes) }
-        posix_spawnattr_setflags(
-            &attributes, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_CLOEXEC_DEFAULT))
+        // Every signal at its default and none held back: the app ignores SIGINT and SIGTERM, and a tool that took
+        // that over could not be ended by them.
+        var all = sigset_t()
+        sigfillset(&all)
+        posix_spawnattr_setsigdefault(&attributes, &all)
+        var none = sigset_t()
+        sigemptyset(&none)
+        posix_spawnattr_setsigmask(&attributes, &none)
+        let flags =
+            POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_CLOEXEC_DEFAULT | POSIX_SPAWN_SETSIGDEF
+            | POSIX_SPAWN_SETSIGMASK
+        posix_spawnattr_setflags(&attributes, Int16(flags))
 
         let path = root + tool.program.rawValue
         // One language for all: a Mac set to another writes 7,25 where this reads 7.25.
@@ -78,10 +91,10 @@ private struct StartedTool {
         var all: [UInt8] = []
         var piece = [UInt8](repeating: 0, count: 65_536)
         while SuspendingClock.now < end {
-            let left = SuspendingClock.now.duration(to: end) / Duration.milliseconds(1)
+            let left = SuspendingClock.now.duration(to: end)
             var waiting = pollfd(fd: output, events: Int16(POLLIN), revents: 0)
             // Nothing yet, or a signal came between: the time that is left decides.
-            guard poll(&waiting, 1, Int32(left.rounded(.up))) > 0 else { continue }
+            guard poll(&waiting, 1, left.timeForPoll) > 0 else { continue }
             let count = read(output, &piece, piece.count)
             if count == 0 { return all }
             if count > 0 { all += piece[..<count] }

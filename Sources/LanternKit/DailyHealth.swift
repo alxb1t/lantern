@@ -12,6 +12,9 @@ struct DailyHealth {
     private var lastHeat: Duration?
     /// The same for the memory pressure.
     private var lastPressure: Duration?
+    /// How often a value may still be asked for on its day, while it gave no answer. It is kept here alone: the
+    /// record knows only that there was a try.
+    private var triesLeft: [HealthValue: (day: Day, count: Int)] = [:]
 
     /// Goes on with what the record has of this day.
     init(record: Record, timeZone: TimeZone, now: Date) throws {
@@ -21,11 +24,34 @@ struct DailyHealth {
         latest = try record.health(from: today, to: today).first?.health ?? Health()
     }
 
-    /// Notes that this value is asked for on this day, and says whether it is for the first time: also when nothing
-    /// came of that, and when the engine was started again. What cannot be noted is not asked, and may be the next
-    /// time.
-    func askOnceADay(for value: HealthValue, at moment: Moment) throws -> Bool {
-        try record.noteAsked(value, on: day(of: moment), at: moment.date)
+    /// Whether the battery or the SSD is to be asked now, and notes it. Once a day holds for an answer, not for a try
+    /// (plan 12, D3): while a day has none, the value is asked for `Limits.triesOfADay` times in all. An engine that was
+    /// started again adds one try to those that were. What cannot be noted is not asked, and may be the next time.
+    mutating func mayAsk(for value: HealthValue, at moment: Moment) throws -> Bool {
+        let today = day(of: moment)
+        guard !hasAnswer(for: value, on: today) else { return false }
+        let left: Int
+        if let known = triesLeft[value], known.day == today {
+            left = known.count
+        } else {
+            let isFirst = try record.noteAsked(value, on: today, at: moment.date)
+            left = isFirst ? Limits.triesOfADay : 1
+        }
+        guard left > 0 else { return false }
+        triesLeft[value] = (today, left - 1)
+        return true
+    }
+
+    /// Whether the tool has answered on this day. The drive has its wear from the drive itself: the tool's answer is the
+    /// self-test.
+    private func hasAnswer(for value: HealthValue, on day: Day) -> Bool {
+        let date: Date? =
+            switch value {
+            case .battery: latest.battery?.date
+            case .drive: latest.drive.flatMap { $0.value.selfTest == nil ? nil : $0.date }
+            case .heat, .memory, .crashes, .disk: nil
+            }
+        return date.map { Day($0, in: timeZone) == day } ?? false
     }
 
     /// Takes the free space as it is now, for what is shown: the record gets it with the health.

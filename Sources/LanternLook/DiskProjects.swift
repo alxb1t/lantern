@@ -83,6 +83,12 @@ struct DiskProjects: View {
                     view(of: row)
                         .id(DiskStop.project(row.path))
                 }
+                ForEach(dependencies.cutOff, id: \.path) { row in
+                    view(of: row)
+                        .id(DiskStop.project(row.path))
+                    DiskNote(words: DiskContent.notReadLine, isPastASign: false)
+                        .padding(.bottom, Space.three.points)
+                }
             }
         }
     }
@@ -110,8 +116,9 @@ struct DiskProjects: View {
         .accessibilityFocused(heard, equals: stop)
     }
 
-    /// A code folder that is not on this Mac: as a place that is not found, its name soft and no size.
-    private func view(of row: DiskContent.Elsewhere) -> some View {
+    /// A code folder that is not on this Mac, or that was not read to its end: as a place that is not found, its name
+    /// soft and no size.
+    private func view(of row: DiskContent.Unsized) -> some View {
         let soft = Color(ColourToken.textSecondary)
         let stop = DiskStop.project(row.path)
         return ListRow(isFocused: ringed == stop, isFlush: true) {
@@ -124,7 +131,7 @@ struct DiskProjects: View {
                     .cell(.leading)
                 Text("").cell()
                 // Wider than its column in a narrow window: the one before it is empty.
-                Text(DiskContent.notOnThisMac).foregroundStyle(soft).wholeCell()
+                Text(row.words).foregroundStyle(soft).wholeCell()
                 Text("").cell()
             }
         }

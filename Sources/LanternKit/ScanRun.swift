@@ -5,7 +5,8 @@ import Synchronization
 /// say that it is done.
 enum ScanStep: Sendable {
     case place(KnownPlace, FolderAnswer)
-    case projects([DependencyProject], unreadable: [String], elsewhere: [String])
+    case projects(
+        [DependencyProject], unreadable: [String], elsewhere: [String], cutOff: [String])
 }
 
 /// The CPU time that the threads of the scans used, as they say it while they run.
@@ -44,27 +45,40 @@ struct ScanRun: Sendable {
         let thread = Thread { [self] in
             ScanThread.lowerPriority()
             var noted = clock()
-            // Also says what it used since the last question: a long reading is counted while it goes on.
-            func goesOn() -> Bool {
+            var questions = 0
+            // Says what it used since it was last counted.
+            func count() {
                 let used = clock()
                 cost.add(used - noted)
                 noted = used
+            }
+            // A walk asks before each entry. The clock is read for only some of them, and a long reading is counted while
+            // it goes on all the same.
+            func goesOn() -> Bool {
+                questions += 1
+                if questions.isMultiple(of: Limits.entriesToAClockReading) { count() }
                 return !cut.value
             }
-            defer { giver.finish() }
+            // The last of it is counted before the stream ends, however it ends.
+            defer {
+                count()
+                giver.finish()
+            }
             for (place, path) in places {
                 guard goesOn() else { return }
                 let answer = scanner.measure(path, goesOn: goesOn)
                 guard goesOn() else { return }
-                // Nothing although nobody said to stop: an error cut the walk off. Such a place is one that could not be
-                // read: its row says so, and the scan goes on to its end.
-                giver.yield(.place(place, answer ?? .notAllowed))
+                count()
+                // Nothing although nobody said to stop: an error cut the walk off. Its row says so, and the scan goes on to
+                // its end.
+                giver.yield(.place(place, answer ?? .notRead))
             }
             guard let codeFolders else { return }
             var projects: [DependencyProject] = []
             var read: [String] = []
             var unreadable: [String] = []
             var elsewhere: [String] = []
+            var cutOff: [String] = []
             // Those around before those inside them, and else in the order of the list.
             func around(_ folder: String) -> Int {
                 codeFolders.count { $0 != folder && CodeFolder.isReached(folder, from: $0) }
@@ -82,19 +96,24 @@ struct ScanRun: Sendable {
                     unreadable.append(folder)
                     continue
                 }
-                // Nothing when the search was cut off, also by an error: the scan then ends without a result, and the last
-                // one stays. A place has a row to say that it was not read, but projects would be gone from their list
-                // without a word. Only short memory makes `fts` give up here, and that passes: the walk opens each
-                // folder by its full path, so one that is too long is refused and noted long before the 65 535 bytes at
-                // which `fts` itself stops.
-                guard let found = scanner.projects(in: folder, goesOn: goesOn), goesOn() else {
-                    return
+                let found = scanner.projects(in: folder, goesOn: goesOn)
+                // A scan that was told to stop ends without a result, and the last one stays.
+                guard goesOn() else { return }
+                // Nothing although nobody said to stop: an error cut the search off. The projects that it found are not
+                // all of them, so the folder has a row that says so, in their place. Only short memory makes `fts` give
+                // up here: the walk opens each folder by its full path, so one that is too long is refused and noted
+                // long before the 65 535 bytes at which `fts` itself stops.
+                guard let found else {
+                    cutOff.append(folder)
+                    continue
                 }
                 read.append(folder)
                 projects += found
             }
+            count()
             let all = Self.once(projects)
-            giver.yield(.projects(all, unreadable: unreadable, elsewhere: elsewhere))
+            giver.yield(
+                .projects(all, unreadable: unreadable, elsewhere: elsewhere, cutOff: cutOff))
         }
         thread.name = "lantern.scan"
         thread.start()

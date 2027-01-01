@@ -138,6 +138,7 @@ extension FolderAnswer {
         case .notAllowed: "not allowed"
         case .notFound: "not found"
         case .notOnThisMac: DiskContent.notOnThisMac
+        case .notRead: DiskContent.notRead
         }
     }
 }

@@ -31,6 +31,8 @@ extension DiskContent {
         public let offersSettings: Bool
         /// It is not on this Mac: its words for the size are long.
         public let isElsewhere: Bool
+        /// The line below the row, of one that was not read to its end. Not while a scan runs.
+        public let note: String?
         public let isCopied: Bool
         /// What it takes on disk, as far as it is known.
         let bytes: Int
@@ -80,6 +82,7 @@ extension DiskContent {
             var hasButtons = true
             var isRefused = false
             var isElsewhere = false
+            var isCutOff = false
             switch reading?.answer {
             case .read(let use):
                 if let lastUsed = use.lastUsed, use.bytes > 0 {
@@ -102,6 +105,11 @@ extension DiskContent {
                 isElsewhere = true
                 isNameSoft = true
                 hasButtons = false
+            // Nothing says how large it is, and nothing is to be allowed (plan 12, D12).
+            case .notRead:
+                size = DiskContent.notRead
+                isCutOff = true
+                hasButtons = false
             case .notAllowed:
                 size = "not allowed"
                 // While it scans, a place that is waited for or read says so: the lock is for one that this scan was
@@ -121,8 +129,11 @@ extension DiskContent {
             self.hasButtons = hasButtons
             self.isElsewhere = isElsewhere
             offersSettings = isRefused && progress == nil
+            note = isCutOff && progress == nil ? DiskContent.notReadLine : nil
             // The refusal and the absence are soft; so is what waits to be read again.
-            isSoft = reading == nil || isRefused || isNameSoft || (progress != nil && new == nil)
+            isSoft =
+                reading == nil || isRefused || isCutOff || isNameSoft
+                || (progress != nil && new == nil)
         }
 
         /// A place of this size or more, unused for long, stands out.
@@ -137,7 +148,8 @@ extension DiskContent {
         }
     }
 
-    /// By size and then by name; then an empty one, one that is not found, one that is not allowed. While a scan runs
+    /// By size and then by name; then an empty one, one without a size, as one that is not found, one that is not
+    /// allowed. While a scan runs
     /// nothing changes its place, but for one that is refused. A scan reads the places in this order, too; the first
     /// one in the order of `KnownPlace`.
     static func order(last: DiskScan?, progress: ScanProgress?) -> [KnownPlace] {
@@ -148,7 +160,7 @@ extension DiskContent {
                 case .read(let use):
                     use.bytes > 0 && use.lastUsed != nil
                         ? (0, -use.bytes, place.name) : (1, 0, place.name)
-                case nil, .notFound, .notOnThisMac: (2, 0, place.name)
+                case nil, .notFound, .notOnThisMac, .notRead: (2, 0, place.name)
                 case .notAllowed: (3, 0, place.name)
                 }
             }

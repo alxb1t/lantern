@@ -28,16 +28,15 @@ struct DiskPlaces: View {
             ForEach(content.places, id: \.place) { row in
                 view(of: row)
                     .id(DiskStop.place(row.place))
+                if let note = row.note {
+                    // Under the name, past a sign where the row has one.
+                    DiskNote(words: note, isPastASign: row.sign != .none)
+                        .padding(.bottom, Space.three.points)
+                }
             }
             if let line = content.notAllowedLine {
-                Text(line)
-                    .font(.token(.row))
-                    .foregroundStyle(Color(ColourToken.textSecondary))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(minHeight: TypeToken.row.line)
-                    .padding(.top, Space.three.points)
-                    // Under the name, past the lock.
-                    .padding(.leading, 18)
+                // Under the name, past the lock.
+                DiskNote(words: line, isPastASign: true)
             }
         }
     }
@@ -166,5 +165,21 @@ struct DiskPlaces: View {
         } else {
             SymbolButton(.copyPath, press: press)
         }
+    }
+}
+
+/// A sentence below a row that says why it has no size.
+struct DiskNote: View {
+    let words: String
+    let isPastASign: Bool
+
+    var body: some View {
+        Text(words)
+            .font(.token(.row))
+            .foregroundStyle(Color(ColourToken.textSecondary))
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(minHeight: TypeToken.row.line)
+            .padding(.top, Space.three.points)
+            .padding(.leading, isPastASign ? 18 : 0)
     }
 }

@@ -49,6 +49,9 @@ public struct DiskContent: Equatable, Sendable {
 
     /// What stands for the size of a folder that is not on this Mac.
     public static let notOnThisMac = "not on this Mac"
+    /// What stands for the size of a folder that an error kept Lantern from reading to its end, and the line below it.
+    public static let notRead = "not read"
+    public static let notReadLine = "Lantern could not read this folder to its end."
     public static let rescanTitle = "Rescan"
     public static let showInFinderTitle = "Show in Finder"
     public static let copyPathTitle = "Copy path"
@@ -149,7 +152,8 @@ public struct DiskContent: Equatable, Sendable {
             Dependencies(
                 $0.projects, codeFolders: state.codeFolders,
                 unread: progress == nil ? $0.unread(of: state.codeFolders) : [],
-                unreadable: $0.unreadableFolders, elsewhere: $0.foldersElsewhere, home: home,
+                unreadable: $0.unreadableFolders, elsewhere: $0.foldersElsewhere,
+                cutOff: $0.foldersCutOff, home: home,
                 sort: sort, isLong: isLong, now: now, clock: clock)
         }
     }

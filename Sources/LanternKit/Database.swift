@@ -23,8 +23,8 @@ final class Database {
     private let handle: OpaquePointer
     private var statements: [String: Statement] = [:]
 
-    /// Opens a file that is there.
-    init(file: URL) throws {
+    /// Opens a file that is there. A statement that finds it locked tries again for so long before it gives up.
+    init(file: URL, waitingForALock: Duration = .zero) throws {
         var handle: OpaquePointer?
         let code = sqlite3_open_v2(
             file.path(percentEncoded: false), &handle, SQLITE_OPEN_READWRITE, nil)
@@ -34,6 +34,8 @@ final class Database {
             throw SQLError(code: code, description: words)
         }
         self.handle = handle
+        // Before the first statement, which may be the one that meets a lock.
+        sqlite3_busy_timeout(handle, Int32(waitingForALock / .milliseconds(1)))
     }
 
     deinit {
@@ -43,6 +45,9 @@ final class Database {
 
     /// How many statements are kept prepared: one for each text that was run.
     var preparedStatements: Int { statements.count }
+
+    /// How often one was run. A test counts by it what asks the file for anything.
+    private(set) var statementsRun = 0
 
     func run(_ sql: String, _ values: SQLValue...) throws {
         _ = try rows(sql, values) { _ in }
@@ -70,6 +75,7 @@ final class Database {
         -> [Row]
     {
         let statement = try statement(sql)
+        statementsRun += 1
         defer {
             sqlite3_reset(statement.handle)
             sqlite3_clear_bindings(statement.handle)

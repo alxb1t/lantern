@@ -49,7 +49,7 @@ public final class DiskSession {
         self.date = date
         self.pause = pause
         self.show = show
-        state = Self.unknown(engine)
+        state = DiskState()
     }
 
     /// Lasts for as long as the Disk view is seen, until its task is cancelled. The words of days and ages turn over with
@@ -109,7 +109,7 @@ public final class DiskSession {
     /// The view is left, or the window closes: the long list and what was copied are dropped, and so is what was read,
     /// so that no old number is seen again.
     public func leave() {
-        state = Self.unknown(engine)
+        state = DiskState()
         shown = nil
         built = nil
         isLong = false
@@ -120,10 +120,6 @@ public final class DiskSession {
     /// Waits until all that was asked is answered, and every pause is over.
     func settled() async {
         while let task = errands.values.first { await task.value }
-    }
-
-    private static func unknown(_ engine: Engine?) -> DiskState {
-        DiskState(disk: engine == nil ? .notAvailable : .notReadYet)
     }
 
     private func read(_ engine: Engine) async {

@@ -140,9 +140,9 @@ func aPathThatOnlyBeginsAlikeIsNoApplicationsFolder(bundle: String) throws {
     #expect(SettingsStore(folder: folder.url).now.startsAtLogin)
 }
 
-/// The login items are set all the same when the settings cannot be written.
+/// Nothing goes on that the settings do not keep (plan 12, D15).
 @MainActor
-@Test func aSettingThatCannotBeWrittenIsThrownAndTheSwitchActsAllTheSame() throws {
+@Test func aSettingThatCannotBeWrittenIsThrownAndTheLoginItemsStay() throws {
     let folder = try TemporaryFolder()
     try folder.write(Data("no folder".utf8), to: folder.url.appending(path: "taken"))
     let items = PretendLoginItems(.present)
@@ -152,8 +152,8 @@ func aPathThatOnlyBeginsAlikeIsNoApplicationsFolder(bundle: String) throws {
 
     #expect(throws: (any Error).self) { try start.set(false) }
 
-    #expect(items.asked == ["unregister"])
-    #expect(!start.isOn)
+    #expect(items.asked == [])
+    #expect(start.isOn)
 }
 
 /// In an Applications folder the switch shows whether Lantern is in the login items, whatever was asked for.

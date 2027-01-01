@@ -24,6 +24,8 @@ public enum FolderAnswer: Codable, Equatable, Sendable {
     case notFound
     /// It is not on this Mac, in a cloud folder or on a share of a server, and was not opened.
     case notOnThisMac
+    /// An error cut the walk through it off: it has no size (plan 12, D12).
+    case notRead
 }
 
 /// A project with dependency folders in it.
@@ -98,11 +100,13 @@ public struct DiskScan: Codable, Equatable, Sendable {
     public var unreadableFolders: [String]
     /// The code folders that are not on this Mac: nor are they among those that it has read.
     public var foldersElsewhere: [String]
+    /// The code folders whose search an error cut off: nor are they among those that it has read.
+    public var foldersCutOff: [String]
 
     public init(
         start: Date, end: Date, places: [KnownPlace: PlaceReading], projects: [DependencyProject],
         codeFolders: [String]? = nil, unreadableFolders: [String] = [],
-        foldersElsewhere: [String] = []
+        foldersElsewhere: [String] = [], foldersCutOff: [String] = []
     ) {
         self.start = start
         self.end = end
@@ -111,6 +115,7 @@ public struct DiskScan: Codable, Equatable, Sendable {
         self.codeFolders = codeFolders
         self.unreadableFolders = unreadableFolders
         self.foldersElsewhere = foldersElsewhere
+        self.foldersCutOff = foldersCutOff
     }
 }
 

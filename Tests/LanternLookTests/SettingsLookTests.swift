@@ -27,6 +27,18 @@ private func folders(_ count: Int) -> [SettingsContent.Folder] {
     #expect(SettingsLook.height(both, inWindow: 520) == 360 + 16 + 6 + 16)
 }
 
+/// Plan 12, D15: a line under a row is as high as one of macOS, and has the same room where a hairline comes after it.
+@Test(arguments: [
+    (SettingsContent.Row.startAtLogin, 22.0), (.appearance, 16), (.overload, 22), (.health, 16),
+    (.folders, 16),
+])
+func theLineOfAChangeThatWasNotSavedHasItsRoom(row: SettingsContent.Row, room: Double) {
+    var content = SettingsContent()
+    content.unsaved = [row]
+
+    #expect(SettingsLook.height(content, inWindow: 520) == 360 + room)
+}
+
 /// The frame `settings-refused`: under a window of 520 the sheet goes from 48 to 528, and of its eight folders the list
 /// has room for 82 points, which is two rows and half of the third.
 @Test func withBothRefusalsAndEightFoldersTheSheetIsAsInItsFrame() {

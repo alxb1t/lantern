@@ -65,8 +65,8 @@ public final class ChosenAppearance {
 
     public var now: Appearance { settings.now.appearance }
 
-    /// The user chooses one, and the app shows it at once. One that cannot be written holds all the same until the app
-    /// ends, and this throws the reason.
+    /// The user chooses one, and the app shows it at once. With one that cannot be written the app shows the choice that
+    /// is kept, and this throws the reason.
     public func set(_ choice: Appearance) throws {
         defer { hold() }
         try settings.change { $0.appearance = choice }

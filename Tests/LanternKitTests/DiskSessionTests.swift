@@ -116,7 +116,8 @@ private final class Trial {
     var measured: Int { scanner.asked.count { $0 == path(.toolCaches) } }
 }
 
-/// The app goes on without a record: the view says what it can, and `Rescan` does nothing.
+/// The app goes on without a record: the view says what it can, each value that it has not read as `reading` (plan 12,
+/// D14), and `Rescan` does nothing.
 @MainActor
 @Test(.timeLimit(.minutes(2)))
 func withoutAnEngineTheViewSaysWhatItCan() async throws {
@@ -134,7 +135,7 @@ func withoutAnEngineTheViewSaysWhatItCan() async throws {
 
     let content = try #require(shown.last)
     #expect(content.header == "Not scanned yet")
-    #expect(content.figure == nil && content.noFigure == "not available")
+    #expect(content.figure == nil && content.noFigure == "reading")
     #expect(content.places.count == KnownPlace.allCases.count)
     #expect(
         content.places.allSatisfy { $0.size.isEmpty && $0.fullPath.hasPrefix(NSHomeDirectory()) })

@@ -154,6 +154,13 @@ extension Trial {
     /// The detail of the opened service.
     var opened: HogsContent.OpenedService? { window.hogsContent?.services?.opened }
 
+    /// The run counts of the rows of Apple's that are listed, empty for one that was not read.
+    var runsOfApples: [String] {
+        items.compactMap {
+            if case .service(let row) = $0, row.owner == .apple { row.runs } else { nil }
+        }
+    }
+
     /// How many rows of Apple's are listed.
     var apples: Int {
         items.count { if case .service(let row) = $0 { row.owner == .apple } else { false } }
@@ -190,11 +197,20 @@ extension Mac {
                     lastExit: .code(0), program: "/usr/libexec/shuttled", arguments: [],
                     startsOnDemand: true)
             },
-            serviceDetails: [
+            serviceDetails: Dictionary(
+                uniqueKeysWithValues: (0..<apples).map {
+                    (
+                        "com.apple.\(10 + $0)",
+                        ServiceDetail(
+                            definition: "/System/Library/LaunchDaemons/com.apple.\(10 + $0).plist",
+                            state: "not running", program: nil, runs: 4, lastExit: .code(0))
+                    )
+                }
+            ).merging([
                 failing.label: ServiceDetail(
                     definition: failingFile, state: "not running", program: "/opt/acme/bin/loom",
                     runs: 3, lastExit: .code(1))
-            ],
+            ]) { first, _ in first },
             definitions: [failingFile: ServiceDefinition(runsAtLoad: true)])
     }
 }
@@ -281,6 +297,95 @@ extension OnScreen {
             #expect(trial.window.window === window)
         }
 
+        /// Plan 12, *The window*: after a close the window, its model and its hosting view are gone. The next opening has
+        /// them anew, where the window stood, with the view it showed and the choices of each view.
+        @Test(.timeLimit(.minutes(1)))
+        func closedItIsLetGoAndOpensAgainWithItsPlaceItsViewAndItsChoices() async throws {
+            let trial = try Trial(mac: .pretend(folders: CountedFolders()))
+            defer { trial.end() }
+            _ = try await trial.open(.disk)
+            try await trial.wait { trial.window.diskContent != nil }
+            trial.window.diskSession.take(.rescan)
+            try await trial.wait { trial.window.diskContent?.dependencies != nil }
+            trial.window.diskSession.take(.sort(.untouched))
+            _ = try await trial.open(.hogs)
+            trial.window.hogsSession.choose(HogsPeriod.week)
+            trial.window.hogsSession.choose(HogsList.services)
+            try await trial.wait { trial.window.hogsContent?.list == .services }
+
+            weak var window: MainWindow?
+            weak var model: WindowModel?
+            weak var views: NSView?
+            let frame = CGRect(x: 60, y: 70, width: 800, height: 600)
+            // What is taken of the three here is let go here too: nothing of the test holds them.
+            autoreleasepool {
+                let shown = trial.window.window
+                shown?.setFrame(frame, display: true)
+                window = shown
+                model = trial.window.model
+                views = shown?.contentView
+                #expect(shown != nil && model != nil && views != nil)
+                // Command-W, and its button, do this.
+                shown?.performClose(nil)
+            }
+            #expect(!trial.window.isOpen)
+            #expect(trial.window.window == nil)
+            #expect(trial.window.model == nil)
+
+            let end = ContinuousClock.now + .seconds(20)
+            while window != nil || model != nil || views != nil {
+                guard ContinuousClock.now < end else {
+                    Issue.record(
+                        "Still there after the close: window \(window != nil), model \(model != nil), views \(views != nil)"
+                    )
+                    return
+                }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+
+            let again = try await trial.open()
+            #expect(again.frame == frame)
+            #expect(trial.wordsSaid.last == "The window shows Hogs")
+            try await trial.wait { trial.window.hogsContent != nil }
+            #expect(trial.window.hogsContent?.list == .services)
+            #expect(trial.window.hogsContent?.period == .week)
+            _ = try await trial.open(.disk)
+            try await trial.wait { trial.window.diskContent?.dependencies != nil }
+            #expect(trial.window.diskContent?.dependencies?.sort == .untouched)
+        }
+
+        /// Opened again in the same turn as it was closed, there is a new window, and the letting go of the old one does
+        /// not take it.
+        @Test(.timeLimit(.minutes(1)))
+        func openedAtOnceAfterACloseTheNewWindowStays() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            weak var old: MainWindow?
+            do {
+                let window = try await trial.open(.health)
+                old = window
+                window.performClose(nil)
+            }
+            trial.window.open()
+
+            try await trial.wait { trial.window.window?.isVisible == true }
+            let end = ContinuousClock.now + .seconds(20)
+            while old != nil {
+                guard ContinuousClock.now < end else {
+                    Issue.record("The closed window is still there")
+                    return
+                }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            let new = try #require(trial.window.window)
+            #expect(new.isVisible)
+            #expect(new.contentView != nil)
+            let delegate: AnyObject? = new.delegate
+            #expect(delegate === trial.window)
+            #expect(trial.window.isOpen)
+            try await trial.wait(isFollowing: true, "opened at once")
+        }
+
         @Test(.timeLimit(.minutes(1)))
         func closedItAsksForNothingAndOpensAgainAsItWas() async throws {
             let trial = try Trial()
@@ -297,10 +402,12 @@ extension OnScreen {
             try await trial.wait(isFollowing: false, "closed")
 
             let again = try await trial.open()
-            #expect(again === window)
+            // A new one, at the place of the old (plan 12, D16).
+            #expect(again !== window)
             #expect(again.frame == CGRect(x: 60, y: 70, width: 800, height: 600))
             #expect(trial.wordsSaid.last == "The window shows Hogs")
             try await trial.wait(isFollowing: true, "opened again")
+            again.layoutIfNeeded()
             #expect(try buttons(of: again).map(\.minY) == [18, 18, 18])
         }
 
@@ -428,13 +535,13 @@ extension OnScreen {
                 by: { try press(window, "\u{F702}", code: 123) })
 
             window.performClose(nil)
-            _ = try await trial.open()
-            window.makeKey()
+            let again = try await trial.open()
+            again.makeKey()
             try await trial.wait { trial.window.loadContent != nil }
 
             try await trial.send(
                 "Down after the second opening", until: { trial.memory.place.view != .load },
-                by: { try press(window, "\u{F701}", code: 125) })
+                by: { try press(again, "\u{F701}", code: 125) })
         }
 
         /// Not when the window is only out of sight. What the view said is dropped with it.
@@ -741,6 +848,43 @@ extension OnScreen {
                 by: { try click(window, x: 215, y: 395) })
         }
 
+        /// Plan 12, R3-9: of a long list of Apple's the runs are read for the rows on screen, and for those that are
+        /// scrolled into sight then.
+        @Test(.timeLimit(.minutes(1)))
+        func theRunsOfApplesAreReadForTheRowsOnScreen() async throws {
+            let (trial, window) = try await services(apples: 200)
+            defer { trial.end() }
+            trial.window.hogsSession.take(.press(.group(.apple)))
+            trial.window.hogsSession.take(.press(.more(.apple)))
+            try await trial.wait { trial.apples == 200 && trial.runsOfApples.first == "4" }
+            await trial.window.hogsSession.settled()
+            #expect(trial.runsOfApples.last == "")
+            #expect(trial.runsOfApples.count { !$0.isEmpty } < 100)
+
+            func search(_ view: NSView) -> NSScrollView? {
+                if let scroll = view as? NSScrollView { return scroll }
+                return view.subviews.lazy.compactMap(search).first
+            }
+            let scroll = try #require(window.contentView.flatMap(search))
+            // Again and again: a lazy stack knows its height better the further it has come. The rows at the foot are read
+            // one after the other, which a slow Mac takes its time for.
+            let end = ContinuousClock.now + .seconds(30)
+            while trial.runsOfApples.last != "4" {
+                guard ContinuousClock.now < end else {
+                    Issue.record("The last row was not read after a scroll to the foot of the list")
+                    return
+                }
+                let height = scroll.documentView?.frame.height ?? 0
+                scroll.contentView.scroll(
+                    to: NSPoint(x: 0, y: max(height - scroll.contentView.bounds.height, 0)))
+                scroll.reflectScrolledClipView(scroll.contentView)
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            await trial.window.hogsSession.settled()
+            // Those between were scrolled past.
+            #expect(trial.runsOfApples.count { !$0.isEmpty } < 200)
+        }
+
         /// Tab goes from the sidebar to the list switch and into the list, where the keyboard begins at the first row.
         @Test(.timeLimit(.minutes(1)))
         func tabReachesTheServicesAndTheKeysOpenFoldAndUnfold() async throws {
@@ -1019,7 +1163,7 @@ extension OnScreen {
             trial.window.windowDidChangeOcclusionState(
                 Notification(name: NSWindow.didChangeOcclusionStateNotification, object: window))
             #expect(trial.window.isFollowing)
-            try await trial.wait { window.isVisible }
+            try await trial.wait { trial.window.window?.isVisible == true }
         }
 
         /// A key is pressed until it does something: the sidebar has the keyboard soon after the window is there.
@@ -1113,8 +1257,7 @@ extension OnScreen.LanternWindowTests {
         try await trial.wait { trial.window.diskContent != nil }
         try await check("another view", window)
         window.performClose(nil)
-        _ = try await trial.open()
-        try await check("opened again", window)
+        try await check("opened again", try await trial.open())
     }
 
     /// Asked as a drag asks, through its delegate, the window answers with no less than its smallest content.

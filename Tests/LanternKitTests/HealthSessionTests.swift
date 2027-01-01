@@ -25,7 +25,7 @@ extension Engine {
 
 @Test func theHistoryHasTheHealthItsDaysAndTheFirstDayOfTheRecord() async throws {
     let trial = try await EngineTrial()
-    await trial.run(for: .seconds(1))
+    await trial.run(for: .seconds(11))
     let history = await trial.engine.healthHistory
     let today = Day(trial.time.now.date, in: .gmt)
 
@@ -51,7 +51,7 @@ extension Engine {
 
 @Test func aRecordThatCannotBeReadIsAsOneWithoutAHistory() async throws {
     let trial = try await EngineTrial()
-    await trial.run(for: .seconds(1))
+    await trial.run(for: .seconds(11))
     try await trial.engine.spoilTheRecord()
     let history = await trial.engine.healthHistory
 
@@ -100,7 +100,7 @@ private final class Trial {
 @Test(.timeLimit(.minutes(1)))
 func theViewIsToldWhenItIsSeenAndAgainAfterItWasLeft() async throws {
     let engine = try await EngineTrial()
-    await engine.run(for: .seconds(1))
+    await engine.run(for: .seconds(11))
     let trial = Trial(engine.engine)
 
     trial.follow()
@@ -114,17 +114,17 @@ func theViewIsToldWhenItIsSeenAndAgainAfterItWasLeft() async throws {
     await trial.rest()
 }
 
-/// The app goes on without a record: the view says that there is nothing.
+/// The app goes on without a record: each value reads `reading`, as with no data (plan 12, D14).
 @MainActor
 @Test(.timeLimit(.minutes(1)))
-func withoutAnEngineTheViewIsToldThatNothingIsThere() async {
+func withoutAnEngineEachValueReadsReading() async {
     let trial = Trial(nil)
 
     await trial.session.follow()
 
     #expect(
         trial.shown.all == [
-            HealthContent(HealthHistory(isAsked: true), now: Date(), clock: .system)
+            HealthContent(HealthHistory(), now: Date(), clock: .system)
         ])
 }
 
@@ -138,7 +138,7 @@ private final class Later {
 @Test(.timeLimit(.minutes(1)))
 func theViewIsToldTheFiveValuesAndAfterMidnightTheyAreSaidAnew() async throws {
     let engine = try await EngineTrial()
-    await engine.run(for: .seconds(1))
+    await engine.run(for: .seconds(11))
     let later = Later()
     let time = engine.time
     let trial = Trial(engine.engine, date: { time.now.date + later.seconds })

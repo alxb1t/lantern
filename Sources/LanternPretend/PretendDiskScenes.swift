@@ -56,6 +56,16 @@ public enum DiskScene: String, CaseIterable, Sendable {
         return DiskContent(state, now: now, home: Mac.pretendHome, clock: PopoverScene.clock)
     }
 
+    /// What no frame shows either: a known place and a code folder that an error kept from being read to their ends.
+    public static var notRead: DiskContent {
+        var state = DiskScene.scanned.state
+        let work = "\(Mac.pretendHome)/Work"
+        state.codeFolders.append(work)
+        state.last?.places[.docker] = PlaceReading(.notRead, date: now)
+        state.last?.foldersCutOff = [work]
+        return DiskContent(state, now: now, home: Mac.pretendHome, clock: PopoverScene.clock)
+    }
+
     /// A large place that was last used ten months ago.
     private static let old = PlaceReading(
         .read(FolderUse(bytes: 10_000_000_000, lastUsed: now - 310 * 86_400)), date: now)

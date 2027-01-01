@@ -196,7 +196,8 @@ func aScreenThatOpensCutsTheWaitShort() async throws {
     let engine = try Engine(mac: .pretend(), folder: folder.url, time: time)
     let run = Task { await engine.run() }
     var waits = time.waits.makeAsyncIterator()
-    #expect(await waits.next() == .seconds(160))
+    // The first wait is the one for the health, ten seconds after the first tick.
+    #expect(await waits.next() == .seconds(110))
 
     await engine.setScreenOpen(true)
     #expect(await waits.next() == .seconds(105))

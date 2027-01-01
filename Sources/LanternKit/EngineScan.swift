@@ -16,6 +16,20 @@ struct ScanState {
     var isEnding = false
 }
 
+/// What a screen shows of the disk: its state, and its figures in words. A block more or less changes none of them
+/// (plan 12, row 10).
+struct ShownDisk: Equatable, Sendable {
+    let status: Status
+    /// Free, used and all.
+    let figures: [String]
+
+    init(_ disk: Disk) {
+        status = disk.status
+        figures = [disk.freeBytes, max(0, disk.bytes - disk.freeBytes), disk.bytes]
+            .map(BytesInWords.onDisk)
+    }
+}
+
 /// The scan of the disk. None of it holds up the round.
 extension Engine {
     /// All that is known of the disk.
@@ -119,14 +133,15 @@ extension Engine {
                 progress.reading = progress.order.first { progress.read[$0] == nil }
                 scanState.progress = progress
                 tell(.scan)
-            case .projects(let projects, let unreadable, let elsewhere):
+            case .projects(let projects, let unreadable, let elsewhere, let cutOff):
                 let scan = DiskScan(
                     start: start, end: time.now.date.wholeSecond, places: progress.read,
                     projects: projects,
                     codeFolders: folders.filter {
-                        !unreadable.contains($0) && !elsewhere.contains($0)
+                        !unreadable.contains($0) && !elsewhere.contains($0) && !cutOff.contains($0)
                     },
-                    unreadableFolders: unreadable, foldersElsewhere: elsewhere)
+                    unreadableFolders: unreadable, foldersElsewhere: elsewhere,
+                    foldersCutOff: cutOff)
                 // A folder that was removed while it ran does not come back.
                 let now = settings.now.codeFolders ?? []
                 finish(scan.without(folders.filter { !now.contains($0) }, keeping: now))
@@ -160,6 +175,6 @@ extension Engine {
         guard settings.now.codeFolders == nil else { return }
         let found = Settings.usualCodeFolders.sorted().map { "\(home)/\($0)" }
             .filter { folders.isFolder($0) }
-        tryToWrite { try settings.change { $0.codeFolders = found } }
+        tryToWrite { try settings.keepFound(codeFolders: found) }
     }
 }

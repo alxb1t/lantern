@@ -6,6 +6,9 @@ public enum HogsStep: Equatable, Sendable {
     case press(ServiceStop)
     /// Escape: what is opened is folded.
     case fold
+    /// The view says that the row of this service is on screen now, or no longer is.
+    case inSight(ServiceID)
+    case outOfSight(ServiceID)
 }
 
 extension HogsSession {
@@ -30,6 +33,13 @@ extension HogsSession {
             listing.long.insert(owner)
         case .fold:
             fold()
+        case .inSight(let id):
+            if !inSight.contains(id) { inSight.append(id) }
+            // Nothing of what is shown changes with that.
+            return readRuns()
+        case .outOfSight(let id):
+            inSight.removeAll { $0 == id }
+            return
         }
         tell()
         readRuns()
@@ -91,32 +101,32 @@ extension HogsSession {
         await pausing[number]?.value
     }
 
-    /// Reads the run counts of those of Apple's that stand in the list and were not asked for, one after the other
-    /// (plan 04, D6).
+    /// Reads the run counts of those of Apple's that are on screen and were not asked for, one after the other, in the
+    /// order in which they came into sight (plan 12, R3-9). A thousand rows can be in the list.
     func readRuns() {
-        guard reading == nil, let engine, nextOfApples(after: []) != nil else { return }
+        guard reading == nil, let engine, nextOfApples() != nil else { return }
         let before = readBefore
         reading = Task { [weak self] in
             await before?.value
-            // A pass takes each one once, so that one that never answers is not asked for in a loop.
-            var tried: Set<ServiceID> = []
-            while !Task.isCancelled, let id = self?.nextOfApples(after: tried) {
-                tried.insert(id)
+            while !Task.isCancelled, self?.nextOfApples() != nil {
+                // The print before may still be out, for it was late: the engine would ask nothing now, and this row
+                // would pass for one that gave nothing. The list may be another one once it has come.
+                await engine.runsAreFree()
+                guard !Task.isCancelled, let id = self?.nextOfApples() else { break }
                 // A reading that has begun is waited for, also when the view is left meanwhile.
                 let detail = await Task { await engine.runs(of: id) }.value
                 guard !Task.isCancelled else { return }
-                // One that could not be printed is asked for again at the next reading of the services.
+                // One that could not be printed is not asked for again while the list stays open.
                 guard let detail else {
                     self?.unread.insert(id)
                     continue
                 }
-                self?.unread.subtract([id])
                 self?.listing.runsOfApples.updateValue(detail.runs, forKey: id)
                 self?.tellSoon()
             }
             guard !Task.isCancelled else { return }
-            self?.tell()
             self?.reading = nil
+            self?.tell()
         }
     }
 
@@ -127,16 +137,13 @@ extension HogsSession {
         self.reading = nil
     }
 
-    /// The next one of which the runs are to be read in this pass, after those that it has tried. Nothing while the view
-    /// or the list is not seen.
-    private func nextOfApples(after tried: Set<ServiceID>) -> ServiceID? {
+    /// The next one of which the runs are to be read: on screen, in the list and of Apple's. Nothing while the view or the
+    /// list is not seen.
+    private func nextOfApples() -> ServiceID? {
         guard isSeen, list == .services else { return nil }
-        let waiting = (latest?.items ?? []).compactMap { item -> ServiceID? in
-            guard case .service(let row) = item, row.owner == .apple, !tried.contains(row.id),
-                listing.runsOfApples.index(forKey: row.id) == nil
-            else { return nil }
-            return row.id
+        return inSight.first {
+            listedApples.contains($0) && !unread.contains($0)
+                && listing.runsOfApples.index(forKey: $0) == nil
         }
-        return waiting.first { !unread.contains($0) } ?? waiting.first
     }
 }

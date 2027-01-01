@@ -75,19 +75,25 @@ app:
 
 # Starts the app from the build folder, with a record of its own, and waits until its icon shows the load of this Mac.
 # Then it starts it a second time, with the folder of the first: that one finds the lock held, ends by itself with its
-# own words, and the first opens its window, which nobody sees. At last it ends the first as macOS would. For a few
-# seconds a second lantern stands in the menu bar. What it proves of the second: that it ended at the lock, before
-# anything of the record is opened, and that it left no file that is not the first's. The first writes its record all
-# the time, so the record itself can show nothing of it.
+# own words, and the first opens its window, which nobody sees. What it proves of the second: that it ended at the lock,
+# before anything of the record is opened, and that it left no file that is not the first's. The first writes its record
+# all the time, so the record itself can show nothing of it.
+# Then ten copies take over, one after the other: the one that runs is ended as macOS would, and at once the next is
+# started on the same folder, while that one is ending. Each has to show the load: it has the lock and the record then
+# (plan 12, D4). At last the tenth is ended. For a few seconds a second lantern stands in the menu bar.
+# Each copy writes its words into a file of its own, so that one that is ending cannot speak for the next.
 trial:
 	@$(MAKE) app BUNDLE_ID=$(BUNDLE_ID).trial IN=.build/trial
 	@folder=$$(mktemp -d "$(CURDIR)/.build/trial/record.XXXXXX"); said="$$folder/said.txt"; data="$$folder/data"; \
-	app=".build/trial/Lantern.app/Contents/MacOS/Lantern"; export LANTERN_UNSEEN=1; \
+	app=".build/trial/Lantern.app/Contents/MacOS/Lantern"; export LANTERN_UNSEEN=1; second=; next=; \
 	LANTERN_FOLDER="$$data" "$$app" 2> "$$said" & lantern=$$!; \
-	trap 'kill -9 $$lantern 2>/dev/null; rm -rf "$$folder"' EXIT; \
-	shows() { grep -q -e "load calm" -e "load busy" -e "overloaded" "$$said"; }; \
-	tenths=0; until shows || [ $$tenths -ge 600 ]; do sleep 0.1; tenths=$$((tenths + 1)); done; \
-	shows || { cat "$$said"; echo "The icon shows no load after a minute"; exit 1; }; \
+	trap 'exit 1' HUP INT TERM; \
+	trap 'kill -9 $$lantern $$second $$next 2>/dev/null; rm -rf "$$folder"' EXIT; \
+	shows() { grep -q -e "load calm" -e "load busy" -e "overloaded" "$$1"; }; \
+	ends() { left=300; while kill -0 $$1 2>/dev/null; do \
+		[ $$left -gt 0 ] || return 1; sleep 0.1; left=$$((left - 1)); done; }; \
+	tenths=0; until shows "$$said" || [ $$tenths -ge 600 ]; do sleep 0.1; tenths=$$((tenths + 1)); done; \
+	shows "$$said" || { cat "$$said"; echo "The icon shows no load after a minute"; exit 1; }; \
 	echo "The load was there after about $$((tenths / 10)) seconds"; \
 	LANTERN_FOLDER="$$data" "$$app" 2> "$$folder/second.txt" & second=$$!; \
 	tenths=0; while kill -0 $$second 2>/dev/null; do \
@@ -96,7 +102,7 @@ trial:
 	done; \
 	wait $$second || { status=$$?; cat "$$folder/second.txt"; \
 		echo "The second start has ended with an error: $$status"; exit 1; }; \
-	cat "$$folder/second.txt"; \
+	second=; cat "$$folder/second.txt"; \
 	grep -q -x "Lantern runs already, and opens its window" "$$folder/second.txt" || \
 		{ echo "The second start does not say that the app runs"; exit 1; }; \
 	kill -0 $$lantern 2>/dev/null || { echo "The first has ended with the second"; exit 1; }; \
@@ -104,12 +110,22 @@ trial:
 	tenths=0; until opened || [ $$tenths -ge 100 ]; do sleep 0.1; tenths=$$((tenths + 1)); done; \
 	cat "$$said"; \
 	opened || { echo "The first has not opened its window"; exit 1; }; \
-	kill -TERM $$lantern; \
-	tenths=0; while kill -0 $$lantern 2>/dev/null; do \
-		[ $$tenths -lt 300 ] || { echo "The app does not end"; exit 1; }; \
-		sleep 0.1; tenths=$$((tenths + 1)); \
+	words="$$said"; turn=1; while [ $$turn -le 10 ]; do \
+		after="$$folder/copy$$turn.txt"; \
+		kill -TERM $$lantern; \
+		LANTERN_FOLDER="$$data" "$$app" 2> "$$after" & next=$$!; \
+		tenths=0; until shows "$$after" || [ $$tenths -ge 300 ] || ! kill -0 $$next 2>/dev/null \
+			|| grep -q "The engine does not run" "$$after"; do sleep 0.1; tenths=$$((tenths + 1)); done; \
+		shows "$$after" || { cat "$$after"; \
+			echo "Copy $$turn of 10, started while the one before was ending, shows no load"; exit 1; }; \
+		ends $$lantern || { cat "$$words"; echo "The app does not end"; exit 1; }; \
+		wait $$lantern || { status=$$?; cat "$$words"; echo "The app has ended with an error: $$status"; exit 1; }; \
+		lantern=$$next; next=; words="$$after"; turn=$$((turn + 1)); \
 	done; \
-	wait $$lantern || { echo "The app has ended with an error: $$?"; exit 1; }; \
+	echo "Ten copies took over, and each showed the load"; \
+	kill -TERM $$lantern; \
+	ends $$lantern || { cat "$$words"; echo "The app does not end"; exit 1; }; \
+	wait $$lantern || { status=$$?; cat "$$words"; echo "The app has ended with an error: $$status"; exit 1; }; \
 	test -s "$$data/lantern.db" || { echo "The app has kept no record"; exit 1; }; \
 	test -f "$$data/lock" || { echo "The app has taken no lock"; exit 1; }; \
 	others=$$(ls -A "$$data" | grep -v -x -E 'lock|lantern\.db(-wal|-shm|-journal)?|settings\.json|window\.json' || true); \
@@ -160,14 +176,36 @@ cost:
 # and the CPU time of it and of the tools it has started, and its memory, are read by its number. It is red above a
 # limit, and it stops only the app that it has started, however it ends. Its record stays in .build/trial/.
 # `make cost-app MINUTES=2` is a trial. For that long a second lantern stands in the menu bar.
+# `make cost-app WINDOW=1` measures it with its window open (plan 12, D16): once the load is there the app is started a
+# second time, as `make trial` does, and the first opens its window, which nobody sees. It is red only above the limit
+# of the memory with a window, and when the window was not opened, for then nothing of a window was measured. What the
+# app said is in said.txt beside its record. Only `WINDOW=1` counts: `screen` sets a WINDOW of its own.
 cost-app:
 	@$(MAKE) app BUNDLE_ID=$(BUNDLE_ID).trial IN=.build/trial
 	swift build -c release --product cost
-	@folder=$$(mktemp -d "$(CURDIR)/.build/trial/record.XXXXXX"); lantern=; \
-	trap '[ -z "$$lantern" ] || kill -9 $$lantern 2>/dev/null' EXIT; trap 'exit 1' HUP INT TERM; \
-	cost="$$(swift build -c release --show-bin-path)/cost"; export LANTERN_UNSEEN=1; \
-	LANTERN_FOLDER="$$folder/data" .build/trial/Lantern.app/Contents/MacOS/Lantern 2> "$$folder/said.txt" & lantern=$$!; \
-	"$$cost" --process $$lantern $(MINUTES) || { tail -n 5 "$$folder/said.txt"; exit 1; }; \
+	@folder=$$(mktemp -d "$(CURDIR)/.build/trial/record.XXXXXX"); lantern=; second=; said="$$folder/said.txt"; \
+	trap '[ -z "$$lantern$$second" ] || kill -9 $$lantern $$second 2>/dev/null' EXIT; trap 'exit 1' HUP INT TERM; \
+	cost="$$(swift build -c release --show-bin-path)/cost"; app=".build/trial/Lantern.app/Contents/MacOS/Lantern"; \
+	export LANTERN_UNSEEN=1; \
+	LANTERN_FOLDER="$$folder/data" "$$app" 2> "$$said" & lantern=$$!; \
+	if [ "$(WINDOW)" = 1 ]; then \
+		shows() { grep -q -e "load calm" -e "load busy" -e "overloaded" "$$said"; }; \
+		tenths=0; until shows || [ $$tenths -ge 600 ]; do sleep 0.1; tenths=$$((tenths + 1)); done; \
+		shows || { cat "$$said"; echo "The icon shows no load after a minute"; exit 1; }; \
+		LANTERN_FOLDER="$$folder/data" "$$app" 2> "$$folder/second.txt" & second=$$!; \
+		tenths=0; while kill -0 $$second 2>/dev/null; do \
+			[ $$tenths -lt 300 ] || { echo "The second start does not end"; exit 1; }; \
+			sleep 0.1; tenths=$$((tenths + 1)); \
+		done; \
+		wait $$second || { cat "$$folder/second.txt"; echo "The second start has ended with an error"; exit 1; }; \
+		second=; \
+		opened() { grep -q "The window shows " "$$said"; }; \
+		tenths=0; until opened || [ $$tenths -ge 100 ]; do sleep 0.1; tenths=$$((tenths + 1)); done; \
+		opened || { cat "$$said" "$$folder/second.txt"; \
+			echo "The app has not opened its window, so there is nothing of a window to measure"; exit 1; }; \
+		echo "The window is open. What the app says: $$said"; \
+	fi; \
+	"$$cost" --process $$lantern $(if $(filter 1,$(WINDOW)),--window) $(MINUTES) || { tail -n 5 "$$said"; exit 1; }; \
 	test -s "$$folder/data/lantern.db" || { echo "The app has kept no record, so what it cost says nothing"; exit 1; }
 
 # A real peak on this Mac, printed with its processes: busy loops, a quarter more than the load above which the Mac is

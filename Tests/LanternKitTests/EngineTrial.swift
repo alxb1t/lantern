@@ -20,6 +20,7 @@ struct EngineTrial {
         processes: @escaping @Sendable (Duration) -> [RunningProcess]? = { _ in nil },
         mostPages: Int? = nil,
         scanClock: @escaping @Sendable () -> Duration = { ScanThread.cpuTime },
+        patience: Duration = .seconds(60),
         changing: (inout Mac) -> Void = { _ in }
     ) async throws {
         try await folder?.engineIsGone()
@@ -34,9 +35,9 @@ struct EngineTrial {
         changing(&mac)
         self.time = time
         self.folder = try folder ?? TemporaryFolder()
-        // A minute is for a slow machine: no answer is missed for its lateness here.
+        // A minute is for a slow machine: no answer is missed for its lateness here, unless a test asks for that.
         engine = try Engine(
-            mac: mac, folder: self.folder.url, time: time, patience: .seconds(60),
+            mac: mac, folder: self.folder.url, time: time, patience: patience,
             mostPages: mostPages, timeZone: .gmt, scanClock: scanClock)
         self.folder.engine = engine
         // The services and the health are read beside the rest. The pretend time stands still for them.

@@ -23,21 +23,23 @@ struct AppEnded: Error, CustomStringConvertible {
 }
 
 /// Measures the app that runs under this number, from its start until it is so old.
-func measureApp(_ process: Int32, minutes: Double) async throws -> AppCostReport {
+func measureApp(_ process: Int32, minutes: Double, hasWindow: Bool) async throws -> AppCostReport {
     let run = Task {
         while true {
             guard let usage = ProcessUsageReader().read(process) else { throw AppEnded() }
             let left = .seconds(minutes * 60) - usage.age
-            if left <= .zero { return AppCostReport(usage) }
+            if left <= .zero { return AppCostReport(usage, hasWindow: hasWindow) }
             try await Task.sleep(for: min(left, .seconds(5)))
         }
     }
     return try await run.value(cancelledBy: [SIGINT, SIGTERM, SIGHUP])
 }
 
-// `cost [MINUTES]` measures the engine, and `cost --process NUMBER [MINUTES]` an app that runs.
+// `cost [MINUTES]` measures the engine, and `cost --process NUMBER [--window] [MINUTES]` an app that runs, with
+// `--window` one whose window is open.
 var arguments = Array(CommandLine.arguments.dropFirst())
 var app: Int32?
+var hasWindow = false
 if arguments.first == "--process" {
     guard arguments.count > 1, let number = Int32(arguments[1]), number > 0 else {
         say("--process is to be followed by the number of a process", to: .standardError)
@@ -45,6 +47,10 @@ if arguments.first == "--process" {
     }
     app = number
     arguments.removeFirst(2)
+    if arguments.first == "--window" {
+        hasWindow = true
+        arguments.removeFirst()
+    }
 }
 let given = arguments.first ?? "20"
 guard let minutes = Double(given), (0.1...10_000).contains(minutes) else {
@@ -57,7 +63,7 @@ do {
     let text: String
     let isUnderTheLimits: Bool
     if let app {
-        let report = try await measureApp(app, minutes: minutes)
+        let report = try await measureApp(app, minutes: minutes, hasWindow: hasWindow)
         (text, isUnderTheLimits) = (report.text, report.isUnderTheLimits)
     } else {
         let report = try await measure(minutes: minutes)
