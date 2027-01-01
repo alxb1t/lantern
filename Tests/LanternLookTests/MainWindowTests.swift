@@ -78,6 +78,13 @@ func buttons(of window: NSWindow) throws -> [CGRect] {
     #expect(window.title == "Lantern")
 }
 
+/// macOS saves nothing of the settings sheet for the app (plan 11, R2-1).
+@MainActor
+@Test func theSettingsSheetIsNotRestored() {
+    let sheet = SettingsSheet(EmptyView(), height: 300) {}
+    #expect(!sheet.isRestorable)
+}
+
 /// A control that an iteration puts into the header is not covered by what is left of the title bar.
 @MainActor
 @Test func theHeaderLeavesTheClicksToItsControls() throws {

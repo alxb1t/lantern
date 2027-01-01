@@ -55,6 +55,9 @@ app:
 	iconutil --convert icns --output "$(BUNDLE)/Contents/Resources/Lantern.icns" "$$folder/Lantern.iconset"
 	codesign --force --sign - "$(BUNDLE)"
 	codesign --verify --strict --verbose=2 "$(BUNDLE)"
+	@signed=$$(codesign -dv "$(BUNDLE)" 2>&1); echo "$$signed" | grep "flags=" || true; \
+	echo "$$signed" | grep -q '^CodeDirectory .*flags=0x[0-9a-f]*([a-z,-]*runtime[,)]' || \
+		{ echo "error: the signature does not name the hardened runtime"; exit 1; }
 	@echo "$(CURDIR)/$(BUNDLE)"
 
 # Starts the app from the build folder, with a record of its own, and waits until its icon shows the load of this Mac.
