@@ -93,7 +93,14 @@ public struct AppEngine: Sendable {
         withLastHour: Bool, _ content: @MainActor (Overview) -> Content,
         show: @MainActor (Content) -> Void
     ) async {
-        guard let engine else { return show(content(Overview(trouble: trouble))) }
+        guard let engine else {
+            // Nothing is read and nothing new comes, but the user looks at it all the same.
+            activity.screenOpened()
+            show(content(Overview(trouble: trouble)))
+            while !Task.isCancelled { try? await Task.sleep(for: .seconds(86_400)) }
+            activity.screenClosed()
+            return
+        }
         let changes = await engine.changes()
         activity.screenOpened()
         await engine.setScreenOpen(true)

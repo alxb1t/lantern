@@ -171,6 +171,33 @@ func theOpenWindowAsksTheRecordForNothingAtAReading() async throws {
     await window.close()
 }
 
+/// With a record that is refused nothing is read, but the user looks at the screen all the same.
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func withoutAnEngineAnOpenScreenAsksForTheUsersActivityToo() async throws {
+    let folder = try TemporaryFolder()
+    try folder.write(Data("no folder".utf8), to: folder.url.appending(path: "taken"))
+    let app = AppEngine {
+        try Engine(mac: .pretend(), folder: folder.url.appending(path: "taken"))
+    }
+    let mac = PretendActivities()
+    let run = Task { await app.run(show: { _ in }, say: { _ in }, activities: mac) }
+    while mac.going.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+
+    let popover = try await openPopover(app)
+    #expect(mac.going == [.user])
+    await popover.close()
+    #expect(mac.going == [.background])
+
+    let window = try await openWindow(app)
+    #expect(mac.going == [.user])
+    await window.close()
+    #expect(mac.going == [.background])
+
+    run.cancel()
+    await run.value
+}
+
 /// With no screen open the app asks macOS for the least that keeps its readings on time (plan 12, D10).
 @MainActor
 @Test(.timeLimit(.minutes(2)))

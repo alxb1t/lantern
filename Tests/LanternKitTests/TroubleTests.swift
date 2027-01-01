@@ -44,7 +44,7 @@ enum Refusal: CaseIterable, Sendable {
 }
 
 @MainActor
-@Test(arguments: Refusal.allCases)
+@Test(.timeLimit(.minutes(2)), arguments: Refusal.allCases)
 func aRecordThatIsRefusedIsSaidInThePopoverAndTheHeaderOfLoadAndHealth(refusal: Refusal)
     async throws
 {
@@ -56,8 +56,16 @@ func aRecordThatIsRefusedIsSaidInThePopoverAndTheHeaderOfLoadAndHealth(refusal: 
     var load: LoadContent?
     var health: HealthContent?
 
-    await app.followPopover(clock: { clock }, show: { popover = $0 })
-    await app.followWindow(clock: { clock }, show: { window = $0 })
+    // Each screen is open until its task is cancelled.
+    let screens = [
+        Task { await app.followPopover(clock: { clock }, show: { popover = $0 }) },
+        Task { await app.followWindow(clock: { clock }, show: { window = $0 }) },
+    ]
+    while popover == nil || window == nil { try await Task.sleep(for: .milliseconds(5)) }
+    for screen in screens {
+        screen.cancel()
+        await screen.value
+    }
     await LoadSession(app, clock: { clock }) { load = $0 }.follow()
     await HealthSession(app, clock: { clock }) { health = $0 }.follow()
 
