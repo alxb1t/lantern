@@ -61,7 +61,7 @@ extension DiskScan {
     /// As it is with this list of code folders. What the record has kept may be of a folder that has left the list
     /// since: its removal could not be written there, or was made without an engine.
     func within(_ folders: [String]) -> DiskScan {
-        let tried = (codeFolders ?? []) + unreadableFolders + foldersElsewhere
+        let tried = (codeFolders ?? []) + unreadableFolders + foldersElsewhere + foldersCutOff
         var scan = without(tried.filter { !folders.contains($0) }, keeping: folders)
         scan.projects.removeAll { project in
             !folders.contains { CodeFolder.lies(project.path, in: $0) }

@@ -136,6 +136,23 @@ private func expectTheRowOfAPlaceThatWasNotRead(_ content: DiskContent) throws {
     #expect(await second.engine.diskState.last?.foldersCutOff == [])
 }
 
+/// Its removal was made without an engine, or the record could not take it: nobody has tried it since it was added
+/// again.
+@Test func aCutOffFolderThatIsNoLongerListedDoesNotStayInTheKeptScan() async throws {
+    let folder = try TemporaryFolder()
+    let time = PretendTime()
+    do {
+        let first = try await trial(in: folder, time, CutOff())
+        try await first.engine.add(codeFolders: [looms])
+        await first.scanAll()
+    }
+    try SettingsStore(folder: folder.url).change { $0.remove(codeFolder: looms) }
+
+    let second = try await trial(in: folder, time, CutOff())
+
+    #expect(await second.engine.diskState.last?.foldersCutOff == [])
+}
+
 /// With no project to show, the list must not say that none was found.
 @Test func withEveryCodeFolderCutOffTheListHasTheirRowsAndNoOtherWord() async throws {
     let first = try await trial(in: try TemporaryFolder(), PretendTime(), CutOff())
