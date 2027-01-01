@@ -3,6 +3,7 @@ import Foundation
 /// The engine as the app keeps it: one, at work from the app's start to its end.
 public struct AppEngine: Sendable {
     private let opened: Result<Engine, any Error>
+    private let activity = ScreenActivity()
 
     /// Nothing when it was refused, such as for a record that cannot be opened. The app goes on without data then.
     public var engine: Engine? { try? opened.get() }
@@ -13,13 +14,16 @@ public struct AppEngine: Sendable {
 
     /// Runs until its task is cancelled, and is over when the engine has put all in order, or `Limits.longestEnd`
     /// after the cancel, whatever has not returned by then: the record may be left at any moment. Meanwhile it shows the
-    /// icon each time that it changes, and says what goes wrong. The app ends when this is over.
+    /// icon each time that it changes, and says what goes wrong. The app ends when this is over. From its start on,
+    /// `activities` are told what the app does, as the screens open and close.
     @MainActor
     public func run<C: Clock<Duration>>(
         show: @escaping @MainActor (MenuBarIcon) -> Void,
         say: @escaping @MainActor (String) -> Void,
+        activities: (any AppActivities)? = nil,
         endingBy clock: C = ContinuousClock()
     ) async {
+        if let activities { activity.tell(activities) }
         await waitForTheEnd(within: Limits.longestEnd, by: clock) { @MainActor in
             await work(show: show, say: say)
         }
@@ -86,6 +90,7 @@ public struct AppEngine: Sendable {
     ) async {
         guard let engine else { return show(content(Overview())) }
         let changes = await engine.changes()
+        activity.screenOpened()
         await engine.setScreenOpen(true)
         var last = content(await engine.overview(withLastHour: withLastHour))
         if !Task.isCancelled { show(last) }
@@ -96,6 +101,7 @@ public struct AppEngine: Sendable {
             show(next)
         }
         await engine.setScreenOpen(false)
+        activity.screenClosed()
     }
 }
 

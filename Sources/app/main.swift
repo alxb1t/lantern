@@ -50,6 +50,8 @@ let lantern = LanternApp(
     // refuses it, that is said.
     dock: MacDock(say: say),
     scrollBars: MacScrollBars(),
+    // With no screen open the app asks macOS for the least that keeps its readings on time.
+    activities: MacAppActivities(),
     // `make trial` sets it: nobody is to see the window of a trial.
     isWindowUnseen: standing.isWindowUnseen, copy: copy,
     say: say)

@@ -171,6 +171,32 @@ func theOpenWindowAsksTheRecordForNothingAtAReading() async throws {
     await window.close()
 }
 
+/// With no screen open the app asks macOS for the least that keeps its readings on time (plan 12, D10).
+@MainActor
+@Test(.timeLimit(.minutes(2)))
+func theAppAsksForTheUsersActivityOnlyWhileAScreenIsOpen() async throws {
+    let trial = try await EngineTrial()
+    let app = AppEngine { trial.engine }
+    let mac = PretendActivities()
+    trial.time.give(.seconds(1))
+    await app.run(show: { _ in }, say: { _ in }, activities: mac)
+    #expect(mac.going == [.background])
+
+    let popover = try await openPopover(app)
+    #expect(mac.going == [.user])
+    let window = try await openWindow(app)
+    await popover.close()
+    #expect(mac.going == [.user])
+    await window.close()
+    #expect(mac.going == [.background])
+
+    // The next one is begun before the last is ended, and no more often than it changes.
+    #expect(
+        mac.asked == [
+            "begin background", "begin user", "end background", "begin background", "end user",
+        ])
+}
+
 @MainActor
 @Test(.timeLimit(.minutes(2)))
 func anOpenPopoverFollowsTheEngine() async throws {
