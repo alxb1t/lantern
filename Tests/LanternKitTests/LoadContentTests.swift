@@ -226,25 +226,25 @@ func theViewFollowsTheNumberAtEachReadingAndTheChartAtEachRow() async throws {
     let trial = try await EngineTrial(
         load: { 2 + $0 / .seconds(50) }, processes: { programs.running(at: $0) })
     await trial.engine.setScreenOpen(true)
-    let shown = Shown()
+    let shown = Shown<LoadContent>()
     let following = Task {
         await LoadSession(AppEngine { trial.engine }, clock: { clock }) { shown.all.append($0) }
             .follow()
     }
-    while shown.all.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+    try await shown.wait { _ in true }
     #expect(shown.all.first?.figure == nil)
 
     await trial.run(for: .seconds(50))
-    while shown.all.last?.figure?.number != "3.0" { try await Task.sleep(for: .milliseconds(5)) }
+    try await shown.wait { $0.figure?.number == "3.0" }
     let opened = try #require(shown.all.last)
     #expect(opened.rows.map(\.name) == ["loom"])
 
     await trial.run(for: .seconds(5))
-    while shown.all.last?.figure?.number != "3.1" { try await Task.sleep(for: .milliseconds(5)) }
+    try await shown.wait { $0.figure?.number == "3.1" }
     #expect(shown.all.last?.chart == opened.chart)
 
     await trial.run(for: .seconds(20))
-    while shown.all.last?.chart == opened.chart { try await Task.sleep(for: .milliseconds(5)) }
+    try await shown.wait { $0.chart != opened.chart }
 
     following.cancel()
     await following.value
@@ -254,18 +254,13 @@ func theViewFollowsTheNumberAtEachReadingAndTheChartAtEachRow() async throws {
 @Test(.timeLimit(.minutes(2)))
 func withoutAnEngineTheViewHasNoData() async {
     struct Refused: Error {}
-    let shown = Shown()
+    let shown = Shown<LoadContent>()
 
     let session = LoadSession(
         AppEngine { throw Refused() }, clock: { clock }, show: { shown.all.append($0) })
     await session.follow()
 
     #expect(shown.all.map(\.figure) == [nil])
-}
-
-@MainActor
-private final class Shown {
-    var all: [LoadContent] = []
 }
 
 // The pretend views, held against the words of their frames.
@@ -323,8 +318,8 @@ func thePretendViewHasTheButtonsOfItsFrame(scene: LoadScene) throws {
         String($0.output.1)
     }
     let selection = scene.content.selection
-    // On the last peak of the day `›` leads nowhere. The frame of it draws it as the other all the same; the plan of
-    // the iteration says that it is disabled.
+    // On the last peak of the day `›` leads nowhere, and the app disables it. The frame of it draws it as the other all
+    // the same.
     if scene == .peakSelected {
         #expect(selection?.hasPrevious == true && selection?.hasNext == false)
         return

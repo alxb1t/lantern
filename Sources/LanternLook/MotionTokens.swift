@@ -14,6 +14,8 @@ public enum MotionToken: String, CaseIterable, Sendable {
         }
     }
 
+    /// The rule in the words of the design. No view reads it: each that moves has its rule written in it. It is held
+    /// for the design, and a test holds it to the words there.
     public var reduced: String {
         switch self {
         case .lanternLight: "changes at once"

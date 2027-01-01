@@ -11,7 +11,8 @@ public struct Day: Hashable, Comparable, Sendable {
 
     /// The day on which this is, in this part of the world.
     public init(_ date: Date, in timeZone: TimeZone = .current) {
-        let parts = Self.calendar(in: timeZone).dateComponents([.year, .month, .day], from: date)
+        let parts = Calendar.gregorian(in: timeZone).dateComponents(
+            [.year, .month, .day], from: date)
         number = (parts.year ?? 0) * 10_000 + (parts.month ?? 0) * 100 + (parts.day ?? 0)
     }
 
@@ -19,7 +20,7 @@ public struct Day: Hashable, Comparable, Sendable {
     public func start(in timeZone: TimeZone = .current) -> Date {
         let parts = DateComponents(
             year: number / 10_000, month: number / 100 % 100, day: number % 100)
-        return Self.calendar(in: timeZone).date(from: parts) ?? .distantPast
+        return Calendar.gregorian(in: timeZone).date(from: parts) ?? .distantPast
     }
 
     /// So many days later, or earlier below zero.
@@ -35,8 +36,11 @@ public struct Day: Hashable, Comparable, Sendable {
     }
 
     public static func < (one: Day, other: Day) -> Bool { one.number < other.number }
+}
 
-    private static func calendar(in timeZone: TimeZone) -> Calendar {
+extension Calendar {
+    /// The Gregorian calendar of this time zone, by which the days and the times of day go.
+    static func gregorian(in timeZone: TimeZone) -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         return calendar

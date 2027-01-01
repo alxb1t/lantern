@@ -48,7 +48,9 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
             process(20_480, "-zsh", cpu: .zero),
         ],
         disk: Disk(bytes: 494_400_000_000, freeBytes: 91_400_000_000),
-        folderSizes: ["/opt/acme/cloth": FolderSize(bytes: 11_023_945_728, refused: 0)],
+        folders: PretendFolderScanner([
+            "/opt/acme/cloth": .read(FolderUse(bytes: 11_023_945_728, lastUsed: nil))
+        ]),
         power: Power(isOnMains: true, charge: 80),
         battery: Battery(cycles: 312, capacityPercent: 91, condition: "Good"),
         drive: Drive(
@@ -57,7 +59,6 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
                 criticalWarning: 0, percentageUsed: 4, bytesWritten: 12_345_600_000_000)),
         heat: .fair,
         temperatures: Temperatures(
-            source: .controller,
             sensors: [
                 Sensor(key: "Tp01", degrees: 41), Sensor(key: "Tp05", degrees: 47.52),
                 Sensor(key: "Te04", degrees: 44), Sensor(key: "Tg0f", degrees: 60),
@@ -110,7 +111,7 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
                              program: /opt/acme/bin/loom
                              defined in: /Library/LaunchAgents/com.acme.loom.plist
             disk             494 GB, 91 GB free                                                              pretended  34 ms
-            one folder       /opt/acme/cloth: 11.0 GB, 10765572 KB as du -sk counts                          pretended  34 ms
+            one folder       /opt/acme/cloth: 11.0 GB, 10765572 KB as du -sk counts                          fts        34 ms
             power            on mains, the battery charged to 80%                                            pretended  34 ms
             battery          312 cycles, holds 91% of its design capacity, condition: Good                   pretended  34 ms
             SSD              self-test: Verified, wear: 4%, 12346 GB written                                 pretended  34 ms
@@ -128,7 +129,7 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
 @Test func aValueTheMacDoesNotGiveIsNotAvailable() {
     let mac = Mac.pretend(
         load: nil, processes: nil, userServices: nil, systemServices: nil, serviceDetails: [:],
-        disk: nil, folderSizes: [:], power: nil, battery: nil, drive: nil, heat: nil,
+        disk: nil, power: nil, battery: nil, drive: nil, heat: nil,
         temperatures: nil, memory: nil, pressure: nil, crashes: nil)
 
     #expect(
@@ -141,7 +142,7 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
             system services  not available  pretended              34 ms
             one service      not available  no service to ask for  34 ms
             disk             not available  pretended              34 ms
-            one folder       not available  pretended              34 ms
+            one folder       not available  fts                    34 ms
                              /opt/acme/cloth
             power            not available  pretended              34 ms
             battery          not available  pretended              34 ms
@@ -240,9 +241,11 @@ func oneServiceIsShownInDetail(user: [String]?, system: [String], shown: String)
 }
 
 @Test func whatIsRefusedInAFolderIsShown() throws {
-    let sizes = ["/opt/acme/cloth": FolderSize(bytes: 512, refused: 2)]
+    let folders = PretendFolderScanner([
+        "/opt/acme/cloth": .read(FolderUse(bytes: 512, lastUsed: nil, refused: 2))
+    ])
 
-    let line = try value("one folder", on: .pretend(folderSizes: sizes))
+    let line = try value("one folder", on: .pretend(folders: folders))
 
     // `du` counts the kilobytes that are begun.
     #expect(line.words == "/opt/acme/cloth: 1 KB, 1 KB as du -sk counts")
@@ -272,18 +275,12 @@ func whatTheMacRunsOnIsShown(power: Power, words: String) throws {
 }
 
 @Test func degreesThatAreOfNoCoreSaySo() throws {
-    let powerUnit = Temperatures(
-        source: .powerUnit,
-        sensors: [Sensor(key: "PMU tdie1", degrees: 38), Sensor(key: "PMU tdie2", degrees: 39.5)])
-    let controller = Temperatures(
-        source: .controller, sensors: [Sensor(key: "Tg0f", degrees: 60)])
+    let temperatures = Temperatures(sensors: [Sensor(key: "Tg0f", degrees: 60)])
 
-    let onPowerUnit = try value("degrees", on: .pretend(temperatures: powerUnit))
-    #expect(onPowerUnit.words == "hottest on the power unit 39.5 °C, no core among them")
-    #expect(onPowerUnit.details == ["PMU tdie: 2 keys, hottest 39.5 °C"])
-    #expect(
-        try value("degrees", on: .pretend(temperatures: controller)).words
-            == "hottest 60.0 °C, no core among them")
+    let line = try value("degrees", on: .pretend(temperatures: temperatures))
+
+    #expect(line.words == "hottest 60.0 °C, no core among them")
+    #expect(line.details == ["Tg: 1 key, hottest 60.0 °C"])
 }
 
 @Test func theCrashesAreCountedAndTheNewestIsNamed() throws {

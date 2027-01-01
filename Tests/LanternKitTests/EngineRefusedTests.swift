@@ -102,9 +102,7 @@ func aScanEndsTheReadingOfTheRefusedPlaces() async throws {
     // The scan stands at the same folder, and the reading before it is told to stop there.
     await engine.scan()
     // Its thread hears of it at its next question. A limit, so that a failure does not hang.
-    for _ in 0..<4_000 where scanner.cut.isEmpty {
-        try await Task.sleep(for: .milliseconds(5))
-    }
+    try? await wait(within: .seconds(30)) { !scanner.cut.isEmpty }
 
     #expect(scanner.cut == [path(.docker)])
     #expect(await engine.diskState.progress != nil)

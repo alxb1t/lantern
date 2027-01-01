@@ -19,7 +19,7 @@ extension Mac {
             sample.map { serviceDetail.read($0.label, in: $0.domain) }
                 ?? Reading(nil, how: "no service to ask for")
         }
-        let folderSize = Timed(by: clock) { self.folderSize.read(folder) }
+        let oneFolder = Timed(by: clock) { size(of: folder) }
         let ranked = processes.value?.sorted { ($1.cpuTime, $0.id) < ($0.cpuTime, $1.id) }
 
         let lines = [
@@ -36,9 +36,9 @@ extension Mac {
                 details: detail.value.map(more) ?? []),
             Line("disk", Timed(disk, by: clock), words),
             Line(
-                "one folder", folderSize,
-                value: folderSize.value.map { "\(folder): \(words($0))" },
-                details: folderSize.value.map(more) ?? [folder]),
+                "one folder", oneFolder,
+                value: oneFolder.value.map { "\(folder): \(words($0))" },
+                details: oneFolder.value.map(more) ?? [folder]),
             Line("power", Timed(power, by: clock), words),
             Line("battery", Timed(battery, by: clock), words),
             Line("SSD", Timed(drive, by: clock), words, details: more),
@@ -55,6 +55,15 @@ extension Mac {
             services.isEmpty ? nil : everyService(services),
             "What Lantern reads on this Mac\n\n" + text(of: lines),
         ].compactMap(\.self).joined(separator: "\n\n")
+    }
+
+    /// Nothing when the folder is not there, or cannot be opened, and when no file of it could be read while something
+    /// was refused. An empty one has a size.
+    private func size(of folder: String) -> Reading<FolderUse> {
+        // Nothing asks the walk to stop, so there is always an answer.
+        guard case .read(let use) = folders.measure(folder, goesOn: { true })
+        else { return Reading(nil, how: "fts") }
+        return Reading(use, how: "fts")
     }
 
     private func words(_ load: Load) -> String {
@@ -144,12 +153,12 @@ extension Mac {
     }
 
     /// The kilobytes are those that `du -sk` prints: it counts one that is begun as a whole one.
-    private func words(_ size: FolderSize) -> String {
-        "\(BytesInWords.onDisk(size.bytes)), \((size.bytes + 1023) / 1024) KB as du -sk counts"
+    private func words(_ use: FolderUse) -> String {
+        "\(BytesInWords.onDisk(use.bytes)), \((use.bytes + 1023) / 1024) KB as du -sk counts"
     }
 
-    private func more(on size: FolderSize) -> [String] {
-        size.refused == 0 ? [] : ["refused, and not in the size: \(size.refused)"]
+    private func more(on use: FolderUse) -> [String] {
+        use.refused == 0 ? [] : ["refused, and not in the size: \(use.refused)"]
     }
 
     private func words(_ power: Power) -> String {
@@ -182,9 +191,8 @@ extension Mac {
         if let core = temperatures.hottestCore {
             return "hottest of the cores \(celsius(core.degrees))"
         }
-        let place = temperatures.source == .powerUnit ? " on the power unit" : ""
         let hottest = temperatures.sensors.map(\.degrees).max() ?? 0
-        return "hottest\(place) \(celsius(hottest)), no core among them"
+        return "hottest \(celsius(hottest)), no core among them"
     }
 
     private func words(_ family: Temperatures.Family) -> String {

@@ -68,7 +68,7 @@ Each name has `html/<name>.dark.html` and `html/<name>.light.html`, and the same
 | `settings-off-and-empty` | both notifications off, no code folders set | 7 |
 | `settings-refused` | `Start at login` and the notifications turned off by macOS, and more folders than the sheet has room for | 7 |
 | `notifications` | the two notifications. macOS draws these; only the texts and the icon are ours | 6 |
-| `component-row` | the row: its states, what it can hold, the room kept for later | 10 |
+| `component-row` | the row: its states, what it can hold, the room kept for later. No picture is drawn of it: the rows of the app keep no such room | 10 |
 | `component-controls` | sidebar item, switches, buttons, state marks, with their states | 10 |
 | `component-charts` | the four charts, the trend at three ages, the disk bar | 10 |
 | `component-panels` | a row of the popover and its states, the lantern sign, the line of words, the drawing, motion | 10, 15 |
@@ -118,7 +118,7 @@ One file each, in dark only, as `html/<name>.html` and `screenshots/<name>.png`:
 - One large number per view at most, and only in Load and Disk.
 - Numbers use tabular figures and line up in columns.
 - The line of words has seven fixed forms (section 4). Do not write new ones.
-- Keep the reserved slot and line in a row empty (section 10). Do not design for them.
+- No row keeps the reserved slot and line (section 10). Do not design for them.
 
 ## Before you build
 

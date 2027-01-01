@@ -147,7 +147,7 @@ The worked example of a failing service: the operator's Mac has one of their own
 | value | state | read with | reader | GitHub's Mac, this code | the operator's Mac, the probe |
 |---|---|---|---|---|---|
 | the size of the disk and its free space | read in code | `statfs` on `/System/Volumes/Data` | `StatfsDiskReader`, `Disk.swift` | 203 GB, 45 free, under 1 ms | 494.4 GB, 91.4 free |
-| the size of one folder | read in code | `fts`, with `FTS_PHYSICAL` and `FTS_XDEV` | `FtsFolderSizeReader`, `FolderSize.swift`, by the walk of the scan, `FolderWalk.swift` | `.build`, 92 MB in 32 ms | three places equal to `du -sk`, to the kilobyte |
+| the size of one folder | read in code | `fts`, with `FTS_PHYSICAL` and `FTS_XDEV` | `FtsFolderScanner`, `FolderScan.swift`, by the walk of the scan, `FolderWalk.swift` | `.build`, 92 MB in 32 ms | three places equal to `du -sk`, to the kilobyte |
 | when a place was last used | read in code | the newest access or change date of its files, not of its folders, in the walk that adds up the size; a date in the future is left out, and a place whose files all have one was used now | `FtsFolderScanner`, `FolderScan.swift` | | read; a walk changes no access date |
 | the dependency folders and their projects | read in code | one `fts` walk of each code folder, 8 levels down: a folder is known by its name, and by a marker that `lstat` finds in it or beside it; its project is the nearest folder above with `.git`, or the first below the code folder | `FtsFolderScanner`, `ProjectSearch.swift` | | by `find` only: 250 in 19 projects, in 0.3 s |
 | when a project was last touched | read in code | the newest change date of its files, without its dependency folders and `.git`, in the same walk; a date in the future is left out in the same way | `FtsFolderScanner`, `ProjectSearch.swift` | | not looked at |
@@ -175,10 +175,9 @@ The worked example of a failing service: the operator's Mac has one of their own
   volume without `MNT_LOCAL`, a share, reads `not on this Mac`. Below a folder that is here, the thread of a scan has
   macOS fetch nothing (`setiopolicy_np`, `ScanThread.swift`): a folder that is not downloaded is refused, and counted as
   refused. No code has met either yet.
-- `FolderSizeReader` gives an empty folder a size, and counts what it was refused further down. It gives nothing for
-  a folder that is not there, for one it cannot open, and for one of which no file could be read while something was
-  refused. The scan has its own interface, `FolderScanner`, which
-  tells these two apart, and says when a folder was last used.
+- `FolderScanner` gives an empty folder a size, and counts what it was refused further down. It has no size for a
+  folder that is not there (`not found`), for one it cannot open, and for one of which no file could be read while
+  something was refused (both `not allowed`). It says when a folder was last used.
 
 ## Health
 
@@ -192,7 +191,6 @@ The worked example of a failing service: the operator's Mac has one of their own
 | the SSD's wear and the data written | read in code | the drive's page on health, through `IONVMeSMARTInterface` | `DriveReader`; `DrivePlugIn.swift`, `DrivePage.swift` | no such drive | Mac pass |
 | the thermal state | read in code | `ProcessInfo.thermalState` | `ThermalStateReader`, `Heat.swift` | nominal | nominal |
 | the degrees of the cores | read in code | the System Management Controller, `AppleSMC` | `TemperatureReader`, `Temperatures.swift`; `ControllerSensors.swift`, `AppleSMC.swift` | no controller | 53.5 and 56.4 at the hottest |
-| degrees, when the controller gives none | read in code | `IOHIDEventSystemClient` | the same; `PowerUnitSensors.swift` | no sensor | 63 answer, none of them on a core |
 | the memory; the swap and what is used of it | read in code | `sysctlbyname`: `hw.memsize`, `vm.swapusage` | `SysctlMemoryReader`, `Memory.swift` | 7 GB, no swap, under 1 ms | 8.6 of 9 GB of swap |
 | the memory pressure | read in code | `sysctlbyname`: `kern.memorystatus_vm_pressure_level` | `SysctlPressureReader`, `Memory.swift` | | 1, normal; an hour before 2, warning. 4 is critical |
 | the crashes of 30 days, and the newest | read in code | the first line of each `.ips` file that was changed in those days, in the `DiagnosticReports` folders of the user and of the system, and in the folders below them | `CrashReportReader`, `CrashReports.swift` | 6, 3 of them the system's, in 2 to 29 ms | 44, 7 of them the system's, all readable |
@@ -225,9 +223,8 @@ The worked example of a failing service: the operator's Mac has one of their own
     2026-12-28). It was a refusal when the wear is there for `sudo .build/release/readings`.
 - **A Mac with two built-in SSDs** could show the self-test of one beside the wear of the other: nothing ties the two
   readings. The operator's Mac has one.
-- **Degrees.** Apple documents neither interface. The app takes the controller's keys that begin with `Tp` and `Te` for
-  the cores (plan 06, D5). The reader asks the second interface only when the controller gives nothing; it leaves out
-  what is not between 0 and 150.
+- **Degrees.** Apple does not document the controller's interface. The app takes its keys that begin with `Tp` and `Te`
+  for the cores (plan 06, D5), and leaves out what is not between 0 and 150.
 - **That `Te` are cores is not certain on the operator's Mac.** The table of the app Stats
   (`Modules/Sensors/values.swift`, read on 2026-12-28) has all ten core sensors of the M1 chips under `Tp`, the two
   thrifty cores too, and names `Te` from the M3 on. The probe found three `Te` keys on this M1 Pro, and the hottest of
@@ -336,7 +333,7 @@ written, and read much as those do now.
 
 **The sensors.** The controller answered without a password: 186 keys that begin with `T` and hold a `flt `. `Tp…` are
 30 of them, the hottest at 53.5; `Te…` are 3, the hottest at 56.4. The sensors of `IOHIDEventSystemClient` sit on the
-power unit: `PMU tdie` read 38. `PMU tcal` is a fixed 51.9 and no temperature, so the reader leaves it out.
+power unit, none of them on a core: `PMU tdie` read 38. The app does not ask them.
 
 **What the schedule costs**, measured over ten minutes with the record written to SQLite. This is the probe's figure; the
 engine's own comes from `make cost`:

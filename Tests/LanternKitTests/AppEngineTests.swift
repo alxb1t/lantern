@@ -84,7 +84,7 @@ private func dearAtFirst(_ time: PretendTime) async throws -> EngineTrial {
     let screen = Screen()
 
     let run = Task { await screen.run(app) }
-    while screen.words.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+    try await wait { !screen.words.isEmpty }
 
     #expect(app.engine == nil)
     #expect(screen.icons == [MenuBarIcon()])
@@ -111,7 +111,7 @@ private func dearAtFirst(_ time: PretendTime) async throws -> EngineTrial {
     let screen = Screen()
 
     let run = Task { await screen.run(app) }
-    while screen.icons.last?.look != .calm { try await Task.sleep(for: .milliseconds(5)) }
+    try await wait { screen.icons.last?.look == .calm }
     run.cancel()
     await run.value
 
@@ -131,7 +131,7 @@ private final class OpenScreen<Content: Sendable> {
     }
 
     func wait(until isDone: ([Content]) -> Bool) async throws {
-        while !isDone(shown) { try await Task.sleep(for: .milliseconds(5)) }
+        try await LanternKitTests.wait { isDone(shown) }
     }
 
     func close() async {
@@ -182,7 +182,7 @@ func withoutAnEngineAnOpenScreenAsksForTheUsersActivityToo() async throws {
     }
     let mac = PretendActivities()
     let run = Task { await app.run(show: { _ in }, say: { _ in }, activities: mac) }
-    while mac.going.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+    try await wait { !mac.going.isEmpty }
 
     let popover = try await openPopover(app)
     #expect(mac.going == [.user])

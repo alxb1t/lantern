@@ -27,13 +27,6 @@ private let folders = PretendFolderScanner(
         }
     ])
 
-/// What the view was told, in its order.
-@MainActor
-private final class Shown {
-    var all: [DiskContent] = []
-    var last: DiskContent? { all.last }
-}
-
 /// The pauses that the view asked for, each of which lasts until the test ends it.
 private final class Pauses: Sendable {
     private let gates = Mutex<[(Duration, AsyncStream<Void>.Continuation)]>([])
@@ -57,7 +50,7 @@ private final class Trial {
     let engine: EngineTrial
     let scanner: GateScanner
     let session: DiskSession
-    let shown = Shown()
+    let shown = Shown<DiskContent>()
     let actions = PretendFileActions()
     /// What was said to VoiceOver.
     let announcer = PretendAnnouncer()
@@ -104,10 +97,6 @@ private final class Trial {
         await following?.value
     }
 
-    func wait(until isSo: () -> Bool) async throws {
-        while !isSo() { try await Task.sleep(for: .milliseconds(5)) }
-    }
-
     /// A click on `Rescan`, to the end of the scan and of what the view is told of it.
     func scan() async throws {
         session.take(.rescan)
@@ -124,7 +113,7 @@ private final class Trial {
 @MainActor
 @Test(.timeLimit(.minutes(2)))
 func withoutAnEngineTheViewSaysWhatItCan() async throws {
-    let shown = Shown()
+    let shown = Shown<DiskContent>()
     let actions = PretendFileActions()
     let session = DiskSession(
         AppEngine { throw RecordError.inUse }, actions: actions, clock: { clock },
@@ -156,11 +145,11 @@ func rescanStartsAScanAndTheViewFollowsItToItsEnd() async throws {
     #expect(trial.shown.last?.figure?.number == "200 GB")
 
     trial.session.take(.rescan)
-    try await trial.wait { trial.shown.last?.header == "Scanning, 2 of 7 places" }
+    try await wait { trial.shown.last?.header == "Scanning, 2 of 7 places" }
     #expect(trial.shown.last?.places.first { $0.place == .docker }?.sign == .reading)
 
     trial.scanner.letGo(path(.docker))
-    try await trial.wait { trial.shown.last?.header == "Scanned today 11:00" }
+    try await wait { trial.shown.last?.header == "Scanned today 11:00" }
     #expect(trial.shown.last?.places.first?.size == "2 GB")
     #expect(trial.shown.last?.dependencies?.count == "4 in 4 projects")
     await trial.rest()
@@ -199,7 +188,7 @@ func nothingIsSaidTwiceAndAtMidnightTheWordsTurnOver() async throws {
 
     trial.pass(86_400)
     await trial.engine.run(for: .seconds(60))
-    try await trial.wait { trial.shown.last?.header == "Scanned yesterday 11:00" }
+    try await wait { trial.shown.last?.header == "Scanned yesterday 11:00" }
     await trial.rest()
 }
 
@@ -217,7 +206,7 @@ func aNewFreeSpaceIsSaidWithTheWordsOfItsDay() async throws {
     trial.pass(86_400)
     free.withLock { $0 = 100_000_000_000 }
     await trial.engine.run(for: .seconds(60))
-    try await trial.wait { trial.shown.last?.figure?.number == "100 GB" }
+    try await wait { trial.shown.last?.figure?.number == "100 GB" }
     #expect(trial.shown.last?.header == "Scanned yesterday 11:00")
     await trial.rest()
 }
@@ -235,10 +224,10 @@ func theStepsGoWhereTheyShould() async throws {
     trial.session.take(.copyPath(shuttle))
     #expect(trial.actions.clipboard == shuttle)
     #expect(trial.shown.last?.places.first { $0.place == .toolCaches }?.isCopied == true)
-    try await trial.wait { trial.pauses.durations.count == 1 }
+    try await wait { trial.pauses.durations.count == 1 }
     #expect(trial.pauses.durations == [.seconds(2)])
     trial.pauses.end(0)
-    try await trial.wait { trial.shown.last?.places.contains { $0.isCopied } == false }
+    try await wait { trial.shown.last?.places.contains { $0.isCopied } == false }
 
     trial.session.take(.sort(.untouched))
     #expect(trial.shown.last?.dependencies?.rows.first?.name == "loom-1")
@@ -257,9 +246,9 @@ func aSecondCopyHasItsOwnTwoSeconds() async throws {
     let trial = try await Trial()
 
     trial.session.take(.copyPath(path(.toolCaches)))
-    try await trial.wait { trial.pauses.durations.count == 1 }
+    try await wait { trial.pauses.durations.count == 1 }
     trial.session.take(.copyPath(path(.appCaches)))
-    try await trial.wait { trial.pauses.durations.count == 2 }
+    try await wait { trial.pauses.durations.count == 2 }
     trial.pauses.end(0)
     try await Task.sleep(for: .milliseconds(50))
 
@@ -318,7 +307,7 @@ func aReturnInAScanReadsTheRefusedPlacesWhenTheScanIsOver() async throws {
 
     trial.session.take(.openSystemSettings)
     trial.session.take(.rescan)
-    try await trial.wait { trial.shown.last?.isScanning == true }
+    try await wait { trial.shown.last?.isScanning == true }
     trial.session.appBecameActive()
     trial.session.appBecameActive()
     try await Task.sleep(for: .milliseconds(50))
@@ -344,7 +333,7 @@ func aReturnThatWaitsForAScanReadsNothingWhenTheEngineEnds() async throws {
     let engine = trial.engine.engine
     trial.session.take(.openSystemSettings)
     trial.session.take(.rescan)
-    try await trial.wait { trial.shown.last?.isScanning == true }
+    try await wait { trial.shown.last?.isScanning == true }
     trial.session.appBecameActive()
     try await Task.sleep(for: .milliseconds(50))
 
@@ -385,7 +374,7 @@ func leftTheViewDropsTheLongListAndTheCopyAndKeepsTheSort() async throws {
     #expect(trial.shown.all.count == told)
 
     trial.follow()
-    try await trial.wait { trial.shown.all.count > told }
+    try await wait { trial.shown.all.count > told }
     #expect(trial.shown.last?.dependencies?.sort == .untouched)
     #expect(trial.shown.last?.dependencies?.more == "Show 1 more")
     #expect(trial.shown.last?.places.contains { $0.isCopied } == false)
@@ -422,7 +411,7 @@ func theEndOfAScanThatRescanStartedIsSaidOnce() async throws {
     defer { trial.scanner.open() }
 
     trial.session.take(.rescan)
-    try await trial.wait { trial.shown.last?.isScanning == true }
+    try await wait { trial.shown.last?.isScanning == true }
     trial.session.take(.rescan)
     await trial.rest()
     trial.session.leave()
@@ -475,7 +464,7 @@ func aScanThatIsCutOffAsTheAppEndsIsNotSaid() async throws {
     defer { trial.scanner.open() }
     let engine = trial.engine.engine
     trial.session.take(.rescan)
-    try await trial.wait { trial.shown.last?.isScanning == true }
+    try await wait { trial.shown.last?.isScanning == true }
 
     let running = Task { await engine.run() }
     running.cancel()

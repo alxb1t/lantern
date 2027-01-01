@@ -1,7 +1,9 @@
 import Foundation
 
 extension Engine {
-    /// What has changed, for who shows it: the new value is asked for.
+    /// What has changed. Who shows it asks the engine for the new value. The values that some cases carry are for the
+    /// line that the `engine` program prints. The app reads one of them too, the reason of `notRecorded`, which it says.
+    /// The value of `givesWay` is read by no program: both ask for `cost`, and a test holds the value.
     public enum Change: Equatable, Sendable {
         case load
         /// Three readings of the load were missed. The next `load` ends it.

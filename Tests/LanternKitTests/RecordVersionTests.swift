@@ -110,59 +110,17 @@ private func rows(of database: Database) throws -> [String] {
         let tally = ServiceTally(runs: 4, isRunning: false, at: Date(second: 1_798_714_860))
         try record.add([], tallies: [(id, tally)])
         #expect(try record.tallies() == [id: tally])
-    }
-
-    let database = try Database(file: file)
-    #expect(try rows(of: database) == before)
-    #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [5])
-}
-
-@Test func aRecordOfTheSecondVersionIsCarriedOverWhole() throws {
-    let folder = try TemporaryFolder()
-    let file = folder.url.appending(path: "lantern.db")
-    try folder.write(Data(), to: file)
-    let before: [String]
-    let counts: [Int]
-    do {
-        let database = try Database(file: file)
-        for statement in versionTwo { try database.run(statement) }
-        before = try rows(of: database)
-        counts = try database.rows("SELECT runs FROM service_count") { $0.int(0) }
-    }
-
-    do {
-        let record = try Record(folder: folder.url)
+        // The table of the third version is there too, and takes a row.
         #expect(try record.lastScan() == nil)
+        let scan = DiskScan(
+            start: Date(second: 1_798_714_900), end: Date(second: 1_798_714_960), places: [:],
+            projects: [])
+        try record.keep(scan)
+        #expect(try record.lastScan() == scan)
     }
 
     let database = try Database(file: file)
     #expect(try rows(of: database) == before)
-    #expect(try database.rows("SELECT runs FROM service_count") { $0.int(0) } == counts)
-    #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [5])
-}
-
-/// Version 4 adds no table: a day gains a figure (plan 06, D4).
-@Test func aRecordOfTheThirdVersionIsCarriedOverWhole() throws {
-    let folder = try TemporaryFolder()
-    let file = folder.url.appending(path: "lantern.db")
-    try folder.write(Data(), to: file)
-    let before: [String]
-    do {
-        let database = try Database(file: file)
-        for statement in versionThree { try database.run(statement) }
-        before = try rows(of: database)
-    }
-
-    do {
-        let record = try Record(folder: folder.url)
-        let day = Day(number: 20_261_231)
-        let memory = try record.health(from: day, to: day).first?.health.memory?.value
-        #expect(memory == MemoryUse(pressure: .warning, memory: nil))
-    }
-
-    let database = try Database(file: file)
-    #expect(try rows(of: database) == before)
-    #expect(try database.rows("SELECT ends FROM scan") { $0.int(0) } == [1_798_714_060])
     #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [5])
 }
 
@@ -194,6 +152,23 @@ private func rows(of database: Database) throws -> [String] {
     let database = try Database(file: file)
     #expect(try rows(of: database) == before)
     #expect(try database.rows("PRAGMA user_version") { $0.int(0) } == [5])
+}
+
+/// `rows(of:)` does not list the counts of the services and the last scan: they outlast the step too.
+@Test func aRecordOfTheFourthVersionKeepsItsCountsAndItsScan() throws {
+    let folder = try TemporaryFolder()
+    let file = folder.url.appending(path: "lantern.db")
+    try folder.write(Data(), to: file)
+    do {
+        let database = try Database(file: file)
+        for statement in versionFour { try database.run(statement) }
+    }
+
+    do { _ = try Record(folder: folder.url) }
+
+    let database = try Database(file: file)
+    #expect(try database.rows("SELECT runs FROM service_count") { $0.int(0) } == [4])
+    #expect(try database.rows("SELECT ends FROM scan") { $0.int(0) } == [1_798_714_060])
 }
 
 /// The step to the next version, cut off in the middle: half of it stands in the file, with the journal of what it wrote

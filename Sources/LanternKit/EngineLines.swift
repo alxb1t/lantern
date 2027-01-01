@@ -151,7 +151,7 @@ extension Date {
                 format: """
                     \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\
                     \(minute: .twoDigits):\(second: .twoDigits)
-                    """, timeZone: timeZone, calendar: Calendar(identifier: .gregorian)))
+                    """, timeZone: timeZone, calendar: .gregorian(in: timeZone)))
     }
 
     /// The day, such as `2026-12-31`.

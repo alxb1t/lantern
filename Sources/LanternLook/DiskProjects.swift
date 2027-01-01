@@ -100,7 +100,7 @@ struct DiskProjects: View {
     private func view(of row: DiskContent.Project) -> some View {
         let soft = Color(ColourToken.textSecondary)
         let stop = DiskStop.project(row.path)
-        return ListRow(isFocused: ringed == stop, isFlush: true) {
+        return ListRow(isFocused: ringed == stop) {
             ShareColumns(shares: DiskColumns.projects) {
                 name(row).cell(.leading)
                 Text(row.folders).foregroundStyle(soft).cell()
@@ -137,7 +137,7 @@ struct DiskProjects: View {
     private func view(of row: DiskContent.Unsized) -> some View {
         let soft = Color(ColourToken.textSecondary)
         let stop = DiskStop.project(row.path)
-        return ListRow(isFocused: ringed == stop, isFlush: true) {
+        return ListRow(isFocused: ringed == stop) {
             ShareColumns(shares: DiskColumns.projects) {
                 Text(row.name)
                     .fontWeight(.medium)

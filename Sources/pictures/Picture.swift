@@ -73,7 +73,10 @@ struct Picture {
             Image(nsImage: window)
             Color.black.opacity(isDark ? 0.45 : 0.22)
             Image(nsImage: front)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .circular))
+                .clipShape(
+                    RoundedRectangle(
+                        cornerRadius: Dimension.radiusPopover.points, style: .circular)
+                )
                 .offset(x: 170, y: Self.sheetTop)
         }
         .frame(width: size.width, height: size.height)

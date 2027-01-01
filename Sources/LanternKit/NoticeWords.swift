@@ -4,7 +4,8 @@ import Foundation
 
 extension Notice {
     /// `stretch` is the time for which the load has been above the limit of the overload, up to now.
-    init(overload load: Load, lasted: Duration, heaviest: ProcessUse?, stretch: DateInterval) {
+    public init(overload load: Load, lasted: Duration, heaviest: ProcessUse?, stretch: DateInterval)
+    {
         let first = "Load \(Load.words(for: load.oneMinute)) on \(load.cores) cores."
         let second = heaviest.map { " Heaviest: \($0.name.shortName), \($0.cpuInWords) CPU." } ?? ""
         self.init(
@@ -12,7 +13,7 @@ extension Notice {
             text: first + second, target: .peak(stretch))
     }
 
-    init(_ warning: HealthWarning, of health: Health) {
+    public init(_ warning: HealthWarning, of health: Health) {
         let (title, text) = Self.words(warning, of: health)
         self.init(kind: .health(warning), title: title, text: text, target: .health)
     }

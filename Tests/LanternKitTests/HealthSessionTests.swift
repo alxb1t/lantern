@@ -60,16 +60,10 @@ extension Engine {
     #expect(history.health.battery != nil)
 }
 
-/// How often the view was told.
-@MainActor
-private final class Shown {
-    var all: [HealthContent] = []
-}
-
 /// A view on an engine, or on none.
 @MainActor
 private final class Trial {
-    let shown = Shown()
+    let shown = Shown<HealthContent>()
     let session: HealthSession
     private var following: Task<Void, Never>?
 
@@ -90,10 +84,6 @@ private final class Trial {
         following?.cancel()
         await following?.value
     }
-
-    func wait(until isSo: () -> Bool) async throws {
-        while !isSo() { try await Task.sleep(for: .milliseconds(5)) }
-    }
 }
 
 @MainActor
@@ -104,13 +94,13 @@ func theViewIsToldWhenItIsSeenAndAgainAfterItWasLeft() async throws {
     let trial = Trial(engine.engine)
 
     trial.follow()
-    try await trial.wait { trial.shown.all.count == 1 }
+    try await wait { trial.shown.all.count == 1 }
     await trial.rest()
     #expect(trial.shown.all.count == 1)
 
     trial.session.leave()
     trial.follow()
-    try await trial.wait { trial.shown.all.count == 2 }
+    try await wait { trial.shown.all.count == 2 }
     await trial.rest()
 }
 
@@ -143,13 +133,13 @@ func theViewIsToldTheFiveValuesAndAfterMidnightTheyAreSaidAnew() async throws {
     let time = engine.time
     let trial = Trial(engine.engine, date: { time.now.date + later.seconds })
     trial.follow()
-    try await trial.wait { trial.shown.all.count == 1 }
+    try await wait { trial.shown.all.count == 1 }
     #expect(trial.shown.all.last?.rows.count == 5)
     #expect(trial.shown.all.last?.firstDays?.hasPrefix("Trends start today") == true)
 
     later.seconds = 86_400
     await engine.run(for: .seconds(61))
-    try await trial.wait { trial.shown.all.count > 1 }
+    try await wait { trial.shown.all.count > 1 }
     #expect(trial.shown.all.last?.firstDays?.hasPrefix("Trends started") == true)
     await trial.rest()
 }

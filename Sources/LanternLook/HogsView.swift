@@ -25,48 +25,14 @@ private struct Processes: View {
     /// Nothing before the first answer of the record.
     let list: HogsContent.Processes?
     let barRoom: Double
-    @FocusState private var focus: Part?
-    /// The ring shows where the keyboard is, once it is used.
-    @State private var isKeyboardUsed = false
-    /// Where the view is scrolled to, and what of it is seen.
-    @State private var scroll = ScrollPosition(idType: String.self)
-    @State private var place = ScrollPlace()
-
-    private enum Part: Hashable { case list }
 
     var body: some View {
-        GeometryReader { outside in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    if let list {
-                        HogList(list: list)
-                    } else {
-                        Color.clear.frame(height: 1)
-                    }
-                }
-                .viewPadding()
-                .asWide(as: outside.size.width)
-            }
-            .keyScrolled($scroll, $place)
-            // Inside the edges, where the whole list is the stop.
-            .overlay {
-                if isKeyboardUsed, focus == .list {
-                    RoundedRectangle(cornerRadius: Dimension.radiusControl.points, style: .circular)
-                        .strokeBorder(
-                            Color(ColourToken.accent), lineWidth: Dimension.focusRingWidth.points
-                        )
-                        .padding(Space.three.points)
-                        // Left of a bar that takes room (plan 10, D17).
-                        .padding(.trailing, place.room(ofBar: barRoom))
-                        .allowsHitTesting(false)
-                }
-            }
-            .part(.list, $focus) { key in
-                guard scroll.used(key, at: place) else { return false }
-                isKeyboardUsed = true
-                return true
+        ScrollingStop(barRoom: barRoom) {
+            if let list {
+                ProcessList(hogs: list)
+            } else {
+                Color.clear.frame(height: 1)
             }
         }
-        .noteKeyboard(focus, in: $isKeyboardUsed)
     }
 }

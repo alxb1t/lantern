@@ -122,9 +122,14 @@ struct LiveReadings {
             blocks[status.st_ino] = Int(status.st_blocks)
         }
 
-        let size = try #require(FtsFolderSizeReader().read(folder).value)
-        #expect(size == FolderSize(bytes: blocks.values.reduce(0, +) * 512, refused: 0))
-        #expect(size.bytes > 0)
+        let answer = FtsFolderScanner().measure(folder, goesOn: { true })
+        guard case .read(let use) = answer else {
+            Issue.record("not read: \(String(describing: answer))")
+            return
+        }
+        #expect(use.bytes == blocks.values.reduce(0, +) * 512)
+        #expect(use.refused == 0)
+        #expect(use.bytes > 0)
     }
 
     /// A Mac on a desk, and GitHub's, has no battery: then neither reader finds one.
@@ -161,20 +166,15 @@ struct LiveReadings {
         #expect(ThermalStateReader().read().value != nil)
     }
 
-    /// Each of the two kinds is asked, whichever the app would take: what holds on any Mac is the shape of a
-    /// sensor.
+    /// What holds on any Mac is the shape of a sensor.
     @Test(.disabled(if: isVirtual, "A virtual Mac has no sensor"))
     func temperatures() {
         let controller = ControllerSensors()
-        for source in [controller, PowerUnitSensors()] as [any SensorSource] {
-            for sensor in source.sensors() { #expect(!sensor.key.isEmpty) }
-        }
         for sensor in controller.sensors() {
             #expect(sensor.key.hasPrefix("T") && sensor.key.utf8.count == 4)
         }
 
-        let temperatures = TemperatureReader(controller: controller, powerUnit: PowerUnitSensors())
-            .read().value
+        let temperatures = TemperatureReader(controller: controller).read().value
         if let temperatures {
             #expect(!temperatures.sensors.isEmpty)
             #expect(temperatures.sensors.allSatisfy { $0.degrees > 0 && $0.degrees < 150 })
@@ -186,12 +186,9 @@ struct LiveReadings {
         .disabled(if: isVirtual, "A virtual Mac has no sensor"),
         .enabled(if: areTheCoresKnown, "The keys of this chip are not known"))
     func theDegreesOfTheCores() throws {
-        let reading = TemperatureReader(
-            controller: ControllerSensors(), powerUnit: PowerUnitSensors()
-        ).read()
+        let reading = TemperatureReader(controller: ControllerSensors()).read()
 
         let temperatures = try #require(reading.value, "\(reading.how)")
-        #expect(temperatures.source == .controller)
         #expect(temperatures.hottestCore != nil)
     }
 
@@ -222,18 +219,6 @@ struct LiveReadings {
     ])
     func tools(tool: SystemTool) {
         #expect(patientTools.run(tool).output?.isEmpty == false)
-    }
-
-    /// The whole of `make health`. On GitHub it is printed too.
-    @Test func healthReport() {
-        let report = Mac.real.healthReport(clock: .system)
-        let lines = report.split(separator: "\n")
-
-        #expect(lines.count == 5)
-        for (line, name) in zip(lines, ["Battery", "SSD", "Heat", "Memory", "Crashes"]) {
-            #expect(line.hasPrefix("\(name) "), "No line for \(name)")
-        }
-        if isGitHubs { print(report) }
     }
 
     /// The whole of `make readings`. On GitHub it is printed too: the log of a run shows what that Mac gives.

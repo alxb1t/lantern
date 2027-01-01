@@ -134,9 +134,7 @@ func aLateAllowSendsTheFiguresOfThen() async throws {
         let now = time.now.elapsed
         guard now >= .seconds(900) else { return }
         // The pretend time stands still until the question is there.
-        while !Task.isCancelled, await center.asked == 0 {
-            try? await Task.sleep(for: .milliseconds(5))
-        }
+        try? await wait { await center.asked != 0 }
         guard now >= .seconds(3_360) else { return }
         await center.allow()
         await engine?.settle()

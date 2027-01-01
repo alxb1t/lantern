@@ -19,9 +19,7 @@ public struct Mac: Sendable {
     /// The file that defines one service at a time.
     public var definitions: any ServiceDefinitionReader
     public var disk: any Reader<Disk>
-    /// The size of one folder at a time.
-    public var folderSize: any FolderSizeReader
-    /// The folders of a scan of the disk.
+    /// The folders of a scan of the disk, and the size of one folder.
     public var folders: any FolderScanner
     /// Whether the Mac is on mains, and the charge: at once, and as often as one likes.
     public var power: any Reader<Power>
@@ -42,7 +40,7 @@ public struct Mac: Sendable {
         userServices: any Reader<[Service]>, systemServices: any Reader<[Service]>,
         serviceDetail: any ServiceDetailReader, signature: any SignatureReader,
         definitions: any ServiceDefinitionReader, disk: any Reader<Disk>,
-        folderSize: any FolderSizeReader, folders: any FolderScanner, power: any Reader<Power>,
+        folders: any FolderScanner, power: any Reader<Power>,
         battery: any Reader<Battery>, drive: any Reader<Drive>, heat: any Reader<HeatState>,
         temperatures: any Reader<Temperatures>, memory: any Reader<Memory>,
         pressure: any Reader<MemoryPressure>, crashes: any Reader<Crashes>,
@@ -58,7 +56,6 @@ public struct Mac: Sendable {
         self.signature = signature
         self.definitions = definitions
         self.disk = disk
-        self.folderSize = folderSize
         self.folders = folders
         self.power = power
         self.battery = battery
@@ -83,12 +80,11 @@ public struct Mac: Sendable {
             serviceDetail: LaunchctlServiceReader(tools: tools),
             signature: SecuritySignatureReader(), definitions: PlistDefinitionReader(),
             disk: StatfsDiskReader(),
-            folderSize: FtsFolderSizeReader(), folders: FtsFolderScanner(),
+            folders: FtsFolderScanner(),
             power: PowerReader(sources: IOKitPowerSources()),
             battery: ProfilerBatteryReader(tools: tools, registry: IOKitBatteryRegistry()),
             drive: DriveReader(tools: tools, log: DrivePlugIn()), heat: ThermalStateReader(),
-            temperatures: TemperatureReader(
-                controller: ControllerSensors(), powerUnit: PowerUnitSensors()),
+            temperatures: TemperatureReader(controller: ControllerSensors()),
             memory: SysctlMemoryReader(), pressure: SysctlPressureReader(),
             crashes: CrashReportReader(), cost: OwnCostReader())
     }

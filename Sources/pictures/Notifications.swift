@@ -1,3 +1,5 @@
+import LanternKit
+import LanternPretend
 import SwiftUI
 
 /// The frame `notifications`: the titles and the texts of the two, where the frame has them.
@@ -8,25 +10,24 @@ import SwiftUI
 struct Notifications: View {
     let isDark: Bool
 
-    /// Those of the frame, with its figures. The hyphens of the name are the ones at which no line breaks.
-    private let notices = [
-        (
-            "Overloaded for 5 minutes",
-            "Load 189 on 10 cores. Heaviest: swiftpm\u{2011}testing\u{2011}helper, 112% CPU."
-        ),
-        ("Battery: service recommended", "Maximum capacity 78% of the design, after 251 cycles."),
-    ]
+    /// Those that the app would send with the figures of the frame.
+    private let notices = NoticeScene.notices
 
     var body: some View {
         VStack(spacing: 16) {
-            ForEach(notices, id: \.0) { title, text in
-                panel(title, text)
+            ForEach(notices, id: \.title) { notice in
+                panel(unbroken(notice.title), unbroken(notice.text))
             }
         }
         .padding(.top, 28)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .foregroundStyle(colour(isDark ? 0xECEDEF : 0x1C1E22))
         .background(colour(isDark ? 0x080C15 : 0xC6CDD7))
+    }
+
+    /// As the frame has them: a name does not break at its hyphens.
+    private func unbroken(_ words: String) -> String {
+        words.replacing("-", with: "\u{2011}")
     }
 
     /// 356 wide, with the words 60 from its left: the padding, the icon and the room beside it.

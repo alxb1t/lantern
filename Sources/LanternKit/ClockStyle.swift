@@ -25,11 +25,7 @@ public struct ClockStyle: Equatable, Sendable {
     }
 
     /// The calendar of this clock's time zone.
-    var calendar: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        return calendar
-    }
+    var calendar: Calendar { .gregorian(in: timeZone) }
 
     func isSameDay(_ one: Date, _ other: Date) -> Bool {
         calendar.isDate(one, inSameDayAs: other)

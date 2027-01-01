@@ -85,7 +85,7 @@ func buttons(of window: NSWindow) throws -> [CGRect] {
     #expect(!sheet.isRestorable)
 }
 
-/// A control that an iteration puts into the header is not covered by what is left of the title bar.
+/// A control that is put into the header is not covered by what is left of the title bar.
 @MainActor
 @Test func theHeaderLeavesTheClicksToItsControls() throws {
     let window = window()

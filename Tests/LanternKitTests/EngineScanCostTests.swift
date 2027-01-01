@@ -72,7 +72,7 @@ func aScanSaysWhatItUsedWhileItRuns() async throws {
     let trial = try await trial(scanner, clock: cpu)
     await trial.run(for: .seconds(60))
     await trial.engine.scan()
-    while scanner.arrived.value == 0 { try await Task.sleep(for: .milliseconds(1)) }
+    try await wait(every: .milliseconds(1)) { scanner.arrived.value != 0 }
 
     trial.time.beforeEachWait {}
     await trial.run(for: .seconds(1_800))

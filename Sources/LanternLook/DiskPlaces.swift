@@ -47,8 +47,7 @@ struct DiskPlaces: View {
         let isLit = pointed == row.place || isRinged
         // A row with `Open System Settings` is higher, as one with a chart is.
         return ListRow(
-            isHovered: pointed == row.place, isFocused: isRinged, hasChart: row.offersSettings,
-            isFlush: true
+            isHovered: pointed == row.place, isFocused: isRinged, hasChart: row.offersSettings
         ) {
             ShareColumns(shares: shares, narrow: narrowShares) {
                 name(row).cell(.leading)

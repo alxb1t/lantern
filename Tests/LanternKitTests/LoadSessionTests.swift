@@ -69,15 +69,8 @@ extension Engine {
     }
 }
 
-/// What the view was told, in its order.
-@MainActor
-private final class Shown {
-    var all: [LoadContent] = []
-    var selection: LoadContent.Selection? { all.last?.selection }
-
-    func wait(until isSo: (LoadContent) -> Bool) async throws {
-        while !(all.last.map(isSo) ?? false) { try await Task.sleep(for: .milliseconds(5)) }
-    }
+extension Shown where Content == LoadContent {
+    fileprivate var selection: LoadContent.Selection? { last?.selection }
 }
 
 /// A view on that day, followed until the trial ends.
@@ -85,7 +78,7 @@ private final class Shown {
 private final class Trial {
     let engine: EngineTrial
     let session: LoadSession
-    let shown = Shown()
+    let shown = Shown<LoadContent>()
     private var following: Task<Void, Never>?
 
     init(load: @escaping @Sendable (Duration) -> Double? = { _ in 4.3 }, keepsDay: Bool = true)
@@ -230,7 +223,7 @@ func theChoiceOutlastsARestAndIsGoneWhenTheViewIsLeft() async throws {
     await trial.engine.run(for: .seconds(120))
     let told = trial.shown.all.count
     trial.follow()
-    while trial.shown.all.count == told { try await Task.sleep(for: .milliseconds(5)) }
+    try await wait { trial.shown.all.count != told }
     await trial.session.settled()
     #expect(trial.shown.selection?.title == "Peak, 10:41 to 10:57")
     #expect(trial.shown.selection?.rows?.count == 6)
@@ -292,8 +285,9 @@ func aPeakThatGoesOnIsChosenWithItsNewEnd() async throws {
     let start = try #require(trial.shown.all.last?.chart.start)
     await trial.engine.run(for: .seconds(300))
     try await trial.shown.wait { $0.chart.start >= start + 300 }
-    let first = try #require(await trial.take(.bar(143)))
-    #expect(first.title == "Peak, 14:32 to 14:37")
+    // The clock can be at 14:37 before the row of that minute is written: the title is waited for.
+    trial.session.take(.bar(143))
+    try await trial.shown.wait { $0.selection?.title == "Peak, 14:32 to 14:37" }
 
     await trial.engine.run(for: .seconds(120))
     try await trial.shown.wait { $0.selection?.title == "Peak, 14:32 to 14:39" }
@@ -422,7 +416,7 @@ func theLastBarOfASleepSaysSoOnceTheChartHasMovedOn() async throws {
 @Test(.timeLimit(.minutes(2)))
 func theLineKeepsItsWordsWhileTheFirstAnswerIsAwaited() async throws {
     let engine = try await EngineTrial(time: PretendTime(date: today), load: { _ in 4.3 })
-    let shown = Shown()
+    let shown = Shown<LoadContent>()
     let gate = Gate()
     let session = LoadSession(
         AppEngine { engine.engine }, clock: { clock }, ask: { await gate.ask($0) },
@@ -504,7 +498,7 @@ private final class Gate {
 func theAnswerOfAnOlderChoiceNeverTakesThePlaceOfANewerOne() async throws {
     let engine = try await EngineTrial(time: PretendTime(date: today))
     try await engine.engine.keepTheDayOfTheFrames()
-    let shown = Shown()
+    let shown = Shown<LoadContent>()
     let gate = Gate()
     let session = LoadSession(
         AppEngine { engine.engine }, clock: { clock }, ask: { await gate.ask($0) },
@@ -541,7 +535,7 @@ func theAnswerOfAnOlderChoiceNeverTakesThePlaceOfANewerOne() async throws {
 @Test(.timeLimit(.minutes(2)))
 func anEngineThatWasRefusedBreaksNothing() async {
     struct Refused: Error {}
-    let shown = Shown()
+    let shown = Shown<LoadContent>()
     let session = LoadSession(
         AppEngine { throw Refused() }, clock: { clock }, show: { shown.all.append($0) })
     await session.follow()

@@ -32,7 +32,8 @@ public struct CostReport: Sendable {
     let recordAtFirst: RecordSize
     let record: RecordSize
 
-    /// What a change of a service takes in the record, measured on a pretend month (`docs/sources.md`).
+    /// What a change of a service takes in the record: a pretend month with ten changes a minute took about so many
+    /// bytes more for each.
     private static let bytesOfAChange = 15
 
     private var limits: AgainstLimits {

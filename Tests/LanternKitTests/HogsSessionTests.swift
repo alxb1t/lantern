@@ -7,15 +7,8 @@ import Testing
 
 private let clock = ClockStyle(has24Hours: true, timeZone: .gmt)
 
-/// What the view was told, in its order.
-@MainActor
-private final class Shown {
-    var all: [HogsContent] = []
-    var processes: HogsContent.Processes? { all.last?.processes }
-
-    func wait(until isSo: (HogsContent) -> Bool) async throws {
-        while !(all.last.map(isSo) ?? false) { try await Task.sleep(for: .milliseconds(5)) }
-    }
+extension Shown where Content == HogsContent {
+    fileprivate var processes: HogsContent.Processes? { last?.processes }
 }
 
 /// How often the record was asked, and for what.
@@ -30,7 +23,7 @@ private final class Questions: Sendable {
 private final class Trial {
     let engine: EngineTrial
     let session: HogsSession
-    let shown = Shown()
+    let shown = Shown<HogsContent>()
     let questions = Questions()
     private var following: Task<Void, Never>?
 
@@ -63,14 +56,14 @@ private final class Trial {
 
     /// Waits until the record was asked so often, and has answered each time.
     func wait(questions count: Int) async throws {
-        while questions.all.count < count { try await Task.sleep(for: .milliseconds(5)) }
+        try await LanternKitTests.wait { questions.all.count >= count }
         await session.settled()
     }
 }
 
 @MainActor
 @Test func theSwitchesAreChosenAtOnceAndStayWhenTheViewIsLeft() async throws {
-    let shown = Shown()
+    let shown = Shown<HogsContent>()
     let session = HogsSession(AppEngine { throw RecordError.inUse }) { shown.all.append($0) }
     #expect(session.content.list == .processes)
     #expect(session.content.period == .day)
@@ -94,7 +87,7 @@ private final class Trial {
 @MainActor
 @Test(.timeLimit(.minutes(2)))
 func withoutAnEngineTheListIsEmpty() async throws {
-    let shown = Shown()
+    let shown = Shown<HogsContent>()
     let session = HogsSession(AppEngine { throw RecordError.inUse }) { shown.all.append($0) }
     await session.follow()
     await session.settled()
@@ -188,7 +181,7 @@ func anAnswerThatComesTooLateCountsForNothing() async throws {
     let engine = try await EngineTrial()
     let (gate, open) = AsyncStream<Void>.makeStream()
     let asked = Questions()
-    let shown = Shown()
+    let shown = Shown<HogsContent>()
     let session = HogsSession(
         AppEngine { engine.engine }, clock: { clock },
         ask: { period in
@@ -197,7 +190,7 @@ func anAnswerThatComesTooLateCountsForNothing() async throws {
             return HogsDay(period: period, end: engine.time.now.date)
         }, show: { shown.all.append($0) })
     let following = Task { await session.follow() }
-    while asked.all.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+    try await wait { !asked.all.isEmpty }
 
     session.choose(HogsPeriod.week)
     try await shown.wait { $0.processes != nil }

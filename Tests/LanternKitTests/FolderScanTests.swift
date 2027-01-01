@@ -74,6 +74,30 @@ private func day(_ number: Int) -> Date {
     #expect(try tree.use()?.bytes == tree.bytesOnDisk(of: ".", "warp", "warp/thread"))
 }
 
+@Test func aLinkIsNotFollowed() throws {
+    let elsewhere = try FolderTree()
+    try elsewhere.write(70_000, bytesTo: "thread")
+    let tree = try FolderTree()
+    try FileManager.default.createSymbolicLink(
+        atPath: "\(tree.path)/folder", withDestinationPath: elsewhere.path)
+    try FileManager.default.createSymbolicLink(
+        atPath: "\(tree.path)/file", withDestinationPath: "\(elsewhere.path)/thread")
+    try FileManager.default.createSymbolicLink(
+        atPath: "\(tree.path)/round", withDestinationPath: ".")
+
+    #expect(try tree.use()?.bytes == tree.bytesOnDisk(of: ".", "folder", "file", "round"))
+    #expect(tree.use()?.refused == 0)
+}
+
+@Test func aFileIsCountedWithoutBeingOpened() throws {
+    let tree = try FolderTree()
+    try tree.write(70_000, bytesTo: "secret")
+    try tree.close("secret")
+
+    #expect(try tree.use()?.bytes == tree.bytesOnDisk(of: ".", "secret"))
+    #expect(tree.use()?.refused == 0)
+}
+
 @Test func aFolderThatIsNotThereIsNotFound() throws {
     let tree = try FolderTree()
     try tree.write(1, bytesTo: "thread")
@@ -94,10 +118,12 @@ private func day(_ number: Int) -> Date {
     let tree = try FolderTree()
     try tree.write(5_000, bytesTo: "open/thread")
     try tree.write(70_000, bytesTo: "closed/thread")
+    try tree.write(70_000, bytesTo: "open/closed/thread")
     try tree.close("closed")
+    try tree.close("open/closed")
 
     #expect(try tree.use()?.bytes == tree.bytesOnDisk(of: ".", "open", "open/thread"))
-    #expect(tree.use()?.refused == 1)
+    #expect(tree.use()?.refused == 2)
 }
 
 /// A size of nothing would say that the place is empty.

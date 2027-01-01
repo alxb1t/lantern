@@ -188,11 +188,11 @@ private let writers = [
 
 /// The parts of `Sources/` that are programs of their own and no part of the app. All else is read, also what is new.
 private let programs = [
-    "cost", "disk", "engine", "health", "peak", "pictures", "readings", "services",
+    "cost", "disk", "engine", "peak", "pictures", "readings",
 ]
 
 /// A little under the number of files that the walk reads today: with fewer it has lost some.
-private let floorOfFiles = 235
+private let floorOfFiles = 230
 
 /// The files of the app below `sources`, each by its path from there.
 private func filesOfTheApp(below sources: URL) throws -> [String] {

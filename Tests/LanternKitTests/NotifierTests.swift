@@ -117,12 +117,10 @@ func whileTheQuestionIsOpenTheEngineReadsOnAsksOnceAndCanEnd() async throws {
     trial.time.give(.seconds(1_000_000))
     let running = Task { await trial.engine.run() }
 
-    while await center.asked == 0 { try await Task.sleep(for: .milliseconds(5)) }
+    try await wait { await center.asked != 0 }
     // An hour of readings later.
     let asked = trial.time.now.elapsed
-    while trial.time.now.elapsed < asked + .seconds(3_600) {
-        try await Task.sleep(for: .milliseconds(5))
-    }
+    try await wait { trial.time.now.elapsed >= asked + .seconds(3_600) }
     running.cancel()
     await running.value
 

@@ -23,7 +23,7 @@ private func project(_ path: String) -> DependencyProject {
 
 /// A Mac on which an error cuts off the walk through the Downloads and through the code folder `Looms`. The app caches
 /// are refused, and it counts what is measured.
-private final class CutOff: FolderScanner {
+private final class CutOff: Sendable {
     private let measured = Mutex<[String]>([])
     private let inner = PretendFolderScanner(
         [
@@ -35,16 +35,14 @@ private final class CutOff: FolderScanner {
 
     var asked: [String] { measured.withLock(\.self) }
 
-    func measure(_ path: String, goesOn: () -> Bool) -> FolderAnswer? {
-        measured.withLock { $0.append(path) }
-        return path == downloads ? nil : inner.measure(path, goesOn: goesOn)
+    var scanner: ForwardingFolderScanner {
+        ForwardingFolderScanner(
+            inner,
+            measure: { [self] inner, path, goesOn in
+                measured.withLock { $0.append(path) }
+                return path == downloads ? nil : inner.measure(path, goesOn: goesOn)
+            }, projects: { $1 == looms ? nil : $0.projects(in: $1, goesOn: $2) })
     }
-
-    func projects(in codeFolder: String, goesOn: () -> Bool) -> [DependencyProject]? {
-        codeFolder == looms ? nil : inner.projects(in: codeFolder, goesOn: goesOn)
-    }
-
-    func isFolder(_ path: String) -> Bool { inner.isFolder(path) }
 }
 
 extension EngineTrial {
@@ -61,9 +59,9 @@ extension EngineTrial {
 }
 
 private func trial(
-    in folder: TemporaryFolder, _ time: PretendTime, _ scanner: CutOff
+    in folder: TemporaryFolder, _ time: PretendTime, _ cutOff: CutOff
 ) async throws -> EngineTrial {
-    try await EngineTrial(in: folder, time: time, changing: { $0.folders = scanner })
+    try await EngineTrial(in: folder, time: time, changing: { $0.folders = cutOff.scanner })
 }
 
 private func expectTheRowOfAPlaceThatWasNotRead(_ content: DiskContent) throws {
