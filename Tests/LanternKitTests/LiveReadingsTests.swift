@@ -113,7 +113,7 @@ struct LiveReadings {
 
     /// A folder of macOS itself: sealed, so that it does not change between two looks, and with programs that
     /// have many names.
-    @Test func folder() throws {
+    @Test func folderSize() throws {
         let folder = "/usr/bin"
         let below = try #require(FileManager.default.subpaths(atPath: folder))
         var blocks: [ino_t: Int] = [:]
