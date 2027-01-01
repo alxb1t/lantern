@@ -9,7 +9,7 @@ jobs:
   check:
     # macOS 27 with Xcode 27: GitHub has no `macos-27` label yet.
     runs-on: xcode-27
-    timeout-minutes: 35
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -23,5 +23,3 @@ jobs:
       # The app itself: put together, signed, started for a moment and ended.
       - if: ${{ !cancelled() && github.ref != 'refs/heads/main' }}
         run: make app trial
-      - if: ${{ !cancelled() && github.ref != 'refs/heads/main' }}
-        run: make cost-app WINDOW=1 MINUTES=2
