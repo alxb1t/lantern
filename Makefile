@@ -170,7 +170,8 @@ peak:
 # A frame of the design as a picture, at twice its size: `make frame NAME=load-now.dark` writes
 # .build/frames/load-now.dark.png. The frame's size is read from the first line of its own style.
 # Chrome is where a cloud session has it, or where a Mac has it. As root, which a cloud session is, it needs
-# its sandbox off.
+# its sandbox off. It gets a profile folder of its own, beside the pictures: without one it writes in its usual folders,
+# outside .build/, and opens connections of its own (plan 11, D14).
 CHROME ?= $(shell test -x /usr/bin/google-chrome && echo /usr/bin/google-chrome || echo "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 CHROME_AS_ROOT := $(shell test "$$(id -u)" = 0 && echo --no-sandbox)
 FRAMES := $(CURDIR)/.build/frames
@@ -181,7 +182,8 @@ frame:
 	@mkdir -p $(FRAMES)
 	@size=$$(sed -n 's/.*<div style="width: \([0-9]*\)px; height: \([0-9]*\)px.*/\1,\2/p' "$(FRAME)" | head -1); \
 	test -n "$$size" || { echo "$(FRAME) does not say its size"; exit 1; }; \
-	"$(CHROME)" --headless=new $(CHROME_AS_ROOT) --hide-scrollbars --force-device-scale-factor=2 --window-size=$$size \
+	"$(CHROME)" --headless=new $(CHROME_AS_ROOT) --user-data-dir="$(FRAMES)/.chrome" --no-first-run \
+		--disable-background-networking --hide-scrollbars --force-device-scale-factor=2 --window-size=$$size \
 		--screenshot="$(FRAMES)/$(NAME).png" "file://$(CURDIR)/$(FRAME)" >/dev/null 2>&1; \
 	test -f "$(FRAMES)/$(NAME).png" || { echo "Chrome drew nothing: is it at $(CHROME)?"; exit 1; }
 	@echo "$(FRAMES)/$(NAME).png"
