@@ -147,7 +147,7 @@ Read on the operator's MacBook on 2026-12-26. How each is read: `docs/sources.md
 | 250 `node_modules` and `.venv` folders in 19 projects, five levels deep; the ten largest projects hold 28 GB of them | `find`, `du -sk` |
 | 568 services in the user's domain, 29 of them not Apple's | `launchctl list` |
 | a user's services and the system's are both readable without a password | `launchctl print gui/<uid>/…`, `launchctl print system/…` |
-| a service of the operator's, `com.alxb1t.notebook-autocommit`, ends with exit code 1 on every run: the worked example of a failing service | `launchctl print` |
+| a service of the operator's ends with exit code 1 on every run: the worked example of a failing service | `launchctl print` |
 | the battery: 244 cycles of a design 1000; maximum capacity 80%; condition Normal | `system_profiler SPPowerDataType`, `ioreg` |
 | the SSD reports S.M.A.R.T. status Verified; no wear figure without more work | `system_profiler SPNVMeDataType` |
 | swap: 6.8 of 8 GB used; 8 crash reports on disk (44 crashes in 30 days when the folders below are counted, 2026-12-27); no thermal warning | `sysctl vm.swapusage`, the DiagnosticReports folders, `pmset -g therm` |

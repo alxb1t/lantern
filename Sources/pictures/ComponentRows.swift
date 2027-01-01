@@ -29,7 +29,9 @@ struct ComponentRows: View {
                     age("4 months ago", .textPrimary).fontWeight(.semibold)
                 }
             }
-            service("failing", "com.acme.loom", .watch, runs: "134 runs", since: "15 Aug")
+            service(
+                "failing", "com.acme.notebook-autocommit", .watch, runs: "134 runs", since: "15 Aug"
+            )
             service(
                 "crash-looping", "com.example.agent", .warn, runs: "2140 runs",
                 since: "today 11:20")
