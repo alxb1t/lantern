@@ -360,8 +360,10 @@ From the tests of the window and its pictures (2026-12-28):
 - **Whether a window can be seen**, macOS tells in `occlusionState`. On the runner it says of each window that it is not
   seen, also of one in front. So there it proves nothing.
 - macOS moves a window that opens partly under the Dock above it.
-- **One copy at a time:** a port with the app's bundle identifier as its name. A second process with the same name does not get it, and
-  through it asks the first to open its window. `make trial` proves that with two processes.
+- **One copy at a time:** the running app holds a lock (`flock`) on the file `lock` in its data folder, and that alone
+  says that a copy runs (plan 11, D7). A second start finds it held, and asks the first to open its window through a port
+  with the app's bundle identifier as its name. With the lock free, a start is the first, also when somebody else has
+  that name. `make trial` proves the two starts with two processes.
 
 ## GitHub's runner
 
