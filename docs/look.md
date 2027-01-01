@@ -121,3 +121,4 @@ list come to the screen with iterations 3 to 7.
 | With VoiceOver on, in Disk, go down the list of *Dependency folders* (plan 14) | Each project is said with its path, so that two of one name differ |
 | With VoiceOver on, in Disk, go to a place with a long path, as Docker's (plan 14) | The whole path, with nothing left out in the middle |
 | With VoiceOver on, go where a mark stands beside a word, as beside the state of the disk in the key of the bar, which needs a state with a mark (plan 14) | The word once, and no name of a symbol before it |
+| With VoiceOver on and its hints on, as they are at first, go over a row of `Hogs`, a row of the processes of a peak in Load and a service, closed and opened (plan 14) | Listen whether a name, or the command of a service, is said twice, once in the row and once more as the help that its tooltip gives, and whether that annoys |
