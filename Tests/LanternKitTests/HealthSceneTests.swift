@@ -11,7 +11,7 @@ private func reports(_ scene: HealthScene, weeks: Int) -> [Int] {
     }
 }
 
-@Test func thePretendYearHasTheFiguresOfTheFrames() throws {
+@Test func thePretendYearHasItsFigures() throws {
     let history = HealthScene.now.history
     #expect(history.days.count == 364)
     #expect(history.days.first?.health.battery?.value.capacityPercent == 88)
@@ -33,8 +33,8 @@ private func reports(_ scene: HealthScene, weeks: Int) -> [Int] {
     #expect(reports(.firstDay, weeks: 4) == [2, 1, 3, 2])
 }
 
-/// The mark of Health in the sidebar is that of the frames: *watch*, *warn* for the battery, and none when all is well.
-@Test func theWindowRoundAPretendSceneHasTheMarksOfItsFrame() {
+/// The mark of Health in the sidebar: *watch*, *warn* for the battery, and none when all is well.
+@Test func theWindowRoundAPretendSceneMarksHealthAsItsValuesStand() {
     func mark(_ scene: HealthScene) -> Status? {
         WindowContent(scene.overview, clock: PopoverScene.clock).mark(of: .health)
     }
@@ -44,7 +44,7 @@ private func reports(_ scene: HealthScene, weeks: Int) -> [Int] {
     #expect(mark(.warnAndNotAvailable) == .warn)
 }
 
-@Test func thePretendHealthScenesSayWhatTheirFramesSay() {
+@Test func thePretendHealthScenesHaveTheWordsAndStatesOfThisTable() {
     let now = HealthScene.now.content
     #expect(now.firstDays == nil)
     #expect(now.rows.map(\.name) == ["Battery", "SSD", "Heat", "Memory", "Crashes"])
@@ -83,9 +83,9 @@ private func reports(_ scene: HealthScene, weeks: Int) -> [Int] {
     #expect(drive.unit == nil && drive.line == nil && drive.status == nil && drive.trend == nil)
 }
 
-/// Each frame of the view has the same moment of reading, and so has its picture.
+/// Every scene of the view was read at the same moment, and so each picture says the same read time.
 @Test(arguments: HealthScene.allCases)
-func theWindowRoundAPretendSceneWasReadWhenItsFrameSays(scene: HealthScene) {
+func theWindowRoundAPretendSceneWasReadAtTheMomentOfThemAll(scene: HealthScene) {
     let window = WindowContent(scene.overview, clock: PopoverScene.clock)
     #expect(window.readTime == "Read 14:32:05")
     #expect(window.mark(of: .hogs) == (scene == .allIsWell ? nil : .watch))
