@@ -28,10 +28,7 @@ private final class Shown {
 
     /// Clicks as soon as the view is followed, and before anything else of the main thread has had its turn.
     func clickWhileNoDayHasCome(on stretch: DateInterval) async throws {
-        while session.followers == 0 {
-            try Task.checkCancellation()
-            await Task.yield()
-        }
+        try await yield { session.followers > 0 }
         session.open(peak: stretch)
     }
 
@@ -162,10 +159,7 @@ func aClickWaitsForTheNewDayOfAViewThatIsOpenedAgain() async throws {
     // The engine is busy, so that the view cannot get its day.
     let gate = Gate()
     let held = Task { await trial.engine.hold(at: gate) }
-    while !gate.isHeld {
-        try Task.checkCancellation()
-        await Task.yield()
-    }
+    try await yield { gate.isHeld }
     await shown.follow()
     try await shown.clickWhileNoDayHasCome(on: stretch)
     gate.open()

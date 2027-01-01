@@ -3,7 +3,7 @@
 # come first, the slowest last.
 CHECKS := toolchain format build tests
 
-.PHONY: check check-screen app version dmg trialreadings services health disk engine cost cost-app peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
+.PHONY: check check-screen app version dmg trial readings services health disk engine cost cost-app peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
 .NOTPARALLEL:
 
 # What make starts below a shell for Intel runs translated: the app would be built for Intel, and system_profiler would

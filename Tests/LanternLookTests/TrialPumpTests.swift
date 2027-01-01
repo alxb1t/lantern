@@ -1,12 +1,11 @@
 import Testing
 
 /// The words and the arithmetic of the trials of a window, which need no window.
-@Test func aPumpTookTooLongWhenItTookMoreThanTwiceItsTimeAndASecondMore() {
+@Test func aPumpTookTooLongWhenItTookMoreThanTwiceItsTime() {
     #expect(!tookTooLong(.milliseconds(200), for: .milliseconds(200)))
-    // Twice its time is nothing for a short pump on a busy Mac.
     #expect(!tookTooLong(.milliseconds(600), for: .milliseconds(300)))
-    #expect(!tookTooLong(.milliseconds(1_400), for: .milliseconds(200)))
-    #expect(tookTooLong(.milliseconds(1_401), for: .milliseconds(200)))
+    #expect(!tookTooLong(.milliseconds(400), for: .milliseconds(200)))
+    #expect(tookTooLong(.milliseconds(401), for: .milliseconds(200)))
 }
 
 @Test func aKeyIsCalledByItsName() {
@@ -59,14 +58,14 @@ import Testing
 @Test func aPumpThatTookTooLongIsSaidInALineWithTheTestsName() {
     #expect(
         slowPump(
-            "Return in weave()", in: "theLoomWeaves()", took: .seconds(3), given: .seconds(1))
+            "Return in weave()", in: "theLoomWeaves()", took: .seconds(2), given: .seconds(1))
             == nil
     )
     #expect(
         slowPump(
             "Return in weave()", in: "theLoomWeaves()", took: .seconds(4), given: .seconds(1))
             == "The pump for Return in weave() in the test theLoomWeaves() took 4.0 seconds, more "
-            + "than twice its 1.0 seconds and a second more")
+            + "than twice its 1.0 seconds")
 }
 
 /// R8-10: a pump ends early only once the work is done, it has run its smallest time and the loop has since lain a quiet
