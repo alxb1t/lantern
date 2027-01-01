@@ -123,7 +123,7 @@ final class ServiceListReader: Reader {
             return ServiceList.Entry(service: service, owner: .apple, detail: nil)
         }
         let detail = isPrinted ? detail.read(service.label, in: service.domain).value : nil
-        guard let detail, detail.definition?.hasPrefix("/System/Library/") == true else {
+        guard let detail, detail.definition.map(Self.isTheSystems) == true else {
             if isExpectedToBeApples {
                 // A print that fails is no check. One that is never printed is not Apple's.
                 guard detail != nil || !isPrinted else {
@@ -141,6 +141,11 @@ final class ServiceListReader: Reader {
             lastExit: nil)
         checks.withLock { $0.apples[service.id] = kept }
         return ServiceList.Entry(service: service, owner: .apple, detail: kept)
+    }
+
+    /// Whether a file lies under `/System/Library/`. A path with a `..` in it may begin there and lead anywhere.
+    private static func isTheSystems(_ path: String) -> Bool {
+        path.hasPrefix("/System/Library/") && !path.split(separator: "/").contains("..")
     }
 
     /// Of a service that is not Apple's.

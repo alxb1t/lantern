@@ -239,3 +239,14 @@ func noSignatureIsReadThatIsNotNeeded(
     #expect(asked.all == [])
     #expect(try await owner(of: arguments, label: "com.apple.shuttled") == .mine)
 }
+
+/// A path that starts where the system's files are and leads elsewhere makes nothing Apple's.
+@Test(arguments: [
+    "/System/Library/../..\(agents)", "/System/Library/LaunchAgents/../../..\(agents)",
+])
+func aPathThatLeadsOutOfTheSystemIsNotApples(folder: String) async throws {
+    #expect(
+        try await owner(
+            of: ["\(home)/bin/loom"], label: "com.apple.shuttled", definedIn: folder)
+            == .otherSoftware)
+}
