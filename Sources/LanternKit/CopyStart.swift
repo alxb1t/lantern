@@ -29,7 +29,8 @@ public enum CopyStart<Held> {
     /// Another runs, and says nothing.
     case noAnswer
 
-    /// It waits when it has to, and no longer than it has patience. Without a lock, where none can be had, the port
+    /// It waits when it has to, and no longer than it has patience; with the lock taken, the port has its second
+    /// also when that is over. Without a lock, where none can be had, the port
     /// alone says whether a copy runs: whoever answers on it is one. A lock that fails is told of in `trouble`, and
     /// the start goes on without it.
     public static func of<Port: CopyPort>(
@@ -46,7 +47,7 @@ public enum CopyStart<Held> {
                 }
             }
             if isLockTaken {
-                return .first(take(port, until: min(end, ContinuousClock.now + .seconds(1))))
+                return .first(take(port, until: ContinuousClock.now + .seconds(1)))
             }
             // The lock has had its turn also when the patience is over.
             let left = end - ContinuousClock.now

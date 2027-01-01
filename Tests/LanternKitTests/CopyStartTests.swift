@@ -19,6 +19,8 @@ private final class PretendPort: CopyPort {
     /// Who has the name takes all the time that it is given before it says nothing.
     var takesAllItsTime = false
     private(set) var longest = Duration.zero
+    /// So often the port is not to be had yet: the copy that had it is still going.
+    var refusals = 0
 
     func ask(for time: Duration) -> CopyAnswer? {
         asked += 1
@@ -30,6 +32,10 @@ private final class PretendPort: CopyPort {
 
     func take() -> String? {
         guard !isHeld else { return nil }
+        guard refusals == 0 else {
+            refusals -= 1
+            return nil
+        }
         isTaken = true
         return "the port"
     }
@@ -156,6 +162,25 @@ func aLockThatIsFreedWhileThePortSaysNothingIsTaken(patience: Duration) throws {
     #expect(holder == nil)
     // No question takes all the patience: between two the lock is tried.
     #expect(port.longest <= .seconds(1))
+}
+
+/// The copy that goes frees its lock before its port. With the lock taken at the last try, the port still has its time.
+@MainActor
+@Test func aLockTakenAtTheLastTryStillWaitsForThePort() throws {
+    let folder = try TemporaryFolder()
+    var holder: CopyLock? = try held(in: folder)
+    let port = PretendPort()
+    port.takesAllItsTime = true
+    port.refusals = 1
+    port.says = { _ in
+        holder = nil
+        return nil
+    }
+
+    let ends = try start(CopyLock(in: folder.url), port, patience: .milliseconds(300))
+
+    #expect(ends == .first(port: "the port"))
+    #expect(holder == nil)
 }
 
 /// Where no lock can be had, the port alone says whether a copy runs.
