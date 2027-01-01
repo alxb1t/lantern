@@ -163,7 +163,7 @@ extension EngineTrial {
     #expect(kept.allSatisfy { (895...905).contains($0.end.timeIntervalSince(start)) })
 }
 
-@Test func aSleepIsToldWhenItIsOver() async throws {
+@Test(.timeLimit(.minutes(2))) func aSleepIsToldWhenItIsOver() async throws {
     let trial = try await trial(asleep: [600..<1_500])
     await trial.run(for: .seconds(599))
 

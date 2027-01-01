@@ -9,17 +9,30 @@ jobs:
   check:
     # macOS 27 with Xcode 27: GitHub has no `macos-27` label yet.
     runs-on: xcode-27
-    timeout-minutes: 20
+    # Each of the two steps of the tests is ended after 600 s, with the stacks of its threads (TESTS_LIMIT in the
+    # Makefile). The job has to outlast both, and the build before them: else GitHub ends it first, nothing says where
+    # the tests stood, and the app and the disk image are not tried.
+    timeout-minutes: 30
+    # The repo is checked out into a folder whose name has a space, and every step runs there: so each run shows that
+    # the Makefile holds in such a folder (plan 13, R11-5).
+    defaults:
+      run:
+        working-directory: Lantern check
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: sudo xcode-select --switch /Applications/Xcode_27.3.app
+          path: Lantern check
+      - run: sudo xcode-select --switch "/Applications/Xcode_$(cat .xcode-version).app"
       - run: make check
       # The look, on a branch that is built: each screen as a picture. A cloud session cannot fetch a file that a run
       # keeps, but it can read the log, so the pictures stand in it.
       - if: ${{ !cancelled() && github.ref != 'refs/heads/main' }}
         run: make pictures-in-log
-      # The app itself: put together, signed, started for a moment and ended.
-      - if: ${{ !cancelled() && github.ref != 'refs/heads/main' }}
+      # The app itself: put together, signed, started for a moment and ended. On `main` too, so that the commit that is
+      # released has been started (plan 13, R8-5).
+      - if: ${{ !cancelled() }}
         run: make app trial
+      # The disk image of a release, so that it is known to build. No file of it is kept (plan 13, D6).
+      - if: ${{ !cancelled() }}
+        run: make dmg

@@ -140,7 +140,7 @@ build. The files are in `Sources/LanternKit/`.
 - Some of Apple's are defined elsewhere, under `/Library/Apple/` or by a program that submits them with no file: they
   stand with *other software*. How many they are: Mac pass.
 
-The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose every run ends with exit code 1.
+The worked example of a failing service: the operator's Mac has one of their own, whose every run ends with exit code 1.
 
 ## Disk
 

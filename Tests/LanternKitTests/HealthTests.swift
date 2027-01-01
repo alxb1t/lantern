@@ -518,7 +518,7 @@ func aBatteryThatHangsHoldsUpNoOther() async throws {
     time.beforeEachWait { [weak engine, time] in
         // The health is asked for ten seconds after the first tick.
         guard time.now.elapsed >= Limits.healthAfterStart else { return }
-        while let health = await engine?.health,
+        while !Task.isCancelled, let health = await engine?.health,
             health.drive == nil || health.heat == nil || health.memory == nil || health.disk == nil
         { await Task.yield() }
     }
@@ -560,7 +560,7 @@ func aBatteryThatHangsHoldsUpNoOther() async throws {
         ])
 }
 
-@Test func theHealthIsToldOnceAReading() async throws {
+@Test(.timeLimit(.minutes(2))) func theHealthIsToldOnceAReading() async throws {
     let trial = try await trial()
 
     #expect(await trial.told(in: .seconds(toTheHealth + 1)).count { $0 == .health } == 1)

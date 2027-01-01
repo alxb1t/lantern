@@ -142,7 +142,7 @@ private struct FrameTrend {
 }
 
 private func trends(_ file: String) throws -> [FrameTrend] {
-    let path = packageFolder.appending(path: "docs/design/html/\(file).html")
+    let path = designFolder.appending(path: "html/\(file).html")
     let page = try String(contentsOf: path, encoding: .utf8)
     return try page.matches(of: /<svg role="img" aria-label="Trend".*?<\/svg>/).map {
         try FrameTrend(String($0.output))
@@ -299,7 +299,7 @@ private struct TrendTokens: Decodable {
 }
 
 @Test func theFiguresOfATrendAreThoseOfTheDesign() throws {
-    let file = packageFolder.appending(path: "docs/design/tokens.json")
+    let file = designFolder.appending(path: "tokens.json")
     let trend = try JSONDecoder().decode(TrendTokens.self, from: Data(contentsOf: file)).chart.trend
     #expect(trend.size == [TrendDrawing.width, TrendDrawing.height])
     #expect(trend.nowDiscRadius == TrendDrawing.nowDiscRadius)

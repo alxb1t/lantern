@@ -208,7 +208,7 @@ extension Told {
 private let untilAllIsSeen = 3_660.0
 
 @MainActor
-@Test(arguments: [Topic.hogs, .disk, .health])
+@Test(.timeLimit(.minutes(2)), arguments: [Topic.hogs, .disk, .health])
 func aWarningInOneViewMarksTheIconAndTheLineCountsIt(view: Topic) async throws {
     let told = Told()
     let app = try await WholeApp(told)
@@ -228,7 +228,7 @@ func aWarningInOneViewMarksTheIconAndTheLineCountsIt(view: Topic) async throws {
 }
 
 @MainActor
-@Test func theLineCountsTheViewsAtWarnOneTwoAndThree() async throws {
+@Test(.timeLimit(.minutes(2))) func theLineCountsTheViewsAtWarnOneTwoAndThree() async throws {
     let told = Told()
     let app = try await WholeApp(told)
     await app.run(for: 600)
@@ -259,7 +259,7 @@ func aWarningInOneViewMarksTheIconAndTheLineCountsIt(view: Topic) async throws {
 }
 
 @MainActor
-@Test func watchGivesNoMarkOnTheIcon() async throws {
+@Test(.timeLimit(.minutes(2))) func watchGivesNoMarkOnTheIcon() async throws {
     let told = Told()
     let app = try await WholeApp(told)
     await app.run(for: 600)
@@ -277,7 +277,9 @@ func aWarningInOneViewMarksTheIconAndTheLineCountsIt(view: Topic) async throws {
 
 /// With all that was at *warn* before: no view has a state then, and what was read stays where it may (section 5).
 @MainActor
-@Test func withNoDataTheLanternIsOutEverywhereUntilTheNextReading() async throws {
+@Test(.timeLimit(.minutes(2))) func withNoDataTheLanternIsOutEverywhereUntilTheNextReading()
+    async throws
+{
     let told = Told()
     for view in [Topic.hogs, .disk, .health] { told.set(view, to: .warn) }
     let app = try await WholeApp(told)
@@ -334,7 +336,9 @@ private func gaps(_ times: [Double]) -> Set<Double> {
 }
 
 @MainActor
-@Test func onBatteryTheLanternIsDimTheReadingsAreRareAndNoScanStarts() async throws {
+@Test(.timeLimit(.minutes(2))) func onBatteryTheLanternIsDimTheReadingsAreRareAndNoScanStarts()
+    async throws
+{
     let scanner = GateScanner(PretendFolderScanner())
     let loads = Times()
     let services = Times()

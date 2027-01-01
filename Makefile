@@ -1,12 +1,31 @@
 # `make check` is the one answer to "is it done". Its steps run in this order, stop at the first red
 # one, and change no file in git. A new check is a new target here, added to CHECKS: the quick ones
 # come first, the slowest last.
-CHECKS := format build tests
+CHECKS := toolchain format build tests
 
-.PHONY: check app trial readings services health disk engine cost cost-app peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
+.PHONY: check check-screen app version dmg trial readings services health disk engine cost cost-app peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
 .NOTPARALLEL:
 
+# What make starts below a shell for Intel runs translated, and system_profiler then answers as an Intel Mac: the battery
+# would read `not available`. So make stops there, before any recipe (plan 13, R11-4). The app itself was still built for
+# arm64 there, on GitHub's Mac. Only a translated program reads 1 here: where there is no such key or no sysctl, as on
+# Linux, make goes on.
+ifeq ($(shell sysctl -n sysctl.proc_translated 2> /dev/null),1)
+$(error start make from a native shell: arch -arm64 make $(or $(MAKECMDGOALS),check))
+endif
+
+# The folder of the package may have a space in its name, and so may any folder above it: in a recipe, a path that
+# begins with $(CURDIR) stands in quotes (plan 13, R11-5). GitHub runs in a folder with a space.
+
 check: $(CHECKS)
+
+# The Xcode that `make check` is held to stands in .xcode-version, and the workflow takes its Xcode from there (plan 13,
+# D10). The lint and the warnings change with the toolchain, so another Xcode in use is said, in one line and not as an
+# error. Where there is no Xcode, nothing is said.
+toolchain:
+	@used=$$(xcodebuild -version 2> /dev/null | head -n 1); held="Xcode $$(cat .xcode-version)"; \
+	[ -z "$$used" ] || [ "$$used" = "$$held" ] || \
+		echo "note: $$used is in use, and make check is held to $$held (.xcode-version)"
 
 # The format and the lint rules, both: it changes nothing.
 # `swift format --in-place --recursive Package.swift Sources Tests` repairs the format.
@@ -19,43 +38,90 @@ STRICT := -Xswiftc -warnings-as-errors
 build:
 	swift build --build-tests $(STRICT)
 
+# The tests run in two steps: all but the suite `OnScreen`, the window tests, and then that suite alone. AppKit may stop
+# the loop of the main thread, and what runs after that runs inside an exit: so that can touch window tests only. The
+# pattern names the target and the suite, for `OnScreen` alone is also a part of the names of other tests. The second
+# step runs also after a red first one, so that one run says all that is red.
+#
 # Swift takes it for a success when something quits the tests half way. Each of the two test targets runs by itself, so
-# there have to be as many last lines as first ones.
+# there have to be as many last lines as first ones, over both steps. A step that runs no test is red too: a pattern that
+# matches nothing would else be a success. So are fewer runs with a test than are due: the first step of `tests` runs
+# both test targets, and should one of them be lost, all else would hold. And so is any line that begins with `error:`.
+SCREEN := ^LanternLookTests\.OnScreen/
 TESTS_SAID := $(CURDIR)/.build/tests.txt
 
 # They take under 4 minutes on GitHub's Mac. A run that hangs says nothing of itself, for no limit of a test ends one that
-# holds its thread: past this many seconds the stack of each thread is printed, and the run is ended and is red.
+# holds its thread: past this many seconds the stack of each thread is printed, and the run is ended and is red. That
+# holds for each step.
 TESTS_LIMIT := 600
 
-tests:
-	@set -o pipefail; { \
-	swift test --skip-build & run=$$!; \
-	{ sleep $(TESTS_LIMIT) > /dev/null 2>&1; \
+# The steps, as words of `swift test` that go before the pattern, what is set for their runs alone, and how many runs
+# with a test are due over all of them. `once` is one run with its limit: the sleep is ended with the run, and only a
+# sleep that has run its time goes on to say that they hang.
+define RUN_TESTS
+@set -o pipefail; \
+once() { \
+	env $(2) swift test --skip-build $$1 '$(SCREEN)' & run=$$!; \
+	{ sleep $(TESTS_LIMIT) > /dev/null 2>&1 && { \
 		echo "error: the tests hang: they are not over after $(TESTS_LIMIT) seconds, and stand here:"; \
-		for tests in $$(pgrep -P $$run); do sample $$tests 1 -mayDie 2>&1; kill -9 $$tests; done; kill $$run; } & watch=$$!; \
+		for tests in $$(pgrep -P $$run); do sample $$tests 1 -mayDie 2>&1; kill -9 $$tests; done; kill $$run; }; } & watch=$$!; \
 	ended=0; wait $$run || ended=$$?; \
-	pkill -P $$watch; kill $$watch 2> /dev/null; exit $$ended; \
-	} | tee $(TESTS_SAID)
-	@began=$$(grep -c "Test run started" $(TESTS_SAID)); ended=$$(grep -c "Test run with" $(TESTS_SAID)); \
-	[ "$$ended" -gt 0 ] && [ "$$began" = "$$ended" ] || \
-		{ echo "error: the tests have ended before their end: $$began began, $$ended ended"; exit 1; }
+	pkill -P $$watch; kill $$watch 2> /dev/null; return $$ended; \
+}; \
+: > "$(TESTS_SAID)"; red=0; \
+for step in $(1); do \
+	before=$$(grep -c "Test run with [1-9]" "$(TESTS_SAID)"); \
+	once $$step | tee -a "$(TESTS_SAID)" || red=1; \
+	[ $$(grep -c "Test run with [1-9]" "$(TESTS_SAID)") -gt $$before ] || \
+		{ echo "error: no test has run with $$step"; red=1; }; \
+done; \
+exit $$red
+@! grep -q "^error:" "$(TESTS_SAID)" || { echo "error: the tests have said an error, above"; exit 1; }
+@began=$$(grep -c "Test run started" "$(TESTS_SAID)"); ended=$$(grep -c "Test run with" "$(TESTS_SAID)"); \
+[ "$$ended" -gt 0 ] && [ "$$began" = "$$ended" ] || \
+	{ echo "error: the tests have ended before their end: $$began began, $$ended ended"; exit 1; }
+@runs=$$(grep -c "Test run with [1-9]" "$(TESTS_SAID)"); [ "$$runs" -ge $(3) ] || \
+	{ echo "error: tests have run in $$runs runs, and $(3) are due: a test target is lost"; exit 1; }
+endef
+
+# Three runs: the two test targets in the first step, and the window tests in the second.
+tests:
+	$(call RUN_TESTS,--skip --filter,,3)
+
+# The window tests on the Mac that it is typed on, where `make check` leaves them out (plan 13, D8): they run only where
+# `CI` is set, and here it is set for their run alone. No part of `check`.
+check-screen: build
+	@echo "Windows will open on this Mac and take the keyboard for some minutes: do not type until they are done."
+	$(call RUN_TESTS,--filter,CI=1,1)
+
+# The folder of the design: the icon of the app, and the frames.
+DESIGN := docs/design
 
 # Lantern.app, put together in .build/ and signed for this Mac alone. Nothing here installs it. A trial has an
 # identifier and a place of its own, so that macOS never takes it for the app of the operator.
+# Its program has to be for Apple silicon, `arm64`, which is asked of the program itself.
 # It is signed with the hardened runtime and no entitlement, so that no other program's code is loaded into it with the
 # folders that the user has allowed it to read (plan 11, D2). The signature is read back.
 BUNDLE_ID := io.github.alxb1t.lantern
 IN := .build
 BUNDLE := $(IN)/Lantern.app
-APP_ICON := docs/design/icons/app-icon-alone-1024.png
+APP_ICON := $(DESIGN)/icons/app-icon-alone-1024.png
 
+# The commit that the bundle was built from is written into it as `LanternCommit`, before it is signed: the short hash,
+# with `+` after it when the tree had changes. Without git, or outside a repo, the key is left out (plan 13, D4).
 app:
 	swift build -c release --product app
 	rm -rf "$(BUNDLE)"
 	mkdir -p "$(BUNDLE)/Contents/MacOS" "$(BUNDLE)/Contents/Resources"
 	cp "$$(swift build -c release --show-bin-path)/app" "$(BUNDLE)/Contents/MacOS/Lantern"
+	@archs=$$(lipo -archs "$(BUNDLE)/Contents/MacOS/Lantern"); echo " $$archs " | grep -q " arm64 " || \
+		{ echo "error: the program is not for arm64: lipo names \"$$archs\""; exit 1; }
 	cp Sources/app/Info.plist "$(BUNDLE)/Contents/Info.plist"
 	plutil -replace CFBundleIdentifier -string "$(BUNDLE_ID)" "$(BUNDLE)/Contents/Info.plist"
+	@if [ -e .git ] && commit=$$(git rev-parse --short HEAD 2> /dev/null); then \
+		changes=$$(git status --porcelain --untracked-files=normal) && [ -z "$$changes" ] || commit="$$commit+"; \
+		plutil -replace LanternCommit -string "$$commit" "$(BUNDLE)/Contents/Info.plist"; \
+	fi
 	plutil -lint "$(BUNDLE)/Contents/Info.plist"
 	@set -e; folder=$$(mktemp -d "$(CURDIR)/.build/icon.XXXXXX"); trap 'rm -rf "$$folder"' EXIT; \
 	mkdir "$$folder/Lantern.iconset"; \
@@ -73,8 +139,89 @@ app:
 		{ echo "error: the signature does not name the hardened runtime"; exit 1; }
 	@echo "$(CURDIR)/$(BUNDLE)"
 
-# Starts the app from the build folder, with a record of its own, and waits until its icon shows the load of this Mac.
-# Then it starts it a second time, with the folder of the first: that one finds the lock held, ends by itself with its
+# The version stands once, in Sources/app/Info.plist (plan 13, D3). It is read only when a recipe asks for it: where
+# there is no `plutil`, as on Linux, every other target goes on.
+VERSION = $(shell plutil -extract CFBundleShortVersionString raw -o - Sources/app/Info.plist)
+
+version:
+	@version="$(VERSION)"; [ -n "$$version" ] && echo "$$version" || \
+		{ echo "error: the version cannot be read from Sources/app/Info.plist"; exit 1; }
+
+# The disk image of a release, .build/Lantern-<version>.dmg: the bundle of `make app` and a link to /Applications, and
+# nothing else (plan 13, D5). The image is not signed. It is made in a folder of its own under .build/ and attached
+# there, read-only and out of sight, to look into it. It gets its name in .build/ only when all is right. It is taken
+# off again however the recipe ends, and the recipe is red when something stays mounted. `hdiutil create` fails now and
+# then on GitHub's Mac with `Resource busy`: it has three tries.
+dmg: app
+	@version="$(VERSION)"; [ -n "$$version" ] || { echo "error: the version cannot be read"; exit 1; }; \
+	image="$(CURDIR)/.build/Lantern-$$version.dmg"; rm -f "$$image"; \
+	folder=; mount_point=; \
+	mounted() { mount | grep -q -F " on $$mount_point ("; }; \
+	detach() { \
+		mounted || return 0; \
+		hdiutil detach "$$mount_point" && return 0; \
+		sleep 2; hdiutil detach "$$mount_point" && return 0; \
+		hdiutil detach "$$mount_point" -force; \
+	}; \
+	ends() { \
+		status=$$?; \
+		[ -z "$$folder" ] || rm -rf "$$folder/image"; \
+		if [ -n "$$mount_point" ]; then \
+			detach; \
+			if mounted; then echo "error: the image is still mounted at $$mount_point"; exit 1; fi; \
+		fi; \
+		[ -z "$$folder" ] || rm -rf "$$folder"; \
+		exit $$status; \
+	}; \
+	trap 'exit 1' HUP INT TERM; trap ends EXIT; \
+	folder=$$(mktemp -d "$(CURDIR)/.build/dmg.XXXXXX") || exit 1; \
+	mkdir "$$folder/image" "$$folder/mount" || exit 1; \
+	mount_point=$$(cd "$$folder/mount" && pwd -P) || exit 1; \
+	ditto "$(BUNDLE)" "$$folder/image/Lantern.app" && ln -s /Applications "$$folder/image/Applications" || exit 1; \
+	made="$$folder/Lantern.dmg"; try=1; \
+	until hdiutil create -volname Lantern -srcfolder "$$folder/image" -fs HFS+ -format UDZO -ov "$$made"; do \
+		[ $$try -lt 3 ] || { echo "error: hdiutil create has failed 3 times"; exit 1; }; \
+		echo "hdiutil create has failed, try $$try of 3: it tries again in 5 seconds"; \
+		try=$$((try + 1)); sleep 5; \
+	done; \
+	hdiutil verify "$$made" || exit 1; \
+	hdiutil attach "$$made" -readonly -nobrowse -noautoopen -mountpoint "$$mount_point" || exit 1; \
+	mounted || { echo "error: the image is not mounted at $$mount_point"; hdiutil detach "$$mount_point"; exit 1; }; \
+	names=$$(LC_ALL=C ls -A "$$mount_point"); \
+	[ "$$names" = "$$(printf 'Applications\nLantern.app')" ] || \
+		{ echo "error: the image holds not just Lantern.app and Applications, but:"; echo "$$names"; exit 1; }; \
+	[ "$$(readlink "$$mount_point/Applications")" = /Applications ] || \
+		{ echo "error: Applications in the image is no link to /Applications"; exit 1; }; \
+	codesign --verify --strict --verbose=2 "$$mount_point/Lantern.app" || \
+		{ echo "error: the signature of the app in the image does not hold"; exit 1; }; \
+	for key in CFBundleShortVersionString CFBundleVersion; do \
+		said=$$(plutil -extract $$key raw -o - "$$mount_point/Lantern.app/Contents/Info.plist"); \
+		[ "$$said" = "$$version" ] || \
+			{ echo "error: $$key of the app in the image is \"$$said\", not $$version"; exit 1; }; \
+	done; \
+	detach; \
+	! mounted || exit 1; \
+	mv "$$made" "$$image" || exit 1; \
+	echo "size: $$(wc -c < "$$image" | tr -d ' ') bytes"; \
+	sum=$$(shasum -a 256 "$$image") || exit 1; echo "SHA-256: $${sum%% *}"; \
+	echo "$$image"
+
+# The bundle that `trial` and `cost-app` put together. Both remove it when they end, however they end (plan 13, R11-7):
+# left there, it could be opened by hand. The path is written out, so that no empty variable can widen what is removed.
+TRIAL_APP := .build/trial/Lantern.app
+BUILD_TRIAL_APP = trap 'rm -rf "$(TRIAL_APP)"; exit 1' HUP INT TERM; \
+	"$(MAKE)" app BUNDLE_ID=$(BUNDLE_ID).trial IN=.build/trial || { rm -rf "$(TRIAL_APP)"; exit 1; }
+
+# The shell function `shows`, which `trial` and `cost-app` wait with: whether the file of what the app says has a line
+# of its icon that shows a load. That is one that begins `Lantern, `, but for the one without data: a trial waits for no
+# single word of the label (plan 13, D15). The test of `TrialWaitTests` runs this line.
+SHOWS_LOAD = shows() { grep -v -x 'Lantern, no data yet' "$$1" | grep -q '^Lantern, '; }
+
+# First it starts the app as somebody would who opens the trial's bundle by hand, without a folder of its own: that one
+# ends at once, with exit code 1 and the words that say why, and makes no data folder (D13). So that it could not reach
+# the user's even if it did not end there, it is given an empty home folder.
+# Then it starts the app from the build folder, with a record of its own, and waits until its icon shows the load of this
+# Mac. Then it starts it a second time, with the folder of the first: that one finds the lock held, ends by itself with its
 # own words, and the first opens its window, which nobody sees. What it proves of the second: that it ended at the lock,
 # before anything of the record is opened, and that it left no file that is not the first's. The first writes its record
 # all the time, so the record itself can show nothing of it.
@@ -82,16 +229,34 @@ app:
 # started on the same folder, while that one is ending. Each has to show the load: it has the lock and the record then
 # (plan 12, D4). At last the tenth is ended. For a few seconds a second lantern stands in the menu bar.
 # Each copy writes its words into a file of its own, so that one that is ending cannot speak for the next.
+# Before all that it holds the two version keys of the bundle against those of Sources/app/Info.plist.
+# The bundle is gone at the end, and the last line is red when it is not.
 trial:
-	@$(MAKE) app BUNDLE_ID=$(BUNDLE_ID).trial IN=.build/trial
-	@folder=$$(mktemp -d "$(CURDIR)/.build/trial/record.XXXXXX"); said="$$folder/said.txt"; data="$$folder/data"; \
-	app=".build/trial/Lantern.app/Contents/MacOS/Lantern"; export LANTERN_UNSEEN=1; second=; next=; \
-	LANTERN_FOLDER="$$data" "$$app" 2> "$$said" & lantern=$$!; \
+	@$(BUILD_TRIAL_APP)
+	@lantern=; second=; next=; folder=; \
 	trap 'exit 1' HUP INT TERM; \
-	trap 'kill -9 $$lantern $$second $$next 2>/dev/null; rm -rf "$$folder"' EXIT; \
-	shows() { grep -q -e "load calm" -e "load busy" -e "overloaded" "$$1"; }; \
+	trap 'kill -9 $$lantern $$second $$next 2>/dev/null; rm -rf "$$folder" "$(TRIAL_APP)"' EXIT; \
+	for key in CFBundleShortVersionString CFBundleVersion; do \
+		built=$$(plutil -extract $$key raw -o - "$(TRIAL_APP)/Contents/Info.plist"); \
+		[ -n "$$built" ] && [ "$$built" = "$$(plutil -extract $$key raw -o - Sources/app/Info.plist)" ] || \
+			{ echo "$$key of the bundle is \"$$built\", not that of Sources/app/Info.plist"; exit 1; }; \
+	done; \
+	commit=$$(plutil -extract LanternCommit raw -o - "$(TRIAL_APP)/Contents/Info.plist" 2> /dev/null) || commit=none; \
+	echo "The bundle says version $$built, commit $$commit"; \
+	folder=$$(mktemp -d "$(CURDIR)/.build/trial/record.XXXXXX"); said="$$folder/said.txt"; data="$$folder/data"; \
+	app="$(TRIAL_APP)/Contents/MacOS/Lantern"; export LANTERN_UNSEEN=1; \
+	$(SHOWS_LOAD); \
 	ends() { left=300; while kill -0 $$1 2>/dev/null; do \
 		[ $$left -gt 0 ] || return 1; sleep 0.1; left=$$((left - 1)); done; }; \
+	refused="$$folder/refused.txt"; \
+	env -u LANTERN_FOLDER CFFIXED_USER_HOME="$$folder/home" "$$app" 2> "$$refused" & lantern=$$!; \
+	ends $$lantern || { cat "$$refused"; echo "A trial without a folder of its own does not end"; exit 1; }; \
+	status=0; wait $$lantern || status=$$?; lantern=; cat "$$refused"; \
+	[ $$status = 1 ] && grep -q "needs a folder of its own" "$$refused" || \
+		{ echo "A trial without a folder of its own is not refused: exit $$status"; exit 1; }; \
+	[ ! -e "$$folder/home/Library/Application Support/$(BUNDLE_ID)" ] || \
+		{ echo "A trial that is refused has made a data folder"; exit 1; }; \
+	LANTERN_FOLDER="$$data" "$$app" 2> "$$said" & lantern=$$!; \
 	tenths=0; until shows "$$said" || [ $$tenths -ge 600 ]; do sleep 0.1; tenths=$$((tenths + 1)); done; \
 	shows "$$said" || { cat "$$said"; echo "The icon shows no load after a minute"; exit 1; }; \
 	echo "The load was there after about $$((tenths / 10)) seconds"; \
@@ -131,6 +296,7 @@ trial:
 	others=$$(ls -A "$$data" | grep -v -x -E 'lock|lantern\.db(-wal|-shm|-journal)?|settings\.json|window\.json' || true); \
 	[ -z "$$others" ] || { echo "The data folder holds what is not Lantern's: $$others"; exit 1; }; \
 	echo "The app has ended in order"
+	@[ ! -e "$(TRIAL_APP)" ] || { echo "The trial has left its bundle: $(TRIAL_APP)"; exit 1; }
 
 # Every value the app will show, read from this Mac and printed: what it is, how it was read, how long it took.
 # Of the folders it shows the size of one, .build here: `make readings FOLDER=~/.npm` asks for another.
@@ -153,18 +319,19 @@ health:
 DISK := .build/disk
 
 disk:
-	@mkdir -p $(DISK)
+	@mkdir -p "$(DISK)"
 	swift run -c release disk "$(DISK)/scanned.txt"
-	@echo; : > $(DISK)/du.txt; cut -f 2- $(DISK)/scanned.txt | while IFS= read -r path; do \
-		du -sk "$$path" >> $(DISK)/du.txt || true; \
+	@echo; : > "$(DISK)/du.txt"; cut -f 2- "$(DISK)/scanned.txt" | while IFS= read -r path; do \
+		du -sk "$$path" >> "$(DISK)/du.txt" || true; \
 	done
-	@swift run -c release disk --against $(DISK)/scanned.txt $(DISK)/du.txt
+	@swift run -c release disk --against "$(DISK)/scanned.txt" "$(DISK)/du.txt"
 
 # The engine by itself, with a line for each minute that it records, for each service that begins to fail, for each
 # reading of the health, and when its schedule gives way. Ctrl-C ends it, and it goes on with the same
-# record the next time. A trial keeps its record away from the app's: `make engine LANTERN_FOLDER=/tmp/trial`.
+# record the next time. It keeps its record in .build/engine/: `make engine LANTERN_FOLDER=…` names another folder by
+# its full path, the app's own too (plan 13, D14).
 engine:
-	swift run -c release engine
+	LANTERN_FOLDER="$${LANTERN_FOLDER-$(CURDIR)/.build/engine}" swift run -c release engine
 
 # What the engine costs, held against its limits: it runs by itself for 20 minutes, with a record of its own that is gone
 # afterwards. Then the CPU, the memory and what gave way for them. It is red above a limit. `make cost MINUTES=2` is a
@@ -174,24 +341,27 @@ cost:
 
 # The same for the finished app: the bundle of a trial, with a record of its own, runs for 20 minutes without a window,
 # and the CPU time of it and of the tools it has started, and its memory, are read by its number. It is red above a
-# limit, and it stops only the app that it has started, however it ends. Its record stays in .build/trial/.
+# limit, and it stops only the app that it has started, however it ends. Its record stays in .build/trial/, and its
+# bundle does not.
 # `make cost-app MINUTES=2` is a trial. For that long a second lantern stands in the menu bar.
 # `make cost-app WINDOW=1` measures it with its window open (plan 12, D16): once the load is there the app is started a
 # second time, as `make trial` does, and the first opens its window, which nobody sees. It is red only above the limit
 # of the memory with a window, and when the window was not opened, for then nothing of a window was measured. What the
 # app said is in said.txt beside its record. Only `WINDOW=1` counts: `screen` sets a WINDOW of its own.
 cost-app:
-	@$(MAKE) app BUNDLE_ID=$(BUNDLE_ID).trial IN=.build/trial
 	swift build -c release --product cost
-	@folder=$$(mktemp -d "$(CURDIR)/.build/trial/record.XXXXXX"); lantern=; second=; said="$$folder/said.txt"; \
-	trap '[ -z "$$lantern$$second" ] || kill -9 $$lantern $$second 2>/dev/null' EXIT; trap 'exit 1' HUP INT TERM; \
-	cost="$$(swift build -c release --show-bin-path)/cost"; app=".build/trial/Lantern.app/Contents/MacOS/Lantern"; \
+	@$(BUILD_TRIAL_APP)
+	@lantern=; second=; \
+	trap '[ -z "$$lantern$$second" ] || kill -9 $$lantern $$second 2>/dev/null; rm -rf "$(TRIAL_APP)"' EXIT; \
+	trap 'exit 1' HUP INT TERM; \
+	folder=$$(mktemp -d "$(CURDIR)/.build/trial/record.XXXXXX"); said="$$folder/said.txt"; \
+	cost="$$(swift build -c release --show-bin-path)/cost"; app="$(TRIAL_APP)/Contents/MacOS/Lantern"; \
 	export LANTERN_UNSEEN=1; \
 	LANTERN_FOLDER="$$folder/data" "$$app" 2> "$$said" & lantern=$$!; \
 	if [ "$(WINDOW)" = 1 ]; then \
-		shows() { grep -q -e "load calm" -e "load busy" -e "overloaded" "$$said"; }; \
-		tenths=0; until shows || [ $$tenths -ge 600 ]; do sleep 0.1; tenths=$$((tenths + 1)); done; \
-		shows || { cat "$$said"; echo "The icon shows no load after a minute"; exit 1; }; \
+		$(SHOWS_LOAD); \
+		tenths=0; until shows "$$said" || [ $$tenths -ge 600 ]; do sleep 0.1; tenths=$$((tenths + 1)); done; \
+		shows "$$said" || { cat "$$said"; echo "The icon shows no load after a minute"; exit 1; }; \
 		LANTERN_FOLDER="$$folder/data" "$$app" 2> "$$folder/second.txt" & second=$$!; \
 		tenths=0; while kill -0 $$second 2>/dev/null; do \
 			[ $$tenths -lt 300 ] || { echo "The second start does not end"; exit 1; }; \
@@ -220,20 +390,22 @@ peak:
 # .build/frames/load-now.dark.png. The frame's size is read from the first line of its own style.
 # Chrome is where a cloud session has it, or where a Mac has it. As root, which a cloud session is, it needs
 # its sandbox off. It gets a profile folder of its own, beside the pictures: without one it writes in its usual folders,
-# outside .build/, and opens connections of its own (plan 11, D14).
+# outside .build/, and opens connections of its own (plan 11, D14). The frame is given to it as an address: there a
+# space, `%`, `#` and `?` of the folder's name are written as `%20`, `%25`, `%23` and `%3F`.
 CHROME ?= $(shell test -x /usr/bin/google-chrome && echo /usr/bin/google-chrome || echo "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 CHROME_AS_ROOT := $(shell test "$$(id -u)" = 0 && echo --no-sandbox)
 FRAMES := $(CURDIR)/.build/frames
-FRAME := docs/design/html/$(NAME).html
+FRAME := $(DESIGN)/html/$(NAME).html
 
 frame:
-	@test -f "$(FRAME)" || { echo "There is no frame $(FRAME): NAME is a file of docs/design/html, without .html"; exit 1; }
-	@mkdir -p $(FRAMES)
-	@size=$$(sed -n 's/.*<div style="width: \([0-9]*\)px; height: \([0-9]*\)px.*/\1,\2/p' "$(FRAME)" | head -1); \
+	@test -f "$(FRAME)" || { echo "There is no frame $(FRAME): NAME is a file of $(DESIGN)/html, without .html"; exit 1; }
+	@mkdir -p "$(FRAMES)"
+	@page=$$(printf '%s' "$(CURDIR)/$(FRAME)" | sed -e 's/%/%25/g' -e 's/ /%20/g' -e 's/#/%23/g' -e 's/?/%3F/g'); \
+	size=$$(sed -n 's/.*<div style="width: \([0-9]*\)px; height: \([0-9]*\)px.*/\1,\2/p' "$(FRAME)" | head -1); \
 	test -n "$$size" || { echo "$(FRAME) does not say its size"; exit 1; }; \
 	"$(CHROME)" --headless=new $(CHROME_AS_ROOT) --user-data-dir="$(FRAMES)/.chrome" --no-first-run \
 		--disable-background-networking --hide-scrollbars --force-device-scale-factor=2 --window-size=$$size \
-		--screenshot="$(FRAMES)/$(NAME).png" "file://$(CURDIR)/$(FRAME)" >/dev/null 2>&1; \
+		--screenshot="$(FRAMES)/$(NAME).png" "file://$$page" >/dev/null 2>&1; \
 	test -f "$(FRAMES)/$(NAME).png" || { echo "Chrome drew nothing: is it at $(CHROME)?"; exit 1; }
 	@echo "$(FRAMES)/$(NAME).png"
 
@@ -246,18 +418,20 @@ frame:
 PICTURES := $(CURDIR)/.build/pictures
 
 pictures:
-	@mkdir -p $(PICTURES)
-	@rm -f $(PICTURES)/*.png
+	@mkdir -p "$(PICTURES)"
+	@rm -f "$(PICTURES)"/*.png
 	swift run $(STRICT) pictures "$(PICTURES)"
 
 pictures-in-log: pictures
-	@for picture in $(PICTURES)/*.png; do \
+	@for picture in "$(PICTURES)"/*.png; do \
 		echo "PICTURE $$(basename "$$picture")"; base64 < "$$picture" | tr -d '\n' | fold -w 4000; echo; echo "PICTURE END"; \
 	done
 
+# awk hands each picture to a shell of its own. The folder reaches that shell as a variable, so that no character of
+# its name is read as a part of the command.
 pictures-from-log:
-	@mkdir -p $(PICTURES)
-	@awk -v folder="$(PICTURES)" '{ sub(/^[^ ]*Z /, ""); sub(/\r$$/, "") } \
+	@mkdir -p "$(PICTURES)"
+	@pictures="$(PICTURES)" awk '{ sub(/^[^ ]*Z /, ""); sub(/\r$$/, "") } \
 		/^PICTURE END$$/ { close(to); to = ""; next } \
-		/^PICTURE [a-z0-9.-]+\.png$$/ { to = "base64 -d > \"" folder "/" $$2 "\""; print $$2; next } \
+		/^PICTURE [a-z0-9.-]+\.png$$/ { to = "base64 -d > \"$$pictures/" $$2 "\""; print $$2; next } \
 		to { print | to }' "$(LOG)"

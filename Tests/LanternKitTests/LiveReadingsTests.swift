@@ -6,11 +6,27 @@ import Testing
 /// The system's own tools, with a minute in place of two seconds: a slow Mac is no failure here.
 private let patientTools = SystemToolRunner(toolsUnder: "", limit: .seconds(60))
 
-/// GitHub's Mac is a virtual machine: it lists no drive in System Information, and has no controller.
+/// GitHub sets `CI`. The reports are printed there, for the log of a run.
 private let isGitHubs = ProcessInfo.processInfo.environment["CI"] != nil
+
+/// What macOS says of whether it runs in a virtual machine: 1 where it does, and nothing where it does not say.
+private let virtualMachineKey: Int32? = {
+    var value: Int32 = 0
+    var size = MemoryLayout<Int32>.size
+    guard sysctlbyname("kern.hv_vmm_present", &value, &size, nil, 0) == 0 else { return nil }
+    return value
+}()
+
+/// A virtual Mac, as GitHub's is, lists no drive in System Information, and has no controller (plan 13, D9).
+private let isVirtual = virtualMachineKey == 1
 
 /// Readings of the Mac that the tests run on, whatever Mac it is.
 struct LiveReadings {
+    /// Which of the tests below are skipped goes by this, so the log of a run shows it.
+    @Test func whetherTheMacIsVirtualIsSaid() {
+        print("kern.hv_vmm_present: \(virtualMachineKey.map { "\($0)" } ?? "not said")")
+    }
+
     @Test func load() throws {
         let load = try #require(SystemLoadReader().read().value)
 
@@ -127,7 +143,7 @@ struct LiveReadings {
     }
 
     /// Every Mac has an SSD of its own. It may refuse its page: then the reading says at which step.
-    @Test(.disabled(if: isGitHubs, "GitHub's Mac lists no SSD"))
+    @Test(.disabled(if: isVirtual, "A virtual Mac lists no SSD"))
     func drive() throws {
         let reading = DriveReader(tools: patientTools, log: DrivePlugIn()).read()
         let drive = try #require(reading.value, "\(reading.how)")
@@ -147,7 +163,7 @@ struct LiveReadings {
 
     /// Each of the two kinds is asked, whichever the app would take: what holds on any Mac is the shape of a
     /// sensor.
-    @Test(.disabled(if: isGitHubs, "GitHub's Mac has no sensor"))
+    @Test(.disabled(if: isVirtual, "A virtual Mac has no sensor"))
     func temperatures() {
         let controller = ControllerSensors()
         for source in [controller, PowerUnitSensors()] as [any SensorSource] {
@@ -167,7 +183,7 @@ struct LiveReadings {
 
     /// Where the cores are known to have keys, their degrees are there.
     @Test(
-        .disabled(if: isGitHubs, "GitHub's Mac has no sensor"),
+        .disabled(if: isVirtual, "A virtual Mac has no sensor"),
         .enabled(if: areTheCoresKnown, "The keys of this chip are not known"))
     func theDegreesOfTheCores() throws {
         let reading = TemperatureReader(

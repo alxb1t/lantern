@@ -124,7 +124,8 @@ private func twoFolders(_ scanner: any FolderScanner) async throws -> EngineTria
     return trial
 }
 
-@Test func aRemovedFolderIsGoneFromDiskAtOnceAndANewStartDoesNotBringItBack() async throws {
+@Test(.timeLimit(.minutes(2)))
+func aRemovedFolderIsGoneFromDiskAtOnceAndANewStartDoesNotBringItBack() async throws {
     let folder = try TemporaryFolder()
     let time = PretendTime()
     do {

@@ -33,16 +33,18 @@ private final class AppTrial {
         return try #require(app.window.window)
     }
 
-    func end() {
+    /// The engine is over and its record closed before its folder goes.
+    func end() async {
         app.window.window?.close()
+        await engine.close()
         try? FileManager.default.removeItem(at: folder)
     }
 }
 
 /// Plan 09, D11: the app starts without an icon in the Dock, and asks for none before its window opens.
-@MainActor @Test func afterAStartTheDockHasNoIconAndWasAskedForNone() throws {
+@MainActor @Test func afterAStartTheDockHasNoIconAndWasAskedForNone() async throws {
     let trial = try AppTrial()
-    defer { trial.end() }
+    defer { await trial.end() }
 
     #expect(!trial.dock.hasIcon)
     #expect(trial.dock.asked.isEmpty)
@@ -186,7 +188,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func theIconIsInTheDockFromWhenTheWindowOpensUntilItIsClosed() async throws {
             let trial = try AppTrial()
-            defer { trial.end() }
+            defer { await trial.end() }
 
             let window = try await trial.open()
             #expect(trial.dock.hasIcon)
@@ -212,7 +214,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func aMinimisedWindowKeepsTheIconAndAClickOnItBringsTheWindowBack() async throws {
             let trial = try AppTrial()
-            defer { trial.end() }
+            defer { await trial.end() }
             let window = try await trial.open()
 
             window.miniaturize(nil)
@@ -233,7 +235,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func thePopoverBringsNoIconAndTakesNoneAway() async throws {
             let trial = try AppTrial()
-            defer { trial.end() }
+            defer { await trial.end() }
             let app = trial.app
             let icon = try IconStandIn()
             defer { icon.window.close() }
@@ -289,7 +291,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func putAwayOverTheWindowOfAnAppThatWasHiddenThePopoverHidesTheAppAgain() async throws {
             let trial = try AppTrial()
-            defer { trial.end() }
+            defer { await trial.end() }
             let app = trial.app
             let icon = try IconStandIn()
             defer { icon.window.close() }
@@ -363,7 +365,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func forAWindowThatIsNotSeenTheDockIsNeverAsked() async throws {
             let trial = try AppTrial(isWindowUnseen: true)
-            defer { trial.end() }
+            defer { await trial.end() }
 
             let window = try await trial.open()
             window.close()
@@ -379,7 +381,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func askedByMacOSToEndTheAppTakesTheSheetAwayAsQuitLanternDoes() async throws {
             let trial = try AppTrial(isWindowUnseen: true)
-            defer { trial.end() }
+            defer { await trial.end() }
             let app = trial.app
             app.open(.settings)
             try await wait(for: "the sheet") {
@@ -415,7 +417,7 @@ extension OnScreen {
             let app = NSApplication.shared
             let trial = try AppTrial(dock: MacDock(say: { _ in }))
             defer {
-                trial.end()
+                await trial.end()
                 app.setActivationPolicy(.accessory)
             }
 

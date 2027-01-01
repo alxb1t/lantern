@@ -51,7 +51,7 @@ private struct DesignTokens: Decodable {
     let dimension: [String: Length]
 
     static func read() throws -> Self {
-        let file = packageFolder.appending(path: "docs/design/tokens.json")
+        let file = designFolder.appending(path: "tokens.json")
         return try JSONDecoder().decode(Self.self, from: Data(contentsOf: file))
     }
 

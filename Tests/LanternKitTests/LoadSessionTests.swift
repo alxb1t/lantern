@@ -440,7 +440,7 @@ func theLineKeepsItsWordsWhileTheFirstAnswerIsAwaited() async throws {
     #expect(shown.selection?.detail == "load 4.3")
 
     // The newest question is answered: the time has no row, and the chart has moved on.
-    while gate.count < 2 { await Task.yield() }
+    try await yield { gate.count >= 2 }
     for place in 0..<(gate.count - 1) { gate.answer(place, "old") }
     gate.answer(gate.count - 1, "new", silence: .noRecord)
     await session.settled()
@@ -516,16 +516,16 @@ func theAnswerOfAnOlderChoiceNeverTakesThePlaceOfANewerOne() async throws {
     // The choice shows at once, before there is an answer.
     #expect(shown.selection?.title == "02:02 to 02:12")
     #expect(shown.selection?.rows == nil)
-    while gate.count < 1 { await Task.yield() }
+    try await yield { gate.count >= 1 }
     gate.answer(0, "first")
     try await shown.wait { $0.selection?.rows != nil }
 
     session.take(.laterBar)
     // While an answer is awaited the list stays.
     #expect(shown.selection?.rows?.map(\.name) == ["first"])
-    while gate.count < 2 { await Task.yield() }
+    try await yield { gate.count >= 2 }
     session.take(.laterBar)
-    while gate.count < 3 { await Task.yield() }
+    try await yield { gate.count >= 3 }
     gate.answer(2, "third")
     try await shown.wait { $0.selection?.rows?.map(\.name) == ["third"] }
     gate.answer(1, "second")

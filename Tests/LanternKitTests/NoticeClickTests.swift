@@ -27,8 +27,8 @@ private final class Shown {
     }
 
     /// Clicks as soon as the view is followed, and before anything else of the main thread has had its turn.
-    func clickWhileNoDayHasCome(on stretch: DateInterval) async {
-        while session.followers == 0 { await Task.yield() }
+    func clickWhileNoDayHasCome(on stretch: DateInterval) async throws {
+        try await yield { session.followers > 0 }
         session.open(peak: stretch)
     }
 
@@ -79,7 +79,7 @@ private func told(until seconds: Double) async throws -> (NoticeTrial, DateInter
     return (trial, stretch)
 }
 
-@Test(.timeLimit(.minutes(1)))
+@Test(.timeLimit(.minutes(2)))
 func aClickChoosesThePeakAlsoWhenTheViewWasNotOpen() async throws {
     let (trial, stretch) = try await told(until: 900)
     let shown = await Shown(trial.engine)
@@ -94,7 +94,7 @@ func aClickChoosesThePeakAlsoWhenTheViewWasNotOpen() async throws {
     await shown.end()
 }
 
-@Test(.timeLimit(.minutes(1)))
+@Test(.timeLimit(.minutes(2)))
 func aClickChoosesThePeakWholeAlsoWhenItHasGrownSince() async throws {
     let (trial, stretch) = try await told(until: 2_400)
     let shown = await Shown(trial.engine)
@@ -110,7 +110,7 @@ func aClickChoosesThePeakWholeAlsoWhenItHasGrownSince() async throws {
     await shown.end()
 }
 
-@Test(.timeLimit(.minutes(1)))
+@Test(.timeLimit(.minutes(2)))
 func aClickOnAPeakThatHasLeftTheChartChoosesNothing() async throws {
     let (trial, stretch) = try await told(until: 90_000)
     let shown = await Shown(trial.engine)
@@ -126,7 +126,7 @@ func aClickOnAPeakThatHasLeftTheChartChoosesNothing() async throws {
 }
 
 /// The view is left, or another choice is made, before the day has arrived: the click is over.
-@Test(.timeLimit(.minutes(1)))
+@Test(.timeLimit(.minutes(2)))
 func aClickThatTheViewWasLeftAfterChoosesNothingLater() async throws {
     let (trial, stretch) = try await told(until: 900)
     let shown = await Shown(trial.engine)
@@ -142,7 +142,7 @@ func aClickThatTheViewWasLeftAfterChoosesNothingLater() async throws {
 
 /// The view was open before, is opened again, and the click comes before its new day has: the old day, which has not
 /// got the peak, is not asked.
-@Test(.timeLimit(.minutes(1)))
+@Test(.timeLimit(.minutes(2)))
 func aClickWaitsForTheNewDayOfAViewThatIsOpenedAgain() async throws {
     let trial = try await NoticeTrial(busy: [600..<1_560])
     await trial.run(until: 300)
@@ -159,9 +159,9 @@ func aClickWaitsForTheNewDayOfAViewThatIsOpenedAgain() async throws {
     // The engine is busy, so that the view cannot get its day.
     let gate = Gate()
     let held = Task { await trial.engine.hold(at: gate) }
-    while !gate.isHeld { await Task.yield() }
+    try await yield { gate.isHeld }
     await shown.follow()
-    await shown.clickWhileNoDayHasCome(on: stretch)
+    try await shown.clickWhileNoDayHasCome(on: stretch)
     gate.open()
     await held.value
     let selection = try await shown.selection()

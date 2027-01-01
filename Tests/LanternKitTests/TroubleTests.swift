@@ -162,7 +162,9 @@ func aRowThatIsNotWrittenIsSaidUntilOneIsWritten() async throws {
 }
 
 /// Only a row of the minute counts: other things that cannot be written leave no hole in the history.
-@Test func anotherThingThatCannotBeWrittenLeavesTheLineAsItIs() async throws {
+@Test(.timeLimit(.minutes(2))) func anotherThingThatCannotBeWrittenLeavesTheLineAsItIs()
+    async throws
+{
     let trial = try await EngineTrial()
     // The first row has cleaned the record: the health is then written at its next reading, and by no row.
     await trial.run(for: .seconds(120))

@@ -267,7 +267,7 @@ func aPrintThatHangsHoldsUpNoOther() async throws {
 }
 
 /// The record may grow no more, as on a full disk, when many services come. A month and a day later it has room again.
-@Test func whatCouldNotBeWrittenIsWrittenLater() async throws {
+@Test(.timeLimit(.minutes(2))) func whatCouldNotBeWrittenIsWrittenLater() async throws {
     let folder = try TemporaryFolder()
     let time = PretendTime()
     do {

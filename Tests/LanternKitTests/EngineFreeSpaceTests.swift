@@ -45,7 +45,9 @@ private func disk(_ free: Int) -> Answer<Disk> { .read(Disk(bytes: 1_000, freeBy
 private let gigabyte = 1_000_000_000
 
 /// A block more or less at each reading is the way of a Mac in use: no screen shows it (plan 12, row 10).
-@Test func theFreeSpaceIsToldOnlyWhenWhatAScreenShowsOfItIsAnother() async throws {
+@Test(.timeLimit(.minutes(2))) func theFreeSpaceIsToldOnlyWhenWhatAScreenShowsOfItIsAnother()
+    async throws
+{
     let space = FreeSpace(bytes: 500 * gigabyte)
     space.set(200 * gigabyte)
     let trial = try await EngineTrial(changing: { $0.disk = space.reader })
@@ -65,7 +67,7 @@ private let gigabyte = 1_000_000_000
 }
 
 /// A tenth of the disk and more is *ok*, less is *watch*: a block may make that difference, in the same words.
-@Test func aStateThatChangesIsToldThoughTheWordsDoNot() async throws {
+@Test(.timeLimit(.minutes(2))) func aStateThatChangesIsToldThoughTheWordsDoNot() async throws {
     let space = FreeSpace(bytes: 500 * gigabyte)
     space.set(50 * gigabyte)
     let trial = try await EngineTrial(changing: { $0.disk = space.reader })
@@ -96,7 +98,9 @@ private let gigabyte = 1_000_000_000
     )
 }
 
-@Test func aDiskThatCannotBeReadIsNotAvailableOnceThatIsKnown() async throws {
+@Test(.timeLimit(.minutes(2))) func aDiskThatCannotBeReadIsNotAvailableOnceThatIsKnown()
+    async throws
+{
     let space = FreeSpace()
     space.set(nil)
     let trial = try await EngineTrial(changing: { $0.disk = space.reader })
@@ -107,18 +111,24 @@ private let gigabyte = 1_000_000_000
     #expect(told.count { $0 == .disk } == 1)
 }
 
-/// A question of the disk that never ends is not asked again, and holds up no other reading.
+/// A question of the disk that never ends is not asked again, and holds up no other reading. Two ask for the disk,
+/// each by itself: the free space with each load, and the health for its record. So one that hangs gets one question
+/// of each, and no third.
 @Test(.timeLimit(.minutes(2)))
 func aDiskThatHangsHoldsUpNoOther() async throws {
     let end = DispatchSemaphore(value: 0)
     defer { for _ in 0..<100 { end.signal() } }
     var patience = Duration.milliseconds(250)
     var rows = 0
-    // On a slow machine the load may come later than the limit too: then all get more.
-    while rows < 3 {
+    var asked = 0
+    // On a slow machine the load may come later than the limit too, and a question may not have begun: then all get
+    // more.
+    while rows < 3 || asked < 2 {
         patience *= 2
         var mac = Mac.pretend()
+        let questions = Counter()
         mac.disk = PretendReader {
+            questions.add()
             end.wait()
             return nil
         }
@@ -130,5 +140,7 @@ func aDiskThatHangsHoldsUpNoOther() async throws {
         await engine.run()
 
         rows = try await engine.minutes(over: .hour).count
+        asked = questions.value
     }
+    #expect(asked == 2)
 }

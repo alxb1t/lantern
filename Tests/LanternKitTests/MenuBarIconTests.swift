@@ -26,30 +26,30 @@ private func looks(after readings: [Double?]) async throws -> [IconLook] {
     #expect(IconRule().icon == MenuBarIcon(look: .noData, isMarked: false))
 }
 
-@Test(arguments: [(2.0, IconLook.calm), (70, .busy), (140, .overloaded)])
+@Test(.timeLimit(.minutes(2)), arguments: [(2.0, IconLook.calm), (70, .busy), (140, .overloaded)])
 func theFirstReadingGivesTheLookAtOnce(load: Double, look: IconLook) async throws {
     #expect(try await looks(after: [load]) == [look])
 }
 
-@Test func aLoadThatJumpsForOneReadingDoesNotChangeTheLook() async throws {
+@Test(.timeLimit(.minutes(2))) func aLoadThatJumpsForOneReadingDoesNotChangeTheLook() async throws {
     #expect(try await looks(after: [2, 140, 2, 140, 2]) == [.calm, .calm, .calm, .calm, .calm])
 }
 
-@Test func twoReadingsInARowChangeTheLook() async throws {
+@Test(.timeLimit(.minutes(2))) func twoReadingsInARowChangeTheLook() async throws {
     #expect(try await looks(after: [2, 140, 140]) == [.calm, .calm, .overloaded])
     #expect(try await looks(after: [140, 2, 2]) == [.overloaded, .overloaded, .calm])
 }
 
-@Test func twoReadingsThatDisagreeDoNotChangeTheLook() async throws {
+@Test(.timeLimit(.minutes(2))) func twoReadingsThatDisagreeDoNotChangeTheLook() async throws {
     #expect(try await looks(after: [2, 70, 140, 70, 70]) == [.calm, .calm, .calm, .calm, .busy])
 }
 
-@Test func noDataShowsAtOnceAndTheNextReadingEndsIt() async throws {
+@Test(.timeLimit(.minutes(2))) func noDataShowsAtOnceAndTheNextReadingEndsIt() async throws {
     #expect(try await looks(after: [2, nil, nil, nil, 140]) == [.calm, .noData, .overloaded])
 }
 
 /// The look follows the readings: to be told twice of one is not two of them.
-@Test func oneReadingCountsOnce() async throws {
+@Test(.timeLimit(.minutes(2))) func oneReadingCountsOnce() async throws {
     let trial = try await EngineTrial(load: { $0 < .seconds(60) ? 2 : 140 })
     var rule = IconRule()
     for change in await trial.told(in: .seconds(59)) { await rule.follow(change, of: trial.engine) }
@@ -81,7 +81,7 @@ private func icon(
 }
 
 /// With no data no view has a state, so none holds a *warn* (plan 12, D13): the unlit lantern stands alone.
-@Test func withNoDataTheIconCarriesNoDot() async throws {
+@Test(.timeLimit(.minutes(2))) func withNoDataTheIconCarriesNoDot() async throws {
     let battery = try await icon(load: nil) {
         $0.battery = PretendReader(
             Battery(cycles: 900, capacityPercent: 60, condition: "Service Recommended"))
@@ -89,7 +89,7 @@ private func icon(
     #expect(battery == MenuBarIcon(look: .noData, isMarked: false))
 }
 
-@Test func watchAloneGivesNoMark() async throws {
+@Test(.timeLimit(.minutes(2))) func watchAloneGivesNoMark() async throws {
     // Three views at once: the load, the disk and the memory.
     let trial = try await EngineTrial(
         load: { _ in 140 },
@@ -108,7 +108,7 @@ private func icon(
     #expect(rule.icon == MenuBarIcon(look: .overloaded, isMarked: false))
 }
 
-@Test func theMarkGoesWhenTheWarningIsOver() async throws {
+@Test(.timeLimit(.minutes(2))) func theMarkGoesWhenTheWarningIsOver() async throws {
     let free = Mutex(0)
     let trial = try await EngineTrial(changing: {
         $0.disk = PretendReader { Disk(bytes: 100_000, freeBytes: free.withLock(\.self)) }

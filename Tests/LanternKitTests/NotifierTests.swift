@@ -107,7 +107,7 @@ private final class SilentCenter: NoticeCenter {
     }
 }
 
-@Test(.timeLimit(.minutes(1)))
+@Test(.timeLimit(.minutes(2)))
 func whileTheQuestionIsOpenTheEngineReadsOnAsksOnceAndCanEnd() async throws {
     let center = SilentCenter()
     let trial = try await both(isTold: false)

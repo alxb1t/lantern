@@ -13,7 +13,7 @@ import Testing
             == "/tmp/a trial")
     #expect(
         try DataFolder.url(environment: [:], home: home).path
-            == "/Users/loom/Library/Application Support/Lantern")
+            == "/Users/loom/Library/Application Support/io.github.alxb1t.lantern")
 }
 
 /// A slip in a trial is not to end in the folder of the app.
@@ -68,7 +68,7 @@ private func everything(in folder: URL) throws -> [String: [String]] {
         _ = try await engine.cpuTime(over: .week)
     }
 
-    let own = "Library/Application Support/Lantern"
+    let own = "Library/Application Support/io.github.alxb1t.lantern"
     let after = try everything(in: home.url)
     #expect(after.filter { !$0.key.hasPrefix(own) } == before)
     // What it keeps tells what the user runs, and when: it is for nobody else.
@@ -110,7 +110,7 @@ private func changes(in folder: URL) throws -> [String: [Date]] {
         atPath: home.url.appending(path: ".cache/round").path, withDestinationPath: ".")
     let folder = try DataFolder.url(environment: [:], home: home.url)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let own = "Library/Application Support/Lantern"
+    let own = "Library/Application Support/io.github.alxb1t.lantern"
     let outside = { (path: String) in !path.hasPrefix(own) }
     let dates = try changes(in: home.url).filter { outside($0.key) }
     let before = try everything(in: home.url).filter { outside($0.key) }
@@ -145,7 +145,7 @@ private func changes(in folder: URL) throws -> [String: [Date]] {
     }
     let folder = try DataFolder.url(environment: [:], home: home.url)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let own = "Library/Application Support/Lantern"
+    let own = "Library/Application Support/io.github.alxb1t.lantern"
     let outside = { (path: String) in !path.hasPrefix(own) }
     let dates = try changes(in: home.url).filter { outside($0.key) }
     let before = try everything(in: home.url).filter { outside($0.key) }

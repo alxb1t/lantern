@@ -7,8 +7,8 @@ import Testing
 
 /// A drawing in the popover of a frame, by what VoiceOver says of it.
 func popoverDrawing(_ label: String, in frame: String, isDark: Bool) throws -> DesignDrawing {
-    let file = "docs/design/html/popover-\(frame).\(isDark ? "dark" : "light").html"
-    let page = try String(contentsOf: packageFolder.appending(path: file), encoding: .utf8)
+    let file = "html/popover-\(frame).\(isDark ? "dark" : "light").html"
+    let page = try String(contentsOf: designFolder.appending(path: file), encoding: .utf8)
     let start = try #require(page.range(of: "<svg role=\"img\" aria-label=\"\(label)\""))
     let end = try #require(page[start.upperBound...].range(of: "</svg>"))
     return try DesignDrawing(svg: String(page[start.lowerBound..<end.lowerBound]))
@@ -182,7 +182,7 @@ private struct PartsInTokens: Decodable {
     let panel: Panel
 
     static func read() throws -> Self {
-        let file = packageFolder.appending(path: "docs/design/tokens.json")
+        let file = designFolder.appending(path: "tokens.json")
         return try JSONDecoder().decode(Self.self, from: Data(contentsOf: file))
     }
 }

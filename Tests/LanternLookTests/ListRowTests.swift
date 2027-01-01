@@ -54,7 +54,7 @@ func aControlThatIsWiderThanTheSlotKeepsItsWidth() async throws {
     defer { window.close() }
     window.contentView = NSHostingView(rootView: row)
     window.contentView?.layoutSubtreeIfNeeded()
-    while measured.width == nil { try await Task.sleep(for: .milliseconds(10)) }
+    try await wait(for: "the width of the control") { measured.width != nil }
 
     #expect(abs((measured.width ?? 0) - whole) < 1)
 }

@@ -394,6 +394,8 @@ extension OnScreen.LanternWindowTests {
             path: "lantern-test-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         let engine = try Engine(mac: .pretend(), folder: folder)
+        // Before the folder goes.
+        defer { await engine.close() }
         let bars = PretendScrollBars(15)
         let lantern = LanternWindow(
             engine: AppEngine { engine }, memory: WindowMemory(folder: folder),

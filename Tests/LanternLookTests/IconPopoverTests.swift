@@ -33,12 +33,12 @@ private final class Icon {
     /// Clicks it, and waits until the popover is there.
     func open() async throws -> NSWindow {
         popover.toggle(under: button)
-        while popover.window?.isVisible != true { try await Task.sleep(for: .milliseconds(10)) }
+        try await wait(for: "the popover") { popover.window?.isVisible == true }
         return try #require(popover.window)
     }
 
     func isGone() async throws {
-        while popover.window != nil { try await Task.sleep(for: .milliseconds(10)) }
+        try await wait(for: "no popover") { popover.window == nil }
     }
 }
 
@@ -104,8 +104,8 @@ extension OnScreen {
 
             for name in [NSAppearance.Name.darkAqua, .aqua] {
                 app.appearance = NSAppearance(named: name)
-                while window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) != name {
-                    try await Task.sleep(for: .milliseconds(10))
+                try await wait(for: "the popover in \(name.rawValue)") {
+                    window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == name
                 }
             }
         }

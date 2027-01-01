@@ -40,17 +40,10 @@ extension OnScreen.LanternWindowTests {
             _ name: String, until isDone: @MainActor () -> Bool,
             by act: @MainActor () throws -> Void
         ) async throws {
-            let end = ContinuousClock.now + .seconds(8)
-            while !isDone() {
-                guard ContinuousClock.now < end else {
-                    Issue.record(
-                        "\(name) does nothing. Keyboard: \(String(describing: window.firstResponder))"
-                    )
-                    return
-                }
-                try act()
-                try await Task.sleep(for: .milliseconds(50))
-            }
+            try await tryUntil(
+                "\(name) does nothing",
+                state: { "Keyboard: \(String(describing: window.firstResponder))" },
+                until: { isDone() }, by: act)
         }
         // The sidebar takes the keyboard soon after the window is there.
         try await send("the sidebar", until: { window.firstResponder !== window }, by: {})

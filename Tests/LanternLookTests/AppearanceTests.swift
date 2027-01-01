@@ -31,21 +31,6 @@ private func app(
         isWindowUnseen: true, say: { _ in })
 }
 
-/// What a test has waited for in vain.
-struct NotCome: Error, CustomStringConvertible {
-    let description: String
-}
-
-/// Waits for what comes by itself, however late. It throws which did not come: the test ends there.
-@MainActor
-func wait(for name: String, until isSo: @MainActor () throws -> Bool) async throws {
-    let end = ContinuousClock.now + .seconds(20)
-    while try !isSo() {
-        guard ContinuousClock.now < end else { throw NotCome(description: "No \(name)") }
-        try await Task.sleep(for: .milliseconds(20))
-    }
-}
-
 /// Whether the view has drawn this colour of the design at a point of it, counted from its top left.
 @MainActor
 func hasDrawn(
@@ -137,6 +122,8 @@ extension OnScreen {
             let folder = try ownFolder()
             defer { try? FileManager.default.removeItem(at: folder) }
             let engine = try Engine(mac: .pretend(), folder: folder)
+            // Before the folder goes.
+            defer { await engine.close() }
             let lantern = app(
                 engine: AppEngine { engine }, folder: folder, appearance: MacAppAppearance())
             defer {

@@ -51,13 +51,15 @@ private final class Trial {
 
     /// The time of the peak that is chosen in Load, once it is there.
     func chosenPeak() async throws {
-        while window.loadContent?.selection?.title.hasPrefix("Peak, ") != true {
-            try await Task.sleep(for: .milliseconds(10))
+        try await wait(for: "the peak chosen in Load") {
+            window.loadContent?.selection?.title.hasPrefix("Peak, ") == true
         }
     }
 
-    func end() {
+    /// The engine is over and its record closed before its folder goes.
+    func end() async {
         window.window?.close()
+        await engine.close()
         try? FileManager.default.removeItem(at: folder)
     }
 }
@@ -67,7 +69,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func aClickOnTheOverloadOpensTheWindowOnLoadWithThePeakChosen() async throws {
             let trial = try await Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
 
             try trial.click(.overload)
 
@@ -81,11 +83,9 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func aClickOnTheOverloadTurnsAnOpenWindowToThePeak() async throws {
             let trial = try await Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
             trial.window.open(.disk)
-            while trial.window.window?.isVisible != true {
-                try await Task.sleep(for: .milliseconds(10))
-            }
+            try await wait(for: "the window") { trial.window.window?.isVisible == true }
 
             try trial.click(.overload)
             try await trial.chosenPeak()
@@ -100,12 +100,11 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func aClickOnANotificationTakesTheSettingsSheetAway() async throws {
             let trial = try await Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
             trial.window.openSettings()
-            while trial.window.settingsSheet == nil
-                || trial.window.window?.attachedSheet !== trial.window.settingsSheet
-            {
-                try await Task.sleep(for: .milliseconds(10))
+            try await wait(for: "the sheet") {
+                trial.window.settingsSheet != nil
+                    && trial.window.window?.attachedSheet === trial.window.settingsSheet
             }
 
             try trial.click(.overload)
@@ -118,13 +117,11 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func aClickOnAWarningOfTheHealthOpensTheWindowOnHealth() async throws {
             let trial = try await Trial()
-            defer { trial.end() }
+            defer { await trial.end() }
 
             try trial.click(.health(.battery))
 
-            while trial.window.healthContent == nil {
-                try await Task.sleep(for: .milliseconds(10))
-            }
+            try await wait(for: "the health in the window") { trial.window.healthContent != nil }
             #expect(trial.window.isOpen)
             #expect(trial.memory.place.view == .health)
         }

@@ -880,7 +880,7 @@ If 2 or 3 fails, tell the owner before changing the design. If one of 5 to 8 fai
 - the Mac: Apple M1 Pro, 10 cores, 16 GB of memory, a 460 GB disk;
 - load: 2.7 on a quiet morning, 4.3 at work, near 19 for a quarter of an hour during builds; on 31 December 2026, a load of 15 was not noticed, 100 hardly, and at 150 the Mac was hard to use;
 - the six processes of one peak of builds with their CPU: `swiftpm-testing-helper` 112%, `WindowServer` 29%, `zed` 20%, `ecosystemd` 20%, `ecosystemanalyticsd` 10%, `trustd` 6%;
-- services: 568, of which 29 are not Apple's; the failing one, `com.alxb1t.notebook-autocommit`, with exit code 1 on each of its 134 runs since 15 August; the names of the five services shown under *Other software*, and that `com.docker.vmnetd` runs;
+- services: 568, of which 29 are not Apple's; the failing one, `com.acme.notebook-autocommit`, with exit code 1 on each of its 134 runs since 15 August; the names of the five services shown under *Other software*, and that `com.docker.vmnetd` runs;
 - disk: 86 GB free of 460 GB, and the sizes of the seven known places;
 - dependency folders: 250 in 19 projects; for `harbour`, `Northwind`, `atlas` and `Coursework`, the number of folders, the size and the age. The four names are stand-ins;
 - battery: 80% of the design capacity, 244 of 1000 cycles, condition "Normal";

@@ -23,7 +23,7 @@ func theLevelsBeginAtSixAndAboveThirteenTimesTheCores(
     #expect(load(oneMinute, cores: cores).level == level)
 }
 
-@Test(arguments: [(130.0, false), (130.1, true)])
+@Test(.timeLimit(.minutes(2)), arguments: [(130.0, false), (130.1, true)])
 func aLoadJustAboveTheLimitIsMarkedEverywhereAndOneAtItNowhere(
     oneMinute: Double, isOver: Bool
 ) async throws {

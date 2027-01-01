@@ -12,7 +12,7 @@ struct DesignDrawing {
     let mask: [DrawnPart]
 
     init(_ name: String) throws {
-        let file = packageFolder.appending(path: "docs/design/icons/\(name).svg")
+        let file = designFolder.appending(path: "icons/\(name).svg")
         var text = try String(contentsOf: file, encoding: .utf8)
         text.replace(/<metadata.*?<\/metadata>/.dotMatchesNewlines(), with: "")
         let defined = text.firstMatch(of: /<defs>.*?<\/defs>/.dotMatchesNewlines())

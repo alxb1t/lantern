@@ -99,7 +99,7 @@ private func dayAndHour() async throws -> EngineTrial {
     #expect(never == [])
 }
 
-@Test func eachChangeIsToldToWhoListens() async throws {
+@Test(.timeLimit(.minutes(1))) func eachChangeIsToldToWhoListens() async throws {
     let trial = try await EngineTrial(processes: { programs.running(at: $0) })
     let changes = await trial.engine.changes()
 

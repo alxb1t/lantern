@@ -230,7 +230,7 @@ func theAdvisedCountOfLoopsMakesAPeak(tooFew: Int) async throws {
     #expect(trial.loops.stops > 0)
 }
 
-@Test func aRunThatIsEndedStopsItsLoopsAtOnce() async throws {
+@Test(.timeLimit(.minutes(2))) func aRunThatIsEndedStopsItsLoopsAtOnce() async throws {
     let trial = try PeakTrial()
     let run = Mutex<Task<PeakReport, any Error>?>(nil)
     let task = run.withLock { run in

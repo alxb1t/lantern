@@ -124,7 +124,7 @@ func theCostIsUnderBothLimitsOrItIsNot(report: CostReport, isUnder: Bool, words:
     #expect(!report.isUnderTheLimits)
 }
 
-@Test func aMeasureThatIsBrokenOffGivesNoFigures() async throws {
+@Test(.timeLimit(.minutes(2))) func aMeasureThatIsBrokenOffGivesNoFigures() async throws {
     let folder = try TemporaryFolder()
     let run = Task {
         try await CostReport.measure(.pretend(), for: .seconds(100_000), in: folder.url)

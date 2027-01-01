@@ -159,7 +159,7 @@ func aDateThatIsSetFarOffForAWhileTakesNoRowAway(days: Double) async throws {
 }
 
 /// SQLite says the same of a file that may not grow as of a disk that is full. It is let grow no further here.
-@Test func aRowThatCannotBeWrittenIsToldAndTheEngineGoesOn() async throws {
+@Test(.timeLimit(.minutes(2))) func aRowThatCannotBeWrittenIsToldAndTheEngineGoesOn() async throws {
     let folder = try TemporaryFolder()
     let time = PretendTime()
     let rows: [Minute]

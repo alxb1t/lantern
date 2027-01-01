@@ -83,7 +83,7 @@ private func rights(of file: URL) throws -> Int? {
 }
 
 @MainActor
-@Test func aDragIsWrittenWhenItIsOverAndNotAtEachStep() async throws {
+@Test(.timeLimit(.minutes(1))) func aDragIsWrittenWhenItIsOverAndNotAtEachStep() async throws {
     let folder = try TemporaryFolder()
     let slow = WindowMemory(folder: folder.url, settle: .seconds(3_600))
     for step in 0..<100 {

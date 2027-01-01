@@ -6,8 +6,8 @@ import Testing
 @testable import LanternLook
 
 private func page(_ frame: String, isDark: Bool) throws -> String {
-    let file = "docs/design/html/\(frame).\(isDark ? "dark" : "light").html"
-    return try String(contentsOf: packageFolder.appending(path: file), encoding: .utf8)
+    let file = "html/\(frame).\(isDark ? "dark" : "light").html"
+    return try String(contentsOf: designFolder.appending(path: file), encoding: .utf8)
 }
 
 private func design(_ frame: String, isDark: Bool) throws -> DesignDrawing {
