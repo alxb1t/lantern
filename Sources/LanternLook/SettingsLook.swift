@@ -29,6 +29,7 @@ enum SettingsLook {
     static var note: Double { TypeToken.caption.line }
     /// Between such a line and a hairline that comes after it: the words would stand on it.
     static let belowNote = 6.0
+
     /// Rows that stand together, with a hairline between two of them, and the heading over them.
     struct RowGroup: Sendable {
         var heading: String?
