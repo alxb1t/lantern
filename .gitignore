@@ -11,5 +11,9 @@ DerivedData/
 *.db
 *.db-wal
 *.db-shm
+*.db-journal
 
 .DS_Store
+
+# Claude Code's settings of one machine
+.claude/settings.local.json
