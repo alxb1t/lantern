@@ -19,7 +19,7 @@ func theReleasedAppIgnoresTheVariablesOfTheTrials(identifier: String) throws {
     #expect(!standing.isWindowUnseen)
     #expect(
         try DataFolder.url(environment: standing.environment, home: home).path
-            == "/Users/loom/Library/Application Support/Lantern")
+            == "/Users/loom/Library/Application Support/io.github.alxb1t.lantern")
     let words = try #require(standing.ignored)
     #expect(words.contains("LANTERN_FOLDER") && words.contains("LANTERN_UNSEEN"))
     #expect(!words.contains("\n"))

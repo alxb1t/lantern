@@ -20,15 +20,15 @@ public enum DataFolder {
         }
     }
 
-    /// The folder that `LANTERN_FOLDER` names, else `Library/Application Support/Lantern` in the home folder. A path
-    /// that is empty or does not begin at the root is a slip, and is never answered with the folder of the app.
-    /// A folder that the environment names, and that holds somebody else's files, is refused: nothing is written there.
+    /// The folder that `LANTERN_FOLDER` names, else `Library/Application Support/io.github.alxb1t.lantern` in the home
+    /// folder. A path that is empty or does not begin at the root is a slip, and is never answered with the folder of the
+    /// app. A folder that the environment names, and that holds somebody else's files, is refused: nothing is written there.
     public static func url(
         environment: [String: String] = ProcessInfo.processInfo.environment,
         home: URL = FileManager.default.homeDirectoryForCurrentUser
     ) throws -> URL {
         guard let path = environment[variable] else {
-            return home.appending(path: "Library/Application Support/\(Lantern.name)")
+            return home.appending(path: "Library/Application Support/\(Lantern.identifier)")
         }
         guard path.hasPrefix("/") else { throw NoFullPath(path: path) }
         let folder = URL(filePath: path, directoryHint: .isDirectory)

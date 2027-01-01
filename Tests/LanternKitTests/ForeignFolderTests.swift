@@ -91,7 +91,7 @@ func aFolderThatIsLanternsOrNobodysIsTaken(files: [String]) throws {
 /// The folder of the app is not named by the environment, and is not looked into.
 @Test func theAppsOwnFolderIsNotAskedWhatItHolds() throws {
     let home = try TemporaryFolder()
-    let own = home.url.appending(path: "Library/Application Support/Lantern")
+    let own = home.url.appending(path: "Library/Application Support/io.github.alxb1t.lantern")
     try home.write(Data(), to: own.appending(path: "a note"))
 
     #expect(try DataFolder.url(environment: [:], home: home.url).path == own.path)
