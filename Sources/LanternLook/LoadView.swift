@@ -4,8 +4,8 @@ import SwiftUI
 /// The Load view, under the header: the load now, the last 24 hours, what ran at the chosen time, and what uses the CPU
 /// now. It scrolls under the header. `docs/design/SPEC.md`, section 5.1.
 ///
-/// Tab goes to the chart, where Left and Right choose and Up, Down, Page Up and Page Down scroll, and then to the three
-/// buttons of a choice. Escape clears from anywhere.
+/// Tab goes to the chart, where Left and Right choose, and then to the three buttons of a choice, which Space and Return
+/// press. At each of the four Up, Down, Page Up and Page Down scroll (plan 14, D7). Escape clears from anywhere.
 struct LoadView: View {
     let content: LoadContent
     var take: (LoadStep) -> Void = { _ in }
@@ -154,12 +154,13 @@ struct LoadView: View {
             .part(part, $focus, isEnabled: isEnabled) { key in press(key, step) }
     }
 
-    /// Space and Return press the button that has the keyboard, and Escape clears.
+    /// Space and Return press the button that has the keyboard, Escape clears, and the keys that scroll do so here as at
+    /// the chart.
     private func press(_ key: KeyEquivalent, _ step: LoadStep) -> Bool {
         switch key {
         case .space, .return: take(step)
         case .escape: take(.clear)
-        default: return false
+        default: guard scroll.used(key, at: place) else { return false }
         }
         isKeyboardUsed = true
         return true

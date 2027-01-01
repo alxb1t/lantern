@@ -34,3 +34,14 @@ import Testing
     #expect(ScrollPlace(seen: 300, content: 900).roomAtRight(ofBar: 0) == 20)
     #expect(ScrollPlace(seen: 300, content: 900).roomAtRight(ofBar: 24) == 0)
 }
+
+/// A stack that builds only what is seen guesses its height, and may guess less than where the view already stands. No
+/// key goes the other way for that (plan 14, R10-6).
+@Test func withAHeightThatIsGuessedTooLowNoKeyGoesTheOtherWay() {
+    let place = ScrollPlace(offset: 700, seen: 300, content: 900)
+
+    #expect(place.offset(after: .pageDown) == 700)
+    #expect(place.offset(after: .down) == 700)
+    #expect(place.offset(after: .pageUp) == 400)
+    #expect(place.offset(after: .up) == 616)
+}

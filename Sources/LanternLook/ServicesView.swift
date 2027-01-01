@@ -2,7 +2,9 @@ import LanternKit
 import SwiftUI
 
 /// The list of the services, with the detail of the opened one. It scrolls under the header. It is one stop of the
-/// keyboard: there Up and Down go from row to row, Return and Space press, and Escape folds the opened one.
+/// keyboard: there Up and Down go from row to row, Return and Space press, and Escape folds the opened one. Page Up
+/// and Page Down scroll and leave the row that has the keyboard; the next arrow or press brings it back into sight
+/// (plan 14, D7).
 struct ServicesView: View {
     /// Nothing before the services are read.
     let services: HogsContent.Services?
@@ -11,6 +13,11 @@ struct ServicesView: View {
     let barRoom: Double
     /// What is seen of the list, and how high all of it is.
     @State private var place = ScrollPlace()
+    /// Where the view is scrolled to, for Page Up and Page Down.
+    @State private var position = ScrollPosition(idType: String.self)
+    /// The same heights with how far it is scrolled, which only a key reads. It is no state: a change of it draws
+    /// nothing anew, where every step of a scroll would have the view anew.
+    @State private var stands = Stands()
     @FocusState private var focus: Part?
     /// The ring shows where the keyboard is, once it is used.
     @State private var isKeyboardUsed = false
@@ -20,6 +27,7 @@ struct ServicesView: View {
     @AccessibilityFocusState private var heard: ServiceStop?
 
     private enum Part: Hashable { case list }
+    private final class Stands { var place = ScrollPlace() }
 
     var body: some View {
         ScrollViewReader { scroll in
@@ -45,18 +53,18 @@ struct ServicesView: View {
                     .roomAtRight(place, bar: barRoom)
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                // The heights alone: how far it is scrolled changes nothing here.
+                .scrollPosition($position)
                 .onScrollGeometryChange(for: ScrollPlace.self) { geometry in
                     ScrollPlace(
-                        seen: geometry.containerSize.height, content: geometry.contentSize.height)
+                        offset: geometry.contentOffset.y, seen: geometry.containerSize.height,
+                        content: geometry.contentSize.height)
                 } action: { _, new in
-                    place = new
+                    stands.place = new
+                    // The view draws by the heights alone: how far it is scrolled changes nothing there.
+                    let heights = ScrollPlace(seen: new.seen, content: new.content)
+                    if place != heights { place = heights }
                 }
-                .part(.list, $focus) { key in
-                    guard used(key) else { return false }
-                    if let at, let item = services?.item(of: at) { scroll.scrollTo(item) }
-                    return true
-                }
+                .part(.list, $focus) { key in used(key, scroll) }
             }
         }
         .noteKeyboard(focus, in: $isKeyboardUsed)
@@ -68,7 +76,7 @@ struct ServicesView: View {
     }
 
     /// Says whether the key was for the list.
-    private func used(_ key: KeyEquivalent) -> Bool {
+    private func used(_ key: KeyEquivalent, _ scroll: ScrollViewProxy) -> Bool {
         guard let services else { return false }
         switch key {
         case .upArrow: at = services.stops.stop(after: at, by: -1)
@@ -77,6 +85,9 @@ struct ServicesView: View {
             // The list may have the keyboard before it is told where.
             at = at ?? services.stops.first
             if let at { take(.press(at)) }
+        case .pageUp, .pageDown:
+            isKeyboardUsed = true
+            return position.used(key, at: stands.place)
         case .escape:
             guard let opened = services.opened?.id else { return false }
             take(.fold)
@@ -84,6 +95,7 @@ struct ServicesView: View {
         default: return false
         }
         isKeyboardUsed = true
+        if let at { scroll.scrollTo(services.item(of: at)) }
         return true
     }
 

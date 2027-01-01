@@ -600,6 +600,7 @@ The key and the bar sit on one panel with padding 11, 12, 12; inside it the bar 
 ## 12. Accessibility
 
 - Everything can be reached and used from the keyboard. Tab goes through sidebar, header, content.
+- The scroll keys follow one rule. In a list where the arrows go from row to row, Services and the two lists of Disk, Up and Down move the row, and Page Up and Page Down scroll by what is seen and leave the row; the next arrow brings its row back into sight. Elsewhere, in Processes, Health and Load, Up, Down, Page Up and Page Down scroll, at every stop of the view under the header that does not use the key itself.
 - VoiceOver is told what happens with no element that has it, once each time: `Path copied`; `Scan finished`, for a scan that `Rescan` started, while the window is open; `<the row's label> was not changed`, when a press leaves a switch of the settings as it was; and `<the row's label>: Turned off in System Settings`, when a press ends with that line under the switch.
 - A chart is read as one sentence, for example: `Load, last 24 hours. Two peaks: 142 at 21:08, 189 at 10:41.` The arrow keys then read each bar.
 - With *Reduce motion* on, the lantern's light changes at once, the scan symbol stands still and the progress line moves in steps (section 10, Motion).
