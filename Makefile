@@ -3,7 +3,7 @@
 # come first, the slowest last.
 CHECKS := format build tests
 
-.PHONY: check app trial readings services health disk engine cost cost-app peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
+.PHONY: check check-screen app trial readings services health disk engine cost cost-app peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
 .NOTPARALLEL:
 
 check: $(CHECKS)
@@ -19,26 +19,56 @@ STRICT := -Xswiftc -warnings-as-errors
 build:
 	swift build --build-tests $(STRICT)
 
+# The tests run in two steps: all but the suite `OnScreen`, the window tests, and then that suite alone. AppKit may stop
+# the loop of the main thread, and what runs after that runs inside an exit: so that can touch window tests only. The
+# pattern names the target and the suite, for `OnScreen` alone is also a part of the names of other tests. The second
+# step runs also after a red first one, so that one run says all that is red.
+#
 # Swift takes it for a success when something quits the tests half way. Each of the two test targets runs by itself, so
-# there have to be as many last lines as first ones.
+# there have to be as many last lines as first ones, over both steps. A step that runs no test is red too: a pattern that
+# matches nothing would else be a success. And so is any line that begins with `error:`.
+SCREEN := ^LanternLookTests\.OnScreen/
 TESTS_SAID := $(CURDIR)/.build/tests.txt
 
 # They take under 4 minutes on GitHub's Mac. A run that hangs says nothing of itself, for no limit of a test ends one that
-# holds its thread: past this many seconds the stack of each thread is printed, and the run is ended and is red.
+# holds its thread: past this many seconds the stack of each thread is printed, and the run is ended and is red. That
+# holds for each step.
 TESTS_LIMIT := 600
 
-tests:
-	@set -o pipefail; { \
-	swift test --skip-build & run=$$!; \
-	{ sleep $(TESTS_LIMIT) > /dev/null 2>&1; \
+# The steps, as words of `swift test` that go before the pattern, and what is set for their runs alone. `once` is one run
+# with its limit: the sleep is ended with the run, and only a sleep that has run its time goes on to say that they hang.
+define RUN_TESTS
+@set -o pipefail; \
+once() { \
+	env $(2) swift test --skip-build $$1 '$(SCREEN)' & run=$$!; \
+	{ sleep $(TESTS_LIMIT) > /dev/null 2>&1 && { \
 		echo "error: the tests hang: they are not over after $(TESTS_LIMIT) seconds, and stand here:"; \
-		for tests in $$(pgrep -P $$run); do sample $$tests 1 -mayDie 2>&1; kill -9 $$tests; done; kill $$run; } & watch=$$!; \
+		for tests in $$(pgrep -P $$run); do sample $$tests 1 -mayDie 2>&1; kill -9 $$tests; done; kill $$run; }; } & watch=$$!; \
 	ended=0; wait $$run || ended=$$?; \
-	pkill -P $$watch; kill $$watch 2> /dev/null; exit $$ended; \
-	} | tee $(TESTS_SAID)
-	@began=$$(grep -c "Test run started" $(TESTS_SAID)); ended=$$(grep -c "Test run with" $(TESTS_SAID)); \
-	[ "$$ended" -gt 0 ] && [ "$$began" = "$$ended" ] || \
-		{ echo "error: the tests have ended before their end: $$began began, $$ended ended"; exit 1; }
+	pkill -P $$watch; kill $$watch 2> /dev/null; return $$ended; \
+}; \
+: > "$(TESTS_SAID)"; red=0; \
+for step in $(1); do \
+	before=$$(grep -c "Test run with [1-9]" "$(TESTS_SAID)"); \
+	once $$step | tee -a "$(TESTS_SAID)" || red=1; \
+	[ $$(grep -c "Test run with [1-9]" "$(TESTS_SAID)") -gt $$before ] || \
+		{ echo "error: no test has run with $$step"; red=1; }; \
+done; \
+exit $$red
+@! grep -q "^error:" "$(TESTS_SAID)" || { echo "error: the tests have said an error, above"; exit 1; }
+@began=$$(grep -c "Test run started" "$(TESTS_SAID)"); ended=$$(grep -c "Test run with" "$(TESTS_SAID)"); \
+[ "$$ended" -gt 0 ] && [ "$$began" = "$$ended" ] || \
+	{ echo "error: the tests have ended before their end: $$began began, $$ended ended"; exit 1; }
+endef
+
+tests:
+	$(call RUN_TESTS,--skip --filter)
+
+# The window tests on the Mac that it is typed on, where `make check` leaves them out (plan 13, D8): they run only where
+# `CI` is set, and here it is set for their run alone. No part of `check`.
+check-screen: build
+	@echo "Windows will open on this Mac and take the keyboard for some minutes: do not type until they are done."
+	$(call RUN_TESTS,--filter,CI=1)
 
 # The folder of the design: the icon of the app, and the frames.
 DESIGN := docs/design
