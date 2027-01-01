@@ -6,7 +6,7 @@ extension Notice {
     /// `stretch` is the time for which the load has been above the limit of the overload, up to now.
     init(overload load: Load, lasted: Duration, heaviest: ProcessUse?, stretch: DateInterval) {
         let first = "Load \(Load.words(for: load.oneMinute)) on \(load.cores) cores."
-        let second = heaviest.map { " Heaviest: \($0.name), \($0.cpuInWords) CPU." } ?? ""
+        let second = heaviest.map { " Heaviest: \($0.name.shortName), \($0.cpuInWords) CPU." } ?? ""
         self.init(
             kind: .overload, title: "Overloaded for \(Int(lasted / .seconds(60))) minutes",
             text: first + second, target: .peak(stretch))

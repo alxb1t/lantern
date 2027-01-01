@@ -102,7 +102,7 @@ extension Mac {
         let rows = inOrder(services).map { state, service in
             row(
                 state.words, service.processID.map { "\($0)" } ?? "",
-                service.domain == .system ? "system" : "user", service.label)
+                service.domain == .system ? "system" : "user", service.label.cleanedName)
         }
         return "Every service, those first that ended with an error or by a signal\n\n"
             + ([row("state", "id", "of", "label")] + rows).joined(separator: "\n")
@@ -131,7 +131,7 @@ extension Mac {
             case .never: ", none has ended"
             case nil: ""
             }
-        return "\(service.label), runs: \(runs)\(last)"
+        return "\(service.label.cleanedName), runs: \(runs)\(last)"
     }
 
     private func more(on detail: ServiceDetail) -> [String] {

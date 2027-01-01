@@ -3,6 +3,9 @@ import Synchronization
 
 /// What tells one service from all others: a label can be in more than one domain.
 public struct ServiceID: Hashable, Sendable {
+    /// The label as it is shown: it is a name from outside. Whoever asks launchd for the service takes `label`.
+    var name: String { label.cleanedName }
+
     public let label: String
     public let domain: ServiceDomain
 

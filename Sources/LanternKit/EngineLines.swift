@@ -55,7 +55,7 @@ extension Duration {
 extension KnownService {
     /// The service in words, on one line: when it was read, its state and since when, and how its last run ended.
     public func line(at time: Date, timeZone: TimeZone = .current) -> String {
-        "\(time.clock(in: timeZone))  \(id.label) is \(state.words) since "
+        "\(time.clock(in: timeZone))  \(id.name) is \(state.words) since "
             + "\(since.day(in: timeZone)) \(since.clock(in: timeZone)): \(lastExit.words)"
     }
 }

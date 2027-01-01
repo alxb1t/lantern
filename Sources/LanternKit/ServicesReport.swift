@@ -31,7 +31,7 @@ extension Mac {
     }
 
     private func lines(of failing: [KnownService], clock: ClockStyle) -> String {
-        let labels = failing.map(\.id.label.count).max() ?? 0
+        let labels = failing.map(\.id.name.count).max() ?? 0
         let exits = failing.map(\.lastExit.inColumn.count).max() ?? 0
         let groups = failing.map(\.owner.title.count).max() ?? 0
         return failing.map { service in
@@ -40,7 +40,7 @@ extension Mac {
                 rule.isGuarded(path) ? nil : definitions.read(path).value
             }
             return [
-                service.id.label.padded(to: labels),
+                service.id.name.padded(to: labels),
                 service.state.words,
                 service.owner.title.padded(to: groups),
                 "last exit \(service.lastExit.inColumn.padded(to: exits))",
