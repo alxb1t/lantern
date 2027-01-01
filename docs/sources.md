@@ -265,6 +265,9 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
 - **A tool counts once it has ended and the runner has asked for its end**, also `ps`, which runs as root. The helper that
   `system_profiler` starts counts when the tool has waited for it.
 - **What others do for the engine is in no figure:** launchd, for one, which answers each `launchctl print`.
+- **What the app tells macOS that it does** (`ProcessInfo.beginActivity`): with no screen open the activity `.background`,
+  with the popover or the window open `.userInitiatedAllowingIdleSystemSleep`. Whether the readings are on time under the
+  first is for the Mac pass (`docs/mac-pass.md`).
 - The engine looks at its cost with each row. Left out of it is what giving way cannot make cheaper: the scans of the
   disk, and what the main thread used, which is what is drawn. The app says when the schedule gives way and when it
   comes back. When the average over a day is above 1% of one core, the services are read
