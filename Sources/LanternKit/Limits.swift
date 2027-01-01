@@ -60,6 +60,9 @@ public enum Limits {
     static let healthOnBattery = Duration.seconds(6 * 3_600)
     /// So many times in a day at the most they are asked while the tool gives no answer (plan 12, D3).
     static let triesOfADay = 3
+    /// So long after a sleep, or a time in which the engine was held up, the services are read, and on battery the
+    /// processes too (plan 12, D8): a wake that is over before then starts no tool.
+    static let afterAWake = Duration.seconds(15)
     /// How much later than its time a reading may come, as a part of the time between two: macOS then wakes the
     /// processor once for many.
     static let lateness = 0.1

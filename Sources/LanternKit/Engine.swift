@@ -257,7 +257,7 @@ public actor Engine {
         meter = CPUMeter()
         heaviest = []
         knownServices.noticeGap()
-        schedule.begin(at: moment.elapsed)
+        schedule.beginAfterAGap(at: moment.elapsed)
         if isAsleep { keepSleep(of: slept, until: moment) }
     }
 

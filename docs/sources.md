@@ -36,6 +36,8 @@ build. The files are in `Sources/LanternKit/`.
   with all of its CPU time.
 - The record keeps the 15 heaviest names of each minute. What a process used over a day or over 7 days is added up from
   these rows, so a small, steady process reads low.
+- After a sleep the services are read 15 seconds after the wake, and on battery the processes too: a wake that is over
+  before then starts no tool (`Limits.afterAWake`).
 - A sleep is seen at the first reading after it. The minute in which it began has no row, unless the load was read more
   often then; what the processes used in it is not counted.
 - A peak is as long as the readings saw the load above 13 times the cores: each 10 seconds once it is busy, from 6
