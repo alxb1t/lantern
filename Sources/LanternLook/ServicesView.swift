@@ -29,8 +29,8 @@ struct ServicesView: View {
     private enum Part: Hashable { case list }
     private final class Stands {
         var place = ScrollPlace()
-        /// The row that the keyboard was at when a key last scrolled, until that row is built.
-        var sought: ServiceStop?
+        /// Whether a key was the last to move here, and the row that the keyboard is at was not built since.
+        var isSought = false
     }
 
     var body: some View {
@@ -78,6 +78,8 @@ struct ServicesView: View {
         }
         .onChange(of: services?.stops ?? []) { old, new in at = new.kept(at, from: old) }
         .onChange(of: at) { if let at, focus == .list { heard = at } }
+        // VoiceOver has gone elsewhere by itself: it is not brought back.
+        .onChange(of: heard) { if let heard, heard != at { stands.isSought = false } }
     }
 
     /// Says whether the key was for the list.
@@ -93,7 +95,7 @@ struct ServicesView: View {
         case .pageUp, .pageDown:
             isKeyboardUsed = true
             // Its row may be dropped now, and is built again when a page key brings it back.
-            stands.sought = at
+            stands.isSought = true
             return position.used(key, at: stands.place)
         case .escape:
             guard let opened = services.opened?.id else { return false }
@@ -102,10 +104,8 @@ struct ServicesView: View {
         default: return false
         }
         isKeyboardUsed = true
-        if let at {
-            stands.sought = at
-            scroll.scrollTo(services.item(of: at))
-        }
+        stands.isSought = true
+        if let at { scroll.scrollTo(services.item(of: at)) }
         return true
     }
 
@@ -114,15 +114,14 @@ struct ServicesView: View {
     private func hearAgain(
         _ item: HogsContent.ServiceItem.ID, in services: HogsContent.Services
     ) {
-        guard focus == .list, let sought = stands.sought, services.item(of: sought) == item else {
-            return
-        }
-        stands.sought = nil
-        heard = sought
+        guard focus == .list, stands.isSought, let at, services.item(of: at) == item else { return }
+        stands.isSought = false
+        heard = at
     }
 
     private func press(_ stop: ServiceStop) {
         isKeyboardUsed = false
+        stands.isSought = false
         focus = .list
         at = stop
         take(.press(stop))
