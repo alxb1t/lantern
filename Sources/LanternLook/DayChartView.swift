@@ -1,4 +1,5 @@
 import LanternKit
+import Observation
 import SwiftUI
 
 /// The chart of the last 24 hours, as wide as it is given room. A click chooses a peak or a bar, and a dashed rule
@@ -11,12 +12,13 @@ struct DayChartView: View {
     var take: (LoadStep) -> Void = { _ in }
     /// A click gives the chart the keyboard, wherever in it.
     var clicked: () -> Void = {}
-    /// Where the pointer is, while it is over the chart.
-    @State private var pointed: CGPoint?
+    /// Where the pointer is. Only the view of the rule reads it, so a move of the pointer does not draw the bars anew.
+    @State private var pointer = ChartPointer()
+    @State private var kept = KeptDayChart()
 
     var body: some View {
         GeometryReader { space in
-            let drawing = DayChartDrawing(chart, width: space.size.width)
+            let drawing = kept.drawing(of: chart, width: space.size.width)
             ZStack(alignment: .topLeading) {
                 drawn(drawing)
                     .accessibilityElement(children: .ignore)
@@ -32,16 +34,7 @@ struct DayChartView: View {
                 ForEach(drawing.peaks.indices, id: \.self) { place in
                     number(drawing.peaks[place])
                 }
-                if let pointed, let pointer = drawing.pointer(at: pointed, chart: chart) {
-                    PartShape(part: pointer.rule.part)
-                        .fill(Color(pointer.rule.colour))
-                        .accessibilityHidden(true)
-                    text(
-                        pointer.words.text, .axis, .textPrimary, .regular, in: pointer.words.box,
-                        pointer.words.side
-                    )
-                    .accessibilityHidden(true)
-                }
+                PointerRule(pointer: pointer, drawing: drawing, chart: chart)
             }
             .frame(width: space.size.width, height: DayChartDrawing.height, alignment: .topLeading)
             .contentShape(Rectangle())
@@ -51,8 +44,8 @@ struct DayChartView: View {
             }
             .onContinuousHover(coordinateSpace: LocalCoordinateSpace()) { phase in
                 switch phase {
-                case .active(let place): pointed = place
-                case .ended: pointed = nil
+                case .active(let place): pointer.place = place
+                case .ended: pointer.place = nil
                 }
             }
             // As a button of the system does, it takes also the click that brings the window to the front.
@@ -85,18 +78,19 @@ struct DayChartView: View {
     /// The bars, the lines, the words and, on the first day, the note with the small drawing.
     private func drawn(_ drawing: DayChartDrawing) -> some View {
         ZStack(alignment: .topLeading) {
-            ForEach(drawing.parts.indices, id: \.self) { place in
-                PartShape(part: drawing.parts[place].part)
-                    .fill(Color(drawing.parts[place].colour))
+            ForEach(drawing.fills.indices, id: \.self) { place in
+                FillShape(parts: drawing.fills[place].parts)
+                    .fill(Color(drawing.fills[place].colour))
             }
             ForEach(drawing.words.indices, id: \.self) { place in
                 let words = drawing.words[place]
-                text(
+                chartText(
                     words.text, .axis, words.isNow ? .textPrimary : .textSecondary,
                     words.isNow ? .semibold : .regular, in: words.box, words.side)
             }
             if let note = drawing.note {
-                text(note, .row, .textSecondary, .regular, in: DayChartDrawing.noteBox, .leading)
+                chartText(
+                    note, .row, .textSecondary, .regular, in: DayChartDrawing.noteBox, .leading)
             }
             if let place = drawing.lantern {
                 ZStack(alignment: .topLeading) {
@@ -110,23 +104,51 @@ struct DayChartView: View {
             }
         }
     }
+}
 
-    private func text(
-        _ words: String, _ type: TypeToken, _ colour: ColourToken, _ weight: Font.Weight,
-        in box: CGRect, _ side: DayChartDrawing.Side
-    ) -> some View {
-        let alignment: Alignment =
-            switch side {
-            case .leading: .leading
-            case .centre: .center
-            case .trailing: .trailing
-            }
-        return Text(words)
-            .font(.token(type))
-            .fontWeight(weight)
-            .foregroundStyle(Color(colour))
-            .fixedSize()
-            .frame(width: box.width, height: box.height, alignment: alignment)
-            .position(x: box.midX, y: box.midY)
+/// Where the pointer is, while it is over the chart.
+@Observable
+final class ChartPointer {
+    var place: CGPoint?
+}
+
+/// The dashed rule that follows the pointer, and what stands beside it.
+private struct PointerRule: View {
+    let pointer: ChartPointer
+    let drawing: DayChartDrawing
+    let chart: DayChart
+
+    var body: some View {
+        if let place = pointer.place, let shown = drawing.pointer(at: place, chart: chart) {
+            PartShape(part: shown.rule.part)
+                .fill(Color(shown.rule.colour))
+                .accessibilityHidden(true)
+            chartText(
+                shown.words.text, .axis, .textPrimary, .regular, in: shown.words.box,
+                shown.words.side
+            )
+            .accessibilityHidden(true)
+        }
     }
+}
+
+/// Words of the chart, in their box.
+@MainActor
+private func chartText(
+    _ words: String, _ type: TypeToken, _ colour: ColourToken, _ weight: Font.Weight,
+    in box: CGRect, _ side: DayChartDrawing.Side
+) -> some View {
+    let alignment: Alignment =
+        switch side {
+        case .leading: .leading
+        case .centre: .center
+        case .trailing: .trailing
+        }
+    return Text(words)
+        .font(.token(type))
+        .fontWeight(weight)
+        .foregroundStyle(Color(colour))
+        .fixedSize()
+        .frame(width: box.width, height: box.height, alignment: alignment)
+        .position(x: box.midX, y: box.midY)
 }

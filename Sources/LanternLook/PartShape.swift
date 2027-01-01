@@ -9,17 +9,37 @@ struct PartShape: Shape {
     var lineJoin = CGLineJoin.miter
 
     nonisolated func path(in frame: CGRect) -> Path {
-        let outline = Path(part.path)
-        let shape =
-            switch part.ink {
-            case .filled: outline
-            case .line(let width, let dash, let hasRoundEnds):
-                outline.strokedPath(
-                    StrokeStyle(
-                        lineWidth: width, lineCap: hasRoundEnds ? .round : .butt,
-                        lineJoin: lineJoin, dash: dash.map { CGFloat($0) }))
-            }
-        return shape.applying(
+        part.filledPath(lineJoin: lineJoin).applying(
             CGAffineTransform(translationX: frame.minX, y: frame.minY).scaledBy(x: scale, y: scale))
+    }
+}
+
+/// Several parts of one colour as one shape, to be filled at once. They are to share no pixel (`Fill`).
+struct FillShape: Shape {
+    let parts: [DrawnPart]
+
+    nonisolated func path(in frame: CGRect) -> Path {
+        var all = Path()
+        for part in parts {
+            all.addPath(
+                part.filledPath(lineJoin: .miter),
+                transform: CGAffineTransform(translationX: frame.minX, y: frame.minY))
+        }
+        return all
+    }
+}
+
+extension DrawnPart {
+    /// What is filled for it, on its grid.
+    fileprivate func filledPath(lineJoin: CGLineJoin) -> Path {
+        let outline = Path(path)
+        switch ink {
+        case .filled: return outline
+        case .line(let width, let dash, let hasRoundEnds):
+            return outline.strokedPath(
+                StrokeStyle(
+                    lineWidth: width, lineCap: hasRoundEnds ? .round : .butt,
+                    lineJoin: lineJoin, dash: dash.map { CGFloat($0) }))
+        }
     }
 }

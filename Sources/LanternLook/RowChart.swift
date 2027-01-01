@@ -9,10 +9,10 @@ struct RowChart: View {
     let label: String
 
     var body: some View {
-        let parts = RowChartDrawing.parts(of: bars, isLit: isLit)
+        let fills = Fill.of(RowChartDrawing.parts(of: bars, isLit: isLit))
         ZStack {
-            ForEach(parts.indices, id: \.self) { place in
-                PartShape(part: parts[place].part).fill(Color(parts[place].colour))
+            ForEach(fills.indices, id: \.self) { place in
+                FillShape(parts: fills[place].parts).fill(Color(fills[place].colour))
             }
         }
         .frame(width: RowChartDrawing.width, height: RowChartDrawing.height)
