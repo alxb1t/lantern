@@ -9,17 +9,21 @@ public struct Overview: Equatable, Sendable {
     public var disk: Answer<Disk>
     public var services: Answer<UnwellServices>
     public var health: Answer<Health>
+    /// Nothing when all is well with the app's own work.
+    public var trouble: Trouble?
 
     /// Without a word, all is as before the first reading.
     public init(
         now: Now? = nil, lastHour: [Minute]? = nil, disk: Answer<Disk> = .notReadYet,
-        services: Answer<UnwellServices> = .notReadYet, health: Answer<Health> = .notReadYet
+        services: Answer<UnwellServices> = .notReadYet, health: Answer<Health> = .notReadYet,
+        trouble: Trouble? = nil
     ) {
         self.now = now
         self.lastHour = lastHour
         self.disk = disk
         self.services = services
         self.health = health
+        self.trouble = trouble
     }
 
     /// The worst state inside a view. Nothing when nothing is known of it: without data that is so of all.
@@ -83,7 +87,7 @@ extension Engine {
             now: now, lastHour: withLastHour ? lastHour : nil,
             disk: Answer(health.disk?.value, isAsked: isHealthAsked),
             services: Answer(unwellServices, isAsked: areServicesAsked),
-            health: healthAnswer)
+            health: healthAnswer, trouble: isMinuteLost ? .minuteNotRecorded : nil)
     }
 
     /// The health is told by its worst value. While some may still come, a value that is well is not known to be that.

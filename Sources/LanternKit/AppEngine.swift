@@ -8,6 +8,11 @@ public struct AppEngine: Sendable {
     /// Nothing when it was refused, such as for a record that cannot be opened. The app goes on without data then.
     public var engine: Engine? { try? opened.get() }
 
+    /// Why there is none.
+    private var trouble: Trouble? {
+        if case .failure(let refusal) = opened { Trouble(refusal) } else { nil }
+    }
+
     public init(_ open: () throws -> Engine) {
         opened = Result(catching: open)
     }
@@ -88,7 +93,7 @@ public struct AppEngine: Sendable {
         withLastHour: Bool, _ content: @MainActor (Overview) -> Content,
         show: @MainActor (Content) -> Void
     ) async {
-        guard let engine else { return show(content(Overview())) }
+        guard let engine else { return show(content(Overview(trouble: trouble))) }
         let changes = await engine.changes()
         activity.screenOpened()
         await engine.setScreenOpen(true)
@@ -109,8 +114,9 @@ extension Engine.Change {
     /// Whether a screen may say something else of the four views after it.
     fileprivate var isInOverview: Bool {
         switch self {
-        case .load, .noData, .power, .services, .health, .disk, .minute: true
-        case .processes, .scan, .asleep, .notRecorded, .givesWay: false
+        // A row that was not written changes the line of the popover.
+        case .load, .noData, .power, .services, .health, .disk, .minute, .notRecorded: true
+        case .processes, .scan, .asleep, .givesWay: false
         }
     }
 }

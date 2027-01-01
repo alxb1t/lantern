@@ -241,7 +241,8 @@ func withoutAnEngineThePopoverHasNoData() async throws {
     let popover = try await openPopover(AppEngine { throw Refused() })
     await popover.close()
 
-    #expect(popover.shown.map(\.line) == ["No reading yet."])
+    // With the words that say why (plan 12, D14).
+    #expect(popover.shown.map(\.line) == ["Lantern cannot open its record."])
 }
 
 @MainActor

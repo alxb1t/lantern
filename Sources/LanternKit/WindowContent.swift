@@ -8,7 +8,8 @@ public struct WindowContent: Equatable, Sendable {
 
     public init(_ overview: Overview, clock: ClockStyle = .system) {
         sign = SignLook(overview.now)
-        readTime = overview.now?.readTime(clock) ?? "No reading yet"
+        readTime =
+            overview.now?.readTime(clock) ?? overview.trouble?.wordsForNoData ?? "No reading yet"
         states = Dictionary(
             uniqueKeysWithValues: Topic.allCases.compactMap { view in
                 overview.status(of: view).map { (view, $0) }

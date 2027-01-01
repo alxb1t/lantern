@@ -114,17 +114,17 @@ func theViewIsToldWhenItIsSeenAndAgainAfterItWasLeft() async throws {
     await trial.rest()
 }
 
-/// The app goes on without a record: the view says that there is nothing.
+/// The app goes on without a record: each value reads `reading`, as with no data (plan 12, D14).
 @MainActor
 @Test(.timeLimit(.minutes(1)))
-func withoutAnEngineTheViewIsToldThatNothingIsThere() async {
+func withoutAnEngineEachValueReadsReading() async {
     let trial = Trial(nil)
 
     await trial.session.follow()
 
     #expect(
         trial.shown.all == [
-            HealthContent(HealthHistory(isAsked: true), now: Date(), clock: .system)
+            HealthContent(HealthHistory(), now: Date(), clock: .system)
         ])
 }
 

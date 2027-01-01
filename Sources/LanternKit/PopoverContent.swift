@@ -15,7 +15,7 @@ public struct PopoverContent: Equatable, Sendable {
         sign = SignLook(overview.now)
         guard let now = overview.now else {
             rows = Topic.inPopover.map { PopoverRow($0, value: [.soft(Self.notReadYet)]) }
-            line = "No reading yet."
+            line = overview.trouble?.wordsForNoData ?? "No reading yet."
             readTime = nil
             return
         }
@@ -30,7 +30,8 @@ public struct PopoverContent: Equatable, Sendable {
                 return ([.strong(words)], health.status(of: worst))
             },
         ]
-        line = Self.line(of: rows, now: now, clock: clock)
+        // With data, the one trouble there can be is a row that was not written, and it comes before all else.
+        line = overview.trouble?.words ?? Self.line(of: rows, now: now, clock: clock)
         readTime = now.readTime(clock)
     }
 

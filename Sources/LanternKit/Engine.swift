@@ -64,6 +64,8 @@ public actor Engine {
     private var dailyHealth: DailyHealth
     /// What was told of the free space last.
     private var toldDisk = Answer<ShownDisk>.notReadYet
+    /// Whether the last row of the minute could not be written.
+    private(set) var isMinuteLost = false
     /// The newest changes that could not be written yet.
     private var unwritten: [ServiceID: ServiceChange] = [:]
     private var unwrittenTallies: [ServiceID: ServiceTally] = [:]
@@ -401,10 +403,12 @@ public actor Engine {
     private func keep(_ stretch: Stretch, until end: Moment) {
         guard let minute = stretch.row(endingAt: end) else { return }
         lastSleep = nil
+        isMinuteLost = true
         tryToWrite {
             // First, so that a full disk gets some room.
             try record.clean(at: end.date)
             try record.add(minute, stretch.usage)
+            isMinuteLost = false
             tell(.minute(minute))
         }
     }
