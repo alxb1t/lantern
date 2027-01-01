@@ -20,6 +20,7 @@ jobs:
       # keeps, but it can read the log, so the pictures stand in it.
       - if: ${{ !cancelled() && github.ref != 'refs/heads/main' }}
         run: make pictures-in-log
-      # The app itself: put together, signed, started for a moment and ended.
-      - if: ${{ !cancelled() && github.ref != 'refs/heads/main' }}
+      # The app itself: put together, signed, started for a moment and ended. On `main` too, so that the commit that is
+      # released has been started (plan 13, R8-5).
+      - if: ${{ !cancelled() }}
         run: make app trial
