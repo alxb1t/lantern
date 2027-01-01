@@ -40,7 +40,7 @@ struct HealthWords {
 }
 
 extension HealthValue {
-    var name: String {
+    package var name: String {
         switch self {
         case .battery: Battery.name
         case .drive: Drive.name

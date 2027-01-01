@@ -1,5 +1,6 @@
 import Foundation
 import LanternKit
+import LanternTools
 
 func say(_ line: String, to output: FileHandle = .standardOutput) {
     output.write(Data((line + "\n").utf8))

@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import LanternKit
+@testable import LanternTools
 
 /// What the Mac that the tests run on says of a process by its number: the tests' own.
 struct LiveProcessCost {

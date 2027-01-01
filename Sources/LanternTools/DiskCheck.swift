@@ -1,4 +1,5 @@
 import Foundation
+import LanternKit
 
 /// `make disk` (plan 05, D3): the known places that macOS does not guard, scanned at the lowest priority, and their
 /// sizes set against those of `du -sk`. It starts no process: who calls it runs `du`, after the scan.

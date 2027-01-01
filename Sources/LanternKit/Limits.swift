@@ -9,9 +9,9 @@ public enum Limits {
     public static let overloadedLoad = 13.0
 
     /// A peak is over when the load was not seen above the limit of the overload for so long.
-    static let peakIsOver = Duration.seconds(300)
+    package static let peakIsOver = Duration.seconds(300)
     /// A shorter peak is not marked.
-    static let shortestPeak = Duration.seconds(120)
+    package static let shortestPeak = Duration.seconds(120)
 
     // The notifications.
 
@@ -96,17 +96,17 @@ public enum Limits {
     // What Lantern itself may cost (plan 01, D3).
 
     /// The CPU, as a part of one core, on average over a day.
-    static let cost = 0.01
+    package static let cost = 0.01
     /// The memory, as Activity Monitor shows it: 60 MB. No schedule makes it less, so it is measured alone.
-    static let memoryBytes = 60 * 1_024 * 1_024
+    package static let memoryBytes = 60 * 1_024 * 1_024
     /// The memory with the window open: 90 MB, until the Mac pass has a figure (plan 12, D16). It is red only above this
     /// in `make cost-app WINDOW=1`, which judges nothing else.
-    static let memoryWithAWindowBytes = 90 * 1_024 * 1_024
+    package static let memoryWithAWindowBytes = 90 * 1_024 * 1_024
     /// The time of that average, while the Mac is awake.
     static let costDay = Duration.seconds(86_400)
     /// What it costs is known after so much time without a screen, or after so much in all. It is also the least time
     /// between two steps of giving way.
-    static let costIsKnown = Duration.seconds(600)
+    package static let costIsKnown = Duration.seconds(600)
     static let costIsKnownWithScreen = Duration.seconds(3_600)
     /// Above the limit the schedule gives way, one of these after the other. The services stay well under the ten
     /// minutes of a crash loop. The processes are read at the end of each row all the same. The load never gives way.
@@ -173,7 +173,7 @@ public enum Limits {
     /// The processes of a row: those with the most CPU time.
     static let processesOfAMinute = 15
     /// How long a row is kept, with its processes, and a sleep.
-    static let rowsAreKept = Duration.seconds(30 * 86_400)
+    package static let rowsAreKept = Duration.seconds(30 * 86_400)
     /// How often the older ones are deleted. It is also how far the date is believed to have moved since the last time:
     /// a date that was set wrong for less than this takes no row away.
     static let cleaning = Duration.seconds(86_400)

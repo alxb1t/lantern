@@ -3,6 +3,8 @@ import LanternKit
 import LanternPretend
 import Testing
 
+@testable import LanternTools
+
 /// The report on a pretend Mac, on which each reading takes 34 ms.
 private func report(on mac: Mac) -> String {
     mac.report(folder: "/opt/acme/cloth", timedBy: PretendClock(step: .milliseconds(34)))

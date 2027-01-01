@@ -1,4 +1,5 @@
 import Foundation
+import LanternKit
 
 /// The work of one loop of `make peak`: it asks all that it can of a core.
 public enum BusyLoop {

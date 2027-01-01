@@ -10,7 +10,7 @@ extension EngineCost {
 
 extension GivingWay {
     /// The least time between two readings.
-    var words: String {
+    package var words: String {
         "the services are read each \(services.inWords)"
             + (processes.map { ", the processes each \($0.inWords)" } ?? "")
     }
@@ -18,14 +18,14 @@ extension GivingWay {
 
 extension Double {
     /// A part of one core, such as `0.29% of one core`.
-    var ofOneCore: String { "\(percent) of one core" }
+    package var ofOneCore: String { "\(percent) of one core" }
 
-    var percent: String { String(format: "%.2f%%", self * 100) }
+    package var percent: String { String(format: "%.2f%%", self * 100) }
 }
 
 extension Duration {
     /// Whole minutes, or seconds: `5 min`, `20 s`.
-    var inWords: String {
+    package var inWords: String {
         let seconds = Int((self / .seconds(1)).rounded())
         return seconds >= 60 && seconds.isMultiple(of: 60) ? "\(seconds / 60) min" : "\(seconds) s"
     }
@@ -33,7 +33,7 @@ extension Duration {
 
 extension Date {
     /// The time of day, such as `17:05:09`.
-    func clock(in timeZone: TimeZone) -> String {
+    package func clock(in timeZone: TimeZone) -> String {
         formatted(
             Date.VerbatimFormatStyle(
                 format: """

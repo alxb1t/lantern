@@ -3,6 +3,7 @@ import LanternPretend
 import Testing
 
 @testable import LanternKit
+@testable import LanternTools
 
 extension CostReport {
     /// Twenty minutes in which all was in order: 0.45% of one core and 12 MB.

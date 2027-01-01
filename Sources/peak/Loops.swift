@@ -1,5 +1,6 @@
 import Foundation
 import LanternKit
+import LanternTools
 import Synchronization
 
 /// The busy loops: copies of this program, so that they have its name in the record (plan 03, D12).

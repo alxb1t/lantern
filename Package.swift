@@ -7,6 +7,10 @@ let package = Package(
     targets: [
         // All that has no looks: what is read from the Mac, what is kept of it, and the rules.
         .target(name: "LanternKit"),
+        // The bodies of the command line programs: the report of the readings, the check of the disk, what the engine
+        // and the app cost, the peak and its loops, and the engine's lines. The app never links it: what only a program
+        // runs goes here.
+        .target(name: "LanternTools", dependencies: ["LanternKit"]),
         // What is seen: the tokens and the drawings of the design, the icon in the menu bar, the screens.
         .target(name: "LanternLook", dependencies: ["LanternKit"]),
         // The app: `make app` puts it into a bundle, with its Info.plist and its icon.
@@ -15,19 +19,20 @@ let package = Package(
         // The pretend Mac: the readers as a test fills them. The app never links it.
         .target(name: "LanternPretend", dependencies: ["LanternKit"]),
         // `make readings`: every value that the app will show, printed once. It is no part of the app.
-        .executableTarget(name: "readings", dependencies: ["LanternKit"]),
+        .executableTarget(name: "readings", dependencies: ["LanternKit", "LanternTools"]),
         // `make disk`: the places of this Mac that fill up, those that macOS does not guard, set against `du`.
-        .executableTarget(name: "disk", dependencies: ["LanternKit"]),
+        .executableTarget(name: "disk", dependencies: ["LanternKit", "LanternTools"]),
         // `make engine`: the engine by itself. In the app it runs inside the app's own process.
-        .executableTarget(name: "engine", dependencies: ["LanternKit"]),
+        .executableTarget(name: "engine", dependencies: ["LanternKit", "LanternTools"]),
         // `make cost`: what the engine costs, measured while it runs by itself.
-        .executableTarget(name: "cost", dependencies: ["LanternKit"]),
+        .executableTarget(name: "cost", dependencies: ["LanternKit", "LanternTools"]),
         // `make peak`: busy loops make a real peak, and it is printed with its processes. No part of the app.
-        .executableTarget(name: "peak", dependencies: ["LanternKit"]),
+        .executableTarget(name: "peak", dependencies: ["LanternKit", "LanternTools"]),
         // `make pictures`: each screen drawn into a file, to be laid beside its frame of the design. It shows pretend states.
         .executableTarget(
             name: "pictures", dependencies: ["LanternKit", "LanternLook", "LanternPretend"]),
-        .testTarget(name: "LanternKitTests", dependencies: ["LanternKit", "LanternPretend"]),
+        .testTarget(
+            name: "LanternKitTests", dependencies: ["LanternKit", "LanternTools", "LanternPretend"]),
         .testTarget(
             name: "LanternLookTests",
             dependencies: ["LanternKit", "LanternLook", "LanternPretend"]),

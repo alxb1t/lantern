@@ -1,4 +1,5 @@
 import Foundation
+import LanternKit
 
 /// What a reader gave, and how long it took to give it.
 struct Timed<Value: Sendable> {

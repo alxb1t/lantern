@@ -4,7 +4,7 @@ import Foundation
 
 extension StringProtocol {
     /// A name from outside without its control characters, its line breaks and what turns the direction of text.
-    var cleanedName: String {
+    package var cleanedName: String {
         String(String.UnicodeScalarView(unicodeScalars.filter(Self.isOfAName)))
     }
 

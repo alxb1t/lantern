@@ -11,7 +11,7 @@ extension ServiceOwner {
 }
 
 extension ServiceState {
-    var words: String {
+    package var words: String {
         switch self {
         case .idle: "idle"
         case .running: "running"

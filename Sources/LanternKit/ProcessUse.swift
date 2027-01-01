@@ -75,5 +75,5 @@ struct Usage {
 
 extension ProcessUse {
     /// The CPU as every list writes it, such as `24%`: of one core.
-    var cpuInWords: String { "\(Int((cores * 100).rounded()))%" }
+    package var cpuInWords: String { "\(Int((cores * 100).rounded()))%" }
 }

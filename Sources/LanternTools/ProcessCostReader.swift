@@ -1,4 +1,5 @@
 import Darwin
+import LanternKit
 
 /// What a process of the same user has used, by its number: `proc_pid_rusage`.
 public struct ProcessUsageReader: Sendable {

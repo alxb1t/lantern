@@ -1,3 +1,5 @@
+import LanternKit
+
 /// What a process has used since it began, as `proc_pid_rusage` gives it.
 public struct ProcessUsage: Equatable, Sendable {
     /// How long ago it began, without the time asleep.

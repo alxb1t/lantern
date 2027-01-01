@@ -60,9 +60,9 @@ public actor Engine {
         try self.init(mac: mac, folder: folder, time: time, patience: nil)
     }
 
-    /// For the tests: with another limit for any reading, one for the size of the record, and another place for the days
+    /// For the tests and for `make cost` and `make peak`: with another limit for any reading, one for the size of the record, and another place for the days
     /// of the health.
-    init(
+    package init(
         mac: Mac, folder: URL, time: any EngineTime, patience: Duration?, mostPages: Int? = nil,
         timeZone: TimeZone = .autoupdatingCurrent,
         scanClock: @escaping @Sendable () -> Duration = { ScanThread.cpuTime }
@@ -477,7 +477,7 @@ public actor Engine {
     var rowsRead: Int { record.database.rowsRead }
 
     /// How much there is in the record.
-    var recordSize: RecordSize {
+    package var recordSize: RecordSize {
         get throws { try record.size() }
     }
 }

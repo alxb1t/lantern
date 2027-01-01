@@ -1,4 +1,5 @@
 import Foundation
+import LanternKit
 
 /// What the engine cost while it ran by itself, held against the two limits (plan 01, D3): `make cost`.
 public struct CostReport: Sendable {

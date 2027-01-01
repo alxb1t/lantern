@@ -1,4 +1,5 @@
 import Foundation
+import LanternKit
 import Synchronization
 
 /// The busy loops that `make peak` makes its peak with.

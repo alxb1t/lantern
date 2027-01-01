@@ -1,4 +1,5 @@
 import Foundation
+import LanternKit
 
 extension Minute {
     /// The row in words, on one line: when it ended, how long it was, its load and its five heaviest processes.

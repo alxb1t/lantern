@@ -3,7 +3,7 @@ import Foundation
 // What is said of the SSD: its state, its name, its words and its two warnings.
 
 extension Drive {
-    static let name = "SSD"
+    package static let name = "SSD"
 
     /// Whether its own test says so.
     var hasFailed: Bool { selfTest.map { $0 != "Verified" } ?? false }
@@ -18,7 +18,7 @@ extension Drive {
     }
 
     /// The wear, such as `3%`.
-    var wearInWords: String { log.map { "\($0.percentageUsed)%" } ?? "not available" }
+    package var wearInWords: String { log.map { "\($0.percentageUsed)%" } ?? "not available" }
 
     var popoverWords: String {
         if hasFailed { return "SSD failing" }

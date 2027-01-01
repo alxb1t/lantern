@@ -4,7 +4,7 @@ import Synchronization
 /// What tells one service from all others: a label can be in more than one domain.
 public struct ServiceID: Hashable, Sendable {
     /// The label as it is shown: it is a name from outside. Whoever asks launchd for the service takes `label`.
-    var name: String { label.cleanedName }
+    package var name: String { label.cleanedName }
 
     public let label: String
     public let domain: ServiceDomain
@@ -19,9 +19,9 @@ extension Service {
     var id: ServiceID { ServiceID(label: label, domain: domain) }
 
     /// No proof that it is Apple's: anybody can give a service such a label. Only the file that defines it tells.
-    var hasLabelOfApples: Bool { label.hasPrefix("com.apple.") }
+    package var hasLabelOfApples: Bool { label.hasPrefix("com.apple.") }
 
-    var isPrinted: Bool { Self.isPrinted([label, program ?? ""] + arguments) }
+    package var isPrinted: Bool { Self.isPrinted([label, program ?? ""] + arguments) }
 
     /// A service with a line break in its label, its program or an argument is not printed at all: launchd would write
     /// it as it is, and the print would hold lines that are the service's own.

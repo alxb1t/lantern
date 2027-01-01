@@ -1,4 +1,5 @@
 import Foundation
+import LanternKit
 
 extension Mac {
     /// Every value of this Mac, read now, as text: the long lists first, then one line for each value with

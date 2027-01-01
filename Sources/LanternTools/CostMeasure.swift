@@ -1,4 +1,5 @@
 import Foundation
+import LanternKit
 import Synchronization
 
 extension CostReport {
