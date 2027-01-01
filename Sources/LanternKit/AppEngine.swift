@@ -11,10 +11,22 @@ public struct AppEngine: Sendable {
         opened = Result(catching: open)
     }
 
-    /// Runs until its task is cancelled, and is over when the engine has put all in order. Meanwhile it shows the icon each
-    /// time that it changes, and says what goes wrong.
+    /// Runs until its task is cancelled, and is over when the engine has put all in order, or `Limits.longestEnd`
+    /// after the cancel, whatever has not returned by then: the record may be left at any moment. Meanwhile it shows the
+    /// icon each time that it changes, and says what goes wrong. The app ends when this is over.
     @MainActor
-    public func run(
+    public func run<C: Clock<Duration>>(
+        show: @escaping @MainActor (MenuBarIcon) -> Void,
+        say: @escaping @MainActor (String) -> Void,
+        endingBy clock: C = ContinuousClock()
+    ) async {
+        await waitForTheEnd(within: Limits.longestEnd, by: clock) { @MainActor in
+            await work(show: show, say: say)
+        }
+    }
+
+    @MainActor
+    private func work(
         show: @escaping @MainActor (MenuBarIcon) -> Void,
         say: @escaping @MainActor (String) -> Void
     ) async {

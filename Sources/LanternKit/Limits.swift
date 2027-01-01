@@ -135,6 +135,11 @@ public enum Limits {
     /// A scan of the disk starts by itself so long after the start of the last one (plan 05, D9).
     static let betweenDailyScans = Duration.seconds(86_400)
 
+    // The end.
+
+    /// So long after its end was asked for the app ends, whatever has not returned (plan 12, D5).
+    static let longestEnd = Duration.seconds(5)
+
     // The record.
 
     /// So long the record waits for a lock before it says that another has it (plan 12, D4).

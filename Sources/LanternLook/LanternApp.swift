@@ -143,7 +143,8 @@ public final class LanternApp: NSObject, NSApplicationDelegate {
     }
 
     /// macOS asks the app to end: at a logout, and for `Quit` in the menu that the Dock gives the icon (plan 09, D13).
-    /// The sheet goes first, as in `quit`.
+    /// The sheet goes first, as in `quit`. The answer comes when the engine's run is over, which is a few seconds after
+    /// it is cancelled at the latest (`AppEngine.run`).
     public func applicationShouldTerminate(
         _ sender: NSApplication
     ) -> NSApplication.TerminateReply {
