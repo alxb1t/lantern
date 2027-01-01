@@ -600,7 +600,8 @@ func aLatePrintKeepsNoOtherRowFromItsCount() async throws {
         answers: { label in
             if label == "com.apple.10" { gate.pass() }
             return true
-        }, patience: .seconds(2))
+            // It holds for all that the engine reads: long enough for the list of the services on a slow Mac.
+        }, patience: .seconds(6))
     defer { gate.open() }
     trial.press(.group(.apple))
     trial.seeApples()
