@@ -39,7 +39,11 @@ the machine and shows its load, its resource hogs, its disk and its health. This
   has no control that quits, stops, deletes or cleans. Besides its login item (plan 07, D1, by the operator) and
   its notifications, three buttons are the only things in it that act outside it, and none changes a file. `Show in Finder` opens a Finder window on a file or folder, and `Copy path` puts its path
   on the clipboard: both stand on the detail of a service and on a place in Disk. `Open System Settings` stands on a
-  place in Disk that macOS does not let it read, and opens Privacy & Security there.
+  place in Disk that macOS does not let it read, and opens Privacy & Security there. Three more things reach outside
+  it and change nothing there. A port under the app's name lets a second start ask the running app to open its window:
+  it carries no data. While the popover is open, the app is told that a click happened in another app, not where or on
+  what, so that it can close. `Add folder` opens the system's own panel. macOS keeps for the app, in the app's
+  preferences, the place of the icon in the menu bar and what that panel remembers.
 - **A reading comes from the system's own interfaces.** Where they refuse without a password, the app runs one of
   three system tools, read-only: `ps`, `launchctl print`, `system_profiler`. One runner starts them, by full path,
   with fixed arguments and without a shell. Nothing else in the package starts a process, but for `make peak`, no part of
@@ -48,9 +52,11 @@ the machine and shows its load, its resource hogs, its disk and its health. This
   reads the real Mac has `Live` in its name, only reads, and holds for any Mac: it checks the shape of a reading,
   never a figure. Where a reading needs what GitHub's Mac lacks, a battery or a screen, the test says so and is
   skipped while `CI` is set.
-- **A session and a test keep to their own.** The data folder is the test's own, given as `LANTERN_FOLDER`, a
-  full path; without it `make engine` writes into the app's. A trial of the app has a bundle identifier of its own,
-  opens its windows where nobody sees them, and stops only what it started, by its number. Installing into
+- **A session and a test keep to their own.** The data folder is the test's own, given as `LANTERN_FOLDER`, a full
+  path; without it `make engine` writes into the app's. A folder given so, with files in it and no record of
+  Lantern's, is refused. `LANTERN_FOLDER` and `LANTERN_UNSEEN` count only in a program without a bundle and in a
+  bundle whose identifier ends in `.trial`: the released app ignores them. A trial of the app has a bundle identifier
+  of its own, opens its windows where nobody sees them, and stops only what it started, by its number. Installing into
   Applications, registering at login and answering a permission prompt of macOS are the operator's to do.
 - **One heavy thing at a time.** The operator's Mac has 16 GB: one build or one run of the tests, then the next.
 - **What wins:** an iteration's plan, then `docs/design/SPEC.md`, then `tokens.json`, then the HTML frames.
