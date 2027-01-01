@@ -85,6 +85,19 @@ struct SpokenElement: CustomStringConvertible {
         Ask.flag(object, "accessibilityPerformPress")
     }
 
+    /// Does what VoiceOver does on one of the actions of its own, by its name. Says whether there was one to do. SwiftUI
+    /// gives one with a block to run, or with an object and a method of it.
+    @MainActor @discardableResult func perform(_ name: String) -> Bool {
+        let actions = Ask.object(object, "accessibilityCustomActions") as? [AnyObject] ?? []
+        guard
+            let action = actions.compactMap({ $0 as? NSAccessibilityCustomAction })
+                .first(where: { $0.name == name })
+        else { return false }
+        if let handler = action.handler { return handler() }
+        guard let target = action.target, let selector = action.selector else { return false }
+        return NSApplication.shared.sendAction(selector, to: target, from: action)
+    }
+
     @MainActor @discardableResult func increment() -> Bool {
         Ask.flag(object, "accessibilityPerformIncrement")
     }
@@ -149,7 +162,7 @@ struct SpokenReading {
     func saying(_ word: String) -> [SpokenElement] {
         elements.filter { $0.words.contains(word) }
     }
-    var hasOfSwiftUI: Bool { all.contains(\.isOfSwiftUI) }
+    var hasOfSwiftUI: Bool { all.contains(where: \.isOfSwiftUI) }
 
     /// One object to a line, for a message of a failure. Those that VoiceOver walks through say so.
     var list: String {
