@@ -93,6 +93,39 @@ func aLongNameIsCutInTheLineOfHealth(name: String, shown: String) throws {
     #expect(row.line == "Newest: \(shown), 23 Dec.")
 }
 
+/// A letter with all its marks is one character, however many they are: 40 of them say as much as a program likes.
+@Test func aLetterWithMarksWithoutEndIsCutToo() {
+    let marked = "a" + String(repeating: "\u{301}", count: 30_000)
+    let shuttle = "shuttle \(marked)"
+
+    for name in [marked, shuttle, String(repeating: marked, count: 3)] {
+        #expect(name.shortName.unicodeScalars.count <= 161)
+        #expect(name.shortName.hasSuffix("…"))
+    }
+    #expect(shuttle.shortName.hasPrefix("shuttle "))
+    // A name of a few marks, as a language writes them, is left whole.
+    let few = String(repeating: "a\u{301}\u{323}", count: 40)
+    #expect(few.shortName == few)
+}
+
+/// A view cuts a line itself: the list of the Hogs has the name whole.
+@Test func aNameOf200CharactersIsWholeInTheListOfTheHogs() throws {
+    let name = String(repeating: "loom", count: 50)
+    let hog = HogsDay.Hog(
+        name: name, app: name, cpuTime: .seconds(60), residentBytes: 1_024, byStretch: [])
+    let day = HogsDay(
+        period: .day, end: noticeMorning(), historyBegan: noticeMorning(-3_600), hasRows: nil,
+        processes: [hog])
+
+    let content = HogsContent(
+        list: .processes, period: .day, day: day, isLit: true,
+        clock: ClockStyle(has24Hours: true, timeZone: .gmt))
+
+    let row = try #require(content.processes?.rows.first)
+    #expect(row.name == name)
+    #expect(row.app == name)
+}
+
 /// A label is shown without them, and `launchctl` is asked for the service by its label as it is.
 @Test func aLabelIsShownCleanedAndAskedForAsItIs() async throws {
     let label = "com.acme.\u{202E}loom\u{1B}"

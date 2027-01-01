@@ -9,10 +9,14 @@ extension StringProtocol {
     }
 
     /// The same, cut to 40 characters with `…` at its end: for where Lantern speaks in its own name. A view cuts a
-    /// line itself.
+    /// line itself. A letter with all its marks counts as one character, and can be as long as its writer likes: so
+    /// the scalars have a limit too.
     var shortName: String {
         let name = cleanedName
-        return name.count > 40 ? name.prefix(39) + "…" : name
+        let most = Limits.mostScalarsOfAShortName
+        guard name.count > 40 || name.unicodeScalars.count > most else { return name }
+        let start = String(String.UnicodeScalarView(name.unicodeScalars.prefix(most)))
+        return start.prefix(39) + "…"
     }
 
     private static func isOfAName(_ scalar: Unicode.Scalar) -> Bool {

@@ -129,6 +129,10 @@ public enum Limits {
     /// the next one.
     static let clockIsPutRight = Duration.seconds(5)
 
+    /// The most scalars of a name that stands in a notification or in the line of Health, before its `…`: four to each
+    /// of its 40 characters, which a name in any language stays under.
+    static let mostScalarsOfAShortName = 160
+
     /// No Mac has more cores: a row of the record that says so, or says none, was damaged, and is left out.
     static let mostCores = 100_000
 
