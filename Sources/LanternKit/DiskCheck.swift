@@ -60,7 +60,7 @@ public struct DiskCheck {
                         + cost(took, used)
                 case .notFound: "not found"
                 case .notAllowed: "not allowed"
-                case .notOnThisMac: "not on this Mac"
+                case .notOnThisMac: DiskContent.notOnThisMac
                 case nil: "not measured to its end"
                 }
             lines.append(line(path, words))

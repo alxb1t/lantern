@@ -98,17 +98,15 @@ final class ServiceListReader: Reader {
     /// a service is added there without a password.
     private func dueChecks(of services: [Service]) -> Set<ServiceID> {
         let checks = checks.withLock(\.self)
+        // What is looked up comes first: once all are checked, no word of a service is searched for a line break.
         let open = services.enumerated().filter { _, service in
-            service.hasLabelOfApples && service.isPrinted && checks.apples[service.id] == nil
-                && !checks.others.contains(service.id)
+            service.hasLabelOfApples && checks.apples[service.id] == nil
+                && !checks.others.contains(service.id) && service.isPrinted
         }
-        let inTurn = open.sorted { one, other in
-            (checks.failed[one.element.id] ?? 0, one.element.domain == .system ? 1 : 0, one.offset)
-                < (
-                    checks.failed[other.element.id] ?? 0, other.element.domain == .system ? 1 : 0,
-                    other.offset
-                )
+        func turn(_ offset: Int, _ service: Service) -> (Int, Int, Int) {
+            (checks.failed[service.id] ?? 0, service.domain == .system ? 1 : 0, offset)
         }
+        let inTurn = open.sorted { turn($0.offset, $0.element) < turn($1.offset, $1.element) }
         return Set(inTurn.prefix(checksAtAReading).map(\.element.id))
     }
 
@@ -120,15 +118,15 @@ final class ServiceListReader: Reader {
             return ServiceList.Entry(service: service, owner: .apple, detail: known)
         }
         let isExpectedToBeApples = service.hasLabelOfApples && !isOther
-        if isExpectedToBeApples, service.isPrinted, !isDue {
+        let isPrinted = service.isPrinted
+        if isExpectedToBeApples, isPrinted, !isDue {
             return ServiceList.Entry(service: service, owner: .apple, detail: nil)
         }
-        let detail =
-            service.isPrinted ? detail.read(service.label, in: service.domain).value : nil
+        let detail = isPrinted ? detail.read(service.label, in: service.domain).value : nil
         guard let detail, detail.definition?.hasPrefix("/System/Library/") == true else {
             if isExpectedToBeApples {
                 // A print that fails is no check. One that is never printed is not Apple's.
-                guard detail != nil || !service.isPrinted else {
+                guard detail != nil || !isPrinted else {
                     checks.withLock { $0.failed[service.id, default: 0] += 1 }
                     return ServiceList.Entry(service: service, owner: .apple, detail: nil)
                 }
