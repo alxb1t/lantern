@@ -215,7 +215,9 @@ struct KnownServices {
         if let ended = entry.detail?.endedRuns, let before = last.ended {
             // A lower count is a new one, that began at a time nobody knows. After prints that failed, the runs may
             // lie further apart than ten minutes.
-            guard entry.detail?.lastExit?.isFailure == true, ended > before.runs,
+            // A print that does not say how the run ended hides nothing: macOS's own list says it too.
+            let lastExit = entry.detail?.lastExit ?? entry.service.lastExit
+            guard lastExit.isFailure, ended > before.runs,
                 moment.awake - before.at <= Limits.crashLoopTime
             else { return 0 }
             let (more, isTooMuch) = ended.subtractingReportingOverflow(before.runs)

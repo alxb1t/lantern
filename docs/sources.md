@@ -84,7 +84,8 @@ build. The files are in `Sources/LanternKit/`.
   such a line break as it is was not tried (plan 11, D5).
 - **A line that stands twice is nobody's:** the path of the definition stands among those lines, and a line break in it
   writes more of them. With a second `path`, `state` or `program` there the print proves nothing; a count of runs or a
-  last exit that stands twice at the margin is none.
+  last exit that stands twice at the margin is none. How the last run ended launchd's own list says all the same; a
+  count that stands twice is left, and no run of that service is counted by it.
 
 **Who installed a service** (plan 04, D5)
 
