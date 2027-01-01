@@ -24,7 +24,7 @@ struct Schedule {
     private var last: [Errand: Duration] = [:]
     /// When it began, or began anew. An errand that was not done since is due from then on.
     private var start = Duration.zero
-    /// Whether it began anew after a gap: the errands that start many tools then wait a moment.
+    /// Whether it began anew after a gap: the errands that start tools then wait a moment.
     private var isAfterAGap = false
     /// When something was first done. Nothing before it.
     private var firstTick: Duration?
@@ -34,7 +34,8 @@ struct Schedule {
     }
 
     /// Begins anew after a sleep, or a time in which the engine was held up: as `begin`, but the services wait, and on
-    /// battery the processes too (plan 12, D8). A Mac that is woken in the background may sleep again at once.
+    /// battery the processes too (plan 12, D8), and the health when it is due by then. A Mac that is woken in the
+    /// background may sleep again at once.
     mutating func beginAfterAGap(at start: Duration) {
         begin(at: start)
         isAfterAGap = true
@@ -97,7 +98,10 @@ struct Schedule {
     }
 
     private func due(_ errand: Errand) -> Duration {
-        last[errand].map { $0 + interval(of: errand) } ?? start + wait(before: errand)
+        let due = last[errand].map { $0 + interval(of: errand) } ?? start + wait(before: errand)
+        // The health keeps its time over a gap, which may have run out in it: its tools are as slow as any.
+        guard errand == .health, isAfterAGap else { return due }
+        return max(due, start + Limits.afterAWake)
     }
 
     /// How long after `start` an errand that was not done since is due.

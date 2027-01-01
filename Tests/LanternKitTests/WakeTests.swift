@@ -14,6 +14,8 @@ private struct WokenTrial {
     let processes = Times()
     /// Each question of the services: the two lists of jobs, and the print of one.
     let services = Times()
+    /// Each question of the battery and the drive, which go to `system_profiler`.
+    let profiler = Times()
     let trial: EngineTrial
 
     init(asleep: [Range<Double>], onMains: Bool = true) async throws {
@@ -29,7 +31,7 @@ private struct WokenTrial {
                 processes.add(time)
                 return []
             },
-            changing: { [power, services] mac in
+            changing: { [power, services, profiler] mac in
                 mac.power = PretendReader {
                     power.add(time.now.elapsed)
                     return Power(isOnMains: onMains, charge: 70)
@@ -42,11 +44,24 @@ private struct WokenTrial {
                     services.add(time.now.elapsed)
                     return .pretendOfSystem
                 }
+                mac.battery = PretendReader {
+                    profiler.add(time.now.elapsed)
+                    return .pretend
+                }
+                mac.drive = PretendReader {
+                    profiler.add(time.now.elapsed)
+                    return .pretend
+                }
                 mac.serviceDetail = PretendServiceDetailReader { _, _ in
                     services.add(time.now.elapsed)
                     return .pretend
                 }
             })
+    }
+
+    /// When the tool was asked since the last time that this was asked for, each time once.
+    func profilerAsked() -> [Double] {
+        profiler.take().reduce(into: []) { if $0.last != $1 { $0.append($1) } }
     }
 
     /// Runs on until so many seconds after the start, and gives when each was read in that time, each time once.
@@ -99,4 +114,43 @@ private struct WokenTrial {
     #expect(read.loads == [1_000, 1_300, 1_600])
     #expect(read.processes == [1_315, 1_600])
     #expect(read.services == [1_315])
+}
+
+/// Half a day asleep, into the next day: the battery and the drive are to be asked again, but not at the wake itself.
+@Test func afterASleepNoToolOfTheHealthStartsForAQuarterOfAMinute() async throws {
+    let woken = try await WokenTrial(asleep: [600..<47_400], onMains: false)
+    _ = await woken.run(until: 599)
+    #expect(woken.profilerAsked() == [10])
+
+    _ = await woken.run(until: 47_420)
+
+    #expect(woken.profilerAsked() == [47_415])
+}
+
+@Test func aWakeThatIsOverBeforeThenStartsNoToolOfTheHealth() async throws {
+    let woken = try await WokenTrial(asleep: [600..<47_400, 47_410..<48_000], onMains: false)
+    _ = await woken.run(until: 599)
+    _ = woken.profilerAsked()
+
+    _ = await woken.run(until: 48_020)
+
+    // The wake that was over used up no try of the day.
+    #expect(woken.profilerAsked() == [48_015])
+}
+
+/// The health is not put off by a wake when its time is later than that.
+@Test func aShortSleepDoesNotMoveTheTimeOfTheHealth() async throws {
+    let time = Times()
+    let trial = try await EngineTrial(
+        time: PretendTime(asleep: [.seconds(600) ..< .seconds(900)]),
+        changing: { mac in
+            mac.crashes = PretendReader {
+                time.add(.zero)
+                return nil
+            }
+        })
+    await trial.run(for: .seconds(1_800))
+    #expect(time.take().count == 1)
+    await trial.run(for: .seconds(3_620) - trial.time.now.elapsed)
+    #expect(time.take().count == 1)
 }

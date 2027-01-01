@@ -373,14 +373,16 @@ func theHealthIsReadByItsScheduleAndTheToolsOnceADay(onMains: Bool) async throws
 }
 
 @Test func theTimeAsleepIsNotAboveNominal() async throws {
-    // It falls asleep ten minutes after a reading, and wakes hours later: the next reading is due at once.
+    // It falls asleep ten minutes after a reading, and wakes hours later: the next reading is then soon due.
+    let woken = Limits.afterAWake / .seconds(1)
     let trial = try await trial(
         time: PretendTime(asleep: [.seconds(toTheHealth + hour + 600) ..< .seconds(7 * hour)])
     ) { $0.heat = PretendReader(.fair) }
 
-    await trial.run(for: .seconds(7 * hour))
+    await trial.run(for: .seconds(7 * hour + woken))
 
-    #expect(await trial.engine.health.heat?.value.secondsAboveNominal == hour + 600)
+    // The moment after the wake, up to that reading, is time awake.
+    #expect(await trial.engine.health.heat?.value.secondsAboveNominal == hour + 600 + woken)
 }
 
 /// The readings between that and the last gave nothing: nobody knows how it was.
