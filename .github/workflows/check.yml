@@ -30,3 +30,6 @@ jobs:
       # released has been started (plan 13, R8-5).
       - if: ${{ !cancelled() }}
         run: make app trial
+      # The disk image of a release, so that it is known to build. No file of it is kept (plan 13, D6).
+      - if: ${{ !cancelled() }}
+        run: make dmg

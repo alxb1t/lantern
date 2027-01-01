@@ -3,7 +3,7 @@
 # come first, the slowest last.
 CHECKS := toolchain format build tests
 
-.PHONY: check check-screen app trial readings services health disk engine cost cost-app peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
+.PHONY: check check-screen app version dmg trialreadings services health disk engine cost cost-app peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
 .NOTPARALLEL:
 
 # What make starts below a shell for Intel runs translated: the app would be built for Intel, and system_profiler would
@@ -101,6 +101,8 @@ IN := .build
 BUNDLE := $(IN)/Lantern.app
 APP_ICON := $(DESIGN)/icons/app-icon-alone-1024.png
 
+# The commit that the bundle was built from is written into it as `LanternCommit`, before it is signed: the short hash,
+# with `+` after it when the tree had changes. Without git, or outside a repo, the key is left out (plan 13, D4).
 app:
 	swift build -c release --product app
 	rm -rf "$(BUNDLE)"
@@ -110,6 +112,10 @@ app:
 		{ echo "error: the program is not for arm64: lipo names \"$$archs\""; exit 1; }
 	cp Sources/app/Info.plist "$(BUNDLE)/Contents/Info.plist"
 	plutil -replace CFBundleIdentifier -string "$(BUNDLE_ID)" "$(BUNDLE)/Contents/Info.plist"
+	@if [ -e .git ] && commit=$$(git rev-parse --short HEAD 2> /dev/null); then \
+		changes=$$(git status --porcelain --untracked-files=normal) && [ -z "$$changes" ] || commit="$$commit+"; \
+		plutil -replace LanternCommit -string "$$commit" "$(BUNDLE)/Contents/Info.plist"; \
+	fi
 	plutil -lint "$(BUNDLE)/Contents/Info.plist"
 	@set -e; folder=$$(mktemp -d "$(CURDIR)/.build/icon.XXXXXX"); trap 'rm -rf "$$folder"' EXIT; \
 	mkdir "$$folder/Lantern.iconset"; \
@@ -126,6 +132,73 @@ app:
 	echo "$$signed" | grep -q '^CodeDirectory .*flags=0x[0-9a-f]*([a-z,-]*runtime[,)]' || \
 		{ echo "error: the signature does not name the hardened runtime"; exit 1; }
 	@echo "$(CURDIR)/$(BUNDLE)"
+
+# The version stands once, in Sources/app/Info.plist (plan 13, D3). It is read only when a recipe asks for it: where
+# there is no `plutil`, as on Linux, every other target goes on.
+VERSION = $(shell plutil -extract CFBundleShortVersionString raw -o - Sources/app/Info.plist)
+
+version:
+	@version="$(VERSION)"; [ -n "$$version" ] && echo "$$version" || \
+		{ echo "error: the version cannot be read from Sources/app/Info.plist"; exit 1; }
+
+# The disk image of a release, .build/Lantern-<version>.dmg: the bundle of `make app` and a link to /Applications, and
+# nothing else (plan 13, D5). The image is not signed. It is made in a folder of its own under .build/ and attached
+# there, read-only and out of sight, to look into it. It gets its name in .build/ only when all is right. It is taken
+# off again however the recipe ends, and the recipe is red when something stays mounted. `hdiutil create` fails now and
+# then on GitHub's Mac with `Resource busy`: it has three tries.
+dmg: app
+	@version="$(VERSION)"; [ -n "$$version" ] || { echo "error: the version cannot be read"; exit 1; }; \
+	image="$(CURDIR)/.build/Lantern-$$version.dmg"; rm -f "$$image"; \
+	folder=; mount_point=; \
+	mounted() { mount | grep -q -F " on $$mount_point ("; }; \
+	detach() { \
+		mounted || return 0; \
+		hdiutil detach "$$mount_point" && return 0; \
+		sleep 2; hdiutil detach "$$mount_point" && return 0; \
+		hdiutil detach "$$mount_point" -force; \
+	}; \
+	ends() { \
+		status=$$?; \
+		[ -z "$$folder" ] || rm -rf "$$folder/image"; \
+		if [ -n "$$mount_point" ]; then \
+			detach; \
+			if mounted; then echo "error: the image is still mounted at $$mount_point"; exit 1; fi; \
+		fi; \
+		[ -z "$$folder" ] || rm -rf "$$folder"; \
+		exit $$status; \
+	}; \
+	trap 'exit 1' HUP INT TERM; trap ends EXIT; \
+	folder=$$(mktemp -d "$(CURDIR)/.build/dmg.XXXXXX") || exit 1; \
+	mkdir "$$folder/image" "$$folder/mount" || exit 1; \
+	mount_point=$$(cd "$$folder/mount" && pwd -P) || exit 1; \
+	ditto "$(BUNDLE)" "$$folder/image/Lantern.app" && ln -s /Applications "$$folder/image/Applications" || exit 1; \
+	made="$$folder/Lantern.dmg"; try=1; \
+	until hdiutil create -volname Lantern -srcfolder "$$folder/image" -fs HFS+ -format UDZO -ov "$$made"; do \
+		[ $$try -lt 3 ] || { echo "error: hdiutil create has failed 3 times"; exit 1; }; \
+		echo "hdiutil create has failed, try $$try of 3: it tries again in 5 seconds"; \
+		try=$$((try + 1)); sleep 5; \
+	done; \
+	hdiutil verify "$$made" || exit 1; \
+	hdiutil attach "$$made" -readonly -nobrowse -noautoopen -mountpoint "$$mount_point" || exit 1; \
+	mounted || { echo "error: the image is not mounted at $$mount_point"; exit 1; }; \
+	names=$$(LC_ALL=C ls -A "$$mount_point"); \
+	[ "$$names" = "$$(printf 'Applications\nLantern.app')" ] || \
+		{ echo "error: the image holds not just Lantern.app and Applications, but:"; echo "$$names"; exit 1; }; \
+	[ "$$(readlink "$$mount_point/Applications")" = /Applications ] || \
+		{ echo "error: Applications in the image is no link to /Applications"; exit 1; }; \
+	codesign --verify --strict --verbose=2 "$$mount_point/Lantern.app" || \
+		{ echo "error: the signature of the app in the image does not hold"; exit 1; }; \
+	for key in CFBundleShortVersionString CFBundleVersion; do \
+		said=$$(plutil -extract $$key raw -o - "$$mount_point/Lantern.app/Contents/Info.plist"); \
+		[ "$$said" = "$$version" ] || \
+			{ echo "error: $$key of the app in the image is \"$$said\", not $$version"; exit 1; }; \
+	done; \
+	detach; \
+	! mounted || exit 1; \
+	mv "$$made" "$$image" || exit 1; \
+	echo "size: $$(wc -c < "$$image" | tr -d ' ') bytes"; \
+	sum=$$(shasum -a 256 "$$image") || exit 1; echo "SHA-256: $${sum%% *}"; \
+	echo "$$image"
 
 # The bundle that `trial` and `cost-app` put together. Both remove it when they end, however they end (plan 13, R11-7):
 # left there, it could be opened by hand. The path is written out, so that no empty variable can widen what is removed.
@@ -150,12 +223,20 @@ SHOWS_LOAD = shows() { grep -v -x 'Lantern, no data yet' "$$1" | grep -q '^Lante
 # started on the same folder, while that one is ending. Each has to show the load: it has the lock and the record then
 # (plan 12, D4). At last the tenth is ended. For a few seconds a second lantern stands in the menu bar.
 # Each copy writes its words into a file of its own, so that one that is ending cannot speak for the next.
+# Before all that it holds the two version keys of the bundle against those of Sources/app/Info.plist.
 # The bundle is gone at the end, and the last line is red when it is not.
 trial:
 	@$(BUILD_TRIAL_APP)
 	@lantern=; second=; next=; folder=; \
 	trap 'exit 1' HUP INT TERM; \
 	trap 'kill -9 $$lantern $$second $$next 2>/dev/null; rm -rf "$$folder" "$(TRIAL_APP)"' EXIT; \
+	for key in CFBundleShortVersionString CFBundleVersion; do \
+		built=$$(plutil -extract $$key raw -o - "$(TRIAL_APP)/Contents/Info.plist"); \
+		[ -n "$$built" ] && [ "$$built" = "$$(plutil -extract $$key raw -o - Sources/app/Info.plist)" ] || \
+			{ echo "$$key of the bundle is \"$$built\", not that of Sources/app/Info.plist"; exit 1; }; \
+	done; \
+	commit=$$(plutil -extract LanternCommit raw -o - "$(TRIAL_APP)/Contents/Info.plist" 2> /dev/null) || commit=none; \
+	echo "The bundle says version $$built, commit $$commit"; \
 	folder=$$(mktemp -d "$(CURDIR)/.build/trial/record.XXXXXX"); said="$$folder/said.txt"; data="$$folder/data"; \
 	app="$(TRIAL_APP)/Contents/MacOS/Lantern"; export LANTERN_UNSEEN=1; \
 	$(SHOWS_LOAD); \
