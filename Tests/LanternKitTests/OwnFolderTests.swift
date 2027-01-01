@@ -230,15 +230,6 @@ private func faultsOfTheWriters(
     #expect(opened == ["LanternKit/Record.swift"])
 }
 
-/// A tree of sources with these files, each with its text.
-private func tree(_ files: [String: String]) throws -> TemporaryFolder {
-    let folder = try TemporaryFolder()
-    for (name, text) in files {
-        try folder.write(Data(text.utf8), to: folder.url.appending(path: name))
-    }
-    return folder
-}
-
 /// Plan 12, row 20: a file in a subfolder, and a library that is new, are read too.
 @Test(arguments: ["LanternKit/Looms/Old/Shuttle.swift", "LanternLoom/Shuttle.swift"])
 func aWriteInAFileThatMovedIsFound(name: String) throws {

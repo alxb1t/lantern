@@ -70,28 +70,64 @@ func eachToolIsRunWithFixedArguments(tool: SystemTool) {
         ([tool.program.rawValue] + tool.arguments).joined(separator: " ") == command(of: tool))
 }
 
-/// A net against a slip, and no proof against somebody who hides a call on purpose: it looks for the names of
-/// the usual ways in the text of `Sources/`. A name put together at run time passes it.
-@Test func nothingButTheRunnerStartsAProcess() throws {
-    let sources = packageFolder.appending(path: "Sources")
-    let files = try FileManager.default.subpathsOfDirectory(atPath: sources.path)
+/// What the net finds wrong in a folder of sources: a file with other ways to start a process than it is known to
+/// have, an exception that its file does not hold, and a known file that is gone. A file is named by its path from
+/// `sources`.
+private func faultsOfTheStarters(in sources: URL, known: [String: [String]]) throws -> [String] {
+    var faults: [String] = []
     var read: Set<String> = []
-    for name in files.sorted() {
+    for name in try FileManager.default.subpathsOfDirectory(atPath: sources.path).sorted() {
         // A folder, and a file that is no text, such as a picture, holds no code.
         guard
             let text = try? String(contentsOf: sources.appending(path: name), encoding: .utf8)
         else { continue }
         read.insert(name)
-        let allowed = exceptions[name] ?? []
+        let allowed = known[name] ?? []
         let found = waysToStartAProcess(in: text)
         let others = withoutExceptions(allowed, found)
-        #expect(others.isEmpty, "\(name) can start a process: \(others)")
-        for exception in allowed {
-            #expect(found.contains(exception), "\(name) has no \(exception) any more")
-        }
+        if !others.isEmpty { faults.append("\(name) can start a process: \(others)") }
+        faults += allowed.filter { !found.contains($0) }.map { "\(name) has no \($0) any more" }
     }
-    #expect(read.isSuperset(of: exceptions.keys))
-    #expect(read.contains("LanternKit/Processes.swift"))
+    return faults + Set(known.keys).subtracting(read).sorted().map { "\($0) is gone" }
+}
+
+/// A net against a slip, and no proof against somebody who hides a call on purpose: it looks for the names of
+/// the usual ways in the text of `Sources/`. A name put together at run time passes it.
+@Test func nothingButTheRunnerStartsAProcess() throws {
+    // A file that has no exception is named too: gone, it says that the walk has not read the sources.
+    var known = exceptions
+    known["LanternKit/Processes.swift"] = []
+    #expect(
+        try faultsOfTheStarters(in: packageFolder.appending(path: "Sources"), known: known) == [])
+}
+
+/// A file in a subfolder, and one of a library that is new, are read too.
+@Test(arguments: ["LanternKit/Looms/Old/Shuttle.swift", "LanternLoom/Shuttle.swift"])
+func aStartOfAProcessInAFileThatMovedIsFound(name: String) throws {
+    let folder = try tree([
+        "LanternKit/Loom.swift": "let a = 1", name: "posix_spawn(&id, path, nil, nil, words, nil)",
+    ])
+
+    #expect(
+        try faultsOfTheStarters(in: folder.url, known: [:])
+            == ["\(name) can start a process: [\"posix_spawn\"]"])
+}
+
+@Test func anExceptionThatIsNotHeldAndAKnownFileThatIsGoneAreFaults() throws {
+    let folder = try tree(["LanternKit/Loom.swift": "posix_spawn(&id)\nif fork() == 0 { }"])
+
+    #expect(
+        try faultsOfTheStarters(
+            in: folder.url,
+            known: [
+                "LanternKit/Loom.swift": ["posix_spawn", "popen"],
+                "LanternKit/Spool.swift": [],
+            ])
+            == [
+                "LanternKit/Loom.swift can start a process: [\"fork\"]",
+                "LanternKit/Loom.swift has no popen any more",
+                "LanternKit/Spool.swift is gone",
+            ])
 }
 
 @Test(arguments: [
