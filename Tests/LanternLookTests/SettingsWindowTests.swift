@@ -37,6 +37,18 @@ private final class SheetTrial {
     }
 
     var settings: Settings { engine.settings.now }
+
+    private var file: URL { folder.appending(path: SettingsStore.fileName) }
+
+    /// A folder stands in the place of the settings file: nothing can be written there.
+    func spoilTheFile() throws {
+        try? FileManager.default.removeItem(at: file)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
+    }
+
+    func mendTheFile() throws {
+        try FileManager.default.removeItem(at: file)
+    }
     var sheet: SettingsSheet? { window.settingsSheet }
 
     /// Waits for what comes by itself, and says which did not come.
@@ -248,6 +260,87 @@ extension OnScreen.LanternWindowTests {
         try await trial.wait(for: "the switch to be on") {
             switches(sheet).map(\.state) == [.on, .on, .on]
         }
+    }
+
+    /// Plan 12, D15: the switch has moved under the pointer when the file says no. It goes back, and the sheet grows by
+    /// the line under its row, until the next change that is kept.
+    @Test(.timeLimit(.minutes(1)))
+    func aSwitchThatCannotBeSavedGoesBackAndItsRowSaysSo() async throws {
+        let trial = try SheetTrial()
+        defer { trial.end() }
+        _ = try await trial.openWindow()
+        let sheet = try await trial.openSheet()
+        try await trial.wait(for: "the three switches") { switches(sheet).count == 3 }
+        #expect(switches(sheet).map(\.state) == [.off, .on, .on])
+        try trial.spoilTheFile()
+
+        try await trial.send(
+            "a click on the switch of the overload",
+            until: { trial.window.settingsContent?.unsaved == [.overload] },
+            by: { try tap(sheet, x: 382, y: 174) })
+
+        try await trial.wait(for: "the switch to go back") {
+            switches(sheet).map(\.state) == [.off, .on, .on]
+        }
+        try await trial.wait(for: "the sheet with the line") { sheet.frame.height > 360 }
+        #expect(trial.settings.tellsOfOverload)
+
+        // The file can be written again: the same switch takes the next click, and the line goes.
+        try trial.mendTheFile()
+        try await trial.send(
+            "the next click", until: { !trial.settings.tellsOfOverload },
+            by: { try tap(sheet, x: 382, y: 174) })
+        #expect(trial.window.settingsContent?.unsaved == [])
+        try await trial.wait(for: "a lower sheet") { sheet.frame.height == 360 }
+        try await trial.wait(for: "the switch to be off") {
+            switches(sheet).map(\.state) == [.off, .off, .on]
+        }
+    }
+
+    /// Plan 12, D15: the lines come in under the rows, and the keyboard goes through the sheet as before. With a file
+    /// that cannot be written each stop says by its line that it was the one that was pressed.
+    @Test(.timeLimit(.minutes(1)))
+    func withLinesUnderTheRowsTheKeyboardKeepsItsOrder() async throws {
+        let trial = try SheetTrial()
+        defer { trial.end() }
+        // On, so that Space on it is a change.
+        trial.login.state = .present
+        _ = try await trial.openWindow()
+        let sheet = try await trial.openSheet()
+        try await trial.wait(for: "the keyboard") { sheet.firstResponder !== sheet }
+        try trial.spoilTheFile()
+        func unsaved() -> Set<SettingsContent.Row> {
+            trial.window.settingsContent?.unsaved ?? []
+        }
+
+        try await trial.send(
+            "Space on Start at login", until: { unsaved() == [.startAtLogin] },
+            by: { try press(sheet, " ", code: 49) })
+        try await tab(1, in: sheet, trial)
+        try await trial.send(
+            "Right on the appearance", until: { unsaved() == [.startAtLogin, .appearance] },
+            by: { try press(sheet, "\u{F703}", code: 124) })
+        try await tab(1, in: sheet, trial)
+        try await trial.send(
+            "Space on the switch of the overload",
+            until: { unsaved() == [.startAtLogin, .appearance, .overload] },
+            by: { try press(sheet, " ", code: 49) })
+        try await tab(1, in: sheet, trial)
+        try await trial.send(
+            "Space on the switch of the health",
+            until: { unsaved() == [.startAtLogin, .appearance, .overload, .health] },
+            by: { try press(sheet, " ", code: 49) })
+        try await tab(1, in: sheet, trial)
+        try await trial.send(
+            "Space on Add folder", until: { trial.chooser.opened > 0 },
+            by: { try press(sheet, " ", code: 49) })
+        try await tab(1, in: sheet, trial)
+        try await trial.send(
+            "Space on Done", until: { trial.isClosed }, by: { try press(sheet, " ", code: 49) })
+        // None of it came to be.
+        #expect(trial.settings.startsAtLogin && trial.settings.appearance == .auto)
+        #expect(trial.settings.tellsOfOverload && trial.settings.tellsOfHealth)
+        #expect(trial.login.asked.isEmpty)
     }
 
     /// The first look has the keyboard on the first switch, without a ring: Tab goes on to the appearance, and from
