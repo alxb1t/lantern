@@ -44,7 +44,8 @@ build:
 #
 # Swift takes it for a success when something quits the tests half way. Each of the two test targets runs by itself, so
 # there have to be as many last lines as first ones, over both steps. A step that runs no test is red too: a pattern that
-# matches nothing would else be a success. And so is any line that begins with `error:`.
+# matches nothing would else be a success. So are fewer runs with a test than are due: the first step of `tests` runs
+# both test targets, and should one of them be lost, all else would hold. And so is any line that begins with `error:`.
 SCREEN := ^LanternLookTests\.OnScreen/
 TESTS_SAID := $(CURDIR)/.build/tests.txt
 
@@ -53,8 +54,9 @@ TESTS_SAID := $(CURDIR)/.build/tests.txt
 # holds for each step.
 TESTS_LIMIT := 600
 
-# The steps, as words of `swift test` that go before the pattern, and what is set for their runs alone. `once` is one run
-# with its limit: the sleep is ended with the run, and only a sleep that has run its time goes on to say that they hang.
+# The steps, as words of `swift test` that go before the pattern, what is set for their runs alone, and how many runs
+# with a test are due over all of them. `once` is one run with its limit: the sleep is ended with the run, and only a
+# sleep that has run its time goes on to say that they hang.
 define RUN_TESTS
 @set -o pipefail; \
 once() { \
@@ -77,16 +79,19 @@ exit $$red
 @began=$$(grep -c "Test run started" "$(TESTS_SAID)"); ended=$$(grep -c "Test run with" "$(TESTS_SAID)"); \
 [ "$$ended" -gt 0 ] && [ "$$began" = "$$ended" ] || \
 	{ echo "error: the tests have ended before their end: $$began began, $$ended ended"; exit 1; }
+@runs=$$(grep -c "Test run with [1-9]" "$(TESTS_SAID)"); [ "$$runs" -ge $(3) ] || \
+	{ echo "error: tests have run in $$runs runs, and $(3) are due: a test target is lost"; exit 1; }
 endef
 
+# Three runs: the two test targets in the first step, and the window tests in the second.
 tests:
-	$(call RUN_TESTS,--skip --filter)
+	$(call RUN_TESTS,--skip --filter,,3)
 
 # The window tests on the Mac that it is typed on, where `make check` leaves them out (plan 13, D8): they run only where
 # `CI` is set, and here it is set for their run alone. No part of `check`.
 check-screen: build
 	@echo "Windows will open on this Mac and take the keyboard for some minutes: do not type until they are done."
-	$(call RUN_TESTS,--filter,CI=1)
+	$(call RUN_TESTS,--filter,CI=1,1)
 
 # The folder of the design: the icon of the app, and the frames.
 DESIGN := docs/design

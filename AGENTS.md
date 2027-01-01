@@ -56,8 +56,8 @@ the machine and shows its load, its resource hogs, its disk and its health. This
 - **A test reads a pretend Mac.** Every reading is behind an interface, and a test gives it the values. A test that
   reads the real Mac has `Live` in its name, only reads, and holds for any Mac: it checks the shape of a reading,
   never a figure. Where a reading needs what a virtual Mac, as GitHub's, lacks, the drive or the sensors, the test says
-  so and is skipped there. A test of a window runs only where `CI` is set: `make check-screen` sets it, and windows open
-  and take the keyboard.
+  so and is skipped there. A test that shows a window runs only where `CI` is set: `make check-screen` sets it, and
+  windows open and take the keyboard.
 - **A session and a test keep to their own.** The data folder is the test's own, given as `LANTERN_FOLDER`, a full path;
   without it `make engine` keeps its record in `.build/engine/`. A folder given so, with files in it and no record of
   Lantern's, is refused. `LANTERN_FOLDER` and `LANTERN_UNSEEN` count only in a program without a bundle and in a bundle
