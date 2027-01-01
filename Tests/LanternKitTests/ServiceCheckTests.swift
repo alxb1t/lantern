@@ -120,9 +120,9 @@ private func trial(
     #expect(await trial.engine.services?.allSatisfy(\.isApples) == true)
 }
 
-/// A real Mac has about 540 of them in the user's domains and 420 in the system's. All are checked in the 60 readings of
-/// an hour on mains, and a reading takes no more than that needs.
-@Test func theLimitChecksThoseOfARealMacInAnHour() {
+/// A real Mac has about 540 of them in the user's domains and 420 in the system's. All are checked well within the 60
+/// readings of an hour on mains: there is room for a missed reading, a failed print and some hundred services more.
+@Test func theLimitChecksThoseOfARealMacInAnHourWithRoomToSpare() {
     let ofTheUser = (0..<540).map { "com.apple.user.\($0)" }
     let ofTheSystem = (0..<420).map { "com.apple.system.\($0)" }
     var mac = Mac.pretend()
@@ -135,9 +135,7 @@ private func trial(
     }
     let reader = ServiceListReader(mac)
 
-    for _ in 1..<60 { _ = reader.read() }
-    #expect(prints.all.count < 960)
-    _ = reader.read()
+    for _ in 0..<50 { _ = reader.read() }
     #expect(prints.all.count == 960)
     #expect(Limits.servicesOnMains * 60 == .seconds(3_600))
 }
@@ -162,4 +160,31 @@ private func trial(
     // And those that failed are asked again.
     for _ in 0..<2 { _ = reader.read() }
     #expect(failing.allSatisfy { label in prints.labels.count { $0 == label } >= 2 })
+}
+
+/// A print that never succeeds would leave a label of Apple's as the proof again: a service can make its own print
+/// longer than a tool may write. After a few failed prints it is a service as any other.
+@Test func aCheckThatAlwaysFailsEndsAndTheServiceIsNotApples() async throws {
+    let prints = Prints()
+
+    let trial = try await trial(["com.apple.shuttled"], readings: 2, prints: prints) { _ in nil }
+
+    #expect(try #require(await trial.engine.services?.first).owner == .apple)
+    await trial.run(for: .seconds(240))
+
+    #expect(try #require(await trial.engine.services?.first).owner == .otherSoftware)
+    // From then on it is printed at each reading.
+    #expect(prints.all.map(\.minute) == [0, 1, 2, 3, 4, 5])
+}
+
+/// Also one of Apple's whose prints failed: it is printed on, and the first print that succeeds tells.
+@Test func oneWhosePrintsFailedForAWhileIsApplesAfterAll() async throws {
+    let prints = Prints()
+
+    let trial = try await trial(["com.apple.shuttled"], readings: 8, prints: prints) { _ in
+        prints.all.count < 6 ? nil : system
+    }
+
+    #expect(try #require(await trial.engine.services?.first).owner == .apple)
+    #expect(prints.all.map(\.minute) == [0, 1, 2, 3, 4, 5])
 }

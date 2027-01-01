@@ -123,10 +123,11 @@ build. The files are in `Sources/LanternKit/`.
 - **Signal 15 is no failure either:** with it launchd asks a service to stop.
 - **A service is known as Apple's by its print alone:** it names a defining file under `/System/Library/`, such as that
   of `com.openssh.ssh-agent`. A label that begins with `com.apple.` is no proof, for anybody can give a service one.
-  It only says that the service is expected to be Apple's: such a one is printed once, 16 of them at a reading, the
+  It only says that the service is expected to be Apple's: such a one is printed once, 20 of them at a reading, the
   user's domains before the system's, and stands with Apple's until then. On mains all of a Mac's are checked within
   an hour of a start (about 960 of them: 540 and 420). A print that fails is no check, and is tried again once the
-  others have had their turn. Each of the others is printed at each reading, one after the other (plan 11, D3, D4).
+  others have had their turn; after 3 failed prints it is a service as any other, printed at each reading, and Apple's
+  again only if a print says so. Each of the others is printed at each reading, one after the other (plan 11, D3, D4).
 - Some of Apple's are defined elsewhere, under `/Library/Apple/` or by a program that submits them with no file: they
   stand with *other software*. How many they are: Mac pass.
 
