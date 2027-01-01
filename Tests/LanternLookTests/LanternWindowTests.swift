@@ -297,6 +297,95 @@ extension OnScreen {
             #expect(trial.window.window === window)
         }
 
+        /// Plan 12, *The window*: after a close the window, its model and its hosting view are gone. The next opening has
+        /// them anew, where the window stood, with the view it showed and the choices of each view.
+        @Test(.timeLimit(.minutes(1)))
+        func closedItIsLetGoAndOpensAgainWithItsPlaceItsViewAndItsChoices() async throws {
+            let trial = try Trial(mac: .pretend(folders: CountedFolders()))
+            defer { trial.end() }
+            _ = try await trial.open(.disk)
+            try await trial.wait { trial.window.diskContent != nil }
+            trial.window.diskSession.take(.rescan)
+            try await trial.wait { trial.window.diskContent?.dependencies != nil }
+            trial.window.diskSession.take(.sort(.untouched))
+            _ = try await trial.open(.hogs)
+            trial.window.hogsSession.choose(HogsPeriod.week)
+            trial.window.hogsSession.choose(HogsList.services)
+            try await trial.wait { trial.window.hogsContent?.list == .services }
+
+            weak var window: MainWindow?
+            weak var model: WindowModel?
+            weak var views: NSView?
+            let frame = CGRect(x: 60, y: 70, width: 800, height: 600)
+            // What is taken of the three here is let go here too: nothing of the test holds them.
+            autoreleasepool {
+                let shown = trial.window.window
+                shown?.setFrame(frame, display: true)
+                window = shown
+                model = trial.window.model
+                views = shown?.contentView
+                #expect(shown != nil && model != nil && views != nil)
+                // Command-W, and its button, do this.
+                shown?.performClose(nil)
+            }
+            #expect(!trial.window.isOpen)
+            #expect(trial.window.window == nil)
+            #expect(trial.window.model == nil)
+
+            let end = ContinuousClock.now + .seconds(20)
+            while window != nil || model != nil || views != nil {
+                guard ContinuousClock.now < end else {
+                    Issue.record(
+                        "Still there after the close: window \(window != nil), model \(model != nil), views \(views != nil)"
+                    )
+                    return
+                }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+
+            let again = try await trial.open()
+            #expect(again.frame == frame)
+            #expect(trial.wordsSaid.last == "The window shows Hogs")
+            try await trial.wait { trial.window.hogsContent != nil }
+            #expect(trial.window.hogsContent?.list == .services)
+            #expect(trial.window.hogsContent?.period == .week)
+            _ = try await trial.open(.disk)
+            try await trial.wait { trial.window.diskContent?.dependencies != nil }
+            #expect(trial.window.diskContent?.dependencies?.sort == .untouched)
+        }
+
+        /// Opened again in the same turn as it was closed, there is a new window, and the letting go of the old one does
+        /// not take it.
+        @Test(.timeLimit(.minutes(1)))
+        func openedAtOnceAfterACloseTheNewWindowStays() async throws {
+            let trial = try Trial()
+            defer { trial.end() }
+            weak var old: MainWindow?
+            do {
+                let window = try await trial.open(.health)
+                old = window
+                window.performClose(nil)
+            }
+            trial.window.open()
+
+            try await trial.wait { trial.window.window?.isVisible == true }
+            let end = ContinuousClock.now + .seconds(20)
+            while old != nil {
+                guard ContinuousClock.now < end else {
+                    Issue.record("The closed window is still there")
+                    return
+                }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            let new = try #require(trial.window.window)
+            #expect(new.isVisible)
+            #expect(new.contentView != nil)
+            let delegate: AnyObject? = new.delegate
+            #expect(delegate === trial.window)
+            #expect(trial.window.isOpen)
+            try await trial.wait(isFollowing: true, "opened at once")
+        }
+
         @Test(.timeLimit(.minutes(1)))
         func closedItAsksForNothingAndOpensAgainAsItWas() async throws {
             let trial = try Trial()
@@ -313,10 +402,12 @@ extension OnScreen {
             try await trial.wait(isFollowing: false, "closed")
 
             let again = try await trial.open()
-            #expect(again === window)
+            // A new one, at the place of the old (plan 12, D16).
+            #expect(again !== window)
             #expect(again.frame == CGRect(x: 60, y: 70, width: 800, height: 600))
             #expect(trial.wordsSaid.last == "The window shows Hogs")
             try await trial.wait(isFollowing: true, "opened again")
+            again.layoutIfNeeded()
             #expect(try buttons(of: again).map(\.minY) == [18, 18, 18])
         }
 
@@ -444,13 +535,13 @@ extension OnScreen {
                 by: { try press(window, "\u{F702}", code: 123) })
 
             window.performClose(nil)
-            _ = try await trial.open()
-            window.makeKey()
+            let again = try await trial.open()
+            again.makeKey()
             try await trial.wait { trial.window.loadContent != nil }
 
             try await trial.send(
                 "Down after the second opening", until: { trial.memory.place.view != .load },
-                by: { try press(window, "\u{F701}", code: 125) })
+                by: { try press(again, "\u{F701}", code: 125) })
         }
 
         /// Not when the window is only out of sight. What the view said is dropped with it.
@@ -1072,7 +1163,7 @@ extension OnScreen {
             trial.window.windowDidChangeOcclusionState(
                 Notification(name: NSWindow.didChangeOcclusionStateNotification, object: window))
             #expect(trial.window.isFollowing)
-            try await trial.wait { window.isVisible }
+            try await trial.wait { trial.window.window?.isVisible == true }
         }
 
         /// A key is pressed until it does something: the sidebar has the keyboard soon after the window is there.
@@ -1166,8 +1257,7 @@ extension OnScreen.LanternWindowTests {
         try await trial.wait { trial.window.diskContent != nil }
         try await check("another view", window)
         window.performClose(nil)
-        _ = try await trial.open()
-        try await check("opened again", window)
+        try await check("opened again", try await trial.open())
     }
 
     /// Asked as a drag asks, through its delegate, the window answers with no less than its smallest content.

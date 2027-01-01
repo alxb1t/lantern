@@ -201,7 +201,8 @@ extension OnScreen {
             #expect(trial.dock.asked == ["show", "hide"])
 
             let again = try await trial.open()
-            #expect(again === window)
+            // The closed one was let go (plan 12, D16).
+            #expect(again !== window)
             #expect(trial.dock.hasIcon)
             #expect(trial.dock.asked == ["show", "hide", "show"])
         }

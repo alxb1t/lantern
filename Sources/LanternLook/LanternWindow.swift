@@ -14,6 +14,9 @@ struct SettingsSources {
 ///
 /// While nobody can see it, for it is closed, minimised, on another space or wholly under other windows, it draws nothing and
 /// asks for nothing, and the engine reads as without a screen.
+///
+/// A window that is closed is let go, with its model and its views, and the next opening builds them anew (plan 12,
+/// D16). What stays is kept elsewhere: its place and its view by `WindowMemory`, what is chosen by the sessions.
 @MainActor
 final class LanternWindow: NSObject, NSWindowDelegate {
     private let engine: AppEngine
@@ -25,8 +28,9 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     private let dock: (any Dock)?
     private let scrollBars: (any ScrollBars)?
 
-    private var model: WindowModel?
-    /// The same one from the first time that it is opened to the end of the app.
+    /// That of the window that is there, and nothing while none is.
+    private(set) var model: WindowModel?
+    /// The same one from when it has something to show until it is closed.
     private(set) var window: MainWindow?
     /// Follows the engine, while the window is seen.
     private var following: Task<Void, Never>?
@@ -91,8 +95,6 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     }
     /// It comes to the front when there is something to show.
     private var isAwaited = false
-    /// Closed, and not yet at the front again.
-    private var wasClosed = false
     /// From when it goes to fill the screen until it is back. Its sizes are none of the user's then.
     private var isFullScreen = false
 
@@ -113,6 +115,9 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         self.isUnseen = isUnseen
         self.say = say
         self.scrollBars = scrollBars
+        super.init()
+        // Once, for every window there will be: also when the user sets another kind while the app runs.
+        scrollBars?.listen { [weak self] in self?.model?.barRoom = self?.scrollBars?.room ?? 0 }
     }
 
     /// The room for a scroll bar that the window goes by.
@@ -134,7 +139,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         if let view {
             closeSettings()
             memory.remember { $0.view = view }
-            // What had the keyboard in the view that is left goes with it: the sidebar takes it, as after a close.
+            // What had the keyboard in the view that is left goes with it: the sidebar takes it.
             if isOpen, let model, model.view != view { model.openingsAgain += 1 }
             model?.view = view
         }
@@ -286,6 +291,8 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     }
 
     private func show(_ content: WindowContent) {
+        // What was on its way as it was closed must not make a window that nobody asked for.
+        guard isOpen else { return }
         if let model {
             model.content = content
         } else {
@@ -314,13 +321,13 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         model.disk = diskContent
         model.health = healthContent
         model.barRoom = scrollBars?.room ?? 0
-        // Also when the user sets another kind while the app runs.
-        scrollBars?.listen { [weak self] in self?.model?.barRoom = self?.scrollBars?.room ?? 0 }
         self.model = model
         let window = MainWindow(WindowView(model))
         window.center()
         window.delegate = self
         self.window = window
+        // Another view may have been asked for while there was no model to tell of it.
+        followView()
     }
 
     private func bringToFront() {
@@ -350,10 +357,6 @@ final class LanternWindow: NSObject, NSWindowDelegate {
             while let sheet = front.attachedSheet { front = sheet }
             if front !== window { front.makeKey() }
         }
-        if wasClosed {
-            wasClosed = false
-            model.openingsAgain += 1
-        }
         say("The window shows \(model.view.name)")
         if isSettingsAwaited { presentSettings() }
     }
@@ -374,7 +377,6 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         closeSettings()
         isOpen = false
-        wasClosed = true
         isAwaited = false
         isFullScreen = false
         forgetLoad()
@@ -383,6 +385,17 @@ final class LanternWindow: NSObject, NSWindowDelegate {
         forgetHealth()
         rest()
         memory.finish()
+        letGo()
+    }
+
+    /// The window, its model and its views are let go. macOS is still closing it: it is kept until this turn of the main
+    /// thread is over, and from now on nothing that it tells is heard. An opening that comes before that makes a new one.
+    private func letGo() {
+        guard let closing = window else { return }
+        closing.delegate = nil
+        window = nil
+        model = nil
+        Task { closing.contentView = nil }
     }
 
     /// A drag asks here before it gives the window a size, and gets none below the smallest (plan 10, D14).

@@ -99,6 +99,9 @@ public enum Limits {
     static let cost = 0.01
     /// The memory, as Activity Monitor shows it: 60 MB. No schedule makes it less, so it is measured alone.
     static let memoryBytes = 60 * 1_024 * 1_024
+    /// The memory with the window open: 90 MB, until the Mac pass has a figure (plan 12, D16). It is red only above this
+    /// in `make cost-app WINDOW=1`, which judges nothing else.
+    static let memoryWithAWindowBytes = 90 * 1_024 * 1_024
     /// The time of that average, while the Mac is awake.
     static let costDay = Duration.seconds(86_400)
     /// What it costs is known after so much time without a screen, or after so much in all. It is also the least time

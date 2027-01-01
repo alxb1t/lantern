@@ -18,8 +18,7 @@ final class WindowModel {
     var pointed: KnownPlace?
     /// The room that a scroll bar of this Mac takes when it shows: 0 for one that lies over the content.
     var barRoom = 0.0
-    /// How often the window has come up again after it was closed, or was opened on another view. The sidebar takes the
-    /// keyboard each time.
+    /// How often the window, while it was open, was opened on another view. The sidebar takes the keyboard each time.
     var openingsAgain = 0
     /// The view that is chosen.
     var view: Topic {

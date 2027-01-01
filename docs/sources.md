@@ -297,6 +297,10 @@ pretend days on mains, with SQLite's pages of 4 KB as on a Mac.
   somebody has set the clock, and nobody can say which: what is too old then goes a day later.
 - With the month in it, the CPU time of all processes over 7 days takes 0.15 s, and over a day 0.03 s.
 
+**With the window.** A window that is closed is let go, with its model and its views, and built anew at the next opening.
+`make cost-app` measures the finished app without a window, against 60 MB; `make cost-app WINDOW=1` with its window
+open, which nobody sees, against 90 MB. What it comes to on a Mac is for the Mac pass (`docs/mac-pass.md`).
+
 ## The runner
 
 `SystemToolRunner` starts a tool by its full path, without a shell, and stops it after 2 seconds, `system_profiler`
