@@ -20,4 +20,4 @@ jobs:
           persist-credentials: false
       - run: sudo xcode-select --switch /Applications/Xcode_27.3.app
       - run: make build
-      - run: .github/hang.sh
+      - run: .github/hang.sh ${{ matrix.copy }}

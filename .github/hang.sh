@@ -1,12 +1,21 @@
 #!/bin/bash
 # For one look: the tests as `make check` runs them, over and over, and where the program stands when one run hangs.
 set -u
-began=$SECONDS; n=0
-while (( SECONDS - began < 840 )); do
-  n=$((n+1)); start=$SECONDS
-  (set -o pipefail; swift test --skip-build --event-stream-output-path "$PWD/events.$n" --event-stream-version 0 | tee "said.$n" > /dev/null) 2>&1 &
-  run=$!
-  while kill -0 $run 2>/dev/null && (( SECONDS - start < 330 )); do sleep 1; done
+began=$SECONDS; n=0; which=$1
+# 1 and 2: the tests in windows, 2 with busy loops beside them. 3: all the others of the window suite, many times.
+case $which in
+  1) some=(--filter LanternLookTests) ;;
+  2) some=(--filter LanternLookTests); for i in 1 2 3; do yes > /dev/null & done ;;
+  3) some=(--filter LanternLookTests --skip OnScreen) ;;
+esac
+while (( SECONDS - began < 960 )); do
+  n=$((n+1)); start=$SECONDS; : > "events.$n"
+  (set -o pipefail; swift test --skip-build "${some[@]}" --event-stream-output-path "$PWD/events.$n" --event-stream-version 0 | tee "said.$n" > /dev/null) 2>&1 &
+  run=$!; size=0; quiet=$SECONDS
+  # It hangs when nothing has begun or ended for so long.
+  while kill -0 $run 2>/dev/null && (( SECONDS - quiet < 100 )); do
+    sleep 1; now=$(stat -f %z "events.$n" 2>/dev/null || echo 0); [ "$now" = "$size" ] || { size=$now; quiet=$SECONDS; }
+  done
   echo "RUN $n: $((SECONDS-start)) s: $(grep -a 'Test run with' "said.$n" | tr '\n' ' ')"
   grep -a '✘' "said.$n" | head -20
   if kill -0 $run 2>/dev/null; then
