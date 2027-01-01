@@ -11,6 +11,7 @@ public final class HogsSession {
     let actions: (any FileActions)?
     private let date: @MainActor () -> Date
     let pause: @Sendable (Duration) async -> Void
+    let announce: @MainActor (String) -> Void
     private let ask: @Sendable (HogsPeriod) async -> HogsDay
     private let show: @MainActor (HogsContent) -> Void
 
@@ -69,11 +70,12 @@ public final class HogsSession {
         clock: @escaping @MainActor () -> ClockStyle = { .system },
         date: @escaping @MainActor () -> Date = { Date() },
         pause: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) },
+        announce: @escaping @MainActor (String) -> Void = { _ in },
         show: @escaping @MainActor (HogsContent) -> Void
     ) {
         let engine = app.engine
         self.init(
-            app, actions: actions, clock: clock, date: date, pause: pause,
+            app, actions: actions, clock: clock, date: date, pause: pause, announce: announce,
             ask: { period in
                 guard let engine else { return HogsDay(period: period, end: Date()) }
                 return await engine.hogs(over: period)
@@ -86,6 +88,7 @@ public final class HogsSession {
         clock: @escaping @MainActor () -> ClockStyle,
         date: @escaping @MainActor () -> Date = { Date() },
         pause: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) },
+        announce: @escaping @MainActor (String) -> Void = { _ in },
         ask: @escaping @Sendable (HogsPeriod) async -> HogsDay,
         show: @escaping @MainActor (HogsContent) -> Void
     ) {
@@ -93,6 +96,7 @@ public final class HogsSession {
         self.actions = actions
         self.date = date
         self.pause = pause
+        self.announce = announce
         listing = ServiceListing(now: date(), home: app.engine?.home ?? "")
         self.clock = clock
         self.ask = ask
