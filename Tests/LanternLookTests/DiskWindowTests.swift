@@ -51,14 +51,7 @@ private final class DiskTrial {
         _ name: String, within limit: Duration = .seconds(8), until isDone: @MainActor () -> Bool,
         by act: @MainActor () throws -> Void
     ) async throws {
-        let end = ContinuousClock.now + limit
-        while !isDone() {
-            guard ContinuousClock.now < end else {
-                throw RanOut(description: "\(name): nothing came of it in \(limit). \(state)")
-            }
-            try act()
-            try await Task.sleep(for: .milliseconds(50))
-        }
+        try await tryUntil(name, within: limit, state: { state }, until: { isDone() }, by: act)
     }
 }
 
@@ -70,16 +63,9 @@ extension OnScreen.LanternWindowTests {
     /// Waits until the sidebar has the keyboard, which it has soon after the window is there.
     private func ready(_ trial: DiskTrial) async throws {
         try await Task.sleep(for: .milliseconds(100))
-        let limit = Duration.seconds(5)
-        let end = ContinuousClock.now + limit
-        while trial.window.firstResponder === trial.window {
-            guard ContinuousClock.now < end else {
-                throw RanOut(
-                    description:
-                        "The sidebar did not get the keyboard in \(limit). \(trial.state)")
-            }
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        try await tryUntil(
+            "the sidebar getting the keyboard", within: .seconds(5), every: .milliseconds(10),
+            state: { trial.state }, until: { trial.window.firstResponder !== trial.window })
     }
 
     private func tab(
@@ -363,18 +349,10 @@ extension OnScreen.LanternWindowTests {
         window.contentView = NSHostingView(rootView: view)
         window.orderFrontRegardless()
         window.layoutIfNeeded()
-        let limit = Duration.seconds(5)
-        let end = ContinuousClock.now + limit
-        while boxes.inColumn.width == 0 || boxes.free.width == 0 {
-            guard ContinuousClock.now < end else {
-                throw RanOut(
-                    description: """
-                        The two cells were not laid out in \(limit): free \(boxes.free), in its column \
-                        \(boxes.inColumn)
-                        """)
-            }
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        try await tryUntil(
+            "the two cells laid out", within: .seconds(5), every: .milliseconds(10),
+            state: { "Free \(boxes.free), in its column \(boxes.inColumn)" },
+            until: { boxes.inColumn.width != 0 && boxes.free.width != 0 })
         #expect(boxes.free.width > 20)
         #expect(abs(boxes.inColumn.width - boxes.free.width) < 1)
         #expect(abs(boxes.inColumn.maxX - 180) < 1)

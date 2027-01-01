@@ -1,4 +1,6 @@
-// The words and the arithmetic of the trials of a window: nothing here needs a window.
+import Foundation
+
+// The words, the arithmetic and the waits of the trials of a window: nothing here needs a window.
 
 /// A wait whose time is over ends its test with this: what did nothing, and what the window had then.
 struct RanOut: Error, CustomStringConvertible {
@@ -18,4 +20,40 @@ func keyName(_ code: UInt16, shift: Bool = false) -> String {
     ]
     let name = names[code] ?? "key \(code)"
     return shift ? "Shift-\(name)" : name
+}
+
+/// The line of the log for a pump that took too long, and none for one that did not. A slow Mac is no failure, so it is
+/// no issue (plan 13, D11).
+func slowPump(_ name: String, in test: String, took: Duration, given: Duration) -> String? {
+    guard tookTooLong(took, for: given) else { return nil }
+    return "The pump for \(name) in the test \(test) took \(took), more than twice its \(given) "
+        + "and a second more"
+}
+
+/// Does this again and again until it has had its effect. Where it has had none in its time, the test ends here, with
+/// the name of the step and what there was then.
+@MainActor
+func tryUntil(
+    _ name: String, within limit: Duration = .seconds(8), every pause: Duration = .milliseconds(50),
+    state: @MainActor () -> String = { "" }, until isDone: @MainActor () async throws -> Bool,
+    by act: @MainActor () throws -> Void = {}
+) async throws {
+    let end = ContinuousClock.now + limit
+    while try await !isDone() {
+        guard ContinuousClock.now < end else {
+            let words = "\(name): nothing came of it in \(limit). \(state())"
+            throw RanOut(description: words.trimmingCharacters(in: .whitespaces))
+        }
+        try act()
+        try await Task.sleep(for: pause)
+    }
+}
+
+/// Waits for what comes by itself, however late. Where it does not come, the test ends here with its name.
+@MainActor
+func wait(
+    for name: String, within limit: Duration = .seconds(20),
+    until isSo: @MainActor () throws -> Bool
+) async throws {
+    try await tryUntil(name, within: limit, every: .milliseconds(20), until: { try isSo() })
 }

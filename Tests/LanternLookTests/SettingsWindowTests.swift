@@ -77,24 +77,19 @@ private final class SheetTrial {
 
     var isClosed: Bool { sheet == nil && window.window?.attachedSheet == nil }
 
-    /// Does this again and again until it has had its effect, and says which one had none.
+    /// Does this again and again until it has had its effect. Where it has none in its time, the test ends here.
     func send(
         _ name: String, until isDone: @MainActor () -> Bool, by act: @MainActor () throws -> Void
     ) async throws {
-        let end = ContinuousClock.now + .seconds(8)
-        while !isDone() {
-            guard ContinuousClock.now < end else {
-                Issue.record(
-                    """
-                    \(name) does nothing. Sheet: \(String(describing: sheet?.frame)), key: \
-                    \(sheet?.isKeyWindow ?? false), keyboard: \
-                    \(String(describing: sheet?.firstResponder))
-                    """)
-                return
-            }
-            try act()
-            try await Task.sleep(for: .milliseconds(50))
-        }
+        try await tryUntil(
+            "\(name) does nothing",
+            state: {
+                """
+                Sheet: \(String(describing: sheet?.frame)), key: \(sheet?.isKeyWindow ?? false), \
+                keyboard: \(String(describing: sheet?.firstResponder))
+                """
+            },
+            until: { isDone() }, by: act)
     }
 
     /// The engine is over and its record closed before its folder goes.
