@@ -46,6 +46,9 @@ public struct AppEngine: Sendable {
                 if case .notRecorded(let reason) = change {
                     say("A row could not be written: \(reason)")
                 }
+                if case .givesWay = change, let cost = await engine.cost {
+                    say(cost.line(at: engine.time.now.date))
+                }
                 let before = rule.icon
                 await rule.follow(change, of: engine)
                 if rule.icon != before { show(rule.icon) }

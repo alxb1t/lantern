@@ -205,8 +205,10 @@ public actor Engine {
     /// Looks at what the engine costs, and has the schedule give way when that is too much, or no more.
     private func weigh(at moment: Moment) async {
         guard let cost = await ownCost.ask() else { return }
-        // What the scans used is left out: to give way makes no scan cheaper, and one a day is by plan (A5).
-        thrift.take(cost.cpuTime - scanCost.total, at: moment.awake, hadScreen: hadScreen)
+        // Only what to give way can change is weighed. No scan is cheaper for it, and one a day is by plan (A5); nor is
+        // what is drawn, on the main thread (plan 12, D6).
+        thrift.take(
+            cost.cpuTime - scanCost.total - cost.mainThread, at: moment.awake, hadScreen: hadScreen)
         hadScreen = schedule.isScreenOpen
         guard schedule.givesWay != thrift.givesWay else { return }
         change { $0.givesWay = thrift.givesWay }
@@ -492,7 +494,7 @@ public actor Engine {
         }
     }
 
-    /// What the engine costs, and what gives way for it. Nothing for its first ten minutes, and when macOS does not
+    /// What the engine costs, without what is drawn and without the scans, and what gives way for it. Nothing for its first ten minutes, and when macOS does not
     /// say.
     public var cost: EngineCost? {
         thrift.overADay.map { EngineCost(overADay: $0, givesWay: thrift.givesWay) }

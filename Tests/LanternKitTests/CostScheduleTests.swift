@@ -11,11 +11,13 @@ private struct PricedTrial {
     let services = Times()
     let trial: EngineTrial
 
-    /// `other` is what is used beside the readings by then, whatever the schedule is.
+    /// `other` is what is used beside the readings by then, whatever the schedule is, and `drawing` what the main
+    /// thread used by then for what is on screen.
     init(
         time: PretendTime = PretendTime(), aReadingOfServices: Duration = .zero,
         ofProcesses: Duration = .zero, load: @escaping @Sendable (Duration) -> Double = { _ in 1 },
-        other: @escaping @Sendable (Duration) -> Duration = { _ in .zero }
+        other: @escaping @Sendable (Duration) -> Duration = { _ in .zero },
+        drawing: @escaping @Sendable (Duration) -> Duration = { _ in .zero }
     ) async throws {
         let (readServices, readProcesses) = (Counter(), Counter())
         trial = try await EngineTrial(
@@ -37,11 +39,12 @@ private struct PricedTrial {
                     return .pretendOfSystem
                 }
                 mac.cost = PretendReader {
-                    Cost(
-                        own: other(time.now.elapsed),
+                    let drawn = drawing(time.now.elapsed)
+                    return Cost(
+                        own: other(time.now.elapsed) + drawn,
                         tools: aReadingOfServices * readServices.value
                             + ofProcesses * readProcesses.value,
-                        memoryBytes: 0, mostMemoryBytes: 0)
+                        mainThread: drawn, memoryBytes: 0, mostMemoryBytes: 0)
                 }
             })
     }
@@ -129,6 +132,34 @@ private let aDay = 24 * 60
     #expect(await priced.run(minutes: 55) == ([60], [5], [5]))
     #expect(await priced.run(minutes: 4 * 60) == ([60, 120, 300], [5, 20], [5]))
     #expect(await priced.run(minutes: aDay) == ([300], [20], [5]))
+}
+
+/// Drawing is on the main thread, and no schedule makes it cheaper: here 5% of one core, for hours on end, with a
+/// window open from the start (plan 12, D6).
+@Test func hoursOfDrawingStepNothingDown() async throws {
+    let priced = try await PricedTrial(
+        aReadingOfServices: .milliseconds(100), drawing: { $0 * 0.05 })
+    await priced.trial.engine.setScreenOpen(true)
+
+    #expect(await priced.run(minutes: 4 * 60) == ([60], [5], [5]))
+    #expect(await priced.trial.engine.cost?.givesWay == nil)
+}
+
+/// A window that drew for three hours while the readings were dear. Once it is closed, the way back is the one of the
+/// same hours without the drawing.
+@Test func theDrawingOfAWindowThatWasClosedHoldsNoWayBackUp() async throws {
+    var ways: [[GivingWay?]] = []
+    for share in [0.0, 0.5] {
+        let priced = try await PricedTrial(
+            aReadingOfServices: .milliseconds(200), ofProcesses: .milliseconds(150),
+            drawing: { min($0, .seconds(3 * 3_600)) * share })
+        await priced.trial.engine.setScreenOpen(true)
+        let open = await priced.steps(in: 3 * 60)
+        await priced.trial.engine.setScreenOpen(false)
+        ways.append(open + [nil] + (await priced.steps(in: aDay)))
+    }
+
+    #expect(ways[0] == ways[1])
 }
 
 /// A build of three hours, at 1.8% of one core. A calm hour is at 0.6% or less.

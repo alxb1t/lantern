@@ -41,6 +41,39 @@ private final class Screen {
     #expect(screen.icons.last?.look == .calm)
 }
 
+/// An engine that costs 5% of one core for its first ten minutes, and nothing after them.
+private func dearAtFirst(_ time: PretendTime) async throws -> EngineTrial {
+    try await EngineTrial(
+        time: time,
+        changing: { mac in
+            mac.cost = PretendReader {
+                Cost(
+                    own: min(time.now.elapsed, .seconds(600)) * 0.05, tools: .zero, memoryBytes: 0,
+                    mostMemoryBytes: 0)
+            }
+        })
+}
+
+/// So a run on the Mac can be read (plan 12, row 7).
+@MainActor
+@Test func thatTheScheduleGivesWayAndComesBackIsSaid() async throws {
+    let time = PretendTime()
+    let trial = try await dearAtFirst(time)
+    let screen = Screen()
+    let app = AppEngine { trial.engine }
+
+    // Ten minutes at a time: the changes of hours would not all wait for who says them.
+    for _ in 0..<24 {
+        time.give(.seconds(600))
+        await screen.run(app)
+    }
+
+    #expect(screen.words.count == 2)
+    #expect(screen.words.first?.contains("The engine costs") == true)
+    #expect(screen.words.first?.hasSuffix("the services are read each 2 min") == true)
+    #expect(screen.words.last?.hasSuffix("nothing gives way any more") == true)
+}
+
 @MainActor
 @Test func anEngineThatIsRefusedLeavesTheAppWithoutData() async throws {
     let folder = try TemporaryFolder()

@@ -4,8 +4,16 @@
 ///
 /// A tool counts with its CPU time from the moment that the runner has asked for its end, also `ps`, which runs as
 /// root. What macOS does for the process elsewhere is in no figure: launchd that answers `launchctl`, for one.
+///
+/// The main thread's part of the CPU time is read by the thread's port, from any thread. The port is taken where the
+/// reader is made, and only the main thread gives its own: a reader that is made elsewhere says nothing of it.
 public struct OwnCostReader: Reader {
-    public init() {}
+    private let mainThread: mach_port_t?
+
+    public init() {
+        // A name of the port that macOS keeps for the thread: nothing has to be given back.
+        mainThread = pthread_main_np() != 0 ? pthread_mach_thread_np(pthread_self()) : nil
+    }
 
     public func read() -> Reading<Cost> {
         var cost: Cost?
@@ -13,10 +21,27 @@ public struct OwnCostReader: Reader {
             let memory = memory()
         {
             cost = Cost(
-                own: own, tools: tools, memoryBytes: Int(memory.phys_footprint),
+                own: own, tools: tools, mainThread: mainThreadTime() ?? .zero,
+                memoryBytes: Int(memory.phys_footprint),
                 mostMemoryBytes: Int(memory.ledger_phys_footprint_peak))
         }
-        return Reading(cost, how: "getrusage, task_info")
+        return Reading(cost, how: "getrusage, task_info, thread_info")
+    }
+
+    private func mainThreadTime() -> Duration? {
+        guard let mainThread else { return nil }
+        var info = thread_basic_info_data_t()
+        let words = MemoryLayout<thread_basic_info_data_t>.size / MemoryLayout<natural_t>.size
+        var count = mach_msg_type_number_t(words)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: words) {
+                thread_info(mainThread, thread_flavor_t(THREAD_BASIC_INFO), $0, &count)
+            }
+        }
+        guard result == KERN_SUCCESS else { return nil }
+        return [info.user_time, info.system_time].reduce(Duration.zero) {
+            $0 + .seconds($1.seconds) + .microseconds($1.microseconds)
+        }
     }
 
     private func cpuTime(of who: Int32) -> Duration? {

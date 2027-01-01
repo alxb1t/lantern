@@ -16,6 +16,28 @@ struct LiveCost {
         #expect(after.own > before.own)
     }
 
+    /// The port is the main thread's, and any thread can ask with it (plan 12, D6). The test is on the main thread.
+    @MainActor
+    @Test(.timeLimit(.minutes(5)))
+    func theMainThreadsTimeIsReadFromAnyThread() async throws {
+        let reader = OwnCostReader()
+        let before = try #require(reader.read().value).mainThread
+        while try #require(reader.read().value).mainThread - before < .milliseconds(50) {}
+
+        let elsewhere = await Task.detached { reader.read().value }.value
+        let after = try #require(reader.read().value)
+
+        let seen = try #require(elsewhere).mainThread
+        #expect(seen - before >= .milliseconds(50))
+        #expect(seen <= after.own)
+    }
+
+    @Test func aReaderThatIsMadeElsewhereSaysNothingOfTheMainThread() async throws {
+        let cost = await Task.detached { OwnCostReader().read().value }.value
+
+        #expect(try #require(cost).mainThread == .zero)
+    }
+
     @Test func theMemoryIsThatOfAProcess() throws {
         let cost = try #require(OwnCostReader().read().value)
 

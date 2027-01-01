@@ -257,12 +257,15 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
 | value | state | read with | reader | GitHub's Mac, this code | the operator's Mac, the probe |
 |---|---|---|---|---|---|
 | the CPU time of the process, and that of the tools it has started | read in code | `getrusage`, for itself and for its children | `OwnCostReader`, `OwnCost.swift` | | yes: `ps` with 33 ms, `launchctl` with 6 |
+| the CPU time of its main thread alone, on which the app draws | read in code | `thread_info`, `THREAD_BASIC_INFO`, by the port that `pthread_mach_thread_np` gives on the main thread | the same | `LiveCostTests` | not yet |
 | its memory as Activity Monitor shows it, now and at its highest | read in code | `task_info`, `phys_footprint` | the same | | 6 to 9 MB |
 
 - **A tool counts once it has ended and the runner has asked for its end**, also `ps`, which runs as root. The helper that
   `system_profiler` starts counts when the tool has waited for it.
 - **What others do for the engine is in no figure:** launchd, for one, which answers each `launchctl print`.
-- The engine looks at its cost with each row. When the average over a day is above 1% of one core, the services are read
+- The engine looks at its cost with each row. Left out of it is what giving way cannot make cheaper: the scans of the
+  disk, and what the main thread used, which is what is drawn. The app says when the schedule gives way and when it
+  comes back. When the average over a day is above 1% of one core, the services are read
   each 2 minutes, then each 5, then the processes each 20 seconds at most, then once a minute: one step, and ten minutes
   to see what it did. Below half the limit it goes a step back, an hour after the last. The steps are in `Limits.swift`.
   They are not kept over a restart.

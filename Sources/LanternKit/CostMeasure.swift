@@ -37,6 +37,7 @@ extension CostReport {
             time: time.now.awake - start.awake,
             cost: Cost(
                 own: cost.own - costBefore.own, tools: cost.tools - costBefore.tools,
+                mainThread: cost.mainThread - costBefore.mainThread,
                 memoryBytes: cost.memoryBytes, mostMemoryBytes: cost.mostMemoryBytes),
             givesWay: await engine.cost?.givesWay, readings: seen.readings,
             recordAtFirst: recordAtFirst, record: try await engine.recordSize)
