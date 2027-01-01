@@ -49,6 +49,9 @@ enum DiskColumns {
     /// size before it. It stays whole and reaches out to the left of a column that is too narrow for it.
     static let oldAgeWidth = 86.0
     static let sizeGap = 6.0
+    /// What `not on this Mac` reaches out to the left of the column of the size in the narrowest list, and a gap: so
+    /// much sooner the path of its place ends.
+    static let elsewhereRoom = 40.0
     /// A list narrower than this is narrow: there the narrower of the two age columns above holds the age and the gap
     /// no more.
     static let narrowList = (oldAgeWidth + sizeGap) / min(places[2], placesNotAllowed[2])

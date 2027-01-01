@@ -34,4 +34,10 @@ import Testing
     #expect(crowded.panel?.key.last?.word == "watch")
     #expect(crowded.places.last?.size == "not allowed")
     #expect(crowded.places.contains { $0.used == "10 months ago" && $0.isOld })
+
+    // What no frame shows either: the rows of what is not on this Mac, the place with the longest path among them.
+    let elsewhere = DiskScene.elsewhere
+    #expect(elsewhere.places.filter(\.isElsewhere).map(\.place) == [.docker])
+    #expect(elsewhere.dependencies?.elsewhere.map(\.name) == ["~/Work"])
+    #expect(elsewhere.dependencies?.rows.isEmpty == false)
 }

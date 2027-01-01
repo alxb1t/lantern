@@ -157,6 +157,11 @@ The worked example of a failing service: `com.alxb1t.notebook-autocommit`, whose
 - **Guarded folders.** macOS guards `~/Desktop`, `~/Documents`, `~/Downloads`, iCloud's folders and the containers of
   other apps. A program without Full Disk Access may see such a folder as an empty one, and is told nothing. No code has
   read one yet: iteration 8.
+- **A folder that is not on this Mac is not read** (plan 11). Before anything opens a folder, `lstat` and `statfs` are
+  asked of it (`Whereabouts.swift`): one with the flag `SF_DATALESS`, which a cloud provider has not downloaded, or on a
+  volume without `MNT_LOCAL`, a share, reads `not on this Mac`. Below a folder that is here, the thread of a scan has
+  macOS fetch nothing (`setiopolicy_np`, `ScanThread.swift`): a folder that is not downloaded is refused, and counted as
+  refused. No code has met either yet.
 - `FolderSizeReader` gives an empty folder a size, and counts what it was refused further down. It gives nothing for
   a folder that is not there, for one it cannot open, and for one of which no file could be read while something was
   refused. The scan has its own interface, `FolderScanner`, which

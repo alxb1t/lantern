@@ -44,6 +44,7 @@ extension EngineTrial {
 private func expectTheRowOfAPlaceElsewhere(_ content: DiskContent) throws {
     let row = try #require(content.places.first { $0.place == .downloads })
     #expect(row.size == "not on this Mac")
+    #expect(row.isElsewhere)
     #expect(row.used == "")
     #expect(row.isSoft)
     #expect(row.isNameSoft)

@@ -79,6 +79,10 @@ struct DiskProjects: View {
                         .frame(height: Dimension.rowHeight.points)
                         .id(DiskStop.showMore)
                 }
+                ForEach(dependencies.elsewhere, id: \.path) { row in
+                    view(of: row)
+                        .id(DiskStop.project(row.path))
+                }
             }
         }
     }
@@ -98,6 +102,30 @@ struct DiskProjects: View {
                     .fontWeight(row.isOld ? .semibold : nil)
                     .foregroundStyle(row.isOld ? Color(ColourToken.textPrimary) : soft)
                     .cell()
+            }
+        }
+        .help(row.path)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(row.spoken)
+        .accessibilityFocused(heard, equals: stop)
+    }
+
+    /// A code folder that is not on this Mac: as a place that is not found, its name soft and no size.
+    private func view(of row: DiskContent.Elsewhere) -> some View {
+        let soft = Color(ColourToken.textSecondary)
+        let stop = DiskStop.project(row.path)
+        return ListRow(isFocused: ringed == stop, isFlush: true) {
+            ShareColumns(shares: DiskColumns.projects) {
+                Text(row.name)
+                    .fontWeight(.medium)
+                    .foregroundStyle(soft)
+                    .truncationMode(.middle)
+                    .padding(.trailing, Space.three.points)
+                    .cell(.leading)
+                Text("").cell()
+                // Wider than its column in a narrow window: the one before it is empty.
+                Text(DiskContent.notOnThisMac).foregroundStyle(soft).wholeCell()
+                Text("").cell()
             }
         }
         .help(row.path)
