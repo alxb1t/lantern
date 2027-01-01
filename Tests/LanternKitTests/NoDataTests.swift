@@ -47,7 +47,9 @@ extension EngineTrial {
     #expect(await trial.withoutData(in: 200) == Array(130..<150))
 }
 
-@Test func onBatteryThereIsDataBetweenTwoReadingsAlsoWhenTheyComeLate() async throws {
+@Test(.timeLimit(.minutes(2))) func onBatteryThereIsDataBetweenTwoReadingsAlsoWhenTheyComeLate()
+    async throws
+{
     // As late as macOS may bring them: a tenth of the time between two.
     let trial = try await EngineTrial(
         time: PretendTime(late: .seconds(30)), onMains: { _ in false })
@@ -105,7 +107,7 @@ extension EngineTrial {
     #expect(await trial.withoutData(in: 300) == [])
 }
 
-@Test func noDataIsToldWhenItBegins() async throws {
+@Test(.timeLimit(.minutes(2))) func noDataIsToldWhenItBegins() async throws {
     // The end of a busy time is read at 80. Then the readings of 120, 180 and 240 are missed, and at 260 it is three
     // minutes: that is between two readings.
     let trial = try await EngineTrial(load: { time in
@@ -122,7 +124,7 @@ extension EngineTrial {
     #expect(await trial.told(in: .seconds(60)).first == .load)
 }
 
-@Test func beforeTheFirstReadingNothingIsToldOfNoData() async throws {
+@Test(.timeLimit(.minutes(2))) func beforeTheFirstReadingNothingIsToldOfNoData() async throws {
     let trial = try await EngineTrial(load: { _ in nil })
 
     #expect(await !trial.told(in: .seconds(600)).contains(.noData))

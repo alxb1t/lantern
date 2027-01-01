@@ -243,7 +243,7 @@ func afterANewStartTheTimeSinceTheLastRowCounts(
 }
 
 /// The record may grow no more, as on a full disk, when many services come. A month and a day later it has room again.
-@Test func countsThatCouldNotBeWrittenAreWrittenLater() async throws {
+@Test(.timeLimit(.minutes(2))) func countsThatCouldNotBeWrittenAreWrittenLater() async throws {
     let folder = try TemporaryFolder()
     let time = PretendTime()
     do {

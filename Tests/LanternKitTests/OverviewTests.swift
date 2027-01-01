@@ -27,7 +27,7 @@ import Testing
     #expect(health.battery?.value == .pretend)
 }
 
-@Test func whatTheMacDoesNotGiveIsNotAvailable() async throws {
+@Test(.timeLimit(.minutes(2))) func whatTheMacDoesNotGiveIsNotAvailable() async throws {
     let trial = try await EngineTrial(changing: {
         $0.disk = PretendReader(nil)
         $0.battery = PretendReader(nil)

@@ -20,7 +20,7 @@ private let allowed = PretendFolderScanner([
     path(.appCaches): used(5), path(.docker): .notAllowed, path(.downloads): used(700),
 ])
 
-@Test func theRefusedPlacesAreReadOnceMoreIntoTheLastScan() async throws {
+@Test(.timeLimit(.minutes(2))) func theRefusedPlacesAreReadOnceMoreIntoTheLastScan() async throws {
     let folder = try TemporaryFolder()
     let time = PretendTime()
     let scanner = GateScanner(refused)

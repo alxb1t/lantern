@@ -214,7 +214,7 @@ private final class Spent: Sendable {
     #expect(await priced.steps(in: 2 * aDay).count <= 4)
 }
 
-@Test func theEngineSaysWhatItCostsAndWhatGivesWay() async throws {
+@Test(.timeLimit(.minutes(2))) func theEngineSaysWhatItCostsAndWhatGivesWay() async throws {
     let priced = try await PricedTrial(aReadingOfServices: .milliseconds(900))
     #expect(await priced.trial.engine.cost == nil)
     let early = await priced.trial.told(in: .seconds(540))

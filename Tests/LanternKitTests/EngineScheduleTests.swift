@@ -163,7 +163,7 @@ func aLoadOfTwentyIsReadEachMinuteAndOneOfSixtyEachTenSeconds(load: Double, read
     #expect(await schedule.trial.engine.now?.isOnMains == true)
 }
 
-@Test func anOpenScreenSeesThePlugGoInAndOut() async throws {
+@Test(.timeLimit(.minutes(2))) func anOpenScreenSeesThePlugGoInAndOut() async throws {
     let schedule = try await ScheduleTrial(onMains: {
         (.seconds(133)..<(.seconds(146))).contains($0)
     })

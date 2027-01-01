@@ -166,7 +166,7 @@ func aSecondClickWhileItScansDoesNothing() async throws {
 }
 
 /// The record has as many pages as it needs for itself, and no more.
-@Test func aScanThatCannotBeWrittenIsShownAndSaid() async throws {
+@Test(.timeLimit(.minutes(2))) func aScanThatCannotBeWrittenIsShownAndSaid() async throws {
     let many = (0..<500).map {
         DependencyProject(path: "\(code)/loom-\($0)", folders: 1, bytes: 1, lastTouched: nil)
     }

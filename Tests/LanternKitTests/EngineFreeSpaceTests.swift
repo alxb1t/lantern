@@ -45,7 +45,9 @@ private func disk(_ free: Int) -> Answer<Disk> { .read(Disk(bytes: 1_000, freeBy
 private let gigabyte = 1_000_000_000
 
 /// A block more or less at each reading is the way of a Mac in use: no screen shows it (plan 12, row 10).
-@Test func theFreeSpaceIsToldOnlyWhenWhatAScreenShowsOfItIsAnother() async throws {
+@Test(.timeLimit(.minutes(2))) func theFreeSpaceIsToldOnlyWhenWhatAScreenShowsOfItIsAnother()
+    async throws
+{
     let space = FreeSpace(bytes: 500 * gigabyte)
     space.set(200 * gigabyte)
     let trial = try await EngineTrial(changing: { $0.disk = space.reader })
@@ -65,7 +67,7 @@ private let gigabyte = 1_000_000_000
 }
 
 /// A tenth of the disk and more is *ok*, less is *watch*: a block may make that difference, in the same words.
-@Test func aStateThatChangesIsToldThoughTheWordsDoNot() async throws {
+@Test(.timeLimit(.minutes(2))) func aStateThatChangesIsToldThoughTheWordsDoNot() async throws {
     let space = FreeSpace(bytes: 500 * gigabyte)
     space.set(50 * gigabyte)
     let trial = try await EngineTrial(changing: { $0.disk = space.reader })
@@ -96,7 +98,9 @@ private let gigabyte = 1_000_000_000
     )
 }
 
-@Test func aDiskThatCannotBeReadIsNotAvailableOnceThatIsKnown() async throws {
+@Test(.timeLimit(.minutes(2))) func aDiskThatCannotBeReadIsNotAvailableOnceThatIsKnown()
+    async throws
+{
     let space = FreeSpace()
     space.set(nil)
     let trial = try await EngineTrial(changing: { $0.disk = space.reader })

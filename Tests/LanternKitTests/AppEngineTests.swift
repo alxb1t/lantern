@@ -75,7 +75,7 @@ private func dearAtFirst(_ time: PretendTime) async throws -> EngineTrial {
 }
 
 @MainActor
-@Test func anEngineThatIsRefusedLeavesTheAppWithoutData() async throws {
+@Test(.timeLimit(.minutes(1))) func anEngineThatIsRefusedLeavesTheAppWithoutData() async throws {
     let folder = try TemporaryFolder()
     try folder.write(Data("no folder".utf8), to: folder.url.appending(path: "taken"))
     let app = AppEngine {
@@ -105,7 +105,7 @@ private func dearAtFirst(_ time: PretendTime) async throws -> EngineTrial {
 
 /// By the time of this Mac: the engine is told to end in the middle of its wait for the next reading.
 @MainActor
-@Test func whenTheAppEndsSoDoesTheEngine() async throws {
+@Test(.timeLimit(.minutes(1))) func whenTheAppEndsSoDoesTheEngine() async throws {
     let folder = try TemporaryFolder()
     let app = AppEngine { try Engine(mac: .pretend(), folder: folder.url) }
     let screen = Screen()

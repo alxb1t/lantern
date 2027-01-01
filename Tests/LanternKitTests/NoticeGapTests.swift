@@ -76,7 +76,7 @@ private func once(
 }
 
 /// The app is quit during the readings of the round that reaches the five minutes.
-@Test(arguments: [NoticePermission.allowed, .notAsked])
+@Test(.timeLimit(.minutes(2)), arguments: [NoticePermission.allowed, .notAsked])
 func aQuitInTheRoundOfTheFiveMinutesAsksNothingAndSendsNothing(
     permission: NoticePermission
 ) async throws {
@@ -134,7 +134,9 @@ func aLateAllowSendsTheFiguresOfThen() async throws {
         let now = time.now.elapsed
         guard now >= .seconds(900) else { return }
         // The pretend time stands still until the question is there.
-        while await center.asked == 0 { try? await Task.sleep(for: .milliseconds(5)) }
+        while !Task.isCancelled, await center.asked == 0 {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
         guard now >= .seconds(3_360) else { return }
         await center.allow()
         await engine?.settle()
@@ -197,7 +199,7 @@ extension Engine {
     }
 }
 
-@Test func aSendingThatCannotBeWrittenIsToldAndStaysKnown() async throws {
+@Test(.timeLimit(.minutes(2))) func aSendingThatCannotBeWrittenIsToldAndStaysKnown() async throws {
     let trial = try await NoticeTrial(busy: [600..<3_000]) {
         $0.heat = PretendReader(HeatState.critical)
     }

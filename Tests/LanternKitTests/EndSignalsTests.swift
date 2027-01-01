@@ -5,7 +5,7 @@ import Testing
 
 /// The signal of a changed window stands for that of Ctrl-C here: by itself it does nothing, so one that comes too
 /// early ends no test.
-@Test func aSignalCancelsWhatIsWaitedFor() async throws {
+@Test(.timeLimit(.minutes(2))) func aSignalCancelsWhatIsWaitedFor() async throws {
     // Without the signal it ends well after a minute.
     let run = Task { try await Task.sleep(for: .seconds(60)) }
     let sender = Task {
