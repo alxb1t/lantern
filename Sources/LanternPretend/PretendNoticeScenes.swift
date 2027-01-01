@@ -2,15 +2,12 @@ import Foundation
 import LanternKit
 
 /// The notifications that are drawn, with the figures of their frame. The app's own words are made of them.
-public enum NoticeScene: String, CaseIterable, Sendable {
-    /// The frame has the two of them, one under the other.
-    case both = "notifications"
-
-    /// That of the file, without the appearance.
-    public var frame: String { rawValue }
+public enum NoticeScene {
+    /// The frame has the two of them, one under the other. That of the file, without the appearance.
+    public static let frame = "notifications"
 
     /// From the top down.
-    public var notices: [Notice] { [Self.overload, Self.battery] }
+    public static var notices: [Notice] { [overload, battery] }
 
     private static var overload: Notice {
         let helper = ProcessUse(

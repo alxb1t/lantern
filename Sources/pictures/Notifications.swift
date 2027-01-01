@@ -11,7 +11,7 @@ struct Notifications: View {
     let isDark: Bool
 
     /// Those that the app would send with the figures of the frame.
-    private let notices = NoticeScene.both.notices
+    private let notices = NoticeScene.notices
 
     var body: some View {
         VStack(spacing: 16) {

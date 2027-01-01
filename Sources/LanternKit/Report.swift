@@ -61,8 +61,8 @@ extension Mac {
     /// was refused. An empty one has a size.
     private func size(of folder: String) -> Reading<FolderUse> {
         // Nothing asks the walk to stop, so there is always an answer.
-        let use: FolderUse? =
-            if case .read(let use) = folders.measure(folder, goesOn: { true }) { use } else { nil }
+        guard case .read(let use) = folders.measure(folder, goesOn: { true })
+        else { return Reading(nil, how: "fts") }
         return Reading(use, how: "fts")
     }
 
