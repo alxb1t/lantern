@@ -256,7 +256,9 @@ func aSecondCopyReadsCopiedForItsOwnTime() async throws {
     let trial = try await Trial()
     trial.press(.service(loom))
     try await trial.wait { trial.opened?.starts.isEmpty == false }
+    // Each pause begins on a thread of its own: the second copy waits until the pause of the first stands first.
     trial.press(.copy(loom))
+    try await trial.wait { trial.pauses.durations.count == 1 }
     trial.press(.copy(loom))
     try await trial.wait { trial.pauses.durations.count == 2 }
 
