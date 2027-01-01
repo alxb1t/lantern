@@ -186,22 +186,14 @@ func aSecondClickWhileItScansDoesNothing() async throws {
 }
 
 /// A pretend Mac on which an error cuts off the walk through these folders: nobody has said to stop.
-private struct CutOffScanner: FolderScanner {
-    let cut: Set<String>
-
-    func measure(_ path: String, goesOn: () -> Bool) -> FolderAnswer? {
-        cut.contains(path) ? nil : pretend.measure(path, goesOn: goesOn)
-    }
-
-    func projects(in codeFolder: String, goesOn: () -> Bool) -> [DependencyProject]? {
-        cut.contains(codeFolder) ? nil : pretend.projects(in: codeFolder, goesOn: goesOn)
-    }
-
-    func isFolder(_ path: String) -> Bool { pretend.isFolder(path) }
+private func cutOffScanner(_ cut: Set<String>) -> ForwardingFolderScanner {
+    ForwardingFolderScanner(
+        pretend, measure: { cut.contains($1) ? nil : $0.measure($1, goesOn: $2) },
+        projects: { cut.contains($1) ? nil : $0.projects(in: $1, goesOn: $2) })
 }
 
 @Test func aPlaceWhoseWalkAnErrorCutsOffIsNotReadAndTheScanGoesOn() async throws {
-    let trial = try await trial(CutOffScanner(cut: [path(.appCaches)]))
+    let trial = try await trial(cutOffScanner([path(.appCaches)]))
 
     await trial.scan()
 
@@ -218,7 +210,7 @@ private struct CutOffScanner: FolderScanner {
     let trial = try await trial(scanner)
     await trial.scan()
 
-    scanner.now(CutOffScanner(cut: [code]))
+    scanner.now(cutOffScanner([code]))
     trial.time.pass(.seconds(100))
     await trial.scan()
 
@@ -237,7 +229,7 @@ private struct CutOffScanner: FolderScanner {
 }
 
 /// Notes the priority of the thread on which it is asked.
-private final class PriorityScanner: FolderScanner {
+private final class PriorityScanner: Sendable {
     private let notes = Mutex<[Int32]>([])
 
     var priorities: [Int32] { notes.withLock(\.self) }
@@ -247,22 +239,23 @@ private final class PriorityScanner: FolderScanner {
         notes.withLock { $0.append(priority) }
     }
 
-    func measure(_ path: String, goesOn: () -> Bool) -> FolderAnswer? {
-        note()
-        return pretend.measure(path, goesOn: goesOn)
+    var forwarding: ForwardingFolderScanner {
+        ForwardingFolderScanner(
+            pretend,
+            measure: { [self] inner, path, goesOn in
+                note()
+                return inner.measure(path, goesOn: goesOn)
+            },
+            projects: { [self] inner, codeFolder, goesOn in
+                note()
+                return inner.projects(in: codeFolder, goesOn: goesOn)
+            })
     }
-
-    func projects(in codeFolder: String, goesOn: () -> Bool) -> [DependencyProject]? {
-        note()
-        return pretend.projects(in: codeFolder, goesOn: goesOn)
-    }
-
-    func isFolder(_ path: String) -> Bool { pretend.isFolder(path) }
 }
 
 @Test func theScanOfTheEngineRunsAtTheLowestPriority() async throws {
     let scanner = PriorityScanner()
-    let trial = try await trial(scanner)
+    let trial = try await trial(scanner.forwarding)
 
     await trial.scan()
 

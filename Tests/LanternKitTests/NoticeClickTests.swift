@@ -9,12 +9,13 @@ import Testing
 
 /// What the Load view was told last, on an engine that has run.
 @MainActor
-private final class Shown {
-    private(set) var content: LoadContent?
+private final class SeenLoad {
+    private let shown = Shown<LoadContent>()
+    var content: LoadContent? { shown.last }
     private var following: Task<Void, Never>?
     private(set) lazy var session = LoadSession(
         AppEngine { engine }, clock: { ClockStyle(has24Hours: true, timeZone: .gmt) },
-        show: { [weak self] in self?.content = $0 })
+        show: { [shown] in shown.all.append($0) })
     private let engine: Engine
 
     init(_ engine: Engine) { self.engine = engine }
@@ -33,7 +34,7 @@ private final class Shown {
     }
 
     func wait(until isSo: (LoadContent) -> Bool) async throws {
-        while !(content.map(isSo) ?? false) { try await Task.sleep(for: .milliseconds(5)) }
+        try await shown.wait(until: isSo)
     }
 
     /// Waits until the choice and what ran then are there.
@@ -82,7 +83,7 @@ private func told(until seconds: Double) async throws -> (NoticeTrial, DateInter
 @Test(.timeLimit(.minutes(2)))
 func aClickChoosesThePeakAlsoWhenTheViewWasNotOpen() async throws {
     let (trial, stretch) = try await told(until: 900)
-    let shown = await Shown(trial.engine)
+    let shown = await SeenLoad(trial.engine)
 
     await shown.session.open(peak: stretch)
     await shown.follow()
@@ -97,7 +98,7 @@ func aClickChoosesThePeakAlsoWhenTheViewWasNotOpen() async throws {
 @Test(.timeLimit(.minutes(2)))
 func aClickChoosesThePeakWholeAlsoWhenItHasGrownSince() async throws {
     let (trial, stretch) = try await told(until: 2_400)
-    let shown = await Shown(trial.engine)
+    let shown = await SeenLoad(trial.engine)
     await shown.follow()
     try await shown.wait { _ in true }
 
@@ -113,7 +114,7 @@ func aClickChoosesThePeakWholeAlsoWhenItHasGrownSince() async throws {
 @Test(.timeLimit(.minutes(2)))
 func aClickOnAPeakThatHasLeftTheChartChoosesNothing() async throws {
     let (trial, stretch) = try await told(until: 90_000)
-    let shown = await Shown(trial.engine)
+    let shown = await SeenLoad(trial.engine)
     await shown.follow()
     try await shown.wait { _ in true }
     await shown.session.take(.bar(100))
@@ -129,7 +130,7 @@ func aClickOnAPeakThatHasLeftTheChartChoosesNothing() async throws {
 @Test(.timeLimit(.minutes(2)))
 func aClickThatTheViewWasLeftAfterChoosesNothingLater() async throws {
     let (trial, stretch) = try await told(until: 900)
-    let shown = await Shown(trial.engine)
+    let shown = await SeenLoad(trial.engine)
 
     await shown.session.open(peak: stretch)
     await shown.session.leave()
@@ -146,7 +147,7 @@ func aClickThatTheViewWasLeftAfterChoosesNothingLater() async throws {
 func aClickWaitsForTheNewDayOfAViewThatIsOpenedAgain() async throws {
     let trial = try await NoticeTrial(busy: [600..<1_560])
     await trial.run(until: 300)
-    let shown = await Shown(trial.engine)
+    let shown = await SeenLoad(trial.engine)
     await shown.follow()
     try await shown.wait { _ in true }
     await shown.end()

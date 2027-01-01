@@ -61,7 +61,7 @@ func aRecordThatIsRefusedIsSaidInThePopoverAndTheHeaderOfLoadAndHealth(refusal: 
         Task { await app.followPopover(clock: { clock }, show: { popover = $0 }) },
         Task { await app.followWindow(clock: { clock }, show: { window = $0 }) },
     ]
-    while popover == nil || window == nil { try await Task.sleep(for: .milliseconds(5)) }
+    try await wait { popover != nil && window != nil }
     for screen in screens {
         screen.cancel()
         await screen.value
@@ -107,13 +107,10 @@ private final class OpenPopover {
 
     /// Waits until it says this line, and says what it said when that does not come.
     func wait(for line: String) async {
-        let end = ContinuousClock.now + .seconds(60)
-        while content?.line != line {
-            guard ContinuousClock.now < end else {
-                Issue.record("The line stayed \(content?.line ?? "empty"), not \(line)")
-                return
-            }
-            try? await Task.sleep(for: .milliseconds(5))
+        do {
+            try await LanternKitTests.wait(within: .seconds(60)) { content?.line == line }
+        } catch {
+            Issue.record("The line stayed \(content?.line ?? "empty"), not \(line)")
         }
     }
 

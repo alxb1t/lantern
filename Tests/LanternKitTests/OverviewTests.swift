@@ -97,15 +97,13 @@ func theHealthWaitsForItsLastValueUnlessOneIsNotWell(heat: HeatState, isTold: Bo
     let folder = try TemporaryFolder()
     let engine = try Engine(mac: mac, folder: folder.url, time: TimeOfTheHealth())
     let run = Task { await engine.run() }
-    while await engine.health.heat == nil { try await Task.sleep(for: .milliseconds(5)) }
+    try await wait { await engine.health.heat != nil }
 
     let health = await engine.overview.health
     #expect((health != .notReadYet) == isTold)
 
     end.signal()
-    while await engine.overview.health == .notReadYet {
-        try await Task.sleep(for: .milliseconds(5))
-    }
+    try await wait { await engine.overview.health != .notReadYet }
     run.cancel()
     await run.value
 }

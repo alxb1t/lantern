@@ -100,13 +100,10 @@ private final class Views {
 
     /// Waits until this is so, and says what it waited for when it does not come.
     func wait(_ what: String, until isSo: () -> Bool) async {
-        let end = ContinuousClock.now + .seconds(60)
-        while !isSo() {
-            guard ContinuousClock.now < end else {
-                Issue.record("Waited in vain for \(what)")
-                return
-            }
-            try? await Task.sleep(for: .milliseconds(5))
+        do {
+            try await LanternKitTests.wait(within: .seconds(60)) { isSo() }
+        } catch {
+            Issue.record("Waited in vain for \(what)")
         }
     }
 

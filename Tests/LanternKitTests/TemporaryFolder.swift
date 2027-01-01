@@ -32,10 +32,12 @@ final class TemporaryFolder: @unchecked Sendable {
     func engineIsGone() async throws {
         guard isToBeWaitedFor else { return }
         // A limit, so that an engine that stays for good fails its test and does not hang it.
-        let end = ContinuousClock.now + .seconds(60)
-        while engine != nil || isRecordHeld {
-            guard ContinuousClock.now < end else { throw EngineStays() }
-            try await Task.sleep(for: .milliseconds(1))
+        do {
+            try await wait(within: .seconds(60), every: .milliseconds(1)) {
+                engine == nil && !isRecordHeld
+            }
+        } catch is StillWaiting {
+            throw EngineStays()
         }
         isToBeWaitedFor = false
     }

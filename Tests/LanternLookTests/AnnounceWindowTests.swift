@@ -11,26 +11,23 @@ import Testing
 private let dockerFolder = KnownPlace.docker.path(in: Mac.pretendHome)
 
 /// Folders whose scan waits at Docker's until the test lets it go, on the thread of the scan.
-private final class HeldFolders: FolderScanner {
-    private let inner = PretendFolderScanner()
+private final class HeldFolders: Sendable {
     private let gate = DispatchSemaphore(value: 0)
 
     func letGo() { gate.signal() }
 
-    func measure(_ path: String, goesOn: () -> Bool) -> FolderAnswer? {
-        if path == dockerFolder {
-            while gate.wait(timeout: .now() + 0.005) == .timedOut {
-                if !goesOn() { return nil }
-            }
-        }
-        return inner.measure(path, goesOn: goesOn)
+    var scanner: ForwardingFolderScanner {
+        ForwardingFolderScanner(
+            PretendFolderScanner(),
+            measure: { [gate] inner, path, goesOn in
+                if path == dockerFolder {
+                    while gate.wait(timeout: .now() + 0.005) == .timedOut {
+                        if !goesOn() { return nil }
+                    }
+                }
+                return inner.measure(path, goesOn: goesOn)
+            })
     }
-
-    func projects(in codeFolder: String, goesOn: () -> Bool) -> [DependencyProject]? {
-        inner.projects(in: codeFolder, goesOn: goesOn)
-    }
-
-    func isFolder(_ path: String) -> Bool { inner.isFolder(path) }
 }
 
 /// A window of the app with a folder of its own, on a pretend Mac, and with an announcer that nobody hears.
@@ -86,7 +83,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(2)))
     func theEndOfAScanIsSaidAlsoWhenAnotherViewShows() async throws {
         let folders = HeldFolders()
-        let trial = try AnnounceTrial(mac: .pretend(folders: folders))
+        let trial = try AnnounceTrial(mac: .pretend(folders: folders.scanner))
         defer { await trial.end() }
         try await trial.rescan()
         try await trial.open(.hogs)
@@ -102,7 +99,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(2)))
     func theEndOfAScanIsNotSaidWhenTheWindowIsClosed() async throws {
         let folders = HeldFolders()
-        let trial = try AnnounceTrial(mac: .pretend(folders: folders))
+        let trial = try AnnounceTrial(mac: .pretend(folders: folders.scanner))
         defer { await trial.end() }
         try await trial.rescan()
         trial.window.window?.performClose(nil)
@@ -118,7 +115,7 @@ extension OnScreen.LanternWindowTests {
     @Test(.timeLimit(.minutes(2)))
     func theEndOfAScanIsSaidWhenTheWindowIsOpenAgainByThen() async throws {
         let folders = HeldFolders()
-        let trial = try AnnounceTrial(mac: .pretend(folders: folders))
+        let trial = try AnnounceTrial(mac: .pretend(folders: folders.scanner))
         defer { await trial.end() }
         try await trial.rescan()
         trial.window.window?.performClose(nil)

@@ -24,17 +24,14 @@ private final class Notes: @unchecked Sendable {
     }
 }
 
-private struct NotingScanner: FolderScanner {
-    let scanner: PretendFolderScanner
-    let notes: Notes
-
-    func measure(_ path: String, goesOn: () -> Bool) -> FolderAnswer? {
-        notes.note(path)
-        return scanner.measure(path, goesOn: goesOn)
-    }
-
-    func projects(in codeFolder: String, goesOn: () -> Bool) -> [DependencyProject]? { [] }
-    func isFolder(_ path: String) -> Bool { scanner.isFolder(path) }
+/// A scanner that notes each folder that it is asked to measure, and finds no project.
+private func noting(_ scanner: PretendFolderScanner, in notes: Notes) -> ForwardingFolderScanner {
+    ForwardingFolderScanner(
+        scanner,
+        measure: {
+            notes.note($1)
+            return $0.measure($1, goesOn: $2)
+        }, projects: { _, _, _ in [] })
 }
 
 /// A check of a pretend Mac, on which each look at the CPU time finds it 2 seconds further, and each at the clock 3.
@@ -60,7 +57,7 @@ private let four = [
 /// A session never answers a question of macOS, so it reads none of the places that raise one (D3).
 @Test func onlyThePlacesThatMacOSDoesNotGuardAreRead() {
     let notes = Notes()
-    _ = check(NotingScanner(scanner: PretendFolderScanner(), notes: notes)).scan()
+    _ = check(noting(PretendFolderScanner(), in: notes)).scan()
 
     #expect(
         notes.all == [
@@ -75,7 +72,7 @@ private let four = [
 
 @Test func theScanRunsAtTheLowestPriority() {
     let notes = Notes()
-    let scanner = NotingScanner(scanner: PretendFolderScanner(), notes: notes)
+    let scanner = noting(PretendFolderScanner(), in: notes)
     _ = check(scanner, lowers: { notes.note("lowered") }).scan()
 
     #expect(notes.all.first == "lowered")

@@ -226,7 +226,7 @@ extension Mac {
 
 /// A pretend Mac with a few of the known places and four projects. The Downloads are refused, and it counts how often
 /// they were asked for.
-private final class CountedFolders: FolderScanner {
+private final class CountedFolders: Sendable {
     static let caches = KnownPlace.toolCaches.path(in: Mac.pretendHome)
     private static let code = "\(Mac.pretendHome)/Developer"
     private let downloads = Mutex(0)
@@ -251,16 +251,16 @@ private final class CountedFolders: FolderScanner {
 
     var downloadsAsked: Int { downloads.withLock(\.self) }
 
-    func measure(_ path: String, goesOn: () -> Bool) -> FolderAnswer? {
-        if path == KnownPlace.downloads.path(in: Mac.pretendHome) { downloads.withLock { $0 += 1 } }
-        return inner.measure(path, goesOn: goesOn)
+    var scanner: ForwardingFolderScanner {
+        ForwardingFolderScanner(
+            inner,
+            measure: { [self] inner, path, goesOn in
+                if path == KnownPlace.downloads.path(in: Mac.pretendHome) {
+                    downloads.withLock { $0 += 1 }
+                }
+                return inner.measure(path, goesOn: goesOn)
+            })
     }
-
-    func projects(in codeFolder: String, goesOn: () -> Bool) -> [DependencyProject]? {
-        inner.projects(in: codeFolder, goesOn: goesOn)
-    }
-
-    func isFolder(_ path: String) -> Bool { inner.isFolder(path) }
 }
 
 /// A window that says when it would be dragged, and stays where it is.
@@ -310,7 +310,7 @@ extension OnScreen {
         /// them anew, where the window stood, with the view it showed and the choices of each view.
         @Test(.timeLimit(.minutes(1)))
         func closedItIsLetGoAndOpensAgainWithItsPlaceItsViewAndItsChoices() async throws {
-            let trial = try Trial(mac: .pretend(folders: CountedFolders()))
+            let trial = try Trial(mac: .pretend(folders: CountedFolders().scanner))
             defer { await trial.end() }
             _ = try await trial.open(.disk)
             try await trial.wait { trial.window.diskContent != nil }
@@ -693,7 +693,7 @@ extension OnScreen {
         func aClickOnRescanStartsAScanOfThePretendMacAndTheViewFollowsIt() async throws {
             let folders = CountedFolders()
             let trial = try Trial(
-                mac: .pretend(folders: folders, power: Power(isOnMains: false, charge: 70)))
+                mac: .pretend(folders: folders.scanner, power: Power(isOnMains: false, charge: 70)))
             defer { await trial.end() }
             trial.read()
             let window = try await trial.open(.disk)
@@ -714,7 +714,7 @@ extension OnScreen {
         /// What was made long and what is under the pointer go when the view is left or the window closes. The sort stays.
         @Test(.timeLimit(.minutes(1)))
         func theDiskViewIsFollowedOnlyWhileItIsSeenAndForgottenWhenItIsLeft() async throws {
-            let trial = try Trial(mac: .pretend(folders: CountedFolders()))
+            let trial = try Trial(mac: .pretend(folders: CountedFolders().scanner))
             defer { await trial.end() }
             let window = try await trial.open(.disk)
             try await trial.wait { trial.window.diskContent != nil }
@@ -770,7 +770,7 @@ extension OnScreen {
         @Test(.timeLimit(.minutes(1)))
         func afterOpenSystemSettingsTheRefusedPlacesAreReadOnceMore() async throws {
             let folders = CountedFolders()
-            let trial = try Trial(mac: .pretend(folders: folders))
+            let trial = try Trial(mac: .pretend(folders: folders.scanner))
             defer { await trial.end() }
             let window = try await trial.open(.disk)
             trial.window.diskSession.take(.rescan)

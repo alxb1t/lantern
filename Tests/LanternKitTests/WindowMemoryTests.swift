@@ -96,9 +96,7 @@ private func rights(of file: URL) throws -> Int? {
     for step in 0..<100 {
         memory.remember { $0.frame = CGRect(x: step, y: 0, width: 760, height: 520) }
     }
-    while WindowMemory(folder: folder.url).place.frame?.minX != 99 {
-        try await Task.sleep(for: .milliseconds(5))
-    }
+    try await wait { WindowMemory(folder: folder.url).place.frame?.minX == 99 }
 }
 
 @MainActor

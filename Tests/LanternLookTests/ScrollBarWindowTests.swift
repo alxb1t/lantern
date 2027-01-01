@@ -66,18 +66,11 @@ private final class ListTrial {
     }
 
     func wait(_ name: String, until isSo: @MainActor () throws -> Bool) async throws {
-        let limit = Duration.seconds(8)
-        let end = ContinuousClock.now + limit
-        while try !isSo() {
-            guard ContinuousClock.now < end else {
-                throw RanOut(
-                    description: """
-                        \(name): not so in \(limit). Window \(window.frame), keyboard: \
-                        \(String(describing: window.firstResponder))
-                        """)
-            }
-            try await Task.sleep(for: .milliseconds(20))
-        }
+        try await tryUntil(
+            name, every: .milliseconds(20),
+            state: {
+                "Window \(window.frame), keyboard: \(String(describing: window.firstResponder))"
+            }, until: { try isSo() })
     }
 
     /// What this says, once it has said the same three times in a row: SwiftUI may need some turns to put all in its
@@ -200,14 +193,9 @@ extension OnScreen.LanternWindowTests {
         try await trial.wait("the sidebar with the keyboard") { window.firstResponder !== window }
         for stop in stops {
             let before = window.firstResponder
-            let end = ContinuousClock.now + .seconds(8)
-            while window.firstResponder === before {
-                guard ContinuousClock.now < end else {
-                    throw RanOut(description: "Tab from \(stop) does nothing")
-                }
-                try press(window, "\t", code: 48)
-                try await Task.sleep(for: .milliseconds(50))
-            }
+            try await tryUntil(
+                "Tab from \(stop)", until: { window.firstResponder !== before },
+                by: { try press(window, "\t", code: 48) })
         }
     }
 
@@ -378,11 +366,7 @@ extension OnScreen.LanternWindowTests {
         NotificationCenter.default.post(
             name: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil)
 
-        let end = ContinuousClock.now + .seconds(8)
-        while told.times == 0 {
-            guard ContinuousClock.now < end else { throw RanOut(description: "Nothing was told") }
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        try await wait(for: "a word of the change", within: .seconds(8)) { told.times != 0 }
     }
 
     /// The window goes by the kind of scroll bar that the Mac has, also when the user sets another while it is open.
@@ -402,11 +386,7 @@ extension OnScreen.LanternWindowTests {
             actions: PretendFileActions(), settings: .pretend(engine), scrollBars: bars)
         defer { lantern.window?.close() }
         lantern.open(.load)
-        let end = ContinuousClock.now + .seconds(8)
-        while lantern.window?.isVisible != true {
-            guard ContinuousClock.now < end else { throw RanOut(description: "No window") }
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        try await wait(for: "the window", within: .seconds(8)) { lantern.window?.isVisible == true }
 
         #expect(lantern.barRoom == 15)
         bars.room = 0

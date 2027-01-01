@@ -100,18 +100,18 @@ func anEngineWhoseNoticeIsNeverAnsweredHasEndedFiveSecondsAfterItWasAsked() asyn
         ran.isOver = true
     }
     ended.follow(end, run)
-    while !center.isAsked { try await Task.sleep(for: .milliseconds(5)) }
+    try await wait { center.isAsked }
     // Nobody has asked for the end: the bound does not run.
     #expect(clock.asked == nil)
     #expect(end.ask())
-    while clock.asked == nil { try await Task.sleep(for: .milliseconds(5)) }
+    try await wait { clock.asked != nil }
 
     #expect(clock.asked == .seconds(5))
     try await Task.sleep(for: .milliseconds(100))
     #expect(!ran.isOver)
     #expect(ended.answers == 0)
     clock.pass()
-    while ended.answers == 0 { try await Task.sleep(for: .milliseconds(5)) }
+    try await wait { ended.answers != 0 }
     #expect(ran.isOver)
     #expect(ended.answers == 1)
     #expect(ended.terminations == 0)
@@ -132,7 +132,7 @@ func anEngineThatPutsAllInOrderIsNotKeptWaiting() async throws {
     let run = Task {
         await app.run(show: { _ in icons += 1 }, say: { _ in }, endingBy: clock)
     }
-    while icons < 2 { try await Task.sleep(for: .milliseconds(5)) }
+    try await wait { icons >= 2 }
     run.cancel()
 
     // The clock never moves.
@@ -152,7 +152,7 @@ func anAppWhoseWorkEndsByItselfTerminatesAndOwesNoAnswer() async throws {
     ended.follow(end, work)
 
     work.cancel()
-    while ended.terminations == 0 { try await Task.sleep(for: .milliseconds(5)) }
+    try await wait { ended.terminations != 0 }
 
     #expect(ended.terminations == 1)
     #expect(ended.answers == 0)

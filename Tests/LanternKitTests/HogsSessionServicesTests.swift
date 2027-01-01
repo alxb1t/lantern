@@ -11,11 +11,8 @@ private let home = Mac.pretendHome
 private let loomFile = "\(home)/Library/LaunchAgents/com.acme.loom.plist"
 private let loom = ServiceID(label: "com.acme.loom", domain: .user(Mac.pretendUser))
 
-/// What the view was told last.
-@MainActor
-private final class Shown {
-    var all: [HogsContent] = []
-    var list: HogsContent.Services? { all.last?.services }
+extension Shown where Content == HogsContent {
+    fileprivate var list: HogsContent.Services? { last?.services }
 }
 
 /// The questions for the runs of Apple's, in their order.
@@ -143,7 +140,7 @@ private func services(
 private final class Trial {
     let engine: EngineTrial
     let session: HogsSession
-    let shown = Shown()
+    let shown = Shown<HogsContent>()
     let actions = PretendFileActions()
     /// What was said to VoiceOver.
     let announcer = PretendAnnouncer()
@@ -188,10 +185,6 @@ private final class Trial {
         await following?.value
     }
 
-    func wait(until isSo: () -> Bool) async throws {
-        while !isSo() { try await Task.sleep(for: .milliseconds(5)) }
-    }
-
     func press(_ stop: ServiceStop) { session.take(.press(stop)) }
 
     /// The view says that every row of Apple's that is in the list is on screen.
@@ -227,7 +220,7 @@ func aPressOpensAServiceAndASecondFoldsIt() async throws {
     let trial = try await Trial()
 
     trial.press(.service(loom))
-    try await trial.wait { trial.opened?.starts == "every night at 02:00" }
+    try await wait { trial.opened?.starts == "every night at 02:00" }
     #expect(trial.opened?.definedIn == "~/Library/LaunchAgents/com.acme.loom.plist")
 
     trial.press(.service(loom))
@@ -245,17 +238,17 @@ func aPressOpensAServiceAndASecondFoldsIt() async throws {
 func copyPathPutsThePathOnTheClipboardAndReadsCopiedForTwoSeconds() async throws {
     let trial = try await Trial()
     trial.press(.service(loom))
-    try await trial.wait { trial.opened?.starts.isEmpty == false }
+    try await wait { trial.opened?.starts.isEmpty == false }
 
     trial.press(.copy(loom))
 
     #expect(trial.actions.clipboard == loomFile)
     #expect(trial.opened?.copyTitle == "Copied")
     #expect(trial.actions.shown.isEmpty)
-    try await trial.wait { trial.pauses.durations.count == 1 }
+    try await wait { trial.pauses.durations.count == 1 }
     #expect(trial.pauses.durations == [.seconds(2)])
     trial.pauses.end(0)
-    try await trial.wait { trial.opened?.copyTitle == "Copy path" }
+    try await wait { trial.opened?.copyTitle == "Copy path" }
     await trial.rest()
 }
 
@@ -265,19 +258,19 @@ func copyPathPutsThePathOnTheClipboardAndReadsCopiedForTwoSeconds() async throws
 func aSecondCopyReadsCopiedForItsOwnTime() async throws {
     let trial = try await Trial()
     trial.press(.service(loom))
-    try await trial.wait { trial.opened?.starts.isEmpty == false }
+    try await wait { trial.opened?.starts.isEmpty == false }
     // Each pause begins on a thread of its own: the second copy waits until the pause of the first stands first.
     trial.press(.copy(loom))
-    try await trial.wait { trial.pauses.durations.count == 1 }
+    try await wait { trial.pauses.durations.count == 1 }
     trial.press(.copy(loom))
-    try await trial.wait { trial.pauses.durations.count == 2 }
+    try await wait { trial.pauses.durations.count == 2 }
 
     trial.pauses.end(0)
     await trial.session.copied(1)
 
     #expect(trial.opened?.copyTitle == "Copied")
     trial.pauses.end(1)
-    try await trial.wait { trial.opened?.copyTitle == "Copy path" }
+    try await wait { trial.opened?.copyTitle == "Copy path" }
     await trial.rest()
 }
 
@@ -286,7 +279,7 @@ func aSecondCopyReadsCopiedForItsOwnTime() async throws {
 func showInFinderShowsTheFileThere() async throws {
     let trial = try await Trial()
     trial.press(.service(loom))
-    try await trial.wait { trial.opened?.path != nil }
+    try await wait { trial.opened?.path != nil }
 
     trial.press(.finder(loom))
 
@@ -302,7 +295,7 @@ func aCopiedPathOfAServiceIsSaidAndNothingElseThatIsPressed() async throws {
     let trial = try await Trial()
     trial.press(.group(.apple))
     trial.press(.service(loom))
-    try await trial.wait { trial.opened?.path != nil }
+    try await wait { trial.opened?.path != nil }
     trial.press(.finder(loom))
     trial.session.choose(HogsList.processes)
     trial.session.choose(HogsPeriod.week)
@@ -329,13 +322,13 @@ func theRunsOfApplesAreReadOnceAndOnlyOfTheRowsShown() async throws {
 
     trial.press(.group(.apple))
     trial.seeApples()
-    try await trial.wait { trial.apples == Array(repeating: "4", count: 5) }
+    try await wait { trial.apples == Array(repeating: "4", count: 5) }
     await trial.session.settled()
     #expect(trial.asked.ofApples == (10..<15).map { "com.apple.\($0)" })
 
     trial.press(.more(.apple))
     trial.seeApples()
-    try await trial.wait { trial.apples == Array(repeating: "4", count: 8) }
+    try await wait { trial.apples == Array(repeating: "4", count: 8) }
     await trial.session.settled()
     #expect(trial.asked.ofApples == (10..<18).map { "com.apple.\($0)" })
 
@@ -359,18 +352,18 @@ func leavingTheViewFoldsAllAgain() async throws {
     trial.press(.group(.apple))
     trial.press(.more(.apple))
     trial.seeApples()
-    try await trial.wait { trial.apples == Array(repeating: "4", count: 8) }
+    try await wait { trial.apples == Array(repeating: "4", count: 8) }
     await trial.session.settled()
     await trial.rest()
 
     trial.session.leave()
     trial.follow()
-    try await trial.wait { trial.shown.list?.items.count == items?.count }
+    try await wait { trial.shown.list?.items.count == items?.count }
 
     #expect(trial.shown.list?.items.map(\.id) == items?.map(\.id))
     trial.press(.group(.apple))
     trial.seeApples()
-    try await trial.wait { trial.apples == Array(repeating: "4", count: 5) }
+    try await wait { trial.apples == Array(repeating: "4", count: 5) }
     await trial.session.settled()
     #expect(trial.asked.ofApples.count == 13)
     await trial.rest()
@@ -388,12 +381,12 @@ func aServiceThatFailsOnEachRunSaysHowManyOfItsRunsFailedSinceTheFirstDay() asyn
     trial.press(.service(loom))
 
     await trial.engine.run(for: .seconds(3 * 3_600 + 30))
-    try await trial.wait { trial.opened?.failed.hasPrefix("3 of 3 runs since ") == true }
+    try await wait { trial.opened?.failed.hasPrefix("3 of 3 runs since ") == true }
     #expect(trial.rows.first?.stateWords == "failing")
     #expect(trial.rows.first?.runs == "3")
 
     await trial.engine.run(for: .seconds(2 * 3_600))
-    try await trial.wait { trial.opened?.failed.hasPrefix("4 of 4 runs since ") == true }
+    try await wait { trial.opened?.failed.hasPrefix("4 of 4 runs since ") == true }
     #expect(trial.rows.first?.runs == "4")
     await trial.rest()
 }
@@ -406,7 +399,7 @@ func fiveFailedStartsInTenMinutesReadCrashLoopingFirstAndWarnInTheSidebar() asyn
     let trial = try await Trial { time in Print(runs: 1 + Int(time / 60)) }
 
     await trial.engine.run(for: .seconds(420))
-    try await trial.wait { trial.rows.first?.stateWords == "crash-looping" }
+    try await wait { trial.rows.first?.stateWords == "crash-looping" }
 
     #expect(trial.shown.list?.items.first?.id == .stop(.service(loom)))
     #expect(trial.shown.list?.headline == "3 services, 1 crash-looping")
@@ -423,7 +416,7 @@ func whenTheServicesAreNotGivenTheViewSaysThatTheyAreNotAvailable() async throws
         mac.userServices = PretendReader { nil }
         mac.systemServices = PretendReader { nil }
     })
-    try await trial.wait { trial.shown.list?.headline == "not available" }
+    try await wait { trial.shown.list?.headline == "not available" }
     #expect(trial.shown.list?.isNotGiven == true)
     #expect(trial.shown.list?.items.isEmpty == true)
     await trial.rest()
@@ -431,14 +424,14 @@ func whenTheServicesAreNotGivenTheViewSaysThatTheyAreNotAvailable() async throws
     // Also when the view is left and seen again.
     trial.session.leave()
     trial.follow()
-    try await trial.wait { trial.session.content.services?.headline == "not available" }
+    try await wait { trial.session.content.services?.headline == "not available" }
     await trial.rest()
 
     struct Refused: Error {}
     let alone = HogsSession(AppEngine { throw Refused() }, clock: { clock }, show: { _ in })
     alone.choose(HogsList.services)
     let following = Task { await alone.follow() }
-    while alone.content.services == nil { try await Task.sleep(for: .milliseconds(5)) }
+    try await wait { alone.content.services != nil }
     #expect(alone.content.services?.headline == "not available")
     following.cancel()
     await following.value
@@ -449,13 +442,13 @@ func whenTheServicesAreNotGivenTheViewSaysThatTheyAreNotAvailable() async throws
 @Test(.timeLimit(.minutes(2)))
 func beforeTheFirstAnswerNothingIsSaidOfTheServices() async throws {
     let engine = try await EngineTrial()
-    let shown = Shown()
+    let shown = Shown<HogsContent>()
     let session = HogsSession(
         AppEngine { engine.engine }, clock: { clock }, show: { shown.all.append($0) })
     session.choose(HogsList.services)
     let following = Task { await session.follow() }
     // It follows once it has told of the view with no list, and has asked the engine.
-    while shown.all.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+    try await wait { !shown.all.isEmpty }
     try await Task.sleep(for: .milliseconds(50))
 
     #expect(session.content.services == nil)
@@ -507,7 +500,7 @@ func aRowThatIsScrolledPastIsNotAskedFor() async throws {
     trial.press(.group(.apple))
     trial.seeApples()
     let reading = trial.session.reading
-    try await trial.wait { trial.asked.ofApples.count == 1 }
+    try await wait { trial.asked.ofApples.count == 1 }
 
     trial.session.take(.outOfSight(ServiceID(label: "com.apple.11", domain: .system)))
     gate.open()
@@ -531,7 +524,7 @@ func aRowThatIsNamedBeforeItIsListedAsApplesIsAskedForOnceItIs() async throws {
     #expect(trial.asked.ofApples == [])
 
     trial.press(.group(.apple))
-    try await trial.wait { trial.apples.count == 3 }
+    try await wait { trial.apples.count == 3 }
     await trial.session.settled()
 
     #expect(trial.asked.ofApples == [named.label])
@@ -553,11 +546,11 @@ func theRowsOfAViewThatWasLeftAreNoLongerTakenToBeOnScreen() async throws {
     trial.session.leave()
     let told = trial.shown.all.count
     trial.follow()
-    try await trial.wait {
+    try await wait {
         trial.shown.all.count > told && trial.shown.list?.items.isEmpty == false
     }
     trial.press(.group(.apple))
-    try await trial.wait { trial.apples.count == 3 }
+    try await wait { trial.apples.count == 3 }
     await trial.session.settled()
 
     #expect(trial.asked.ofApples.count == before)
@@ -609,7 +602,7 @@ func aCountOfApplesThatGaveNothingIsNotAskedForWhileTheListStaysOpen() async thr
     trial.session.leave()
     let told = trial.shown.all.count
     trial.follow()
-    try await trial.wait { trial.shown.all.count > told && trial.shown.list != nil }
+    try await wait { trial.shown.all.count > told && trial.shown.list != nil }
     trial.press(.group(.apple))
     trial.seeApples()
     await trial.session.settled()
@@ -634,7 +627,7 @@ func aLatePrintKeepsNoOtherRowFromItsCount() async throws {
     trial.press(.group(.apple))
     trial.seeApples()
     // The first one got no answer in time: it counts as one that gave nothing.
-    try await trial.wait { !trial.session.unread.isEmpty }
+    try await wait { !trial.session.unread.isEmpty }
     // Minutes pass with their readings, and the print is still out.
     await trial.engine.run(for: .seconds(180))
 
@@ -664,12 +657,12 @@ func theCountsAsTheyComeInAreToldOfTogether() async throws {
     trial.seeApples()
     let reading = trial.session.reading
     let told = trial.shown.all.count
-    try await trial.wait { trial.asked.ofApples.count == 3 && trial.pauses.durations.count == 1 }
+    try await wait { trial.asked.ofApples.count == 3 && trial.pauses.durations.count == 1 }
     #expect(trial.pauses.durations == [.milliseconds(500)])
     #expect(trial.shown.all.count == told)
 
     trial.pauses.end(0)
-    try await trial.wait { trial.apples == ["4", "4", "", "", ""] }
+    try await wait { trial.apples == ["4", "4", "", "", ""] }
     gate.open()
     await reading?.value
 
@@ -693,7 +686,7 @@ func nothingIsToldAfterTheViewWasLeft() async throws {
     trial.press(.group(.apple))
     trial.seeApples()
     let reading = trial.session.reading
-    try await trial.wait { trial.asked.ofApples.count == 3 && trial.pauses.durations.count == 1 }
+    try await wait { trial.asked.ofApples.count == 3 && trial.pauses.durations.count == 1 }
     let telling = trial.session.telling
     await trial.rest()
 
@@ -714,13 +707,13 @@ func aLateAnswerOfStartsIsNotShown() async throws {
     let definitions = HeldDefinitions()
     let trial = try await Trial(changing: { $0.definitions = definitions })
     trial.press(.service(loom))
-    try await trial.wait { definitions.count == 1 }
+    try await wait { definitions.count == 1 }
     trial.press(.service(loom))
     trial.press(.service(loom))
     let told = trial.shown.all.count
 
     definitions.gate.open()
-    try await trial.wait { trial.opened?.starts == "at login" }
+    try await wait { trial.opened?.starts == "at login" }
     await trial.session.settled()
 
     #expect(definitions.count == 2)
@@ -743,13 +736,13 @@ func leavingWhileTheCountsOfApplesAreReadDropsThem() async throws {
         })
     trial.press(.group(.apple))
     trial.seeApples()
-    try await trial.wait { trial.asked.ofApples.count == 1 }
+    try await wait { trial.asked.ofApples.count == 1 }
     await trial.rest()
     trial.session.leave()
     let told = trial.shown.all.count
     trial.follow()
     // What the view is told anew: the rows that it names are of that.
-    try await trial.wait {
+    try await wait {
         trial.shown.all.count > told && trial.shown.list?.items.isEmpty == false
     }
     trial.press(.group(.apple))
@@ -757,7 +750,7 @@ func leavingWhileTheCountsOfApplesAreReadDropsThem() async throws {
 
     #expect(trial.asked.ofApples == ["com.apple.10"])
     gate.open()
-    try await trial.wait { trial.apples == ["4", "4", "4"] }
+    try await wait { trial.apples == ["4", "4", "4"] }
     await trial.session.settled()
 
     #expect(
