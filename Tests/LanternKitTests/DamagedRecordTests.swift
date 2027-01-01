@@ -118,3 +118,45 @@ extension Engine {
 
     #expect(usage.heaviest.first?.residentBytes == .max)
 }
+
+/// A date that no record of Lantern's holds would be written back with the counts, and trap on the way. The counts of a
+/// service that were first seen at such a date begin anew, and a last run at one is none.
+@Test(arguments: [Int.max - 10, Int.min + 10, -1])
+func countsWithADateThatCannotBeAreNotWrittenBack(second: Int) async throws {
+    let folder = try TemporaryFolder()
+    do {
+        let database = try Record(folder: folder.url).database
+        for (id, label, firstSeen, lastRun) in [
+            (1, "com.acme.first", second, ago(60)), (2, "com.acme.last", ago(3_600), second),
+        ] {
+            try database.run("INSERT INTO service VALUES (?, 'system', ?)", .int(id), .text(label))
+            try database.run("INSERT INTO service_state VALUES (?, ?, 0)", .int(id), .int(ago(60)))
+            try database.run(
+                "INSERT INTO service_count VALUES (?, 4, 0, 0, ?, 4, 4, ?, 0, NULL)", .int(id),
+                .int(firstSeen), .int(lastRun))
+        }
+    }
+    let trial = try await EngineTrial(
+        in: folder,
+        changing: { mac in
+            mac.userServices = PretendReader([])
+            mac.systemServices = PretendReader(
+                ["com.acme.first", "com.acme.last"].map {
+                    Service(
+                        label: $0, domain: .system, processID: nil, lastExit: .code(0),
+                        program: nil, arguments: [], startsOnDemand: nil)
+                })
+            mac.serviceDetail = PretendServiceDetailReader { _, _ in
+                ServiceDetail(
+                    definition: nil, state: "not running", program: nil, runs: 5, lastExit: .code(0)
+                )
+            }
+        })
+
+    await trial.run(for: .seconds(1))
+
+    let services = try #require(await trial.engine.services)
+    #expect(services.map(\.counts?.runs) == [5, 5])
+    #expect(services.first?.counts?.firstSeen == noticeMorning())
+    #expect(services.last?.counts?.firstSeen == noticeMorning(-3_600))
+}
