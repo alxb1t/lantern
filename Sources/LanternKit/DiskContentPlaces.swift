@@ -141,10 +141,13 @@ extension DiskContent {
         /// A path longer than this loses the folders in its middle.
         private static let longestPath = 32
 
-        private static func shortened(_ path: String) -> String {
+        /// As a path is shown, here and for a project: a long one loses the folders in its middle.
+        static func shortened(_ path: String) -> String {
             let parts = path.split(separator: "/")
             guard path.count > longestPath, parts.count > 3 else { return path }
-            return "\(parts[0])/\(parts[1])/…/\(parts[parts.count - 1])"
+            // One from the root of the disk keeps its slash.
+            let root = path.hasPrefix("/") ? "/" : ""
+            return "\(root)\(parts[0])/\(parts[1])/…/\(parts[parts.count - 1])"
         }
     }
 

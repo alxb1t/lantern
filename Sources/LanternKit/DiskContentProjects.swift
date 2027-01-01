@@ -76,7 +76,7 @@ extension DiskContent {
                 }
             }
             let shown = isLong ? ranked : Array(ranked.prefix(Self.shortest))
-            rows = shown.map { Project($0, now: now, clock: clock) }
+            rows = shown.map { Project($0, home: home, now: now, clock: clock) }
             more = shown.count < ranked.count ? "Show \(ranked.count - shown.count) more" : nil
         }
 
@@ -121,6 +121,10 @@ extension DiskContent {
         /// Its full path: the tooltip, which tells two of one name apart.
         public let path: String
         public let name: String
+        /// As it is shown after the name: from the home folder on, and cut in the middle as that of a known place.
+        public let shownPath: String
+        /// The same whole, for VoiceOver.
+        private let pathFromHome: String
         public let folders: String
         public let size: String
         public let touched: String
@@ -128,15 +132,20 @@ extension DiskContent {
         public let isOld: Bool
 
         public var spoken: String {
-            "\(name), \(folders) \(folders == "1" ? "folder" : "folders"), \(size), last touched \(touched)"
+            [
+                name, pathFromHome, "\(folders) \(folders == "1" ? "folder" : "folders")", size,
+                "last touched \(touched)",
+            ].joined(separator: ", ")
         }
 
         /// Dependency folders of this size or more, in a project untouched for long, stand out.
         private static let largeBytes = 1_000_000_000
 
-        init(_ project: DependencyProject, now: Date, clock: ClockStyle) {
+        init(_ project: DependencyProject, home: String, now: Date, clock: ClockStyle) {
             path = project.path
             name = project.name
+            pathFromHome = CodeFolder.name(of: project.path, home: home)
+            shownPath = DiskContent.Place.shortened(pathFromHome)
             folders = "\(project.folders)"
             size = BytesInWords.onDisk(project.bytes)
             let days = project.lastTouched.map { clock.days(from: $0, to: now) }

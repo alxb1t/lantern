@@ -98,10 +98,7 @@ struct DiskProjects: View {
         let stop = DiskStop.project(row.path)
         return ListRow(isFocused: ringed == stop, isFlush: true) {
             ShareColumns(shares: DiskColumns.projects) {
-                Text(row.name)
-                    .fontWeight(row.isOld ? .semibold : .medium)
-                    .padding(.trailing, Space.three.points)
-                    .cell(.leading)
+                name(row).cell(.leading)
                 Text(row.folders).foregroundStyle(soft).cell()
                 Text(row.size).fontWeight(row.isOld ? .semibold : nil).cell()
                 Text(row.touched)
@@ -114,6 +111,21 @@ struct DiskProjects: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.spoken)
         .accessibilityFocused(heard, equals: stop)
+    }
+
+    /// The name, and after it where the project lies, as in the row of a known place. The path is cut first.
+    private func name(_ row: DiskContent.Project) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.four.points) {
+            Text(row.name)
+                .fontWeight(row.isOld ? .semibold : .medium)
+                .layoutPriority(1)
+            Text(row.shownPath)
+                .font(.token(.path))
+                .foregroundStyle(Color(ColourToken.textSecondary))
+                .truncationMode(.middle)
+        }
+        // A long path ends before the next column, as in the smallest window.
+        .padding(.trailing, Space.three.points)
     }
 
     /// A code folder that is not on this Mac, or that was not read to its end: as a place that is not found, its name

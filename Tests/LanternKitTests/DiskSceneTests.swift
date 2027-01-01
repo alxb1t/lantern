@@ -109,7 +109,7 @@ func theViewSaysTheWordsOfItsFrame(scene: DiskScene) throws {
     #expect(dependencies?.message == frame.message)
     #expect(dependencies?.more == frame.more)
     let rows = dependencies?.rows ?? []
-    let projects = rows.map { [[$0.name], [$0.folders], [$0.size], [$0.touched]] }
+    let projects = rows.map { [[$0.name, $0.shownPath], [$0.folders], [$0.size], [$0.touched]] }
     #expect(projects == Array(frame.projects.dropFirst()))
     if !rows.isEmpty {
         #expect(
@@ -157,6 +157,11 @@ func theViewSaysTheWordsOfItsFrame(scene: DiskScene) throws {
     #expect(crowded.panel?.key.last?.word == "watch")
     #expect(crowded.places.last?.size == "not allowed")
     #expect(crowded.places.contains { $0.used == "10 months ago" && $0.isOld })
+    // A project deep in its code folder, shown in the short list: the smallest window cuts its path.
+    #expect(
+        crowded.dependencies?.rows.map(\.shownPath).contains("~/Code/…/loom-pattern-editor") == true
+    )
+    #expect(crowded.dependencies?.count == "250 in 19 projects")
 
     // What no frame shows either: the rows of what is not on this Mac, the place with the longest path among them.
     let elsewhere = DiskScene.elsewhere

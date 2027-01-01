@@ -54,7 +54,7 @@ The levels scale with the core count: busy starts at 6 × cores, overloaded abov
 | overloaded | above 130 | Lantern, overloaded |
 | no data yet | there is no data (section 8) | Lantern, no data yet |
 
-**The mark** is a dot at the top right. It shows on any look while any view holds a *warn*. It does not show for *watch*. With no data no view has a state (sections 4, 5 and 8), so no view holds a *warn* then: the unlit lantern stands alone until the next reading of the load (plan 12, D13).
+**The mark** is a dot at the top right. It shows on any look while any view holds a *warn*. It does not show for *watch*. With no data no view has a state (sections 4, 5 and 8), so no view holds a *warn* then: the unlit lantern stands alone until the next reading of the load (plan 12, D13). A marked icon says `warning` after the label of its look, such as `Lantern, load calm, warning` (plan 14).
 
 The look is drawn from the 1-minute load average. It changes only after two readings in a row agree, so that it does not flicker. Each look is a fixed drawing. It is not a live value.
 
@@ -205,9 +205,9 @@ First day: the list title reads `CPU time since 13:44`, and the chart by hour ha
 2. The key: `Known places` 70 GB, `Everything else` 304 GB, `Free` 86 GB.
 3. The disk bar. The key and the bar sit on one panel. The upper bar is the whole disk, to scale. The lower bar enlarges the known places, because at full scale most of them are too thin to name.
 4. *Known places*: name, path, size, last used. Biggest first. Headers: `Known places`, `Size`, `Last used`.
-5. *Dependency folders*: beside the heading, the count `250 in 19 projects`; at the right, the label `Sort by` and the switch `Size` or `Untouched`. Columns: `Project`, `Folders`, `Size`, `Project last touched`. The list shows its first 3 projects, and under them `Show 16 more`, with the count of the rest. A click shows all of them; the list stays long until the view is left.
+5. *Dependency folders*: beside the heading, the count `250 in 19 projects`; at the right, the label `Sort by` and the switch `Size` or `Untouched`. Columns: `Project`, `Folders`, `Size`, `Project last touched`. The list shows its first 3 projects, and under them `Show 16 more`, with the count of the rest. A click shows all of them; the list stays long until the view is left. After the name of a project stands its path from `~`, as in a known place: in `type.path` and `text.secondary`, shortened in the middle when it is long, and the first to be cut when the window is narrow. A project outside the home folder has its full path, shortened the same way. VoiceOver hears the path whole, after the name (plan 14, D6). The tooltip of a project is its full path.
 
-Pointer over a place, in the bar or in the list: both light up, and the row shows `Show in Finder` and `Copy path` as two symbols. Parts too narrow for a name show it in a tooltip, with the size: `Go modules, 0.8 GB`. A long path is shortened in the middle.
+Pointer over a place, in the bar or in the list: both light up, and the row shows `Show in Finder` and `Copy path` as two symbols. Parts too narrow for a name show it in a tooltip, with the size: `Go modules, 0.8 GB`. A long path is shortened in the middle, and VoiceOver hears it whole.
 
 Known places in this version: `~/.cache`, `~/Library/Caches`, `~/Library/Containers/com.docker.docker`, `~/.ollama/models`, `~/Downloads`, `~/.npm`, `~/go/pkg/mod`. Names: Tool caches, App caches, Docker, Ollama models, Downloads, npm cache, Go modules.
 
