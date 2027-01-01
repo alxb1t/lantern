@@ -152,8 +152,11 @@ let settings: [Picture] = SettingsScene.allCases.flatMap { scene in
 }
 
 /// What the app says when it cannot do its work (plan 12, D14 and D15), in its longest words. No frames.
-var lost = PopoverScene.normal.overview
-lost.trouble = .minuteNotRecorded
+let lost: Overview = {
+    var overview = PopoverScene.normal.overview
+    overview.trouble = .minuteNotRecorded
+    return overview
+}()
 let trouble: [Picture] =
     Picture.inBoth("popover-record-in-use", width: 320, height: 247) { _ in
         PopoverView(PopoverContent(Overview(trouble: .recordInUse), clock: PopoverScene.clock))
