@@ -465,3 +465,225 @@ private func tooWide(in text: String) -> [Int] {
     let text = [wide, "| \(wide) |", "```", diagram, "```", diagram].joined(separator: "\n")
     #expect(tooWide(in: text) == [1, 4])
 }
+
+/// The constants that a Swift text declares with `static let`: each name with its value as the code writes it, its line
+/// breaks and spaces made one. A value that brackets hold open goes on over the lines that follow.
+private func constants(in code: String) -> [(name: String, value: String)] {
+    var constants: [(name: String, value: String)] = []
+    var open: (name: String, value: String)?
+    for line in code.components(separatedBy: "\n") {
+        let bare = line.trimmingCharacters(in: .whitespaces)
+        if open != nil {
+            open?.value += " " + bare
+        } else if !bare.hasPrefix("//"),
+            let found = bare.firstMatch(of: /\bstatic let ([A-Za-z0-9_]+)(?::[^=]+)? =(.*)/)
+        {
+            open = (String(found.output.1), String(found.output.2))
+        }
+        guard let one = open, !madeOne(one.value).isEmpty,
+            one.value.filter({ "([{".contains($0) }).count
+                <= one.value.filter({ ")]}".contains($0) }).count
+        else { continue }
+        constants.append((one.name, madeOne(one.value)))
+        open = nil
+    }
+    return constants
+}
+
+/// A text with its line breaks and spaces made one.
+private func madeOne(_ text: String) -> String {
+    text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+}
+
+/// Where the tables of a document do not say of the limits what the code does. A table with the columns *name* and
+/// *value* holds limits: those of `limits`, each of which has one row, or with a column *file* those of the file that a
+/// row names.
+private func limitFaults(
+    limits: String, document: String, file: (String) -> String?
+) -> [String] {
+    var faults: [String] = []
+    var rows: [String: [String]] = [:]
+    var elsewhere: Set<String> = []
+    for table in tables(of: document) {
+        guard let nameColumn = table.head.firstIndex(of: "name"),
+            let valueColumn = table.head.firstIndex(of: "value")
+        else { continue }
+        let fileColumn = table.head.firstIndex(of: "file")
+        for row in table.rows {
+            func span(_ column: Int) -> String? {
+                column < row.count ? spans(of: row[column]).first : nil
+            }
+            guard let name = span(nameColumn), let value = span(valueColumn).map(madeOne) else {
+                faults.append("a row without a name or a value: \(row.joined(separator: " | "))")
+                continue
+            }
+            guard let fileColumn else {
+                rows[name, default: []].append(value)
+                continue
+            }
+            guard let path = span(fileColumn), let code = file(path) else {
+                faults.append("\(name) names no file that is there")
+                continue
+            }
+            if !elsewhere.insert("\(path) \(name)").inserted {
+                faults.append("\(name) of \(path) has two rows")
+            }
+            let found = constants(in: code).filter { $0.name == name }.map(\.value)
+            if found.isEmpty {
+                faults.append("\(path) has no \(name)")
+            } else if !found.contains(value) {
+                faults.append("\(name) of \(path) is \(found[0]), and \(value) in its row")
+            }
+        }
+    }
+    let kept = constants(in: limits)
+    for limit in kept {
+        let values = rows[limit.name] ?? []
+        if values.isEmpty {
+            faults.append("\(limit.name) has no row")
+        } else if values.count > 1 {
+            faults.append("\(limit.name) has \(values.count) rows")
+        } else if values[0] != limit.value {
+            faults.append("\(limit.name) is \(limit.value), and \(values[0]) in its row")
+        }
+    }
+    let names = Set(kept.map(\.name))
+    faults += rows.keys.filter { !names.contains($0) }.sorted()
+        .map { "\($0) has a row, and is no limit" }
+    return faults
+}
+
+@Test func everyLimitHasOneRow() throws {
+    func text(_ path: String) -> String? {
+        try? String(contentsOf: packageFolder.appending(path: path), encoding: .utf8)
+    }
+    let limits = try #require(text("Sources/LanternKit/Rules/Limits.swift"))
+    let document = try #require(text("docs/limits.md"))
+    // One whose value is on many lines, and a table of those that are kept elsewhere.
+    #expect(constants(in: limits).contains { $0.name == "givingWay" && $0.value.hasSuffix("]") })
+    #expect(tables(of: document).contains { $0.head.contains("file") && !$0.rows.isEmpty })
+    #expect(limitFaults(limits: limits, document: document, file: text) == [])
+}
+
+/// The limits of an invented loom, and the table that says them.
+private let loomLimits = """
+    enum Limits {
+        // A comment: static let threads = 9
+        static let threads = 3
+        package static let pause = Duration.seconds(60 * 5)
+        static let steps: [Step] = [
+            Step(at: .seconds(1)),
+            Step(at: .seconds(2)),
+        ]
+    }
+    """
+private let loomRows = [
+    "| name | value |",
+    "|---|---|",
+    "| `threads` | `3` |",
+    "| `pause` | `Duration.seconds(60 * 5)` |",
+    "| `steps` | `[ Step(at: .seconds(1)), Step(at: .seconds(2)), ]` |",
+]
+
+private func loomFaults(_ limits: String = loomLimits, _ rows: [String] = loomRows) -> [String] {
+    limitFaults(limits: limits, document: rows.joined(separator: "\n")) {
+        $0 == "Sources/Loom/Warp.swift" ? "struct Warp {\n    static let ends = 0...40\n}" : nil
+    }
+}
+
+@Test func aLimitThatIsChangedIsFound() {
+    #expect(loomFaults() == [])
+    #expect(
+        loomFaults(loomLimits.replacing("threads = 3", with: "threads = 4"))
+            == ["threads is 4, and 3 in its row"])
+    #expect(loomFaults(loomLimits.replacing(".seconds(2)", with: ".seconds(3)")).count == 1)
+}
+
+@Test func aLimitThatIsAddedOrRemovedIsFound() {
+    let added = loomLimits.replacing("threads = 3", with: "threads = 3\n    static let knots = 2")
+    #expect(loomFaults(added) == ["knots has no row"])
+    let removed = loomLimits.replacing("    static let threads = 3\n", with: "")
+    #expect(loomFaults(removed) == ["threads has a row, and is no limit"])
+}
+
+@Test func aRowThatStandsTwiceIsFound() {
+    #expect(loomFaults(loomLimits, loomRows + ["| `threads` | `3` |"]) == ["threads has 2 rows"])
+}
+
+@Test func aLimitThatIsKeptElsewhereIsHeldToItsFile() {
+    func elsewhere(_ rows: String...) -> [String] {
+        loomFaults(loomLimits, loomRows + ["", "| name | value | file |", "|---|---|---|"] + rows)
+    }
+    let right = "| `ends` | `0...40` | `Sources/Loom/Warp.swift` |"
+    #expect(elsewhere(right) == [])
+    #expect(elsewhere(right, right) == ["ends of Sources/Loom/Warp.swift has two rows"])
+    #expect(
+        elsewhere("| `ends` | `0...41` | `Sources/Loom/Warp.swift` |")
+            == ["ends of Sources/Loom/Warp.swift is 0...40, and 0...41 in its row"])
+    #expect(
+        elsewhere("| `weft` | `1` | `Sources/Loom/Warp.swift` |")
+            == ["Sources/Loom/Warp.swift has no weft"])
+    #expect(
+        elsewhere("| `ends` | `0...40` | `Sources/Loom/Weft.swift` |")
+            == ["ends names no file that is there"])
+}
+
+/// The decisions of a document whose source is not there: a cell of a column *source* is `plan 07, D1` or `brief, Q3`,
+/// and the file of that plan, or the brief, has a row that begins with that number. `text` gives the text of that file.
+private func decisionFaults(in document: String, text: (_ plan: String?) -> String?) -> [String] {
+    tables(of: document).flatMap { table -> [String] in
+        guard let column = table.head.firstIndex(of: "source") else { return [] }
+        return table.rows.compactMap { row in
+            let source = column < row.count ? row[column] : ""
+            guard
+                let found = source.wholeMatch(of: /plan ([0-9]{2}), (D[0-9]+)|brief, ([QA][0-9]+)/),
+                let number = found.output.2 ?? found.output.3,
+                let file = text(found.output.1.map { String($0) }),
+                file.contains("\n| \(number) |")
+            else { return "no source \"\(source)\": \(row.first ?? "")" }
+            return nil
+        }
+    }
+}
+
+@Test func everyDecisionHasItsSource() throws {
+    let factory = packageFolder.appending(path: ".factory")
+    let plans = factory.appending(path: "iterations")
+    let names = try FileManager.default.contentsOfDirectory(atPath: plans.path)
+    let document = try String(
+        contentsOf: packageFolder.appending(path: "docs/decisions.md"), encoding: .utf8)
+    #expect(tables(of: document).contains { $0.head.contains("source") && !$0.rows.isEmpty })
+    let faults = decisionFaults(in: document) { plan in
+        guard let plan else {
+            return try? String(contentsOf: factory.appending(path: "brief.md"), encoding: .utf8)
+        }
+        return names.first { $0.hasPrefix("\(plan)-") }.flatMap {
+            try? String(contentsOf: plans.appending(path: $0), encoding: .utf8)
+        }
+    }
+    #expect(faults == [])
+}
+
+@Test func aDecisionWithoutItsSourceIsFound() {
+    let document = """
+        | decision | source |
+        |---|---|
+        | weaves | plan 07, D1 |
+        | spins | brief, A2 |
+        | dyes | plan 07, D9 |
+        | knots | plan 08, D1 |
+        | mends | the loom |
+        """
+    let faults = decisionFaults(in: document) { plan in
+        switch plan {
+        case "07": "\n| D1 | weaves |\n"
+        case nil: "\n| A2 | spins |\n"
+        default: nil
+        }
+    }
+    #expect(
+        faults == [
+            "no source \"plan 07, D9\": dyes", "no source \"plan 08, D1\": knots",
+            "no source \"the loom\": mends",
+        ])
+}

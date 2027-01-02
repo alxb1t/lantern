@@ -3,7 +3,8 @@
 **Three layers: a library that reads, keeps and decides, a library that draws, and a library that acts outside the
 app.** The app is a few lines that put them together. Where each file lies is in [code-map.md](code-map.md), what
 happens at run time in [how-it-works.md](how-it-works.md), and what is read for each value in
-[readings.md](readings.md).
+[readings.md](readings.md). The numbers are in [limits.md](limits.md), and why it is so in
+[decisions.md](decisions.md).
 
 ## Targets
 

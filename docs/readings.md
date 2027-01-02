@@ -30,7 +30,7 @@ or, where it has none, of a trial program. `not timed` means that no figure was 
 - After a sleep, or a time in which the engine was held up, the load is read at once; the services 15 s later, and on
   battery the processes too; the health no sooner.
 - A reading inside the app that hangs holds up no other: who asked goes on after a limit, and the reader is not asked
-  again until it answers. The limits are in `Sources/LanternKit/Rules/Limits.swift`.
+  again until it answers. Every limit is listed in [limits.md](limits.md).
 - When the engine costs too much, the services and then the processes are read less often
   (`Sources/LanternKit/Engine/Thrift.swift`). The load never is.
 

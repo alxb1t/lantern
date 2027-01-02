@@ -2,7 +2,7 @@
 
 **One process: an engine that reads the Mac on a schedule and keeps a record, and screens that ask it while somebody
 looks.** The parts are in [architecture.md](architecture.md), each value and its reader in [readings.md](readings.md).
-This is one run, from the start to the end.
+This is one run, from the start to the end; why it is so stands in [decisions.md](decisions.md).
 
 ## The start
 
@@ -54,7 +54,7 @@ and a wait until the next errand is due.
 - **A row** holds the highest load since the row before, the time above the limit of the overload, and the processes
   with the most CPU time.
 - **Rules** turn readings into states with no clock and no file of their own: the level of the load, a `KnownService`
-  with its state, the *watch* and *warn* of the health. Their numbers are in `Sources/LanternKit/Rules/Limits.swift`.
+  with its state, the *watch* and *warn* of the health. Their numbers are in [limits.md](limits.md).
 - **`tell`** sends an `Engine.Change` to everybody who listens to `Engine.changes`.
 
 ## The schedule
