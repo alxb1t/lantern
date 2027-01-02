@@ -3,7 +3,7 @@
 # come first, the slowest last.
 CHECKS := toolchain format build tests
 
-.PHONY: check check-screen app version dmg trial readings disk engine cost cost-app peak frame pictures readme-pictures pictures-in-log pictures-from-log $(CHECKS)
+.PHONY: check check-screen app version dmg uninstall trial readings disk engine cost cost-app peak frame pictures readme-pictures pictures-in-log pictures-from-log $(CHECKS)
 .NOTPARALLEL:
 
 # What make starts below a shell for Intel runs translated, and system_profiler then answers as an Intel Mac: the battery
@@ -156,6 +156,36 @@ VERSION = $(shell plutil -extract CFBundleShortVersionString raw -o - Sources/ap
 version:
 	@version="$(VERSION)"; [ -n "$$version" ] && echo "$$version" || \
 		{ echo "error: the version cannot be read from Sources/app/Info.plist"; exit 1; }
+
+# Takes Lantern off this Mac (README, *Remove*): the app in Applications, its data folder with the record and the
+# settings, and the preferences that macOS keeps for it. It removes what has these names and nothing else, and says each
+# thing that it removed. It ends no program: while Lantern runs it stops, and says how to quit it. What the user allowed
+# stays in System Settings. It is the user's to run, and never a session's. A test gives it names in a folder of its
+# own; a name that is not Lantern's is refused.
+UNINSTALL_APP ?= /Applications/Lantern.app
+UNINSTALL_DATA ?= $(HOME)/Library/Application Support/io.github.alxb1t.lantern
+UNINSTALL_DOMAIN ?= io.github.alxb1t.lantern
+UNINSTALL_PROGRAM ?= Lantern
+
+uninstall:
+	@app="$(UNINSTALL_APP)"; data="$(UNINSTALL_DATA)"; domain="$(UNINSTALL_DOMAIN)"; \
+	case "$$app" in */Lantern.app) ;; *) echo "error: $$app is no Lantern.app"; exit 1;; esac; \
+	case "$$data" in */io.github.alxb1t.lantern) ;; *) echo "error: $$data is not the data folder of Lantern"; exit 1;; esac; \
+	if pgrep -x "$(UNINSTALL_PROGRAM)" > /dev/null; then \
+		echo "Lantern runs, and this ends no program. Switch off Start at login in its settings, then Quit Lantern with a right-click on the lantern, and run this again."; \
+		exit 1; \
+	fi; \
+	removed=0; \
+	for path in "$$app" "$$data"; do \
+		[ -e "$$path" ] || continue; \
+		rm -rf "$$path" || { echo "error: $$path could not be removed"; exit 1; }; \
+		echo "removed $$path"; removed=1; \
+	done; \
+	if defaults read "$$domain" > /dev/null 2>&1; then \
+		defaults delete "$$domain" && echo "removed the preferences of $$domain" && removed=1; \
+	fi; \
+	[ $$removed = 1 ] || echo "Nothing of Lantern is on this Mac."; \
+	echo "What you allowed stays in System Settings: under Notifications, under Privacy & Security, and under General, Login Items & Extensions."
 
 # The disk image of a release, .build/Lantern-<version>.dmg: the bundle of `make app` and a link to /Applications, and
 # nothing else (plan 13, D5). The image is not signed. It is made in a folder of its own under .build/ and attached
@@ -422,18 +452,17 @@ pictures:
 	@rm -f "$(PICTURES)"/*.png
 	swift run $(STRICT) pictures "$(PICTURES)"
 
-# The pictures that README.md shows, drawn as all the others and copied into the repo (plan 18, D16). They are red when
-# one of them is not drawn. `theReadmeShowsThePicturesThatTheMakefileLists` holds the list to the folder and the README.
-README_PICTURES := popover-normal.dark load-peak-selected.dark hogs-processes.dark hogs-services.dark \
-	disk-scanned.dark health-now.dark settings.dark load-now.light
+# The pictures that README.md shows are screenshots, taken into the repo: each screen in the app's own window, on the
+# screen and in front, with the sample data of the pretend Mac, as macOS shows it there. For some seconds windows open
+# and a second lantern stands in the menu bar. macOS asks once whether the program that started make may record the
+# screen: that is for the person at the Mac to answer, and a session does not run this for them where it is refused.
+# It is red when one of them is not taken. `theReadmeShowsThePicturesThatTheMakefileLists` holds the list to the folder
+# and the README.
+README_PICTURES := popover-normal.dark load-now.dark hogs-services.dark disk-scanned.dark health-now.dark
 
-readme-pictures: pictures
+readme-pictures:
 	@mkdir -p "$(CURDIR)/docs/pictures"
-	@for name in $(README_PICTURES); do \
-		cp "$(PICTURES)/$$name.png" "$(CURDIR)/docs/pictures/$$name.png" || \
-			{ echo "error: there is no picture $$name"; exit 1; }; \
-		echo "docs/pictures/$$name.png"; \
-	done
+	swift run $(STRICT) pictures --screenshots "$(CURDIR)/docs/pictures" $(README_PICTURES)
 
 pictures-in-log: pictures
 	@for picture in "$(PICTURES)"/*.png; do \

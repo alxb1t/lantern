@@ -74,5 +74,24 @@ func aServiceGoesByWhatItDoes(state: ServiceState, status: Status) {
 func theStateOfAServiceComesFromItsProcessItsLastExitAndItsFailedStarts(
     id: Int32?, lastExit: LastExit, failedStarts: Int, state: ServiceState
 ) {
-    #expect(ServiceState(processID: id, lastExit: lastExit, failedStarts: failedStarts) == state)
+    #expect(
+        ServiceState(
+            processID: id, lastExit: lastExit, failedStarts: failedStarts, isApples: false)
+            == state)
+}
+
+/// One of Apple's that ended with an error is idle: nobody but Apple can mend it, and its runs are not counted. A
+/// crash loop is one for any service.
+@Test(
+    arguments: [
+        (nil, LastExit.code(1), 0, ServiceState.idle), (nil, .signal(11), 4, .idle),
+        (nil, .code(0), 0, .idle), (412, .code(1), 0, .running),
+        (nil, .code(1), 5, .crashLooping), (412, .code(1), 5, .crashLooping),
+    ] as [(Int32?, LastExit, Int, ServiceState)])
+func aServiceOfApplesIsNotFailingByItsLastExit(
+    id: Int32?, lastExit: LastExit, failedStarts: Int, state: ServiceState
+) {
+    #expect(
+        ServiceState(processID: id, lastExit: lastExit, failedStarts: failedStarts, isApples: true)
+            == state)
 }

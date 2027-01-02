@@ -4,6 +4,20 @@
 What only a real Mac can prove is tried on one with the skill `/mac-pass`. A new kind of check becomes a part of
 `make check`.
 
+## What the tests show
+
+| claim | shown by |
+|---|---|
+| each push is checked on a Mac at GitHub: the format, a build with warnings as errors, and the tests | `.github/workflows/check.yml`, `Makefile` |
+| the tests give the app a pretend Mac, so that a failing battery or a crash loop can be tried | `Sources/LanternPretend/PretendMac.swift` |
+| a reading that hangs holds up no other | `aBatteryThatHangsHoldsUpNoOther`, `aDiskThatHangsHoldsUpNoOther`, `aPrintThatHangsHoldsUpNoOther` |
+| a load that cannot be read, or a row that cannot be written, is said on screen | `aLoadThatHangsIsNoData`, `aRowThatIsNotWrittenIsSaidUntilOneIsWritten` |
+| a night asleep is a gap in the record, not a row of zeros | `aNightAsleepIsAGapInTheRecord` |
+| a file that is no record, or one of a newer Lantern, is left as it is, and rows that cannot be true do not stop it | `theEngineStartsOnARecordWithRowsThatCannotBeTrue`, `aFileThatIsNoRecordIsRefusedAndLeftAsItIs`, `aRecordOfANewerVersionIsRefusedAndLeftAsItIs` |
+| when Lantern itself costs too much, it reads less often | `aBusyDayWithDearToolsGivesWayInItsOrderAndComesBack` |
+
+What shows that it only reads is in [security.md](security.md).
+
 ## make check
 
 It runs four steps in this order, stops at the first red one, and changes no file in git.
@@ -98,7 +112,7 @@ A screen is held against the frame of its name, by eye.
 | `make pictures` | each screen drawn from the pretend Mac into `.build/pictures/`, under the name of its frame; no window |
 | `make pictures-in-log` | the same as text in the output, which GitHub's run does on a branch |
 | `make pictures-from-log` | the pictures of such a log, back in `.build/pictures/`: `LOG=job.log` |
-| `make readme-pictures` | the pictures of the README, drawn anew into `docs/pictures/`; red when one is not drawn |
+| `make readme-pictures` | the screenshots of the README, taken anew into `docs/pictures/`: each screen in the app's window on the screen, with the sample data; windows open, and macOS asks once for the right to record the screen; red when one is not taken |
 
 A picture is of a window that is never shown: a system control is drawn as in a window that is not in front, so that a
 switch that is on is grey. Its tint is judged on a screen.

@@ -5,6 +5,9 @@ import LanternPretend
 
 // Draws each screen that is built into a folder, `pictures <folder>`: each under the name of its frame in
 // `design/html/`, for a reviewer who lays the two side by side. No window appears on the screen.
+//
+// `pictures --screenshots <folder> <name> …` takes a screenshot of each of these screens instead, for the README: the
+// screen is shown in a window on the screen, in front, and macOS takes the picture (`Screenshot.swift`).
 
 /// The window with the Load view.
 let windows: [Picture] = LoadScene.allCases.flatMap { scene in
@@ -222,11 +225,20 @@ let screens: [Picture] =
     // The items of the sidebar, the controls and the marks of a state, each as it looks by itself.
     + Picture.inBoth("component-controls", width: 740, height: 880) { _ in ComponentControls() }
 
-guard let folder = CommandLine.arguments.dropFirst().first else {
+// It keeps itself out of the Dock, with a window on the screen too.
+NSApplication.shared.setActivationPolicy(.accessory)
+let arguments = Array(CommandLine.arguments.dropFirst())
+if arguments.first == "--screenshots" {
+    guard arguments.count > 2 else {
+        print("Of which screens, and into which folder? pictures --screenshots <folder> <name> …")
+        exit(1)
+    }
+    Screenshot.take(Array(arguments.dropFirst(2)), of: screens, into: arguments[1])
+}
+guard let folder = arguments.first else {
     print("Into which folder?")
     exit(1)
 }
-NSApplication.shared.setActivationPolicy(.accessory)
 do {
     for picture in screens {
         let file = URL(filePath: folder).appending(path: "\(picture.name).png")

@@ -67,7 +67,8 @@ private final class HeldDefinitions: ServiceDefinitionReader {
         }
         gate.pass()
         return Reading(
-            ServiceDefinition(runsAtLoad: number > 1, isKeptRunning: number == 1), how: "pretended")
+            ServiceDefinition(runsAtLoad: number > 1, keepAlive: number == 1 ? [.always] : []),
+            how: "pretended")
     }
 
     var count: Int { read.withLock(\.self) }

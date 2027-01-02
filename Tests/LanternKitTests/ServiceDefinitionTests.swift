@@ -43,6 +43,20 @@ private func interval(_ seconds: Int) -> String {
 
 private let atLoad = "<key>RunAtLoad</key><true/>"
 private let keptAlive = "<key>KeepAlive</key><true/>"
+private func keepAlive(_ rules: String) -> String {
+    "<key>KeepAlive</key><dict>\(rules)</dict>"
+}
+
+/// A rule of `KeepAlive` that names things, each with whether it is to be there.
+private func state(_ key: String, _ name: String, _ isThere: Bool) -> String {
+    "<key>\(key)</key><dict><key>\(name)</key><\(isThere)/></dict>"
+}
+
+private func events(_ streams: String...) -> String {
+    let streams = streams.map { "<key>\($0)</key><dict/>" }
+    return "<key>LaunchEvents</key><dict>\(streams.joined())</dict>"
+}
+
 private let watches = "<key>WatchPaths</key><array><string>/tmp/loom</string></array>"
 
 /// The keys of a definition, and what is said of when it starts.
@@ -93,7 +107,55 @@ private let cases: [(String, String)] = [
         "when a file changes"
     ),
     (keptAlive, "kept running"),
-    ("<key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>", "kept running"),
+    (keepAlive("<key>SuccessfulExit</key><false/>"), "restarted if it exits with an error"),
+    (keepAlive("<key>SuccessfulExit</key><true/>"), "restarted if it exits without an error"),
+    (keepAlive("<key>Crashed</key><true/>"), "restarted if it crashes"),
+    (keepAlive("<key>Crashed</key><false/>"), "restarted unless it crashes"),
+    (
+        keepAlive("<key>SuccessfulExit</key><false/><key>Crashed</key><true/>"),
+        "restarted if it crashes or exits with an error"
+    ),
+    // It counts from the first start on demand: the rule is the same.
+    (
+        keepAlive("<key>AfterInitialDemand</key><true/><key>SuccessfulExit</key><false/>"),
+        "restarted if it exits with an error"
+    ),
+    (keepAlive(state("PathState", "/tmp/loom", true)), "kept running while a file is there"),
+    (keepAlive(state("PathState", "/tmp/loom", false)), "kept running while a file is not there"),
+    (
+        keepAlive(state("OtherJobEnabled", "com.acme.shuttle", true)),
+        "kept running while another service is on"
+    ),
+    (
+        keepAlive(state("OtherJobEnabled", "com.acme.shuttle", false)),
+        "kept running while another service is off"
+    ),
+    (keepAlive("<key>NetworkState</key><true/>"), "kept running while the network is up"),
+    (keepAlive("<key>NetworkState</key><false/>"), "kept running while the network is down"),
+    (
+        keepAlive("<key>Crashed</key><true/>" + state("PathState", "/tmp/loom", true)),
+        "restarted if it crashes, and kept running while a file is there"
+    ),
+    (
+        atLoad + events("com.apple.iokit.matching") + keepAlive("<key>Crashed</key><true/>"),
+        "at login, when matching hardware appears, and restarted if it crashes"
+    ),
+    (events("com.apple.iokit.matching"), "when matching hardware appears"),
+    (events("com.apple.notifyd.matching"), "on a notification of the system"),
+    (
+        events("com.apple.distnoted.matching", "com.apple.notifyd.matching"),
+        "on a notification of the system"
+    ),
+    (events("com.apple.xpc.activity"), "when macOS schedules it"),
+    (events("com.apple.bg.system.task"), "when macOS schedules it"),
+    (events("com.apple.fsevents.matching") + watches, "when a file changes"),
+    (events("com.acme.loom.events"), "on an event of the system"),
+    (
+        events("com.apple.xpc.activity", "com.acme.loom.events", "com.apple.iokit.matching"),
+        "when matching hardware appears, when macOS schedules it, and on an event of the system"
+    ),
+    ("<key>StartOnMount</key><true/>", "when a disk is mounted"),
+    (atLoad + "<key>StartOnMount</key><true/>", "at login, and when a disk is mounted"),
     ("<key>KeepAlive</key><false/>", "on demand"),
     ("<key>Sockets</key><dict/>", "on demand"),
     ("<key>MachServices</key><dict><key>com.acme.loom</key><true/></dict>", "on demand"),
@@ -115,8 +177,19 @@ private let cases: [(String, String)] = [
     (calendar("Hour=24 Minute=0"), "as its definition says"),
     (calendar("Weekday=1 Hour=2 Minute=0") + interval(0), "as its definition says"),
     ("<key>StartCalendarInterval</key><dict/>", "as its definition says"),
-    ("<key>StartOnMount</key><true/>", "as its definition says"),
     ("<key>LaunchEvents</key><dict/>", "as its definition says"),
+    ("<key>LaunchEvents</key><true/>", "as its definition says"),
+    // A rule of `KeepAlive` that there are no words for, whatever else starts it.
+    (keepAlive(""), "as its definition says"),
+    (keepAlive("<key>AfterInitialDemand</key><true/>"), "as its definition says"),
+    (atLoad + keepAlive("<key>Woven</key><true/>"), "as its definition says"),
+    (keepAlive("<key>Crashed</key><string>yes</string>"), "as its definition says"),
+    (
+        keepAlive(
+            "<key>PathState</key><dict><key>/tmp/a</key><true/><key>/tmp/b</key><false/></dict>"),
+        "as its definition says"
+    ),
+    (keepAlive("<key>PathState</key><dict/>"), "as its definition says"),
 ]
 
 @Test(arguments: cases)

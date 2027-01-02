@@ -26,7 +26,7 @@ There are three states: *ok*, *watch*, *warn*. They are the only things in the a
 |---|---|---|---|
 | Load | calm: below 60. busy: 60 to 130 | overloaded: above 130 | never |
 | Disk, free space | 46 GB or more (10%) | below 46 GB | below 23 GB (5%) |
-| Service | running, idle | failing: the last run ended with an error | crash-looping: 5 or more failed starts in 10 minutes |
+| Service | running, idle | failing: the last run ended with an error, and the service is not Apple's | crash-looping: 5 or more failed starts in 10 minutes |
 | Battery | above 80% and condition "Normal" | 80% or less, condition "Normal" | condition is not "Normal" |
 | SSD | self-test "Verified" | wear 80% or more, if the Mac gives wear | self-test is not "Verified", or wear 100% |
 | Heat | thermal state nominal or fair | serious | critical |
@@ -195,7 +195,11 @@ Who installed a service:
 
 `Since` is when the service entered its present state. `Last exit` reads `none` when the service has not ended yet.
 
+A service of Apple's whose last run ended with an error is idle, and `Last exit` has its code: many of them end so in the usual course, and only Apple can mend one. A crash loop is one for every service.
+
 A click on a row, or Return, opens it. The detail sits on a panel under the row. It shows *Runs* (the command), *Defined in* (the file), *Starts* in plain words (`every night at 02:00`), *Last run* with its result (`today 02:00, ended with exit code 1`), *Failed* as a share of the runs (`134 of 134 runs`), and two buttons: `Show in Finder` and `Copy path`. Both act on the file named in *Defined in*. After `Copy path` the button reads `Copied` for 2 seconds.
+
+*Starts* names each way that the service is started, and then when macOS starts it again: `when the Mac starts, when matching hardware appears, and restarted if it crashes`. `kept running` stands only where its definition keeps it so without a condition. A run that Lantern did not see has no time: *Last run* reads `not seen yet`, and with what macOS says of its end, `not seen yet; macOS says: ended with exit code 1`. *Failed* of a service of Apple's reads `not counted for Apple's services`.
 
 First day: the list title reads `CPU time since 13:44`, and the chart by hour has bars only for the hours that exist. The services list is complete from the first minute; `Runs` is then the count macOS gives. Frame: `hogs-first-day`.
 

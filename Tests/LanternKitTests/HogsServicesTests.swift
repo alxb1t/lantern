@@ -200,7 +200,7 @@ extension HogsContent.Services {
         "21 Dec 02:00, ended by signal 6"
     ),
     (ServiceRun(at: now - 27 * 60, result: nil), "today 14:05, still running"),
-    (nil, "not seen yet"),
+    (nil, "not seen yet; macOS says: ended with exit code 0"),
 ])
 func theLastRunIsSaidByItsDayAndHowItEnded(run: ServiceRun?, words: String) throws {
     let counts = ServiceCounts(
@@ -210,6 +210,28 @@ func theLastRunIsSaidByItsDayAndHowItEnded(run: ServiceRun?, words: String) thro
 
     #expect(list.opened?.lastRun == words)
     #expect(list.opened?.failed == "0 of 1 run since 26 Dec")
+}
+
+/// macOS says how the last run ended also where Lantern did not see it, and the detail says no less than the row.
+/// Of Apple's an exit code of 0 stands also where no run has ended, and says nothing.
+@Test(
+    arguments: [
+        (ServiceOwner.apple, LastExit.code(1), "not seen yet; macOS says: ended with exit code 1"),
+        (.apple, .signal(6), "not seen yet; macOS says: ended by signal 6"),
+        (.apple, .code(0), "not seen yet"),
+        (.otherSoftware, .code(78), "not seen yet; macOS says: ended with exit code 78"),
+        (.otherSoftware, .code(0), "not seen yet; macOS says: ended with exit code 0"),
+        (.otherSoftware, .never, "not seen yet"),
+    ] as [(ServiceOwner, LastExit, String)])
+func aLastRunThatWasNotSeenIsSaidAsMacOSSaysItEnded(
+    owner: ServiceOwner, lastExit: LastExit, words: String
+) throws {
+    let list = try built([service("a", owner, lastExit: lastExit)]) {
+        $0.unfolded = [.apple: true]
+        $0.opened = id("a")
+    }
+
+    #expect(list.opened?.lastRun == words)
 }
 
 @Test func whatIsNotKnownOfAServiceIsSaidSo() throws {
@@ -225,7 +247,7 @@ func theLastRunIsSaidByItsDayAndHowItEnded(run: ServiceRun?, words: String) thro
     #expect(mine.opened?.definedIn == "not available")
     #expect(mine.opened?.path == nil)
     #expect(mine.opened?.failed == "not seen yet")
-    #expect(apples.opened?.failed == "not available")
+    #expect(apples.opened?.failed == "not counted for Apple's services")
     #expect(apples.opened?.lastRun == "not seen yet")
     // Without a file the two buttons are not stops of the keyboard.
     #expect(!mine.stops.contains(.copy(id("a"))))

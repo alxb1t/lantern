@@ -88,7 +88,7 @@ The structural rules of `AGENTS.md`. "no test" means that nothing in `make check
 | a trial's bundle needs a folder of its own | `aTrialWithoutAFolderOfItsOwnIsRefused` |
 | a folder named for it that holds somebody else's files is refused | `aFolderWithSomebodyElsesFilesIsRefused` |
 | the app is signed ad hoc, with the hardened runtime and no entitlement | `theAppIsSignedWithTheHardenedRuntimeAndNoEntitlement` |
-| one package, no code from others, macOS 27 | `Package.swift` |
+| one package, no code from others, built for macOS 26 and later and tried on macOS 27 alone | `Package.swift` |
 
 The tests that read the sources look for the usual names of a thing. They are nets against a slip, not proof against
 somebody who hides a call.

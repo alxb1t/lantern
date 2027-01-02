@@ -178,6 +178,8 @@ extension HogsContent.Services {
     private static let shortest = 5
     private static let notAvailable = "not available"
     private static let notSeen = "not seen yet"
+    /// Lantern counts no run of Apple's: the Mac would give them.
+    private static let notCounted = "not counted for Apple's services"
 
     /// Nothing before the services are read, or before it is known that they will not be.
     public init?(_ listing: ServiceListing, clock: ClockStyle = .system) {
@@ -263,10 +265,10 @@ extension HogsContent.Services {
                     clock.isSameDay(run.at, listing.now)
                     ? "today" : clock.dayWords(for: run.at, seenFrom: listing.now)
                 return "\(day) \(clock.words(for: run.at)), \(words(for: run.result))"
-            } ?? notSeen
+            } ?? notSeen + (unseenEnd(of: service).map { "; macOS says: \(words(for: $0))" } ?? "")
         let failed: String
         if service.isApples {
-            failed = notAvailable
+            failed = notCounted
         } else if let counts = service.counts, counts.seenRuns > 0 {
             let runs = counts.seenRuns == 1 ? "run" : "runs"
             let day = clock.dayWords(for: counts.firstSeen, seenFrom: listing.now)
@@ -280,6 +282,16 @@ extension HogsContent.Services {
             definedIn: service.definition.map(short) ?? notAvailable, path: service.definition,
             starts: listing.starts ?? "", lastRun: lastRun, failed: failed,
             isCopied: listing.isCopied)
+    }
+
+    /// How macOS says that the last run ended, where Lantern saw no run: the detail says no less than the row. Of
+    /// Apple's an exit code of 0 stands also where no run has ended.
+    private static func unseenEnd(of service: KnownService) -> LastExit? {
+        switch service.lastExit {
+        case .never: nil
+        case .code(0) where service.isApples: nil
+        case .code, .signal: service.lastExit
+        }
     }
 
     private static func words(for result: LastExit?) -> String {

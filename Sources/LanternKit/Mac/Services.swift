@@ -42,18 +42,20 @@ public enum LastExit: Equatable, Sendable {
 public enum ServiceState: Int, CaseIterable, Sendable {
     case idle = 0
     case running = 1
-    /// It does not run, and its last run ended with an error.
+    /// It does not run, and its last run ended with an error. Never one of Apple's.
     case failing = 2
     /// It starts, fails and starts again, whether it runs at the moment or not.
     case crashLooping = 3
 
-    public init(processID: Int32?, lastExit: LastExit, failedStarts: Int) {
+    /// One of Apple's that ended with an error is idle: many do in the usual course, nobody but Apple can mend one,
+    /// and their runs are not counted. Its exit is said all the same. A crash loop is one for any service.
+    public init(processID: Int32?, lastExit: LastExit, failedStarts: Int, isApples: Bool) {
         if failedStarts >= Limits.crashLoop {
             self = .crashLooping
         } else if processID != nil {
             self = .running
         } else {
-            self = lastExit.isFailure ? .failing : .idle
+            self = lastExit.isFailure && !isApples ? .failing : .idle
         }
     }
 
