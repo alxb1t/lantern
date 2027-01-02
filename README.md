@@ -1,12 +1,11 @@
 # Lantern
 
-**A small app in the menu bar of a Mac that shows what the machine is doing: how busy it is, what has used the
-processor, what fills the disk, and how it holds up.** It only reads and shows: it ends no program, deletes no file
-and opens no network connection. You light the lantern to see what goes on under the hood.
+**A menu bar app for the Mac that shows its load, its resource hogs, its disk and its health.** It only reads: it ends
+no program, deletes no file and opens no network connection.
 
-<img src="docs/pictures/popover-normal.dark.png" width="320" alt="The popover under the menu bar icon: one line each for Load, Disk, Hogs and Health, with the failing service and the memory pressure marked watch">
+<img src="docs/pictures/popover-normal.dark.png" width="346" alt="The popover under the menu bar icon: one line each for Load, Disk, Hogs and Health, with the failing service and the memory pressure marked watch">
 
-The pictures here are drawn from the app's own views, with sample data.
+The pictures here are screenshots of the app, showing sample data.
 
 ## Four views
 
@@ -26,8 +25,6 @@ The window follows the appearance of macOS, or stays light or dark as you choose
 The processes that used the most CPU time over a day or over 7 days, and every background service with its state:
 running, idle, failing or crash-looping.
 
-<img src="docs/pictures/hogs-processes.dark.png" width="760" alt="Hogs, Processes: processes ranked by CPU time over the last 24 hours, each with its app, a bar for each hour and its memory">
-
 <img src="docs/pictures/hogs-services.dark.png" width="760" alt="Hogs, Services: a failing service opened, with what it runs, where it is defined and how often it failed, above the other services">
 
 ### Disk
@@ -43,14 +40,6 @@ The battery, the SSD, the heat, the memory and the crash reports, each with its 
 
 <img src="docs/pictures/health-now.dark.png" width="760" alt="The Health view: a row each for battery, SSD, heat, memory and crashes, with a figure, a state and a trend">
 
-### Notifications and settings
-
-Lantern interrupts for two things only: an overload that lasts, and a health warning.
-
-<img src="docs/pictures/settings.dark.png" width="760" alt="The settings sheet: Start at login, Appearance, the two kinds of notifications, each switched on, and the folders that hold code projects">
-
-The three switches in this picture are on. They are grey because the picture is of a window that is not in front.
-
 ## How it works
 
 One process reads the Mac on a schedule: the load and the processes each minute on mains and each five minutes on
@@ -58,36 +47,8 @@ battery, more often while the Mac is busy, and on mains while you look. It keeps
 of detail and the daily health values for good, and the screens are drawn from what it has read. More in [how it
 works](docs/how-it-works.md); every document is listed in [docs/](docs/README.md).
 
-## Why it is reliable
-
-| claim | shown by |
-|---|---|
-| each push is checked on a Mac at GitHub: the format, a build with warnings as errors, and the tests | `.github/workflows/check.yml`, `Makefile` |
-| the tests give the app a pretend Mac, so that a failing battery or a crash loop can be tried | `Sources/LanternPretend/PretendMac.swift` |
-| a reading that hangs holds up no other | `aBatteryThatHangsHoldsUpNoOther`, `aDiskThatHangsHoldsUpNoOther`, `aPrintThatHangsHoldsUpNoOther` |
-| a load that cannot be read, or a row that cannot be written, is said on screen | `aLoadThatHangsIsNoData`, `aRowThatIsNotWrittenIsSaidUntilOneIsWritten` |
-| a night asleep is a gap in the record, not a row of zeros | `aNightAsleepIsAGapInTheRecord` |
-| a file that is no record, or one of a newer Lantern, is left as it is, and rows that cannot be true do not stop it | `theEngineStartsOnARecordWithRowsThatCannotBeTrue`, `aFileThatIsNoRecordIsRefusedAndLeftAsItIs`, `aRecordOfANewerVersionIsRefusedAndLeftAsItIs` |
-| when Lantern itself costs too much, it reads less often | `aBusyDayWithDearToolsGivesWayInItsOrderAndComesBack` |
-
-How all of this is tried, and what only a real Mac can prove, is in [testing](docs/testing.md).
-
-## Why it is secure
-
-| claim | shown by |
-|---|---|
-| it opens no network connection | `nothingOpensAConnection` |
-| it writes in its own data folder and nowhere else | `nothingButTheRecordWrites`, `theEngineWritesInItsOwnFolderAlone`, `theRealWalkOfAScanChangesNothingOutsideItsOwnFolder` |
-| no control deletes a file, or quits or stops another program | `nothingButTheRecordWrites`, `nothingEndsAnotherProgram` |
-| it asks for no password | `nothingButTheRunnerStartsAProcess` |
-| it starts three tools of the system and no other, each by its full path, with fixed arguments and no shell | `theThreeToolsAreAClosedSet`, `eachToolIsRunWithFixedArguments`, `aToolGetsItsArgumentsAsTheyAreWithoutAShell` |
-| no code from others is in it; SQLite and the frameworks are the system's | `Package.swift` |
-| it runs with the hardened runtime and no entitlement | `theAppIsSignedWithTheHardenedRuntimeAndNoEntitlement` |
-
-Of what it does outside itself, you notice its own login item, its notifications, and three buttons that open Finder,
-put a path on the clipboard or open System Settings; none of them changes a file of yours. The app is signed ad hoc and
-not notarised, so no developer's name stands behind a download. [Security](docs/security.md) says all that is read,
-written and started, and what Lantern does not defend against. Report a security fault in private, as [it says
+What shows that it is reliable is in [testing](docs/testing.md). What it reads, writes and starts, and what it does not
+defend against, is in [security](docs/security.md); report a security fault in private, as [it says
 there](docs/security.md#reporting-a-fault).
 
 ## What it needs
@@ -117,11 +78,9 @@ From then on Lantern opens as any app.
 
 ### At the first start
 
-| what happens | when | to change it |
-|---|---|---|
-| Lantern adds itself to your login items | at its first start from an Applications folder | switch off `Start at login` in its settings, the gear in the popover |
-| macOS asks whether Lantern may send notifications | when the first one is due | System Settings, `Notifications` |
-| macOS asks for access to folders it guards, such as `Downloads` | at the first scan, which starts when you click `Rescan` in Disk; later scans run by themselves once a day on mains | System Settings, `Privacy & Security` |
+- Lantern adds itself to your login items. To change it: `Start at login` in its settings, the gear in the popover.
+- macOS asks whether Lantern may send notifications, when the first one is due.
+- macOS asks for access to the folders it guards, such as `Downloads`, at the first scan: click `Rescan` in Disk.
 
 ## Install from source
 
@@ -144,16 +103,18 @@ signature is ad hoc, so macOS may ask for the folders again.
 
 ## Remove
 
-1. Switch off `Start at login` in Lantern's settings. Only a Lantern that runs from an Applications folder can take
-   itself out of the login items; if it is already gone, use System Settings, `General`, `Login Items & Extensions`.
-2. Quit Lantern and move it to the Trash.
-3. Delete what it leaves, if you want it gone:
+1. Switch off `Start at login` in Lantern's settings, and quit Lantern.
+2. In a clone of this repo, run `make uninstall`. It removes the app from Applications, its record and settings, and
+   the preferences that macOS keeps for it, and says what it removed.
 
-| what stays | where |
-|---|---|
-| the record and the settings: `lantern.db` with `lantern.db-wal`, `settings.json`, `window.json`, `lock` | `~/Library/Application Support/io.github.alxb1t.lantern/` |
-| the preferences that macOS keeps for it | `defaults delete io.github.alxb1t.lantern` |
-| what you allowed or refused | System Settings, under `Notifications` and under `Privacy & Security`, `Files & Folders` |
+Without a clone, the same by hand:
+
+```
+rm -rf /Applications/Lantern.app ~/Library/"Application Support"/io.github.alxb1t.lantern
+defaults delete io.github.alxb1t.lantern
+```
+
+What you allowed or refused stays in System Settings, under `Notifications` and under `Privacy & Security`.
 
 ## How it is built
 

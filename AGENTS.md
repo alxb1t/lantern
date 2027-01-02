@@ -52,7 +52,7 @@ the machine and shows its load, its resource hogs, its disk and its health. This
   whose identifier ends in `.trial`: the released app ignores them. A trial's bundle without a folder of its own refuses
   to start. A trial of the app has a bundle identifier of its own, opens its windows where nobody sees them, and stops
   only what it started, by its number. Installing into Applications, registering at login and answering a permission
-  prompt of macOS are the operator's to do.
+  prompt of macOS are the operator's to do, and so is `make uninstall`, which removes the installed app and its record.
 - **One heavy thing at a time.** The operator's Mac has 16 GB: one build or one run of the tests, then the next.
 - **What wins:** an iteration's plan, then `design/SPEC.md`, then `tokens.json`, then the HTML frames.
 - **`make frame NAME=load-now.dark`** draws a frame of the design as a picture, in `.build/frames/`. Where the design

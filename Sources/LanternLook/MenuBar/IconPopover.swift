@@ -52,11 +52,7 @@ package final class IconPopover: NSObject, NSPopoverDelegate {
         self.bringBack = bringBack
         self.giveBack = giveBack
         super.init()
-        popover.behavior = .applicationDefined
-        // Its own ground also lies under the arrow. So the size is that with the room for one, at each side.
-        popover.hasFullSizeContent = true
-        popover.contentSize = PopoverView.size.with(
-            NSEdgeInsets(top: 13, left: 13, bottom: 13, right: 13))
+        popover.beLanterns()
         popover.delegate = self
     }
 
@@ -130,9 +126,7 @@ package final class IconPopover: NSObject, NSPopoverDelegate {
 
         bringAppBack()
         popover.show(relativeTo: icon.bounds, of: icon, preferredEdge: .minY)
-        // Another macOS may have an arrow of another size.
-        let size = PopoverView.size.with(keys.safeAreaInsets)
-        if popover.contentSize != size { popover.contentSize = size }
+        popover.fitLanterns(around: keys)
         (icon as? NSButton)?.highlight(true)
         if let window {
             window.makeKey()
@@ -189,5 +183,21 @@ extension CGSize {
     fileprivate func with(_ insets: NSEdgeInsets) -> CGSize {
         CGSize(
             width: width + insets.left + insets.right, height: height + insets.top + insets.bottom)
+    }
+}
+
+extension NSPopover {
+    /// The popover as Lantern has it, before it has its content. It opens and closes by the app's word alone.
+    package func beLanterns() {
+        behavior = .applicationDefined
+        // Its own ground also lies under the arrow. So the size is that with the room for one, at each side.
+        hasFullSizeContent = true
+        contentSize = PopoverView.size.with(NSEdgeInsets(top: 13, left: 13, bottom: 13, right: 13))
+    }
+
+    /// Once it is shown, around its content: another macOS may have an arrow of another size.
+    package func fitLanterns(around content: NSView) {
+        let size = PopoverView.size.with(content.safeAreaInsets)
+        if contentSize != size { contentSize = size }
     }
 }

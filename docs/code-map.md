@@ -79,6 +79,7 @@ one.
 | `make app` | puts `Lantern.app` together in `.build/`, writes the commit into it and signs it for this Mac; red when the program holds code of `LanternTools` |
 | `make version` | prints the version of the `Info.plist` |
 | `make dmg` | makes `.build/Lantern-<version>.dmg`, the disk image of a release, from the bundle |
+| `make uninstall` | takes Lantern off this Mac: the app in Applications, its data folder and its preferences; it stops while Lantern runs. The user's to run, never a session's |
 | `make trial` | starts a trial's bundle for a few seconds, with a name and a folder of its own and no window to see, and removes the bundle |
 | `make readings` | prints every value of this Mac, with how it was read and how long that took |
 | `make disk` | scans the places that macOS does not guard and sets them against `du`; red above 5%, and when a place was not allowed |
@@ -88,7 +89,7 @@ one.
 | `make peak` | a real peak, printed with its processes; never a part of `make check` |
 | `make frame` | draws a frame of the design as a picture: `NAME=load-now.dark` |
 | `make pictures` | draws each screen into `.build/pictures/`, under the name of its frame; no window |
-| `make readme-pictures` | draws the screens and copies those of the README into `docs/pictures/` |
+| `make readme-pictures` | takes a screenshot of each screen of the README, in the app's window on the screen with the sample data, into `docs/pictures/` |
 | `make pictures-in-log` | the pictures as text in the output, for a run on GitHub |
 | `make pictures-from-log` | turns such a log back into pictures: `LOG=job.log` |
 

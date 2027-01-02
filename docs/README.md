@@ -56,4 +56,4 @@ the pictures of GitHub's run. The other steps are in [extending.md](extending.md
 | `design/` | the design; `design/README.md` says how to read it, and `design/SPEC.md` is its source of truth |
 | `.factory/brief.md`, `.factory/iterations/` | what the version is, and the plan of each iteration |
 | `.claude/skills/` | the harness that builds a plan |
-| `docs/pictures/` | the pictures of the [README](../README.md), drawn by `make readme-pictures` |
+| `docs/pictures/` | the screenshots of the [README](../README.md), taken by `make readme-pictures` |

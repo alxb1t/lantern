@@ -7,11 +7,11 @@ import SwiftUI
 struct Picture {
     /// That of the frame: `popover-normal.dark`.
     let name: String
-    private let size: NSSize
-    private let isDark: Bool
-    private let view: AnyView
+    let size: NSSize
+    let isDark: Bool
+    let view: AnyView
     /// Whether it is that of the window, with its three buttons.
-    private var isWindow = false
+    private(set) var isWindow = false
     /// The settings sheet over the window, when there is one.
     private var sheet: (view: AnyView, height: Double)?
 
