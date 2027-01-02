@@ -929,3 +929,25 @@ private func oldestMacOS(ofBundle text: String) -> String? {
     #expect(readme.contains("macOS 26 or later"))
     #expect(readme.contains("tried on macOS 27"))
 }
+
+/// The file of the icon that `make app` builds the bundle's icon from, as `APP_ICON` of a Makefile names it.
+private func appIcon(ofMakefile text: String) -> String? {
+    text.firstMatch(of: /(?m)^APP_ICON := .*\/([^\/\s]+)$/).map { String($0.output.1) }
+}
+
+/// The files of `design/icons/` that a README shows.
+private func iconsShown(by readme: String) -> [String] {
+    readme.matches(of: /<img[^>]*\bsrc="design\/icons\/([^"]+)"/).map { String($0.output.1) }
+}
+
+/// The design holds two versions of the app icon, and the app has the second, the lantern alone (brief, Q15). The
+/// README shows the icon that the app has on the Mac, and no other.
+@Test func theReadmeShowsTheIconThatTheAppIsBuiltWith() throws {
+    let icon = try #require(appIcon(ofMakefile: try text(of: "Makefile")))
+    #expect(icon == "app-icon-alone-1024.png")
+    #expect(iconsShown(by: try text(of: "README.md")) == [icon])
+    #expect(
+        appIcon(ofMakefile: "IN := .build\nAPP_ICON := $(DESIGN)/icons/wick.png\n") == "wick.png")
+    #expect(
+        iconsShown(by: "<p><img src=\"design/icons/wick.png\" width=\"160\"></p>") == ["wick.png"])
+}

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="design/icons/app-icon-1024.png" width="160" alt="The app icon: a lit lantern in the snow at night, before a red house">
+  <img src="design/icons/app-icon-alone-1024.png" width="160" alt="The app icon: a lit lantern in the snow at night">
 </p>
 
 <h1 align="center">Lantern</h1>
@@ -16,7 +16,7 @@
   <a href="docs/README.md"><b>Docs</b></a>
 </p>
 
-<p align="center">macOS 26 or later · Apple silicon · MIT · no code from others</p>
+<p align="center">macOS 26 or later · Apple silicon · MIT · no third-party code</p>
 
 <p align="center">
   <img src="docs/pictures/popover-normal.dark.png" width="346" alt="The popover under the menu bar icon: one line each for Load, Disk, Hogs and Health, with the failing service and the memory pressure marked watch">
