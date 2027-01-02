@@ -35,6 +35,36 @@ func targetsOfThePackage() throws -> [Target] {
             contentsOf: packageFolder.appending(path: "Package.swift"), encoding: .utf8))
 }
 
+/// The imports of a library that draws, in the files below `sources` whose path begins so. `Cocoa` brings AppKit.
+private func importsOfWindows(below sources: URL, in place: String) throws -> [String] {
+    try swiftFiles(below: sources).filter { $0.hasPrefix(place) }.flatMap { name in
+        let text = try String(contentsOf: sources.appending(path: name), encoding: .utf8)
+        return matches(of: [#"\bimport\s+(\w+\s+)?(AppKit|SwiftUI|Cocoa)\b"#], in: text)
+            .map { "\(name): \($0)" }
+    }
+}
+
+/// What has no looks compiles without what draws them: Linux builds it and tests it.
+@Test(arguments: ["LanternKit/", "LanternLook/Tokens/", "LanternLook/Drawings/"])
+func whatHasNoLooksImportsNoAppKitAndNoSwiftUI(place: String) throws {
+    let sources = packageFolder.appending(path: "Sources")
+    // A place that is not there would be read as one that imports nothing.
+    #expect(try swiftFiles(below: sources).contains { $0.hasPrefix(place) })
+    #expect(try importsOfWindows(below: sources, in: place) == [])
+}
+
+@Test func anImportOfWhatDrawsIsFound() throws {
+    let folder = try tree([
+        "Loom/Weave.swift": "import Foundation\n// import SwiftUI\nimport struct SwiftUI.Color",
+        "Loom/Old/Warp.swift": "@preconcurrency import AppKit\nimport AppKitLike",
+        "Spool/Knot.swift": "import Cocoa",
+    ])
+
+    #expect(
+        try importsOfWindows(below: folder.url, in: "Loom/")
+            == ["Loom/Old/Warp.swift: import AppKit", "Loom/Weave.swift: import struct SwiftUI"])
+}
+
 /// Plan 17: the app holds no code that only a command line program runs, and what acts outside it lies in a library of
 /// its own, which the program that draws the pictures does not link.
 @Test func theAppAndThePicturesLinkWhatIsTheirsAlone() throws {

@@ -35,3 +35,31 @@ private func appInfo() throws -> [String: Any] {
     let newest = try #require(changelog.split(separator: "\n").first { $0.hasPrefix("## ") })
     #expect(newest.split(separator: " ").dropFirst().first.map(String.init) == version)
 }
+
+/// What is wrong with how a Makefile signs the app (plan 11, D2): it is signed ad hoc, with the hardened runtime and
+/// with no entitlement.
+private func faultsOfTheSigning(in makefile: String) -> [String] {
+    let signing = makefile.split(separator: "\n")
+        .map { $0.trimmingCharacters(in: .whitespaces) }
+        .filter { $0.hasPrefix("codesign ") && $0.contains("--sign") }
+    guard !signing.isEmpty else { return ["nothing is signed"] }
+    return signing.filter {
+        !$0.contains("--options runtime ") || !$0.contains("--sign - ")
+            || $0.contains("--entitlements")
+    }
+}
+
+@Test func theAppIsSignedWithTheHardenedRuntimeAndNoEntitlement() throws {
+    let makefile = try String(
+        contentsOf: packageFolder.appending(path: "Makefile"), encoding: .utf8)
+    #expect(faultsOfTheSigning(in: makefile) == [])
+}
+
+@Test(arguments: [
+    #"codesign --force --sign - "$(BUNDLE)""#,
+    #"codesign --force --options runtime --sign "Loom Weaver" "$(BUNDLE)""#,
+    #"codesign --force --options runtime --entitlements loom.entitlements --sign - "$(BUNDLE)""#,
+])
+func aSigningThatGivesMoreIsFound(line: String) {
+    #expect(faultsOfTheSigning(in: "app:\n\t\(line)\n") == [line])
+}

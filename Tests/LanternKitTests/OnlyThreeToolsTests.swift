@@ -74,6 +74,14 @@ func eachToolIsRunWithFixedArguments(tool: SystemTool) {
 /// have, an exception that its file does not hold, and a known file that is gone. A file is named by its path from
 /// `sources`.
 private func faultsOfTheStarters(in sources: URL, known: [String: [String]]) throws -> [String] {
+    try faults(
+        in: sources, known: known, saying: "can start a process", finding: waysToStartAProcess)
+}
+
+/// The same for whatever `finding` looks for in the text of a file.
+private func faults(
+    in sources: URL, known: [String: [String]], saying: String, finding: (String) -> [String]
+) throws -> [String] {
     var faults: [String] = []
     var read: Set<String> = []
     for name in try FileManager.default.subpathsOfDirectory(atPath: sources.path).sorted() {
@@ -83,9 +91,9 @@ private func faultsOfTheStarters(in sources: URL, known: [String: [String]]) thr
         else { continue }
         read.insert(name)
         let allowed = known[name] ?? []
-        let found = waysToStartAProcess(in: text)
+        let found = finding(text)
         let others = withoutExceptions(allowed, found)
-        if !others.isEmpty { faults.append("\(name) can start a process: \(others)") }
+        if !others.isEmpty { faults.append("\(name) \(saying): \(others)") }
         faults += allowed.filter { !found.contains($0) }.map { "\(name) has no \($0) any more" }
     }
     return faults + Set(known.keys).subtracting(read).sorted().map { "\($0) is gone" }
@@ -128,6 +136,60 @@ func aStartOfAProcessInAFileThatMovedIsFound(name: String) throws {
                 "LanternKit/Loom.swift has no popen any more",
                 "LanternKit/Spool.swift is gone",
             ])
+}
+
+/// Where a program is ended, and on purpose: by its path from `Sources/`, the whole of each name that is found there.
+private let enders = [
+    // `Quit Lantern` ends Lantern itself, when the engine has put all in order.
+    "LanternKit/AppEnd.swift": ["terminate("],
+    "LanternOutside/LanternApp.swift": ["NSApplication.shared.terminate("],
+    // A tool of the runner's own that is late, with what it started.
+    "LanternKit/Mac/SystemToolRunner.swift": ["kill("],
+    // `make peak` ends the busy loops that it started. The app does not link it.
+    "peak/Loops.swift": ["kill("],
+]
+
+/// The names of the usual ways to end a program or to take a service out.
+private func waysToEndAProgram(in source: String) -> [String] {
+    matches(
+        of: [
+            #"\bkill(pg)?\s*\("#, #"\b(pthread_kill|proc_terminate|task_terminate)\b"#,
+            #"[\w.]*\bterminate\s*\("#, #"[\w.]*\bforceTerminate\b"#,
+            #"\bNSRunningApplication\b"#, #"\bSMJob\w*"#,
+        ], in: source)
+}
+
+/// No control of the app quits another program or stops a service: a net against a slip, as the one above. That the
+/// tools only print is held by `eachToolIsRunWithFixedArguments`, and that no file is deleted by
+/// `nothingButTheRecordWrites`.
+@Test func nothingEndsAnotherProgram() throws {
+    #expect(
+        try faults(
+            in: packageFolder.appending(path: "Sources"), known: enders,
+            saying: "can end a program", finding: waysToEndAProgram) == [])
+}
+
+@Test(arguments: [
+    "kill(id, SIGTERM)", "killpg(group, SIGKILL)", "proc_terminate(id, &signal)", "app.terminate()",
+    "running.forceTerminate()", "NSRunningApplication(processIdentifier: id)",
+    "SMJobRemove(kSMDomainUserLaunchd, label, nil, true, nil)",
+    "#selector(NSApplication.terminate(_:))",
+])
+func aWayToEndAProgramIsFound(code: String) throws {
+    let folder = try tree(["LanternLoom/Shuttle.swift": code])
+
+    let found = try faults(
+        in: folder.url, known: [:], saying: "can end a program", finding: waysToEndAProgram)
+
+    #expect(found.count == 1 && found[0].hasPrefix("LanternLoom/Shuttle.swift can end a program"))
+}
+
+@Test(arguments: [
+    "func applicationWillTerminate(_ notification: Notification) {}", "return .terminateLater",
+    "// kill(id, SIGKILL)", "skill(id)", "terminate: { quit() }",
+])
+func whatEndsNoProgramIsLeftAlone(code: String) {
+    #expect(waysToEndAProgram(in: code) == [])
 }
 
 /// The six ways to act on macOS that the app has, as its code would name them.
