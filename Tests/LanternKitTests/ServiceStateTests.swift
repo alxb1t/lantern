@@ -184,6 +184,36 @@ extension EngineTrial {
     #expect(await trial.engine.overview.status(of: .hogs) == .ok)
 }
 
+/// Apple's own end with an error in the usual course, as the loader of a firmware that has nothing to load. Its exit
+/// is said, and it has no mark. One with a label of Apple's that the system does not define is a service as any other.
+@Test func aServiceOfApplesThatEndedWithAnErrorIsIdleAndOneThatOnlyHasItsLabelIsFailing()
+    async throws
+{
+    let trial = try await Services(
+        system: { _ in
+            [
+                service("com.apple.shuttled", .system, lastExit: .code(1)),
+                service("com.apple.spindled", .system, lastExit: .code(1)),
+            ]
+        },
+        detail: { _, label, _ in
+            let folder = label == "com.apple.shuttled" ? "/System/Library" : "/Library"
+            return detail(runs: 1, lastExit: .code(1), in: "\(folder)/LaunchDaemons/\(label).plist")
+        }
+    ).trial()
+
+    await trial.run(for: .seconds(1))
+
+    let shuttled = try #require(await trial.service("com.apple.shuttled"))
+    #expect(shuttled.isApples)
+    #expect(shuttled.state == .idle)
+    #expect(shuttled.lastExit == .code(1))
+    let spindled = try #require(await trial.service("com.apple.spindled"))
+    #expect(!spindled.isApples)
+    #expect(spindled.state == .failing)
+    #expect(await trial.engine.services?.headline == "2 services, 1 failing")
+}
+
 /// Its run count is not read. A new process number after a failed exit is a failed start.
 @Test func aServiceOfApplesThatStartsAnewFiveTimesAfterAFailedExitIsCrashLooping() async throws {
     let asked = Counter()

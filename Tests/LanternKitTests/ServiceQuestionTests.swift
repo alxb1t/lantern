@@ -29,7 +29,7 @@ private func trial(
         }
         mac.definitions = PretendDefinitionReader([
             file: ServiceDefinition(runsAtLoad: true),
-            shuttleFile: ServiceDefinition(isKeptRunning: true),
+            shuttleFile: ServiceDefinition(keepAlive: [.always]),
         ])
     })
     await trial.run(for: .seconds(1))
@@ -55,7 +55,7 @@ extension EngineTrial {
     #expect(await trial.file(of: shuttle) == nil)
     let before = asked.value
 
-    #expect(await trial.engine.definition(of: shuttle) == ServiceDefinition(isKeptRunning: true))
+    #expect(await trial.engine.definition(of: shuttle) == ServiceDefinition(keepAlive: [.always]))
 
     #expect(await trial.file(of: shuttle) == shuttleFile)
     #expect(asked.value == before + 1)

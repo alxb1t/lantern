@@ -63,7 +63,10 @@ parts work in [how-it-works.md](how-it-works.md). `—` in *why* says that the s
 | `Since` is when the record saw the service enter its state | macOS does not say | plan 04, D4 |
 | *Mine* is a service of your own that runs unsigned code from your home; a script that an interpreter runs, or one known by its ending, counts as not signed | read through the code-signing interface | plan 04, D5 |
 | `Starts` is worded from the definition file by fixed cases, and else reads `as its definition says` | — | plan 04, D7 |
+| `Starts` words each rule of `KeepAlive` by itself, `restarted if it crashes` or `kept running while a file is there`, and the events that start a service, `when matching hardware appears`; `kept running` is for a `KeepAlive` without a condition | a dictionary of `KeepAlive` is a condition, and no promise that the service runs. A rule with no words makes the whole `as its definition says` | SPEC.md, section 5 |
 | `Last run` names the minute in which the record saw it, else `not seen yet` | — | plan 04, D8 |
+| a last run that was not seen says how macOS says it ended: `not seen yet; macOS says: ended with exit code 1` | the row names the exit, and the detail is to say no less. Of Apple's an exit code of 0 says nothing: it stands also where no run has ended | SPEC.md, section 5 |
+| a service of Apple's is never failing: one whose last run ended with an error is idle, with its code in `Last exit`; a crash loop is one for every service | many of them end so in the usual course, only Apple can mend one, and their runs are not counted. One that only has a label of Apple's is marked once its print has told | SPEC.md, section 2 |
 | the header counts every service that can be read, of the user and of the system | — | plan 04, D9 |
 | with less than 7 days of record, the title of `7 days` reads `CPU time since` and the first day | — | plan 04, D10 |
 | `Show in Finder` opens the file of *Defined in*, and `Copy path` puts its path on the clipboard | neither changes a file | plan 04, D2 |

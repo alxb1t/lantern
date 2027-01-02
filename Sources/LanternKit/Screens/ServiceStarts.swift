@@ -1,6 +1,6 @@
 import Foundation
 
-/// *Starts* in plain words, by fixed cases (plan 04, D7).
+/// *Starts* in plain words, by fixed cases (plan 04, D7): when it is started, and then when launchd starts it again.
 extension ServiceDefinition {
     private static let asItSays = "as its definition says"
 
@@ -16,9 +16,43 @@ extension ServiceDefinition {
         }
         if runsAtLoad { cases.append(domain == .system ? "when the Mac starts" : "at login") }
         if watchesFiles { cases.append("when a file changes") }
-        if isKeptRunning { cases.append("kept running") }
+        cases += events.sorted { $0.rawValue < $1.rawValue }.map(\.words)
+        if startsOnMount { cases.append("when a disk is mounted") }
+        guard let kept = keptInWords else { return Self.asItSays }
+        cases += kept
         if cases.isEmpty { return hasOtherStart ? Self.asItSays : "on demand" }
         return Self.joined(cases, isAlwaysWithComma: true)
+    }
+
+    /// The rules of `KeepAlive`: first after which end it is started again, then while what it is kept running.
+    /// Nothing when one of them has no words.
+    private var keptInWords: [String]? {
+        guard !keepAlive.contains(.other) else { return nil }
+        var cases: [String] = []
+        if keepAlive.contains(.always) { cases.append("kept running") }
+        var ends: [String] = []
+        for isAfterCrash in [true, false] where keepAlive.contains(.crash(isAfterCrash)) {
+            ends.append(isAfterCrash ? "crashes" : "ends without a crash")
+        }
+        for isSuccessful in [false, true]
+        where keepAlive.contains(.exit(isSuccessful: isSuccessful)) {
+            ends.append(isSuccessful ? "exits without an error" : "exits with an error")
+        }
+        if keepAlive.contains(.crash(false)), ends.count == 1 {
+            cases.append("restarted unless it crashes")
+        } else if !ends.isEmpty {
+            cases.append("restarted if it \(ends.joined(separator: " or "))")
+        }
+        let whiles: [(KeepAlive, String)] = [
+            (.files(areThere: true), "a file is there"),
+            (.files(areThere: false), "a file is not there"),
+            (.otherServices(areOn: true), "another service is on"),
+            (.otherServices(areOn: false), "another service is off"),
+            (.network(isUp: true), "the network is up"),
+            (.network(isUp: false), "the network is down"),
+        ]
+        cases += whiles.filter { keepAlive.contains($0.0) }.map { "kept running while \($0.1)" }
+        return cases
     }
 
     /// `a and b`, `a, b, and c`; the cases of a start always with a comma: `at login, and kept running`.
@@ -80,6 +114,17 @@ extension ServiceDefinition {
             default: "th"
             }
         return "\(day)\(ending)"
+    }
+}
+
+extension ServiceDefinition.Event {
+    fileprivate var words: String {
+        switch self {
+        case .hardware: "when matching hardware appears"
+        case .notification: "on a notification of the system"
+        case .schedule: "when macOS schedules it"
+        case .other: "on an event of the system"
+        }
     }
 }
 

@@ -142,7 +142,7 @@ struct KnownServices {
                 failedStarts: failedStarts.reduce(0) { sum, start in
                     let (more, isTooMuch) = sum.addingReportingOverflow(start.count)
                     return isTooMuch ? .max : more
-                })
+                }, isApples: entry.isApples)
             if count(entry, after: follow, at: moment) { counted[id] = tallies[id] }
             if changes[id]?.state != state {
                 new.append(ServiceChange(id: id, state: state, since: moment.date.wholeSecond))
