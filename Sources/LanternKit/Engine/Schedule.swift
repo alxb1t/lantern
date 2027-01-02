@@ -109,7 +109,7 @@ struct Schedule {
         switch errand {
         case .services: isAfterAGap ? Limits.afterAWake : .zero
         case .processes: isAfterAGap && !isOnMains ? Limits.afterAWake : .zero
-        // It reads much, and the first tick falls in the seconds in which the app starts (plan 12, D9).
+        // It reads much, and the first tick falls in the seconds in which the app starts (plan 12, R3-10).
         case .health: max(.zero, (firstTick ?? start) + Limits.healthAfterStart - start)
         case .power, .load, .record: .zero
         }

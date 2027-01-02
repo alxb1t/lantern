@@ -285,7 +285,7 @@ func theFirstDayStandsUnderTheStartOfTheLine(days: Int, left: Double) throws {
     #expect(abs(date.left(width: 30) - left) < 1e-9)
 }
 
-/// `docs/design/tokens.json`, as far as it speaks of the trends.
+/// `design/tokens.json`, as far as it speaks of the trends.
 private struct TrendTokens: Decodable {
     struct Chart: Decodable {
         struct Trend: Decodable {

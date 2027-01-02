@@ -24,7 +24,7 @@ public enum SidebarPlace: Hashable, Sendable {
     }
 }
 
-/// The colours of an item of the sidebar in each of its states: `docs/design/SPEC.md`, section 10, *View switch*.
+/// The colours of an item of the sidebar in each of its states: `design/SPEC.md`, section 10, *View switch*.
 struct SidebarItemLook: Equatable {
     let fill: ColourToken?
     let text: ColourToken

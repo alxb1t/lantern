@@ -1,5 +1,5 @@
-/// The steps of the space between two things, in points: `docs/design/SPEC.md`, section 9. A test holds them, and the
-/// dimensions below, equal to `docs/design/tokens.json`.
+/// The steps of the space between two things, in points: `design/SPEC.md`, section 9. A test holds them, and the
+/// dimensions below, equal to `design/tokens.json`.
 public enum Space: String, CaseIterable, Sendable {
     case one = "space.1"
     case two = "space.2"

@@ -1,7 +1,7 @@
 import Foundation
 import LanternKit
 
-/// The chart of the last 24 hours, in points from its top left, at any width: `docs/design/SPEC.md`, sections 5.1 and 10.
+/// The chart of the last 24 hours, in points from its top left, at any width: `design/SPEC.md`, sections 5.1 and 10.
 /// 144 bars of ten minutes, whatever the width: the bars grow with it.
 struct DayChartDrawing {
     static let height = 146.0

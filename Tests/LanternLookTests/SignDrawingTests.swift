@@ -47,7 +47,7 @@ func theGlowIsThatOfTheFrame(frame: (name: String, look: SignLook), isDark: Bool
     #expect(drawing(frame.look, hasGlow: true, isDark: isDark) == drawing(sign))
 }
 
-/// `docs/design/tokens.json`, as far as it speaks of the sign.
+/// `design/tokens.json`, as far as it speaks of the sign.
 private struct SignInTokens: Decodable {
     struct Sign: Decodable {
         struct Look: Decodable {

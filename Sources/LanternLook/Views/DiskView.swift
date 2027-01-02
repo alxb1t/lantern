@@ -3,7 +3,7 @@ import LanternKit
 import SwiftUI
 
 /// The Disk view, under the header: the free space, what takes the rest, the known places and the dependency folders.
-/// It scrolls under the header. `docs/design/SPEC.md`, section 5.3.
+/// It scrolls under the header. `design/SPEC.md`, section 5.3.
 ///
 /// The known places are one stop of the keyboard, the switch of the sort the next, and the projects the last. In a list
 /// Up and Down go from row to row, Left and Right between the two symbols of a place, and Return and Space press. Page Up

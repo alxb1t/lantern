@@ -6,7 +6,7 @@ let package = Package(
     platforms: [.macOS("27.0")],
     targets: [
         // All that has no looks: what is read from the Mac, what is kept of it, the rules, and what each screen says. A new
-        // thing goes into the folder of its layer (`AGENTS.md`, *Where things are*). What only a program runs goes into
+        // thing goes into the folder of its layer (`docs/code-map.md`). What only a program runs goes into
         // LanternTools, and what acts outside the app into LanternOutside.
         .target(name: "LanternKit"),
         // The bodies of the command line programs: the report of the readings, the check of the disk, what the engine
@@ -28,7 +28,7 @@ let package = Package(
         // The pretend Mac: the readers as a test fills them. The app never links it.
         .target(name: "LanternPretend", dependencies: ["LanternKit"]),
         // The programs hold their own start and no more; their bodies are in LanternTools.
-        // `make readings`: every value that the app will show, printed once. It is no part of the app.
+        // `make readings`: every value that the app shows, printed once. It is no part of the app.
         .executableTarget(name: "readings", dependencies: ["LanternKit", "LanternTools"]),
         // `make disk`: the places of this Mac that fill up, those that macOS does not guard, set against `du`.
         .executableTarget(name: "disk", dependencies: ["LanternKit", "LanternTools"]),

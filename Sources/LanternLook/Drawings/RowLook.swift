@@ -1,4 +1,4 @@
-/// How a row of a list looks in each of its states: `docs/design/SPEC.md`, section 10, *Row*.
+/// How a row of a list looks in each of its states: `design/SPEC.md`, section 10, *Row*.
 struct RowLook: Equatable {
     let fill: ColourToken?
     /// That of all on it that does not name a colour of its own.

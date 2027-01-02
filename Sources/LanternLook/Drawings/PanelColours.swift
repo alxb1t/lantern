@@ -1,6 +1,6 @@
 import LanternKit
 
-/// A rounded box with something on it: `docs/design/SPEC.md`, section 10.
+/// A rounded box with something on it: `design/SPEC.md`, section 10.
 enum PanelKind: Sendable {
     case inWindow
     /// It is a button, and shows the pointer.

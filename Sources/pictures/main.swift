@@ -4,7 +4,7 @@ import LanternLook
 import LanternPretend
 
 // Draws each screen that is built into a folder, `pictures <folder>`: each under the name of its frame in
-// `docs/design/html/`, for a reviewer who lays the two side by side. No window appears on the screen.
+// `design/html/`, for a reviewer who lays the two side by side. No window appears on the screen.
 
 /// The window with the Load view.
 let windows: [Picture] = LoadScene.allCases.flatMap { scene in

@@ -2,7 +2,7 @@ import LanternKit
 import SwiftUI
 
 /// The Load view, under the header: the load now, the last 24 hours, what ran at the chosen time, and what uses the CPU
-/// now. It scrolls under the header. `docs/design/SPEC.md`, section 5.1.
+/// now. It scrolls under the header. `design/SPEC.md`, section 5.1.
 ///
 /// Tab goes to the chart, where Left and Right choose, and then to the three buttons of a choice, which Space and Return
 /// press. At each of the four Up, Down, Page Up and Page Down scroll (plan 14, D7). Escape clears from anywhere.

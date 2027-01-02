@@ -23,7 +23,7 @@ public enum DiskStep: Equatable, Sendable {
     case openSystemSettings
 }
 
-/// What the Disk view says, and in which order, and none of how it looks: `docs/design/SPEC.md`, section 5.3.
+/// What the Disk view says, and in which order, and none of how it looks: `design/SPEC.md`, section 5.3.
 public struct DiskContent: Equatable, Sendable {
     /// Such as `Scanned today 09:12`.
     public let header: String

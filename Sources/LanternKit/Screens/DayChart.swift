@@ -1,6 +1,6 @@
 import Foundation
 
-/// The chart of the last 24 hours, but for how it looks: `docs/design/SPEC.md`, sections 5.1 and 10.
+/// The chart of the last 24 hours, but for how it looks: `design/SPEC.md`, sections 5.1 and 10.
 public struct DayChart: Equatable, Sendable {
     /// One for each ten minutes, the oldest first.
     public let loads: [Double?]

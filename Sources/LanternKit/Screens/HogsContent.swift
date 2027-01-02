@@ -24,7 +24,7 @@ public enum HogsPeriod: CaseIterable, Sendable {
     }
 }
 
-/// What the Hogs view says, and none of how it looks: `docs/design/SPEC.md`, section 5.2.
+/// What the Hogs view says, and none of how it looks: `design/SPEC.md`, section 5.2.
 public struct HogsContent: Equatable, Sendable {
     /// What is chosen on the two switches in the header.
     public let list: HogsList

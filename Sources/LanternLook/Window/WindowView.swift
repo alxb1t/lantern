@@ -2,7 +2,7 @@ import LanternKit
 import SwiftUI
 
 /// The window as it is drawn, but for its three buttons: the sidebar, and beside it the header of the view that is chosen
-/// over its content. `docs/design/SPEC.md`, section 5.
+/// over its content. `design/SPEC.md`, section 5.
 public struct WindowView: View {
     private let model: WindowModel
 

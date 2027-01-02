@@ -1,6 +1,6 @@
 import Foundation
 
-/// The last 12 months of one value of the health, one mark a week, growing in from the right: `docs/design/SPEC.md`,
+/// The last 12 months of one value of the health, one mark a week, growing in from the right: `design/SPEC.md`,
 /// sections 5.4 and 10. Where the marks stand is the drawing's.
 public struct HealthTrend: Equatable, Sendable {
     /// The weeks of the whole time scale. The last is that of the seven days that end today.

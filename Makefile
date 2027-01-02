@@ -3,7 +3,7 @@
 # come first, the slowest last.
 CHECKS := toolchain format build tests
 
-.PHONY: check check-screen app version dmg trial readings disk engine cost cost-app peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
+.PHONY: check check-screen app version dmg trial readings disk engine cost cost-app peak frame pictures readme-pictures pictures-in-log pictures-from-log $(CHECKS)
 .NOTPARALLEL:
 
 # What make starts below a shell for Intel runs translated, and system_profiler then answers as an Intel Mac: the battery
@@ -95,7 +95,7 @@ check-screen: build
 	$(call RUN_TESTS,--filter,CI=1,1)
 
 # The folder of the design: the icon of the app, and the frames.
-DESIGN := docs/design
+DESIGN := design
 
 # Lantern.app, put together in .build/ and signed for this Mac alone. Nothing here installs it. A trial has an
 # identifier and a place of its own, so that macOS never takes it for the app of the operator.
@@ -308,7 +308,7 @@ trial:
 	echo "The app has ended in order"
 	@[ ! -e "$(TRIAL_APP)" ] || { echo "The trial has left its bundle: $(TRIAL_APP)"; exit 1; }
 
-# Every value the app will show, read from this Mac and printed: what it is, how it was read, how long it took.
+# Every value the app shows, read from this Mac and printed: what it is, how it was read, how long it took.
 # Of the folders it shows the size of one, .build here: `make readings FOLDER=~/.npm` asks for another.
 readings:
 	swift run -c release readings $(if $(FOLDER),"$(FOLDER)")
@@ -421,6 +421,19 @@ pictures:
 	@mkdir -p "$(PICTURES)"
 	@rm -f "$(PICTURES)"/*.png
 	swift run $(STRICT) pictures "$(PICTURES)"
+
+# The pictures that README.md shows, drawn as all the others and copied into the repo (plan 18, D16). They are red when
+# one of them is not drawn. `theReadmeShowsThePicturesThatTheMakefileLists` holds the list to the folder and the README.
+README_PICTURES := popover-normal.dark load-peak-selected.dark hogs-processes.dark hogs-services.dark \
+	disk-scanned.dark health-now.dark settings.dark load-now.light
+
+readme-pictures: pictures
+	@mkdir -p "$(CURDIR)/docs/pictures"
+	@for name in $(README_PICTURES); do \
+		cp "$(PICTURES)/$$name.png" "$(CURDIR)/docs/pictures/$$name.png" || \
+			{ echo "error: there is no picture $$name"; exit 1; }; \
+		echo "docs/pictures/$$name.png"; \
+	done
 
 pictures-in-log: pictures
 	@for picture in "$(PICTURES)"/*.png; do \

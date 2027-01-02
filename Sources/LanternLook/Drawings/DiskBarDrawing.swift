@@ -1,6 +1,6 @@
 import Foundation
 
-/// Where the two bars of the disk stand, at any width: `docs/design/SPEC.md`, section 10, *Disk bar*, and the frames.
+/// Where the two bars of the disk stand, at any width: `design/SPEC.md`, section 10, *Disk bar*, and the frames.
 /// The upper bar is the whole disk, and the lower one the known places, made larger.
 enum DiskBarDrawing {
     static let upperHeight = 18.0

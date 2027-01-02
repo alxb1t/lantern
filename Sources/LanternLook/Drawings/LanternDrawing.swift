@@ -1,7 +1,7 @@
 import Foundation
 
-/// The small drawing: the lantern of the sign alone, as a line drawing, never lit. `docs/design/SPEC.md`, section 15,
-/// and `docs/design/icons/drawing-lantern.svg`.
+/// The small drawing: the lantern of the sign alone, as a line drawing, never lit. `design/SPEC.md`, section 15,
+/// and `design/icons/drawing-lantern.svg`.
 enum LanternDrawing {
     static let size = CGSize(width: 26, height: 34)
     static let stroke = 1.2
@@ -27,7 +27,7 @@ enum LanternDrawing {
     ]
 
     /// The same on its ground, larger, for an empty list and for the settings
-    /// (`docs/design/icons/drawing-lantern-ground.svg`).
+    /// (`design/icons/drawing-lantern-ground.svg`).
     static let groundSize = CGSize(width: 64, height: 36)
     static let onGround: [DrawnPart] = [
         line([.move(CGPoint(20.52, 7.72)), .halfCircle(CGPoint(33.48, 7.72))]),

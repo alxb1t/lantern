@@ -1,6 +1,6 @@
 import Foundation
 
-// When the engine tells the user: the rules of `docs/design/SPEC.md`, section 6, with plan 07.
+// When the engine tells the user: the rules of `design/SPEC.md`, section 6, with plan 07.
 //
 // What is to be told goes beside the round, for macOS may first ask the user, who may answer hours later. There is never
 // more than one of a kind under way.

@@ -4,7 +4,7 @@ import Testing
 // Which target depends on which, read from the text of Package.swift: the manifest is the only place that says it.
 
 /// A target as the manifest writes it: its name, and the targets it depends on.
-private struct Target {
+struct Target {
     /// The word of its call: `target` for a library, `executableTarget` or `testTarget`.
     let kind: Substring
     let name: Substring
@@ -12,7 +12,7 @@ private struct Target {
 }
 
 /// The targets of a manifest, each read from its own call alone, without the comments.
-private func targets(of manifest: String) -> [Target] {
+func targets(of manifest: String) -> [Target] {
     let code = manifest.replacing(/\/\/[^\n]*/, with: "")
     return code.matches(of: /\.(target|executableTarget|testTarget)\(/).compactMap { call in
         // To the bracket that closes the call.
@@ -29,10 +29,40 @@ private func targets(of manifest: String) -> [Target] {
     }
 }
 
-private func targetsOfThePackage() throws -> [Target] {
+func targetsOfThePackage() throws -> [Target] {
     targets(
         of: try String(
             contentsOf: packageFolder.appending(path: "Package.swift"), encoding: .utf8))
+}
+
+/// The imports of a library that draws, in the files below `sources` whose path begins so. `Cocoa` brings AppKit.
+private func importsOfWindows(below sources: URL, in place: String) throws -> [String] {
+    try swiftFiles(below: sources).filter { $0.hasPrefix(place) }.flatMap { name in
+        let text = try String(contentsOf: sources.appending(path: name), encoding: .utf8)
+        return matches(of: [#"\bimport\s+(\w+\s+)?(AppKit|SwiftUI|Cocoa)\b"#], in: text)
+            .map { "\(name): \($0)" }
+    }
+}
+
+/// What has no looks compiles without what draws them: Linux builds it and tests it.
+@Test(arguments: ["LanternKit/", "LanternLook/Tokens/", "LanternLook/Drawings/"])
+func whatHasNoLooksImportsNoAppKitAndNoSwiftUI(place: String) throws {
+    let sources = packageFolder.appending(path: "Sources")
+    // A place that is not there would be read as one that imports nothing.
+    #expect(try swiftFiles(below: sources).contains { $0.hasPrefix(place) })
+    #expect(try importsOfWindows(below: sources, in: place) == [])
+}
+
+@Test func anImportOfWhatDrawsIsFound() throws {
+    let folder = try tree([
+        "Loom/Weave.swift": "import Foundation\n// import SwiftUI\nimport struct SwiftUI.Color",
+        "Loom/Old/Warp.swift": "@preconcurrency import AppKit\nimport AppKitLike",
+        "Spool/Knot.swift": "import Cocoa",
+    ])
+
+    #expect(
+        try importsOfWindows(below: folder.url, in: "Loom/")
+            == ["Loom/Old/Warp.swift: import AppKit", "Loom/Weave.swift: import struct SwiftUI"])
 }
 
 /// Plan 17: the app holds no code that only a command line program runs, and what acts outside it lies in a library of

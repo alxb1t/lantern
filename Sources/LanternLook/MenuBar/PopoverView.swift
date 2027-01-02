@@ -1,7 +1,7 @@
 import LanternKit
 import SwiftUI
 
-/// The popover as it is drawn, on its own ground: `docs/design/SPEC.md`, section 4. The lengths that the design has no
+/// The popover as it is drawn, on its own ground: `design/SPEC.md`, section 4. The lengths that the design has no
 /// token for are those of its frames.
 public struct PopoverView: View {
     private let content: PopoverContent

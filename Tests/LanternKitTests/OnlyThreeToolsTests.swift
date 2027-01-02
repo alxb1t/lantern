@@ -74,6 +74,14 @@ func eachToolIsRunWithFixedArguments(tool: SystemTool) {
 /// have, an exception that its file does not hold, and a known file that is gone. A file is named by its path from
 /// `sources`.
 private func faultsOfTheStarters(in sources: URL, known: [String: [String]]) throws -> [String] {
+    try faults(
+        in: sources, known: known, saying: "can start a process", finding: waysToStartAProcess)
+}
+
+/// The same for whatever `finding` looks for in the text of a file.
+private func faults(
+    in sources: URL, known: [String: [String]], saying: String, finding: (String) -> [String]
+) throws -> [String] {
     var faults: [String] = []
     var read: Set<String> = []
     for name in try FileManager.default.subpathsOfDirectory(atPath: sources.path).sorted() {
@@ -83,9 +91,9 @@ private func faultsOfTheStarters(in sources: URL, known: [String: [String]]) thr
         else { continue }
         read.insert(name)
         let allowed = known[name] ?? []
-        let found = waysToStartAProcess(in: text)
+        let found = finding(text)
         let others = withoutExceptions(allowed, found)
-        if !others.isEmpty { faults.append("\(name) can start a process: \(others)") }
+        if !others.isEmpty { faults.append("\(name) \(saying): \(others)") }
         faults += allowed.filter { !found.contains($0) }.map { "\(name) has no \($0) any more" }
     }
     return faults + Set(known.keys).subtracting(read).sorted().map { "\($0) is gone" }
@@ -128,6 +136,64 @@ func aStartOfAProcessInAFileThatMovedIsFound(name: String) throws {
                 "LanternKit/Loom.swift has no popen any more",
                 "LanternKit/Spool.swift is gone",
             ])
+}
+
+/// Where a program is ended, and on purpose: by its path from `Sources/`, the whole of each name that is found there.
+private let enders = [
+    // `Quit Lantern` ends Lantern itself, when the engine has put all in order.
+    "LanternKit/AppEnd.swift": ["terminate("],
+    "LanternOutside/LanternApp.swift": ["NSApplication.shared.terminate("],
+    // A tool of the runner's own that is late, with what it started.
+    "LanternKit/Mac/SystemToolRunner.swift": ["kill("],
+    // `make peak` ends the busy loops that it started. The app does not link it.
+    "peak/Loops.swift": ["kill("],
+]
+
+/// The names of the usual ways to end a program or to take a service out.
+private func waysToEndAProgram(in source: String) -> [String] {
+    matches(
+        of: [
+            #"\bkill(pg)?\s*\("#, #"\b(pthread_kill|proc_terminate|task_terminate)\b"#,
+            #"[\w.]*\bterminate\s*\("#, #"[\w.]*\bforceTerminate\b"#,
+            // `kill` as a value: `= kill`, `(Darwin.killpg)`.
+            #"(?<=[=(,\[:?]|\breturn)\s*`?kill(pg)?`?(?=\s*([,)\];}]|\n|$))"#,
+            #"\b(Darwin|Foundation)\.`?kill(pg)?\b(?!`?\s*\()"#,
+            #"\bNSRunningApplication\b"#, #"\bSMJob\w*"#,
+        ], in: source)
+}
+
+/// No control of the app quits another program or stops a service: a net against a slip, as the one above. That the
+/// tools only print is held by `eachToolIsRunWithFixedArguments`, and that no file is deleted by
+/// `nothingButTheRecordWrites`.
+@Test func nothingEndsAnotherProgram() throws {
+    #expect(
+        try faults(
+            in: packageFolder.appending(path: "Sources"), known: enders,
+            saying: "can end a program", finding: waysToEndAProgram) == [])
+}
+
+@Test(arguments: [
+    "kill(id, SIGTERM)", "killpg(group, SIGKILL)", "proc_terminate(id, &signal)", "app.terminate()",
+    "running.forceTerminate()", "NSRunningApplication(processIdentifier: id)",
+    "SMJobRemove(kSMDomainUserLaunchd, label, nil, true, nil)",
+    "#selector(NSApplication.terminate(_:))", "let end = kill", "let end = Darwin.kill",
+    "ids.forEach(Darwin.killpg)", "signal(id, with: kill)",
+])
+func aWayToEndAProgramIsFound(code: String) throws {
+    let folder = try tree(["LanternLoom/Shuttle.swift": code])
+
+    let found = try faults(
+        in: folder.url, known: [:], saying: "can end a program", finding: waysToEndAProgram)
+
+    #expect(found.count == 1 && found[0].hasPrefix("LanternLoom/Shuttle.swift can end a program"))
+}
+
+@Test(arguments: [
+    "func applicationWillTerminate(_ notification: Notification) {}", "return .terminateLater",
+    "// kill(id, SIGKILL)", "skill(id)", "terminate: { quit() }", "let skill = 1", "case .kill:",
+])
+func whatEndsNoProgramIsLeftAlone(code: String) {
+    #expect(waysToEndAProgram(in: code) == [])
 }
 
 /// The six ways to act on macOS that the app has, as its code would name them.
@@ -207,6 +273,13 @@ private func namesOutOfPlace(below sources: URL) throws -> [String] {
     "NSAppleScript(source: text)",
     "try NSUserUnixTask(url: script)",
     "AuthorizationExecuteWithPrivileges(rights, path, [], arguments, nil)",
+    "AuthorizationCreate(nil, nil, [], &authorization)",
+    "AuthorizationCopyRights(authorization, &rights, nil, flags, nil)",
+    "var authorization: AuthorizationRef?",
+    "SFAuthorization.authorization().obtain(withRight: name, flags: flags)",
+    "SMJobBless(kSMDomainSystemLaunchd, label, authorization, nil)",
+    "try await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: why)",
+    #"let script = "do shell script x with administrator privileges""#,
     #"dlsym(library, "posix_spawn")"#,
     #"dlsym(library, "system")"#,
     "dlsym(library, name)",
@@ -228,6 +301,8 @@ func aWayToStartAProcessIsFound(code: String) {
     "NavigationLink(value: view) { Text(view.name) }",
     #"case .system: "system""#,
     "tools.run(.launchctlPrint(.system))",
+    "center.requestAuthorization(options: [.alert])",
+    "var status: UNAuthorizationStatus",
     #"open(path, O_RDONLY)"#,
     "dlsym(\n    UnsafeMutableRawPointer(bitPattern: -2),\n    \"SMCopyAllJobDictionaries\")",
 ])
@@ -259,8 +334,8 @@ private func withoutExceptions(_ allowed: [String], _ found: [String]) -> [Strin
     found.filter { !allowed.contains($0) }
 }
 
-/// The places in a source text that can start a process, have another app opened or reach the clipboard, or that
-/// open the runner to other tools.
+/// The places in a source text that can start a process, have another app opened or reach the clipboard, that ask for
+/// a password or the rights of an administrator, or that open the runner to other tools.
 ///
 /// It reads strings too, for a name that is looked up at run time stands in one. It leaves out the lines that
 /// are a comment.
@@ -278,7 +353,9 @@ private func waysToStartAProcess(in source: String) -> [String] {
         #"\bLSOpen\w*|\b[oO]penURL\w*|\bLink\s*\("#,
         #"\b(NSWorkspace|SMAppService|NSPasteboard)\b[\w.]*"#,
         #"\bNSAppleScript\b|\bOSAScript\w*|\bOSAKit\b"#,
-        #"\bAuthorizationExecuteWithPrivileges\b"#,
+        // The rights of an administrator, and a password.
+        #"\bAuthorization[A-Z]\w*|\bSFAuthorization\w*"#,
+        #"\b(SMJobBless|LAContext)\b|\bwith administrator privileges\b"#,
         // A function under another name.
         #"_silgen_name\(\s*"system"|@_extern\b"#,
         #"\bdlsym\b[^"]*"system""#,

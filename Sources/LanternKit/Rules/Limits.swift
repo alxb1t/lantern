@@ -1,5 +1,6 @@
-/// Every limit that Lantern goes by, each with one name: those of the design (`docs/design/SPEC.md`, sections 2, 5.1
-/// and 8) and those of the plans. A limit is changed here and nowhere else.
+/// The limits that Lantern goes by, each with one name: those of the design (`design/SPEC.md`, sections 2, 5.1
+/// and 8) and those of the plans. One of these is changed here and nowhere else; what one reader, screen or file alone
+/// goes by stands beside its code.
 package enum Limits {
     // The load, in times the cores: 60 and 130 on 10 cores (plan 10, D1).
 
@@ -59,7 +60,7 @@ package enum Limits {
     static let healthOnMains = Duration.seconds(3_600)
     static let healthOnBattery = Duration.seconds(6 * 3_600)
     /// So long after its first tick the engine first reads it: not in the seconds in which the app starts (plan 12,
-    /// D9).
+    /// R3-10).
     static let healthAfterStart = Duration.seconds(10)
     /// So many times in a day at the most they are asked while the tool gives no answer (plan 12, D3).
     static let triesOfADay = 3

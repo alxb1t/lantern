@@ -20,7 +20,7 @@ public struct HealthHistory: Equatable, Sendable {
     }
 }
 
-/// All that the Health view says, and none of how it looks: `docs/design/SPEC.md`, section 5.4, with the changes of plan
+/// All that the Health view says, and none of how it looks: `design/SPEC.md`, section 5.4, with the changes of plan
 /// 06.
 public struct HealthContent: Equatable, Sendable {
     /// The line above the rows. It goes away after 7 days.

@@ -1,4 +1,4 @@
-/// What the settings sheet says: `docs/design/SPEC.md`, section 7.
+/// What the settings sheet says: `design/SPEC.md`, section 7.
 public struct SettingsContent: Equatable, Sendable {
     public struct Folder: Equatable, Sendable {
         /// The full path.

@@ -1,5 +1,5 @@
-/// The colours of the design, each by its name there and with its place: `docs/design/SPEC.md`, section 9. A test holds
-/// them equal to `docs/design/tokens.json`. No other file names a colour by its number.
+/// The colours of the design, each by its name there and with its place: `design/SPEC.md`, section 9. A test holds
+/// them equal to `design/tokens.json`. No other file names a colour by its number.
 public enum ColourToken: String, CaseIterable, Sendable {
     /// Window ground, top of the gradient.
     case groundSkyTop = "ground.sky.top"

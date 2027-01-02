@@ -3,7 +3,7 @@ import Testing
 
 @testable import LanternKit
 
-// The words of the Health view: `docs/design/SPEC.md`, section 5.4, with the changes of plan 06.
+// The words of the Health view: `design/SPEC.md`, section 5.4, with the changes of plan 06.
 
 private let clock = ClockStyle(has24Hours: true, timeZone: .gmt)
 /// The 26th of December 2026, in the afternoon.

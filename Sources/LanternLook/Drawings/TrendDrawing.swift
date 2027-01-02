@@ -1,7 +1,7 @@
 import Foundation
 import LanternKit
 
-/// The trend of a value of the health, in points from its top left: `docs/design/SPEC.md`, sections 5.4 and 10. The
+/// The trend of a value of the health, in points from its top left: `design/SPEC.md`, sections 5.4 and 10. The
 /// frames draw it 196 wide, and the components 180.
 struct TrendDrawing {
     static let width = 196.0

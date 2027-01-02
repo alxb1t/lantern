@@ -1,7 +1,7 @@
 import Foundation
 import LanternKit
 
-/// The chart of the last hour in the popover, in points from its top left: `docs/design/SPEC.md`, section 10.
+/// The chart of the last hour in the popover, in points from its top left: `design/SPEC.md`, section 10.
 enum HourChartDrawing {
     static let width = 84.0
     static let height = 28.0

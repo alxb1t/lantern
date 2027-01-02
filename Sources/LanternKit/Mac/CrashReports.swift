@@ -184,7 +184,7 @@ private func firstLine(of handle: FileHandle) throws -> Data {
 }
 
 /// What reads the first line of a report and the time in it. Each is made once, and one report is read with them
-/// at a time (plan 12, D9).
+/// at a time (plan 12, R3-10).
 private struct Parsers {
     let json = JSONDecoder()
     let time = DateFormatter()

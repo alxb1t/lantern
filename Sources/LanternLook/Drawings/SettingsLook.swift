@@ -1,6 +1,6 @@
 import LanternKit
 
-/// The lengths of the settings sheet: `docs/design/SPEC.md`, section 7, and the frames `settings`,
+/// The lengths of the settings sheet: `design/SPEC.md`, section 7, and the frames `settings`,
 /// `settings-off-and-empty` and `settings-refused`. The sheet is as high as it needs; in a window that is too small for
 /// that, the list of the folders gives way and scrolls.
 enum SettingsLook {

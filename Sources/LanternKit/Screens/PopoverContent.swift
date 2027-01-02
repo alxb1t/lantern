@@ -1,6 +1,6 @@
 import Foundation
 
-/// All that the popover says, and none of how it looks: `docs/design/SPEC.md`, section 4.
+/// All that the popover says, and none of how it looks: `design/SPEC.md`, section 4.
 public struct PopoverContent: Equatable, Sendable {
     public let sign: SignLook
     /// The line of words at the top.

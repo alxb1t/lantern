@@ -1,7 +1,7 @@
 import Foundation
 
 /// What is chosen on the chart of the Load view: a whole peak, or ten minutes. It is a stretch of time and no number of
-/// a bar, for the chart moves on by a minute with each row (`docs/design/SPEC.md`, section 5.1).
+/// a bar, for the chart moves on by a minute with each row (`design/SPEC.md`, section 5.1).
 public struct LoadChoice: Equatable, Sendable {
     public let stretch: DateInterval
     public let isPeak: Bool

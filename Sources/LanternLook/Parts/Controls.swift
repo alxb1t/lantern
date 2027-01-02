@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// The controls of the design: `docs/design/SPEC.md`, section 10, *Controls*. All are the system's, and none is drawn
+// The controls of the design: `design/SPEC.md`, section 10, *Controls*. All are the system's, and none is drawn
 // by hand. Their sizes are the system's too: who has little room sets `controlSize`.
 
 /// The system's push button, with a symbol where the frame shows one. It takes no tint.

@@ -50,7 +50,7 @@ sub-agents'. Write them out in each brief that commits, in place of `<attributio
    git log origin/main..HEAD -1 --grep '^<NN>: phases$' --format=%b | sed '/^\[skip ci\]$/,$d' > <run folder>/phases.md
    ```
    An empty file means the run had not come that far.
-5. Check the plan's facts and its decisions against `main` and against `docs/sources.md`. A fact that moved is noted in
+5. Check the plan's facts and its decisions against `main` and against `docs/readings.md`. A fact that moved is noted in
    the run folder, and you go by what `main` says. A decision marked *operator* that can no longer hold: stuck.
 
 **Done when** the branch is checked out and every needed iteration is found on `main`.
@@ -80,7 +80,7 @@ is pushed. Points marked *By the operator* go in a list of their own, for the re
 Start a **builder** with this brief:
 
 > Build phase <n> of `<run folder>/phases.md`. Read `AGENTS.md`, `.factory/brief.md`, the plan `<path>`, and the phase,
-> in that order. For a screen, read its section of `docs/design/SPEC.md`, draw its frame with `make frame` and look at it.
+> in that order. For a screen, read its section of `design/SPEC.md`, draw its frame with `make frame` and look at it.
 > Work test first, one behaviour at a time: a failing test, the code that makes it pass, then tidy. Test through the
 > interface a user or caller has. Finish with the formatter and `make check`, all green, and for a screen a picture of
 > yours beside the frame.

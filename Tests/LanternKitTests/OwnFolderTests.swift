@@ -278,6 +278,7 @@ func aWriteInAFileThatMovedIsFound(name: String) throws {
     "OutputStream(url: file, append: true)",
     #"try database.run("ATTACH ? AS other", .text(path))"#,
     "@SceneStorage(name) var view = 0",
+    "try files.evictUbiquitousItem(at: file)",
     "CFPreferencesSetAppValue(key, value, name)",
     "CFPreferencesSetValue(key, value, name, user, host)",
     "NSUbiquitousKeyValueStore.default.set(true, forKey: name)",
@@ -304,7 +305,7 @@ private func waysToWrite(in source: String) -> Set<String> {
     let patterns = [
         #"\.write\w*\s*\("#, #"\bforWriting\w*|\bforUpdating\w*"#,
         #"\bcreate(File|Directory|SymbolicLink)\b"#,
-        #"\b(remove|move|copy|link|trash|replace)Item\w*"#,
+        #"\b(remove|move|copy|link|trash|replace)Item\w*|\bevictUbiquitousItem\b"#,
         #"\bsetAttributes\b|\bsetResourceValues?\b"#,
         // `FileManager.url(for:in:appropriateFor:create:)` makes the folder that it names.
         #"\bcreate:\s*true\b"#,
