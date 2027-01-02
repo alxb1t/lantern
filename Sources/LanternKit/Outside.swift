@@ -1,5 +1,5 @@
 /// What acts outside the app, in one value beside `Mac`, which is what the app reads (plan 16, D5): handed whole from the
-/// start of the app to who needs it. `main.swift` makes it of the real parts, and a test of pretend ones.
+/// start of the app to who needs it. `LanternOutside` makes it of the real parts, and a test of pretend ones.
 ///
 /// No part has a default: which one it is has to be said. A start that left the Dock out would never show the icon, and
 /// no test would tell.
