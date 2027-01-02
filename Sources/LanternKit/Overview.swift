@@ -1,5 +1,3 @@
-import Foundation
-
 /// What was read last of all four views, at one moment: for the popover.
 public struct Overview: Equatable, Sendable {
     /// Nothing when there is no data.
