@@ -45,7 +45,7 @@ extension Engine {
 
     /// The CPU time that each process used over the last hour, day or week, the most first. It is added up from the
     /// rows, which hold the heaviest of each minute: a small, steady process reads low.
-    public func cpuTime(over span: Span) throws -> [ProcessUse] {
+    package func cpuTime(over span: Span) throws -> [ProcessUse] {
         try record.total(in: interval(of: span))
     }
 

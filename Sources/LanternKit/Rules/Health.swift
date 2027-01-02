@@ -13,12 +13,12 @@ public struct Dated<Value: Equatable & Sendable>: Equatable, Sendable {
 
 /// The heat of the Mac, at a reading and over its day.
 public struct Heat: Codable, Equatable, Sendable {
-    public let state: HeatState
+    package let state: HeatState
     /// Of the hottest core. Nothing when no core has a sensor that answers.
-    public let degrees: Double?
+    package let degrees: Double?
     /// How long the state was above nominal that day until then: a reading that is stands for the time since the one
     /// before.
-    public let secondsAboveNominal: Double
+    package let secondsAboveNominal: Double
 
     public init(state: HeatState, degrees: Double?, secondsAboveNominal: Double) {
         self.state = state
@@ -29,7 +29,7 @@ public struct Heat: Codable, Equatable, Sendable {
 
 /// The memory with its pressure. Each comes from a place of its own, and may be missing alone.
 public struct MemoryUse: Codable, Equatable, Sendable {
-    public let pressure: MemoryPressure?
+    package let pressure: MemoryPressure?
     /// With the swap.
     public let memory: Memory?
     /// How long the pressure was above normal that day until then, counted as for the heat. Nothing for a day on which
@@ -45,7 +45,7 @@ public struct MemoryUse: Codable, Equatable, Sendable {
 
 /// The crashes of the last 30 days.
 public struct CrashCount: Codable, Equatable, Sendable {
-    public let count: Int
+    package let count: Int
     public let newest: CrashReport?
 
     public init(count: Int, newest: CrashReport?) {
@@ -80,11 +80,11 @@ extension HealthValue {
 /// The health of the Mac. What is not available is nothing.
 public struct Health: Equatable, Sendable {
     public internal(set) var battery: Dated<Battery>?
-    public internal(set) var drive: Dated<Drive>?
-    public internal(set) var heat: Dated<Heat>?
+    package internal(set) var drive: Dated<Drive>?
+    package internal(set) var heat: Dated<Heat>?
     public internal(set) var memory: Dated<MemoryUse>?
-    public internal(set) var crashes: Dated<CrashCount>?
-    public internal(set) var disk: Dated<Disk>?
+    package internal(set) var crashes: Dated<CrashCount>?
+    package internal(set) var disk: Dated<Disk>?
 
     public init(
         battery: Dated<Battery>? = nil, drive: Dated<Drive>? = nil, heat: Dated<Heat>? = nil,

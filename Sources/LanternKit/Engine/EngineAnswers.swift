@@ -100,7 +100,7 @@ package struct EngineCost: Equatable, Sendable {
 }
 
 /// A stretch of time that ends now.
-public enum Span: Sendable {
+package enum Span: Sendable {
     case hour, day, week
 
     var seconds: Double {
