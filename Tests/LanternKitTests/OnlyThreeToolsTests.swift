@@ -2,7 +2,7 @@ import Foundation
 import LanternKit
 import Testing
 
-/// What a file of `Sources/` does on purpose, though the scan looks for it: by the end of its path, the
+/// What a file of `Sources/` does on purpose, though the scan looks for it: by its path from there, the
 /// whole of each name that is found there. A plan that lets the app act outside itself adds its file here, with the
 /// whole call, such as `NSWorkspace.shared.activateFileViewerSelecting`: any other in that file is still found.
 private let exceptions = [

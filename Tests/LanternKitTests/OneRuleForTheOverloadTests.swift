@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-/// The sources of the package, by the end of the path of each, without the lines that are a comment.
+/// The sources of the package, each by its path from `Sources/`, without the lines that are a comment.
 private func sources() throws -> [String: String] {
     let folder = packageFolder.appending(path: "Sources")
     let paths = try FileManager.default.subpathsOfDirectory(atPath: folder.path)
