@@ -3,7 +3,7 @@ import Testing
 
 @testable import LanternLook
 
-/// A drawing as a file in `docs/design/icons/` has it: only what those files use of SVG is read.
+/// A drawing as a file in `design/icons/` has it: only what those files use of SVG is read.
 struct DesignDrawing {
     let parts: [DrawnPart]
     /// The colour of each part, as the file writes it.

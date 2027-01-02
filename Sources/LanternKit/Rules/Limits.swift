@@ -1,4 +1,4 @@
-/// Every limit that Lantern goes by, each with one name: those of the design (`docs/design/SPEC.md`, sections 2, 5.1
+/// Every limit that Lantern goes by, each with one name: those of the design (`design/SPEC.md`, sections 2, 5.1
 /// and 8) and those of the plans. A limit is changed here and nowhere else.
 package enum Limits {
     // The load, in times the cores: 60 and 130 on 10 cores (plan 10, D1).

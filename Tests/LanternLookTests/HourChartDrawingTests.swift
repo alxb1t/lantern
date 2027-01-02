@@ -155,7 +155,7 @@ private func lines(_ loads: [Double?], cores: Int = 10) -> [Double] {
     #expect(lines([104], cores: 4) == [13.5, 26.5])
 }
 
-/// `docs/design/tokens.json`, as far as it speaks of this chart, and of the panels.
+/// `design/tokens.json`, as far as it speaks of this chart, and of the panels.
 private struct PartsInTokens: Decodable {
     struct Charts: Decodable { let hour: Hour }
     struct Hour: Decodable {

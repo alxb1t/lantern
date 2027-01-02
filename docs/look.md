@@ -1,6 +1,6 @@
 # The look
 
-**The four questions of the look that the design left untested (`docs/design/SPEC.md`, section 14, tests 5 to 8), and
+**The four questions of the look that the design left untested (`design/SPEC.md`, section 14, tests 5 to 8), and
 what only a real screen shows.** What the probe and the tests saw: `docs/sources.md`, *The look*.
 
 *Picture* means `make pictures`: a view drawn in a window that is never shown. *Test on GitHub's Mac* means a test on

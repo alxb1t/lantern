@@ -5,4 +5,4 @@ let packageFolder = URL(filePath: #filePath)
     .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
 /// The folder of the design.
-let designFolder = packageFolder.appending(path: "docs/design")
+let designFolder = packageFolder.appending(path: "design")

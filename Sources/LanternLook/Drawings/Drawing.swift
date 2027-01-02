@@ -1,6 +1,6 @@
 import Foundation
 
-/// One part of a drawing of the design, in points from its top left (`docs/design/SPEC.md`, section 13).
+/// One part of a drawing of the design, in points from its top left (`design/SPEC.md`, section 13).
 public struct DrawnPart: Equatable, Sendable {
     public enum Shape: Equatable, Sendable {
         case box(CGRect, corner: Double)

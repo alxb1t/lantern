@@ -1,6 +1,6 @@
 import Foundation
 
-// The words of the rows of the Health view: `docs/design/SPEC.md`, section 5.4, with the changes of plan 06.
+// The words of the rows of the Health view: `design/SPEC.md`, section 5.4, with the changes of plan 06.
 // What each value says stands in its own file, such as `HealthBattery.swift`.
 
 extension HealthRow {

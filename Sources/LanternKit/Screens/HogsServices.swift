@@ -39,7 +39,7 @@ public enum ServiceStop: Hashable, Sendable {
 }
 
 extension HogsContent {
-    /// The list of the services: `docs/design/SPEC.md`, section 5.2.
+    /// The list of the services: `design/SPEC.md`, section 5.2.
     public struct Services: Equatable, Sendable {
         /// What stands in the header: `568 services, 1 failing`.
         public let headline: String

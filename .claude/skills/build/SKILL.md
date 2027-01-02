@@ -80,7 +80,7 @@ is pushed. Points marked *By the operator* go in a list of their own, for the re
 Start a **builder** with this brief:
 
 > Build phase <n> of `<run folder>/phases.md`. Read `AGENTS.md`, `.factory/brief.md`, the plan `<path>`, and the phase,
-> in that order. For a screen, read its section of `docs/design/SPEC.md`, draw its frame with `make frame` and look at it.
+> in that order. For a screen, read its section of `design/SPEC.md`, draw its frame with `make frame` and look at it.
 > Work test first, one behaviour at a time: a failing test, the code that makes it pass, then tidy. Test through the
 > interface a user or caller has. Finish with the formatter and `make check`, all green, and for a screen a picture of
 > yours beside the frame.

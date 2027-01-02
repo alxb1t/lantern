@@ -95,7 +95,7 @@ check-screen: build
 	$(call RUN_TESTS,--filter,CI=1,1)
 
 # The folder of the design: the icon of the app, and the frames.
-DESIGN := docs/design
+DESIGN := design
 
 # Lantern.app, put together in .build/ and signed for this Mac alone. Nothing here installs it. A trial has an
 # identifier and a place of its own, so that macOS never takes it for the app of the operator.

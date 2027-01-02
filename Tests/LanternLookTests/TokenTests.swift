@@ -3,7 +3,7 @@ import Testing
 
 @testable import LanternLook
 
-/// `docs/design/tokens.json`, as far as it holds tokens. What its other parts say of one screen or one drawing is held
+/// `design/tokens.json`, as far as it holds tokens. What its other parts say of one screen or one drawing is held
 /// by the tests of that part.
 private struct DesignTokens: Decodable {
     struct Colour: Decodable, Equatable {

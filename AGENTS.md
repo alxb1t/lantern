@@ -10,7 +10,7 @@ the machine and shows its load, its resource hogs, its disk and its health. This
 |---|---|
 | `.factory/brief.md` | the version being built: what is made and why, what it does not do, the order of the iterations, "done when". Read it before a plan |
 | `.factory/iterations/` | the plan of each iteration: what is made, the decisions, "done when" |
-| `docs/design/` | the design; `README.md` there says how to read it and names every frame. `SPEC.md` is its source of truth; its section 14 lists what the design left open and what is untested |
+| `design/` | the design; `README.md` there says how to read it and names every frame. `SPEC.md` is its source of truth; its section 14 lists what the design left open and what is untested |
 | `docs/sources.md` | where each value on screen is read from, and whether code has read it yet |
 | `docs/probes/` | four small programs that read the real Mac as the app will; `docs/sources.md` holds what they gave. Evidence to start from, outside the package: `make check` does not build them |
 | `docs/look.md` | the answers to the design's four tests of the look, and what only a real screen shows |
@@ -79,7 +79,7 @@ the machine and shows its load, its resource hogs, its disk and its health. This
   only what it started, by its number. Installing into Applications, registering at login and answering a permission
   prompt of macOS are the operator's to do.
 - **One heavy thing at a time.** The operator's Mac has 16 GB: one build or one run of the tests, then the next.
-- **What wins:** an iteration's plan, then `docs/design/SPEC.md`, then `tokens.json`, then the HTML frames.
+- **What wins:** an iteration's plan, then `design/SPEC.md`, then `tokens.json`, then the HTML frames.
 - **`make frame NAME=load-now.dark`** draws a frame of the design as a picture, in `.build/frames/`. Where the design
   names a file in `screenshots/`, this is how to see it: the repo holds the HTML only.
 - **The figures and names in the frames are sample data.** The app shows what it reads.

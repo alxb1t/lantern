@@ -102,7 +102,7 @@ it does not.
 | Q14 | the app is named Lantern | "I light the lantern to see what goes on under the hood" |
 | Q16 | where code is refused without a password, the app may run three of the system's own tools, read-only: `ps`, `launchctl print`, `system_profiler` | code alone reads 454 of 686 processes: none of root's, so no WindowServer and no system daemon |
 | Q17 | degrees come from the sensor interface that Apple does not document; without it, *not available* | no documented interface gives degrees without a password |
-| Q15 | the app icon is the design's second version, the lantern alone: `docs/design/icons/app-icon-alone.svg` | it is the name, and the small drawing shows the same |
+| Q15 | the app icon is the design's second version, the lantern alone: `design/icons/app-icon-alone.svg` | it is the name, and the small drawing shows the same |
 | Q18 | iterations 00 to 07 are built by cloud sessions, with GitHub's Mac runner as the compiler; a probe on the MacBook comes first, and one Mac pass follows the last iteration | the MacBook is busy with another build. The probe proved what only the real Mac can: `docs/sources.md` |
 | Q19 | start at login is the one thing the app sets on the Mac; two buttons, `Show in Finder` and `Copy path`, and `Open System Settings` act outside the app and change no file | plans 04, 05 and 07 |
 | Q20 | Crashes has no state: the count, the newest report and the trend are shown, and nothing more | this Mac has 44 crash reports in 30 days, 26 from Swift's test helper: by the design's limits the mark would never go |
@@ -120,7 +120,7 @@ it does not.
 | A6 | it starts at login and has a Dock icon only while its window is open (plan 09, D9, by the operator on 2026-12-30; before that: none at all) | always on, never in the way; the open window is found as the window of any app |
 | A7 | a state (*ok*, *watch*, *warn*) comes from fixed rules and thresholds, with no judgement | there is no judge in this version |
 | A8 | one Swift package, no third-party code, no Xcode project: a part with no looks, a part that is seen, and the app. SQLite is the system's | a test can open a window of the part that is seen |
-| A9 | what wins: an iteration's plan, then `docs/design/SPEC.md`, then `tokens.json`, then the HTML frames | the plans settle what the design left open |
+| A9 | what wins: an iteration's plan, then `design/SPEC.md`, then `tokens.json`, then the HTML frames | the plans settle what the design left open |
 
 ## Done when
 

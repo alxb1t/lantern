@@ -1,7 +1,7 @@
 import Foundation
 import LanternKit
 
-/// The lantern sign, on a grid of 18 by 18 points: `docs/design/SPEC.md`, sections 10 and 13.
+/// The lantern sign, on a grid of 18 by 18 points: `design/SPEC.md`, sections 10 and 13.
 enum SignDrawing {
     /// The width and the height of the grid. In the popover the sign has this size.
     static let side = 18.0

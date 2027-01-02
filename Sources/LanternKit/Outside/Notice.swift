@@ -1,6 +1,6 @@
 import Foundation
 
-/// A notification: `docs/design/SPEC.md`, section 6. It has no sound and no button.
+/// A notification: `design/SPEC.md`, section 6. It has no sound and no button.
 public struct Notice: Equatable, Sendable {
     /// What the user switches on and off, each with its switch in the settings. The engine never has more than one of each
     /// under way, and waits for them in this order.

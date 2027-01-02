@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the Load view says, and none of how it looks: `docs/design/SPEC.md`, section 5.1.
+/// What the Load view says, and none of how it looks: `design/SPEC.md`, section 5.1.
 public struct LoadContent: Equatable, Sendable {
     /// Nothing when there is no data: `noData` stands in its place.
     public let figure: Figure?

@@ -1,4 +1,4 @@
-/// The type of the design: `docs/design/SPEC.md`, section 9. A test holds it equal to `docs/design/tokens.json`.
+/// The type of the design: `design/SPEC.md`, section 9. A test holds it equal to `design/tokens.json`.
 public enum TypeToken: String, CaseIterable, Sendable {
     /// The one large number of a view: Load and Disk only.
     case figure = "type.figure"

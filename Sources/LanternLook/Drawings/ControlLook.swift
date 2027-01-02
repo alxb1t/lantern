@@ -1,4 +1,4 @@
-/// The colours and lengths of the controls: `docs/design/SPEC.md`, sections 9 and 10. The controls themselves are the
+/// The colours and lengths of the controls: `design/SPEC.md`, sections 9 and 10. The controls themselves are the
 /// system's, and are in `Controls.swift`.
 enum ControlLook {
     /// Of a switch that is on and of the prominent button. Not `accent`: in dark that is too light for their white.

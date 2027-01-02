@@ -1,6 +1,6 @@
 import Foundation
 
-// The words of the notifications: `docs/design/SPEC.md`, section 6, with the figures of the moment.
+// The words of the notifications: `design/SPEC.md`, section 6, with the figures of the moment.
 
 extension Notice {
     /// `stretch` is the time for which the load has been above the limit of the overload, up to now.

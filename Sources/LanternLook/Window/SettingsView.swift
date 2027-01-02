@@ -26,7 +26,7 @@ final class SettingsModel {
     var height: Double { SettingsLook.height(content, inWindow: windowHeight) }
 }
 
-/// The settings sheet as it is drawn, on its own ground: `docs/design/SPEC.md`, section 7. macOS draws its outline and
+/// The settings sheet as it is drawn, on its own ground: `design/SPEC.md`, section 7. macOS draws its outline and
 /// its shadow.
 ///
 /// Each switch, the control of the appearance and each button is a stop of the keyboard, in the order in which they

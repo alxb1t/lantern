@@ -2,7 +2,7 @@ import LanternKit
 import SwiftUI
 
 /// The Health view, under the header: five values, each on its own panel with its name and state, its value and a line
-/// of plain words, and its trend. `docs/design/SPEC.md`, section 5.4.
+/// of plain words, and its trend. `design/SPEC.md`, section 5.4.
 ///
 /// The view is one stop of the keyboard, for it is higher than the smallest window: there Up, Down, Page Up and Page
 /// Down scroll it.

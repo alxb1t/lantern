@@ -14,7 +14,7 @@ Licensed under MIT: [LICENSE](LICENSE).
 
 **Work in progress: so far there is the lantern in the menu bar, which shows the load, its popover with a line for
 each of the four, and the window, whose views are still empty.** [The brief](.factory/brief.md) says what the first
-version is and in what order it is built, [the design](docs/design/) what it will look like.
+version is and in what order it is built, [the design](design/) what it will look like.
 
 ## Building it
 

@@ -2,7 +2,7 @@ import Testing
 
 @testable import LanternLook
 
-/// `docs/design/SPEC.md`, section 10, *Row*.
+/// `design/SPEC.md`, section 10, *Row*.
 @Test func aRowHasTheFillOfItsState() {
     #expect(RowLook().fill == nil)
     #expect(RowLook(isHovered: true).fill == .fillHover)

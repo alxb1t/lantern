@@ -1,4 +1,4 @@
-/// What the frame of the window says, and none of how it looks: `docs/design/SPEC.md`, section 5. What stands in its views
+/// What the frame of the window says, and none of how it looks: `design/SPEC.md`, section 5. What stands in its views
 /// is not a part of it.
 public struct WindowContent: Equatable, Sendable {
     public let sign: SignLook

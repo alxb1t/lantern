@@ -1,5 +1,5 @@
-/// What the app moves itself: `docs/design/SPEC.md`, section 10, *Motion*. A test holds these equal to
-/// `docs/design/tokens.json`. Each has its rule for *Reduce motion*.
+/// What the app moves itself: `design/SPEC.md`, section 10, *Motion*. A test holds these equal to
+/// `design/tokens.json`. Each has its rule for *Reduce motion*.
 public enum MotionToken: String, CaseIterable, Sendable {
     case lanternLight = "the light of the lantern sign"
     case scanSymbol = "the scan symbol"

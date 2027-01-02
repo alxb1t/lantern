@@ -1,7 +1,7 @@
 import Foundation
 import LanternKit
 
-/// The chart of a row of Hogs, by hour or by eight hours, in points from its top left: `docs/design/SPEC.md`,
+/// The chart of a row of Hogs, by hour or by eight hours, in points from its top left: `design/SPEC.md`,
 /// section 10.
 enum RowChartDrawing {
     static let width = 72.0
