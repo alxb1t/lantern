@@ -155,6 +155,9 @@ private func waysToEndAProgram(in source: String) -> [String] {
         of: [
             #"\bkill(pg)?\s*\("#, #"\b(pthread_kill|proc_terminate|task_terminate)\b"#,
             #"[\w.]*\bterminate\s*\("#, #"[\w.]*\bforceTerminate\b"#,
+            // `kill` as a value: `= kill`, `(Darwin.killpg)`.
+            #"(?<=[=(,\[:?]|\breturn)\s*`?kill(pg)?`?(?=\s*([,)\];}]|\n|$))"#,
+            #"\b(Darwin|Foundation)\.`?kill(pg)?\b(?!`?\s*\()"#,
             #"\bNSRunningApplication\b"#, #"\bSMJob\w*"#,
         ], in: source)
 }
@@ -173,7 +176,8 @@ private func waysToEndAProgram(in source: String) -> [String] {
     "kill(id, SIGTERM)", "killpg(group, SIGKILL)", "proc_terminate(id, &signal)", "app.terminate()",
     "running.forceTerminate()", "NSRunningApplication(processIdentifier: id)",
     "SMJobRemove(kSMDomainUserLaunchd, label, nil, true, nil)",
-    "#selector(NSApplication.terminate(_:))",
+    "#selector(NSApplication.terminate(_:))", "let end = kill", "let end = Darwin.kill",
+    "ids.forEach(Darwin.killpg)", "signal(id, with: kill)",
 ])
 func aWayToEndAProgramIsFound(code: String) throws {
     let folder = try tree(["LanternLoom/Shuttle.swift": code])
@@ -186,7 +190,7 @@ func aWayToEndAProgramIsFound(code: String) throws {
 
 @Test(arguments: [
     "func applicationWillTerminate(_ notification: Notification) {}", "return .terminateLater",
-    "// kill(id, SIGKILL)", "skill(id)", "terminate: { quit() }",
+    "// kill(id, SIGKILL)", "skill(id)", "terminate: { quit() }", "let skill = 1", "case .kill:",
 ])
 func whatEndsNoProgramIsLeftAlone(code: String) {
     #expect(waysToEndAProgram(in: code) == [])
@@ -269,6 +273,13 @@ private func namesOutOfPlace(below sources: URL) throws -> [String] {
     "NSAppleScript(source: text)",
     "try NSUserUnixTask(url: script)",
     "AuthorizationExecuteWithPrivileges(rights, path, [], arguments, nil)",
+    "AuthorizationCreate(nil, nil, [], &authorization)",
+    "AuthorizationCopyRights(authorization, &rights, nil, flags, nil)",
+    "var authorization: AuthorizationRef?",
+    "SFAuthorization.authorization().obtain(withRight: name, flags: flags)",
+    "SMJobBless(kSMDomainSystemLaunchd, label, authorization, nil)",
+    "try await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: why)",
+    #"let script = "do shell script x with administrator privileges""#,
     #"dlsym(library, "posix_spawn")"#,
     #"dlsym(library, "system")"#,
     "dlsym(library, name)",
@@ -290,6 +301,8 @@ func aWayToStartAProcessIsFound(code: String) {
     "NavigationLink(value: view) { Text(view.name) }",
     #"case .system: "system""#,
     "tools.run(.launchctlPrint(.system))",
+    "center.requestAuthorization(options: [.alert])",
+    "var status: UNAuthorizationStatus",
     #"open(path, O_RDONLY)"#,
     "dlsym(\n    UnsafeMutableRawPointer(bitPattern: -2),\n    \"SMCopyAllJobDictionaries\")",
 ])
@@ -321,8 +334,8 @@ private func withoutExceptions(_ allowed: [String], _ found: [String]) -> [Strin
     found.filter { !allowed.contains($0) }
 }
 
-/// The places in a source text that can start a process, have another app opened or reach the clipboard, or that
-/// open the runner to other tools.
+/// The places in a source text that can start a process, have another app opened or reach the clipboard, that ask for
+/// a password or the rights of an administrator, or that open the runner to other tools.
 ///
 /// It reads strings too, for a name that is looked up at run time stands in one. It leaves out the lines that
 /// are a comment.
@@ -340,7 +353,9 @@ private func waysToStartAProcess(in source: String) -> [String] {
         #"\bLSOpen\w*|\b[oO]penURL\w*|\bLink\s*\("#,
         #"\b(NSWorkspace|SMAppService|NSPasteboard)\b[\w.]*"#,
         #"\bNSAppleScript\b|\bOSAScript\w*|\bOSAKit\b"#,
-        #"\bAuthorizationExecuteWithPrivileges\b"#,
+        // The rights of an administrator, and a password.
+        #"\bAuthorization[A-Z]\w*|\bSFAuthorization\w*"#,
+        #"\b(SMJobBless|LAContext)\b|\bwith administrator privileges\b"#,
         // A function under another name.
         #"_silgen_name\(\s*"system"|@_extern\b"#,
         #"\bdlsym\b[^"]*"system""#,

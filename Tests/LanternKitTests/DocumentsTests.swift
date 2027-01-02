@@ -128,9 +128,62 @@ private func spans(of prose: String) -> [String] {
     prose.matches(of: /`([^`]+)`/).map { String($0.output.1) }
 }
 
-/// Where the links of a text go, as they are written.
+/// Where the links of a text go, as they are written: with a title or without, and those of a reference, such as
+/// `[name]: path`.
 private func links(in prose: String) -> [String] {
-    prose.replacing(/`[^`]+`/, with: "").matches(of: /\]\(([^)\s]+)\)/).map { String($0.output.1) }
+    let text = prose.replacing(/`[^`]+`/, with: "")
+    let inLine = text.matches(of: /\]\(\s*([^)\s]+)(?:\s+"[^"]*"|\s+'[^']*')?\s*\)/)
+        .map { String($0.output.1) }
+    let references = text.components(separatedBy: "\n")
+        .compactMap { $0.prefixMatch(of: /\s{0,3}\[[^\]]+\]:\s+(\S+)/)?.output.1 }
+    return inLine + references.map { String($0) }
+}
+
+/// The anchors that GitHub gives the headings of a document: the heading in lower case, with what is no letter, digit,
+/// space, `-` or `_` taken out and each space a `-`, and a number behind one that was there before.
+private func anchors(of text: String) -> Set<String> {
+    var anchors: Set<String> = []
+    for line in blocks(of: text).prose.components(separatedBy: "\n") {
+        guard let heading = line.wholeMatch(of: /#{1,6} +(.*)/)?.output.1 else { continue }
+        let kept = heading.lowercased().filter { $0.isLetter || $0.isNumber || " -_".contains($0) }
+        let anchor = kept.replacing(" ", with: "-")
+        var numbered = anchor
+        var number = 0
+        while anchors.contains(numbered) {
+            number += 1
+            numbered = "\(anchor)-\(number)"
+        }
+        anchors.insert(numbered)
+    }
+    return anchors
+}
+
+/// Whether a path is there as it is written, its case too: a Mac's disk takes another case, and GitHub does not.
+private func isWritten(_ path: String, from folder: URL) -> Bool {
+    var url = folder.standardizedFileURL
+    for part in path.split(separator: "/") where part != "." {
+        if part == ".." {
+            url.deleteLastPathComponent()
+            continue
+        }
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: url.path)) ?? []
+        guard names.contains(String(part)) else { return false }
+        url.append(path: String(part))
+    }
+    return true
+}
+
+/// Whether a link to a document of the repo, or to a file of it, goes nowhere: the file is not there, or the heading.
+/// `text` is the document in which it stands, and `folder` its folder.
+private func isBroken(_ target: String, in text: String, from folder: URL) -> Bool {
+    if target.hasPrefix("mailto:") || target.contains("://") { return false }
+    let parts = target.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
+    let path = String(parts[0])
+    if !path.isEmpty && !isWritten(path, from: folder) { return true }
+    guard parts.count == 2, path.isEmpty || path.hasSuffix(".md") else { return false }
+    let file = folder.appending(path: path)
+    let linked = path.isEmpty ? text : (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+    return !anchors(of: linked).contains(String(parts[1]))
 }
 
 /// A path in backticks that begins so is one of the repo, from its root.
@@ -139,7 +192,7 @@ private let startsOfAPath = [
 ]
 
 /// The paths that a document names and that are not there: those of its links and of its pictures, from its own folder,
-/// and those in backticks, from the root. A path with a place to fill in is held up to that place. The run folders are made by a
+/// with the headings that they name, and those in backticks, from the root. A path with a place to fill in is held up to that place. The run folders are made by a
 /// build, and git ignores them.
 private func missingPaths(in text: String, of document: String, root: URL) -> [String] {
     let prose = blocks(of: text).prose
@@ -149,10 +202,7 @@ private func missingPaths(in text: String, of document: String, root: URL) -> [S
         links(in: prose)
         + prose.replacing(/`[^`]+`/, with: "").matches(of: /\bsrc="([^"]*)"/)
         .map { String($0.output.1) }
-    let broken =
-        targets
-        .filter { !$0.hasPrefix("#") && !$0.hasPrefix("mailto:") && !$0.contains("://") }
-        .filter { !isThere(String($0.prefix { $0 != "#" }), in: folder) }
+    let broken = targets.filter { isBroken($0, in: text, from: folder) }
     let named = spans(of: prose)
         .filter { span in startsOfAPath.contains { span.hasPrefix($0) } }
         .filter { !$0.hasPrefix(".factory/.runs/") }
@@ -223,9 +273,13 @@ private func missingTargets(in text: String, among targets: Set<String>) -> [Str
 }
 
 @Test func aPathThatIsNotThereIsFound() throws {
-    let folder = try tree(["Sources/Loom/Weave.swift": "", "docs/warp.md": ""])
+    let warp = "# The warp\n\n## Threads, `ends` & knots_2\n## Threads\n## Threads\n"
+    let folder = try tree(["Sources/Loom/Weave.swift": "", "docs/warp.md": warp])
     let right = """
+        ## Here
         [warp](warp.md#threads), [the code](../Sources/Loom/), [out](https://example.com/a.md), [here](#here).
+        [ends](warp.md#threads-ends--knots_2 "The ends"), [again](warp.md#threads-1), [ref][loom].
+        [loom]: warp.md#the-warp
         `Sources/Loom/Weave.swift:12`, `Sources/*/Weave.swift`, `docs/<name>.md`, `.factory/.runs/07-loom/`.
         <img src="warp.md" width="300"> <img src="https://example.com/a.png">
         ```
@@ -240,6 +294,18 @@ private func missingTargets(in text: String, among targets: Set<String>) -> [Str
     #expect(
         missingPaths(in: wrong, of: "docs/loom.md", root: folder.url)
             == ["weft.md", "docs/warp.md", "knot.png", "Sources/Loom/Weav.swift"])
+    let hidden = """
+        ## Here
+        [a](weft.md "The weft"), [b]( warp.md#knots ), [c](#there), [d](Warp.md), [e](../sources/Loom/).
+        [f][gone] and `## Gone`, [g](#gone).
+        [gone]: gone.md 'Gone'
+        """
+    #expect(
+        missingPaths(in: hidden, of: "docs/loom.md", root: folder.url)
+            == [
+                "weft.md", "warp.md#knots", "#there", "Warp.md", "../sources/Loom/", "#gone",
+                "gone.md",
+            ])
 }
 
 @Test func aTargetThatIsNotOneIsFound() {
@@ -330,13 +396,24 @@ private func tables(of text: String) -> [(head: [String], rows: [[String]])] {
     return tables
 }
 
-/// Each folder at these places of a folder and below them, as `Sources/Loom/`. What is hidden is not among them.
+/// Whether a folder holds a file that is not hidden, below it too. Git keeps no folder without one: one that stands
+/// here all the same was left behind, such as by a pull past what is ignored.
+private func holdsAFile(_ folder: URL) -> Bool {
+    let below = (try? FileManager.default.subpathsOfDirectory(atPath: folder.path)) ?? []
+    return below.contains { !isHidden($0) && !isFolder(folder.appending(path: $0)) }
+}
+
+/// Each folder at these places of a folder and below them, as `Sources/Loom/`. What git would not show is not among
+/// them: what is hidden, and a folder that holds no other file.
 private func folders(at places: [String], in root: URL) throws -> [String] {
     try places.flatMap { place in
         let below = try FileManager.default.subpathsOfDirectory(
             atPath: root.appending(path: place).path
         )
-        .filter { !isHidden($0) && isFolder(root.appending(path: "\(place)/\($0)")) }
+        .filter { name in
+            let folder = root.appending(path: "\(place)/\(name)")
+            return !isHidden(name) && isFolder(folder) && holdsAFile(folder)
+        }
         return ["\(place)/"] + below.sorted().map { "\(place)/\($0)/" }
     }
 }
@@ -379,6 +456,7 @@ private func theCodeMap() throws -> String {
 @Test func aThingThatTheCodeMapLeavesOutIsFound() throws {
     let root = try tree([
         "Sources/Loom/Warp/a": "", "Sources/app/main.swift": "", "Sources/.build/a": "",
+        "Sources/health/.DS_Store": "", "Sources/old/probes/.build/a": "",
     ])
     let folders = try folders(at: ["Sources"], in: root.url)
     #expect(folders == ["Sources/", "Sources/Loom/", "Sources/Loom/Warp/", "Sources/app/"])
@@ -395,13 +473,21 @@ private func theCodeMap() throws -> String {
             == ["Sources/Loom/", "Sources/app/", "make spin", "app"])
 }
 
-/// What a document names in a column *shown by* and is neither a path that is there nor a test.
+/// What a document names in a column *shown by* or *test* and is neither a path that is there nor a test, and each row
+/// that names nothing there.
 private func missingProofs(in text: String, tests: Set<String>, root: URL) -> [String] {
     tables(of: text).flatMap { table -> [String] in
-        guard let column = table.head.firstIndex(of: "shown by") else { return [] }
-        return table.rows.flatMap { spans(of: $0[column]) }
+        let columns = table.head.indices.filter { ["shown by", "test"].contains(table.head[$0]) }
+        return columns.flatMap { column in
+            table.rows.flatMap { row -> [String] in
+                guard !row[column].isEmpty else {
+                    return ["nothing \(table.head[column]): \(row[0])"]
+                }
+                return spans(of: row[column])
+                    .filter { !tests.contains($0) && !isThere($0, in: root) }
+            }
+        }
     }
-    .filter { !tests.contains($0) && !isThere($0, in: root) }
 }
 
 @Test func everyTestThatADocumentNamesIsThere() throws {
@@ -425,6 +511,11 @@ private func missingProofs(in text: String, tests: Set<String>, root: URL) -> [S
         |---|---|
         | `notAsked` | `theLoomWeaves`, `theLoomSpins` |
         | no proof | no test, `Package.swift`, `Loom.swift` |
+        | bare | |
+
+        | test | red when |
+        |---|---|
+        | `theLoomWeaves`, `theLoomKnots` | `anything` |
 
         | a | b |
         |---|---|
@@ -432,7 +523,7 @@ private func missingProofs(in text: String, tests: Set<String>, root: URL) -> [S
         """
     #expect(
         missingProofs(in: text, tests: ["theLoomWeaves"], root: packageFolder)
-            == ["theLoomSpins", "Loom.swift"])
+            == ["theLoomSpins", "Loom.swift", "nothing shown by: bare", "theLoomKnots"])
 }
 
 /// The lines of a document that are too wide, by their number: over 120 columns, and over 80 in a block of code, such
@@ -473,7 +564,8 @@ private func constants(in code: String) -> [(name: String, value: String)] {
     var constants: [(name: String, value: String)] = []
     var open: (name: String, value: String)?
     for line in code.components(separatedBy: "\n") {
-        let bare = line.trimmingCharacters(in: .whitespaces)
+        // Without a comment behind it.
+        let bare = line.replacing(/\s\/\/.*$/, with: "").trimmingCharacters(in: .whitespaces)
         if open != nil {
             open?.value += " " + bare
         } else if !bare.hasPrefix("//"),
@@ -566,10 +658,10 @@ private func limitFaults(
 private let loomLimits = """
     enum Limits {
         // A comment: static let threads = 9
-        static let threads = 3
+        static let threads = 3  // three of them
         package static let pause = Duration.seconds(60 * 5)
         static let steps: [Step] = [
-            Step(at: .seconds(1)),
+            Step(at: .seconds(1)),  // the first (of two
             Step(at: .seconds(2)),
         ]
     }
@@ -599,7 +691,7 @@ private func loomFaults(_ limits: String = loomLimits, _ rows: [String] = loomRo
 @Test func aLimitThatIsAddedOrRemovedIsFound() {
     let added = loomLimits.replacing("threads = 3", with: "threads = 3\n    static let knots = 2")
     #expect(loomFaults(added) == ["knots has no row"])
-    let removed = loomLimits.replacing("    static let threads = 3\n", with: "")
+    let removed = loomLimits.replacing("    static let threads = 3  // three of them\n", with: "")
     #expect(loomFaults(removed) == ["threads has a row, and is no limit"])
 }
 
@@ -698,12 +790,14 @@ private func docsFaults(_ names: [String]) -> [String] {
         .map { "\($0) should not be there" }
 }
 
-/// The names of a folder, but for what is hidden.
-private func names(of folder: String) throws -> [String] {
-    try FileManager.default.contentsOfDirectory(
-        atPath: packageFolder.appending(path: folder).path
-    )
-    .filter { !$0.hasPrefix(".") }.sorted()
+/// The names of a folder, but for what git would not show: what is hidden, and a folder that holds no other file.
+private func names(of folder: String, in root: URL = packageFolder) throws -> [String] {
+    try FileManager.default.contentsOfDirectory(atPath: root.appending(path: folder).path)
+        .filter { name in
+            let url = root.appending(path: "\(folder)/\(name)")
+            return !name.hasPrefix(".") && (!isFolder(url) || holdsAFile(url))
+        }
+        .sorted()
 }
 
 @Test func docsHoldsTheDocumentsAndNothingElse() throws {
@@ -717,6 +811,14 @@ private func names(of folder: String) throws -> [String] {
     #expect(
         docsFaults(right.filter { $0 != "limits.md" } + ["sources.md"])
             == ["limits.md is not there", "sources.md should not be there"])
+}
+
+@Test func whatGitWouldNotShowIsNoPartOfDocs() throws {
+    let root = try tree([
+        "docs/loom.md": "", "docs/pictures/a.png": "", "docs/.DS_Store": "",
+        "docs/weft/.DS_Store": "", "docs/warp/.build/a": "", "docs/health/old/.DS_Store": "",
+    ])
+    #expect(try names(of: "docs", in: root.url) == ["loom.md", "pictures"])
 }
 
 /// The documents that the map of `docs/` does not link.
