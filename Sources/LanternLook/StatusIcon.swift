@@ -3,7 +3,7 @@ import LanternKit
 
 /// The lantern in the menu bar. A click does what it is made for; a right-click, or one with Control, shows the menu.
 @MainActor
-final class StatusIcon: NSObject {
+package final class StatusIcon: NSObject {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let menu: IconMenu
     private let click: (NSView) -> Void
@@ -11,7 +11,7 @@ final class StatusIcon: NSObject {
     private let didShowMenu: () -> Void
 
     /// `click` is given the button, for what opens under it.
-    init(
+    package init(
         click: @escaping (NSView) -> Void, willShowMenu: @escaping () -> Void,
         didShowMenu: @escaping () -> Void = {},
         open: @escaping () -> Void, quit: @escaping () -> Void
@@ -26,7 +26,7 @@ final class StatusIcon: NSObject {
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
     }
 
-    func show(_ icon: MenuBarIcon) {
+    package func show(_ icon: MenuBarIcon) {
         item.button?.show(icon)
     }
 

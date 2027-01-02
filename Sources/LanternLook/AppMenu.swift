@@ -5,12 +5,12 @@ import LanternKit
 /// (plan 09, D14). An app without an icon there shows none, but the keys of its entries work while one of its windows
 /// is in front.
 @MainActor
-final class AppMenu: NSObject {
-    let menu = NSMenu()
+package final class AppMenu: NSObject {
+    package let menu = NSMenu()
     private let open: (Destination) -> Void
     private let quit: () -> Void
 
-    init(open: @escaping (Destination) -> Void, quit: @escaping () -> Void) {
+    package init(open: @escaping (Destination) -> Void, quit: @escaping () -> Void) {
         self.open = open
         self.quit = quit
         super.init()

@@ -13,9 +13,14 @@ let package = Package(
         .target(name: "LanternTools", dependencies: ["LanternKit"]),
         // What is seen: the tokens and the drawings of the design, the icon in the menu bar, the screens.
         .target(name: "LanternLook", dependencies: ["LanternKit"]),
+        // All that acts outside the app: Finder, the clipboard and System Settings, the login item, the notifications, the
+        // Dock and the other things that macOS is told or asked, the port of the one copy, and the app's delegate. A new
+        // thing that does goes here. `pictures` does not link it.
+        .target(name: "LanternOutside", dependencies: ["LanternKit", "LanternLook"]),
         // The app: `make app` puts it into a bundle, with its Info.plist and its icon.
         .executableTarget(
-            name: "app", dependencies: ["LanternKit", "LanternLook"], exclude: ["Info.plist"]),
+            name: "app", dependencies: ["LanternKit", "LanternLook", "LanternOutside"],
+            exclude: ["Info.plist"]),
         // The pretend Mac: the readers as a test fills them. The app never links it.
         .target(name: "LanternPretend", dependencies: ["LanternKit"]),
         // `make readings`: every value that the app will show, printed once. It is no part of the app.
@@ -35,6 +40,6 @@ let package = Package(
             name: "LanternKitTests", dependencies: ["LanternKit", "LanternTools", "LanternPretend"]),
         .testTarget(
             name: "LanternLookTests",
-            dependencies: ["LanternKit", "LanternLook", "LanternPretend"]),
+            dependencies: ["LanternKit", "LanternLook", "LanternOutside", "LanternPretend"]),
     ]
 )

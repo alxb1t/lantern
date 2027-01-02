@@ -4,6 +4,7 @@ import Testing
 
 @testable import LanternKit
 @testable import LanternLook
+@testable import LanternOutside
 
 /// The app as `main.swift` makes it, with a folder of its own, but for what is outside Lantern. Its Dock is pretend
 /// (plan 09, D11), unless the test gives another.

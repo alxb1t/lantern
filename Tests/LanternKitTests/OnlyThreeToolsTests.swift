@@ -18,17 +18,17 @@ private let exceptions = [
     // has their name (plan 03, D12). The app does not link it.
     "peak/Loops.swift": ["posix_spawn"],
     // The buttons of the detail of a service and of a place in Disk (plan 04, D2, and plan 05).
-    "LanternLook/MacFileActions.swift": [
+    "LanternOutside/MacFileActions.swift": [
         "NSWorkspace.shared.activateFileViewerSelecting", "NSPasteboard.general.clearContents",
         "NSPasteboard.general.setString", "NSWorkspace.shared.open",
     ],
     // Lantern's own entry in the login items (plan 07, D1).
-    "LanternLook/MacLoginItems.swift": [
+    "LanternOutside/MacLoginItems.swift": [
         "SMAppService.mainApp.status", "SMAppService.mainApp.register",
         "SMAppService.mainApp.unregister",
     ],
     // Whether *Increase contrast* is on, and when that changes (plan 09, D6). Both only read: nothing is opened.
-    "LanternLook/MacAppAppearance.swift": [
+    "LanternOutside/MacAppAppearance.swift": [
         "NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast",
         "NSWorkspace.shared.notificationCenter.addObserver",
         "NSWorkspace.shared.notificationCenter.removeObserver",

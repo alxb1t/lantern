@@ -1,6 +1,7 @@
 import AppKit
 import LanternKit
 import LanternLook
+import LanternOutside
 
 @MainActor
 func say(_ words: String) {

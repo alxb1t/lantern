@@ -1,5 +1,5 @@
 /// How the popover came to close.
-enum PopoverEnd {
+package enum PopoverEnd {
     /// The user put it away: with Escape, or with a click on the lantern.
     case putAway
     /// Another app was clicked, and has the keyboard already.

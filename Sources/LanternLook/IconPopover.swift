@@ -7,7 +7,7 @@ import SwiftUI
 /// It opens and closes itself, and leaves none of it to `NSPopover`: that would close at the press of the button on the
 /// icon, and the click that ends that press would open it again.
 @MainActor
-final class IconPopover: NSObject, NSPopoverDelegate {
+package final class IconPopover: NSObject, NSPopoverDelegate {
     private let engine: AppEngine
     private let open: (Destination) -> Void
     private let quit: () -> Void
@@ -37,7 +37,7 @@ final class IconPopover: NSObject, NSPopoverDelegate {
     /// bar. It does not ask first whether Lantern is the active app, for that is so only a little after `show` has asked for it.
     /// A test says so only. So it is with `isHidden` and `bringBack`, which the popover calls as it opens, in that order:
     /// a test says in place of macOS that the app is hidden, and that it is so no longer once it is back.
-    init(
+    package init(
         engine: AppEngine, open: @escaping (Destination) -> Void, quit: @escaping () -> Void,
         hasWindow: @escaping @MainActor () -> Bool = { false },
         isHidden: @escaping @MainActor () -> Bool = { NSApplication.shared.isHidden },
@@ -65,13 +65,13 @@ final class IconPopover: NSObject, NSPopoverDelegate {
     var window: NSWindow? { popover.contentViewController?.view.window }
 
     /// Opens it under this view, or closes it.
-    func toggle(under icon: NSView) {
+    package func toggle(under icon: NSView) {
         guard !isOpen else { return close(.putAway) }
         self.icon = icon
         following = Task { await engine.followPopover { self.show($0) } }
     }
 
-    func close(_ end: PopoverEnd = .other) {
+    package func close(_ end: PopoverEnd = .other) {
         guard isOpen else { return }
         following?.cancel()
         following = nil
@@ -87,7 +87,7 @@ final class IconPopover: NSObject, NSPopoverDelegate {
     }
 
     /// Also for the menu of the icon, once it is gone: it was put away too.
-    func giveKeyboardBack(after end: PopoverEnd = .putAway) {
+    package func giveKeyboardBack(after end: PopoverEnd = .putAway) {
         // That the app was hidden holds for the one opening: whatever comes next finds the app as this end leaves it.
         let wasHidden = self.wasHidden
         self.wasHidden = false
@@ -95,7 +95,7 @@ final class IconPopover: NSObject, NSPopoverDelegate {
     }
 
     /// It has gone from the screen, after `close` or by macOS. By then a click may have opened it again.
-    func popoverDidClose(_ notification: Notification) {
+    package func popoverDidClose(_ notification: Notification) {
         guard !popover.isShown else { return }
         if model != nil { close() }
         popover.contentViewController = nil

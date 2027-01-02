@@ -4,6 +4,7 @@ import Testing
 
 @testable import LanternKit
 @testable import LanternLook
+@testable import LanternOutside
 
 /// The window of the app with its settings sheet, with a folder of its own, on a pretend Mac.
 @MainActor

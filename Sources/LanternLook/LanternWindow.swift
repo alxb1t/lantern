@@ -9,7 +9,7 @@ import LanternKit
 /// A window that is closed is let go, with its model and its views, and the next opening builds them anew (plan 12,
 /// D16). What stays is kept elsewhere: its place and its view by `WindowMemory`, what is chosen by the sessions.
 @MainActor
-final class LanternWindow: NSObject, NSWindowDelegate {
+package final class LanternWindow: NSObject, NSWindowDelegate {
     private let engine: AppEngine
     private let memory: WindowMemory
     private let isUnseen: Bool
@@ -58,7 +58,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
 
     /// For a trial it can be `isUnseen`: it opens, but nobody sees it, and it takes neither the pointer nor the keyboard.
     /// Unseen, it never asks for an icon in the Dock.
-    init(
+    package init(
         engine: AppEngine, memory: WindowMemory, settings: SettingsSources, outside: Outside,
         isUnseen: Bool = false
     ) {
@@ -91,11 +91,11 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     var pointed: KnownPlace? { model?.pointed }
     /// Whether it takes the keys when the popover is put away: it is open and not minimised. One that is still awaited
     /// counts, for it comes to the front.
-    var takesKeys: Bool { isOpen && (isAwaited || window?.isMiniaturized == false) }
+    package var takesKeys: Bool { isOpen && (isAwaited || window?.isMiniaturized == false) }
 
     /// Opens it on this view, or else on the one that it showed last. When it is open already, it comes to the front.
     /// Who asks for a view wants to see it, so a settings sheet, which would hide it, goes.
-    func open(_ view: Topic? = nil) {
+    package func open(_ view: Topic? = nil) {
         if let view {
             closeSettings()
             memory.remember { $0.view = view }
@@ -114,7 +114,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     }
 
     /// What a click on a notification opens. For a peak that is Load, with the peak chosen.
-    func open(clicked target: NoticeTarget) {
+    package func open(clicked target: NoticeTarget) {
         switch target {
         case .health: open(.health)
         case .peak(let stretch):
@@ -125,13 +125,13 @@ final class LanternWindow: NSObject, NSWindowDelegate {
 
     /// Lays the settings sheet over the window, which is opened first when it is closed. Asked for again while the sheet
     /// is there, it stays.
-    func openSettings() {
+    package func openSettings() {
         isSettingsAwaited = true
         open()
     }
 
     /// Takes the sheet away, and the folder chooser over it. Without a sheet it does nothing.
-    func closeSettings() {
+    package func closeSettings() {
         isSettingsAwaited = false
         guard let sheet = settingsSheet else { return }
         settingsSheet = nil
@@ -185,7 +185,7 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     }
 
     /// The app is the active one again, seen or not.
-    func appBecameActive() {
+    package func appBecameActive() {
         sessions.appBecameActive()
         settingsSession.appBecameActive()
     }
@@ -290,18 +290,18 @@ final class LanternWindow: NSObject, NSWindowDelegate {
 
     // What macOS tells of it.
 
-    func windowDidMiniaturize(_ notification: Notification) { rest() }
-    func windowDidDeminiaturize(_ notification: Notification) { follow() }
+    package func windowDidMiniaturize(_ notification: Notification) { rest() }
+    package func windowDidDeminiaturize(_ notification: Notification) { follow() }
 
     /// Whether any part of it can be seen has changed.
-    func windowDidChangeOcclusionState(_ notification: Notification) {
+    package func windowDidChangeOcclusionState(_ notification: Notification) {
         // macOS tells of it a little late: of a close maybe only after the next opening. While the window is waited for, the
         // following that brings it up goes on.
         guard isOpen, !isAwaited, let window, !window.isMiniaturized else { return }
         if window.occlusionState.contains(.visible) { follow() } else { rest() }
     }
 
-    func windowWillClose(_ notification: Notification) {
+    package func windowWillClose(_ notification: Notification) {
         closeSettings()
         isOpen = false
         isAwaited = false
@@ -323,19 +323,19 @@ final class LanternWindow: NSObject, NSWindowDelegate {
     }
 
     /// A drag asks here before it gives the window a size, and gets none below the smallest (plan 10, D14).
-    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+    package func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
         MainWindow.held(frameSize, to: MainWindow.leastFrame(of: sender))
     }
 
-    func windowDidMove(_ notification: Notification) { rememberFrame() }
-    func windowDidResize(_ notification: Notification) {
+    package func windowDidMove(_ notification: Notification) { rememberFrame() }
+    package func windowDidResize(_ notification: Notification) {
         rememberFrame()
         fitSettings()
     }
 
-    func windowWillEnterFullScreen(_ notification: Notification) { isFullScreen = true }
-    func windowDidFailToEnterFullScreen(_ window: NSWindow) { isFullScreen = false }
-    func windowDidExitFullScreen(_ notification: Notification) {
+    package func windowWillEnterFullScreen(_ notification: Notification) { isFullScreen = true }
+    package func windowDidFailToEnterFullScreen(_ window: NSWindow) { isFullScreen = false }
+    package func windowDidExitFullScreen(_ notification: Notification) {
         isFullScreen = false
         rememberFrame()
     }

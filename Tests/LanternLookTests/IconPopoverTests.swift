@@ -4,6 +4,7 @@ import LanternPretend
 import Testing
 
 @testable import LanternLook
+@testable import LanternOutside
 
 /// A window of the test with a button in it, in the place of the icon.
 @MainActor

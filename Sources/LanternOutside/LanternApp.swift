@@ -1,5 +1,6 @@
 import AppKit
 import LanternKit
+import LanternLook
 
 /// The app: the icon in the menu bar, its popover and its window, with the engine behind them.
 @MainActor

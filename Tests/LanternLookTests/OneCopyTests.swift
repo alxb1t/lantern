@@ -3,6 +3,7 @@ import LanternKit
 import Testing
 
 @testable import LanternLook
+@testable import LanternOutside
 
 // `make trial` proves the same with two processes. `CopyStartTests` has the steps of a start, with a port of its own.
 
