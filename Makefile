@@ -107,6 +107,13 @@ IN := .build
 BUNDLE := $(IN)/Lantern.app
 APP_ICON := $(DESIGN)/icons/app-icon-alone-1024.png
 
+# The app links no code that only a command line program runs: that lies in LanternTools (plan 17). `make app` asks the
+# program of the bundle with the shell function `holds_no_tools`, which reads the lines of `nm` from a file or from its
+# standard input. It is red for a name of the module LanternTools, and for one of the loop or of the report of `make
+# peak`, wherever those lie. A program without its names would pass by that, so it is red too when it does not name the
+# app's own `AppEngine`. The test of `HoldsNoToolsTests` runs this line.
+HOLDS_NO_TOOLS = holds_no_tools() { names=$$(cat "$$@") || return 1; found=$$(printf '%s\n' "$$names" | grep -E '12LanternTools|8BusyLoop|10PeakReport' | head -n 5); [ -z "$$found" ] || { echo "error: the app holds code of the command line programs, such as:"; printf '%s\n' "$$found"; return 1; }; [ "$$(printf '%s\n' "$$names" | grep -c 9AppEngine)" -gt 0 ] || { echo "error: the names are stripped: the program names no AppEngine, so nothing can be said of what it holds"; return 1; }; }
+
 # The commit that the bundle was built from is written into it as `LanternCommit`, before it is signed: the short hash,
 # with `+` after it when the tree had changes. Without git, or outside a repo, the key is left out (plan 13, D4).
 app:
@@ -116,6 +123,8 @@ app:
 	cp "$$(swift build -c release --show-bin-path)/app" "$(BUNDLE)/Contents/MacOS/Lantern"
 	@archs=$$(lipo -archs "$(BUNDLE)/Contents/MacOS/Lantern"); echo " $$archs " | grep -q " arm64 " || \
 		{ echo "error: the program is not for arm64: lipo names \"$$archs\""; exit 1; }
+	@names=$$(nm "$(BUNDLE)/Contents/MacOS/Lantern") || { echo "error: nm cannot read the program"; exit 1; }; \
+	$(HOLDS_NO_TOOLS); printf '%s\n' "$$names" | holds_no_tools
 	cp Sources/app/Info.plist "$(BUNDLE)/Contents/Info.plist"
 	plutil -replace CFBundleIdentifier -string "$(BUNDLE_ID)" "$(BUNDLE)/Contents/Info.plist"
 	@if [ -e .git ] && commit=$$(git rev-parse --short HEAD 2> /dev/null); then \
