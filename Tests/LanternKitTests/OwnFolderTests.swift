@@ -225,6 +225,10 @@ private func faultsOfTheWriters(
     let sources = packageFolder.appending(path: "Sources")
     #expect(
         try faultsOfTheWriters(in: sources, atLeast: floorOfFiles, known: writers) == [])
+    // The floor alone would not miss a small library of the app.
+    let parts = try filesOfTheApp(below: sources).map { String($0.prefix { $0 != "/" }) }
+    #expect(
+        Set(parts).isSuperset(of: ["LanternKit", "LanternLook", "LanternOutside", "app"]))
     // The one database that is opened is the record, in the folder that the engine was given.
     let opened = try filesOfTheApp(below: sources).filter {
         try String(contentsOf: sources.appending(path: $0), encoding: .utf8).contains("Database(")
