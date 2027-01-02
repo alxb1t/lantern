@@ -18,19 +18,37 @@ private let placesThatAreRead = [
 /// What a machine keeps of its own below `.claude`: no part of the repo, and it may name anything.
 private let keptByOneMachine: Set<Substring> = ["settings.local.json", "worktrees"]
 
+/// A file of the package as text, by its path from there.
+private func text(of path: String) throws -> String {
+    try String(contentsOf: packageFolder.appending(path: path), encoding: .utf8)
+}
+
+private func isThere(_ path: String, in folder: URL) -> Bool {
+    FileManager.default.fileExists(atPath: folder.appending(path: path).path)
+}
+
+private func isFolder(_ url: URL) -> Bool {
+    var isFolder: ObjCBool = false
+    return FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder)
+        && isFolder.boolValue
+}
+
+/// Whether a file or folder, or one on the way to it, is hidden, such as a cache.
+private func isHidden(_ path: String) -> Bool {
+    path.split(separator: "/").contains { $0.hasPrefix(".") }
+}
+
 /// Every file of text at a place of a folder, or below it, by its path from that folder. What is hidden below the place,
 /// such as a cache, is not read, nor what one machine keeps, nor a file that is no UTF-8 text, such as a picture.
 private func texts(at place: String, in folder: URL) throws -> [(name: String, text: String)] {
-    var isFolder: ObjCBool = false
-    let path = folder.appending(path: place).path
-    guard FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) else { return [] }
+    let url = folder.appending(path: place)
+    guard isThere(place, in: folder) else { return [] }
     let names =
-        isFolder.boolValue
-        ? try FileManager.default.subpathsOfDirectory(atPath: path)
+        isFolder(url)
+        ? try FileManager.default.subpathsOfDirectory(atPath: url.path)
             .filter { name in
-                !name.split(separator: "/").contains {
-                    $0.hasPrefix(".") || keptByOneMachine.contains($0)
-                }
+                !isHidden(name)
+                    && !name.split(separator: "/").contains { keptByOneMachine.contains($0) }
             }
             .sorted().map { "\(place)/\($0)" }
         : [place]
@@ -59,8 +77,7 @@ private func namesOfGonePlaces(at place: String, in folder: URL) throws -> [Stri
 }
 
 @Test func aNameOfAGonePlaceIsFound() throws {
-    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-    defer { try? FileManager.default.removeItem(at: folder) }
+    let folder = try TemporaryFolder()
     let old = "docs/" + "design"
     let files: [String: Data] = [
         "Sources/Loom/Weave.swift": Data("// The weave: `\(old)/SPEC.md`.\n".utf8),
@@ -71,27 +88,21 @@ private func namesOfGonePlaces(at place: String, in folder: URL) throws -> [Stri
         "Makefile": Data("DESIGN := \(old)\n".utf8),
     ]
     for (name, data) in files {
-        let file = folder.appending(path: name)
-        try FileManager.default.createDirectory(
-            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try data.write(to: file)
+        try folder.write(data, to: folder.url.appending(path: name))
     }
     #expect(
-        try namesOfGonePlaces(at: "Sources", in: folder) == ["Sources/Loom/Weave.swift: \(old)"])
-    #expect(try namesOfGonePlaces(at: "Makefile", in: folder) == ["Makefile: \(old)"])
+        try namesOfGonePlaces(at: "Sources", in: folder.url)
+            == ["Sources/Loom/Weave.swift: \(old)"])
+    #expect(try namesOfGonePlaces(at: "Makefile", in: folder.url) == ["Makefile: \(old)"])
 }
 
 /// The documents whose paths and `make` targets are held. The Mac pass and the look are records of what was tried: they
 /// are not among them.
-private func documents(in folder: URL) throws -> [(name: String, text: String)] {
-    let docs = try FileManager.default.contentsOfDirectory(
-        atPath: folder.appending(path: "docs").path
-    )
-    .filter { $0.hasSuffix(".md") && $0 != "mac-pass.md" && $0 != "look.md" }
-    .sorted().map { "docs/\($0)" }
-    return try (docs + ["README.md", "AGENTS.md"]).map {
-        ($0, try String(contentsOf: folder.appending(path: $0), encoding: .utf8))
-    }
+private func documents() throws -> [(name: String, text: String)] {
+    let docs = try names(of: "docs")
+        .filter { $0.hasSuffix(".md") && !recordsOfDocs.contains($0) }
+        .map { "docs/\($0)" }
+    return try (docs + ["README.md", "AGENTS.md"]).map { ($0, try text(of: $0)) }
 }
 
 /// The text of a document apart from its blocks of code, and the lines of those blocks.
@@ -117,6 +128,11 @@ private func spans(of prose: String) -> [String] {
     prose.matches(of: /`([^`]+)`/).map { String($0.output.1) }
 }
 
+/// Where the links of a text go, as they are written.
+private func links(in prose: String) -> [String] {
+    prose.replacing(/`[^`]+`/, with: "").matches(of: /\]\(([^)\s]+)\)/).map { String($0.output.1) }
+}
+
 /// A path in backticks that begins so is one of the repo, from its root.
 private let startsOfAPath = [
     "Sources/", "Tests/", "docs/", "design/", ".factory/", ".claude/", ".github/",
@@ -128,15 +144,12 @@ private let startsOfAPath = [
 private func missingPaths(in text: String, of document: String, root: URL) -> [String] {
     let prose = blocks(of: text).prose
     let folder = root.appending(path: document).deletingLastPathComponent()
-    func isThere(_ path: String, in folder: URL) -> Bool {
-        FileManager.default.fileExists(atPath: folder.appending(path: path).path)
-    }
-    let text = prose.replacing(/`[^`]+`/, with: "")
     // A picture with its width is written as HTML, and its path stands in `src`.
     let targets =
-        text.matches(of: /\]\(([^)\s]+)\)/).map { String($0.output.1) }
-        + text.matches(of: /\bsrc="([^"]*)"/).map { String($0.output.1) }
-    let links =
+        links(in: prose)
+        + prose.replacing(/`[^`]+`/, with: "").matches(of: /\bsrc="([^"]*)"/)
+        .map { String($0.output.1) }
+    let broken =
         targets
         .filter { !$0.hasPrefix("#") && !$0.hasPrefix("mailto:") && !$0.contains("://") }
         .filter { !isThere(String($0.prefix { $0 != "#" }), in: folder) }
@@ -149,7 +162,7 @@ private func missingPaths(in text: String, of document: String, root: URL) -> [S
                 .prefix { !$0.contains("<") && !$0.contains("*") }
             return !isThere(parts.joined(separator: "/"), in: root)
         }
-    return links + named
+    return broken + named
 }
 
 /// The targets that `.PHONY` names, `$(CHECKS)` put in.
@@ -192,7 +205,7 @@ private func missingTargets(in text: String, among targets: Set<String>) -> [Str
 }
 
 @Test func everyPathInADocumentIsThere() throws {
-    let documents = try documents(in: packageFolder)
+    let documents = try documents()
     #expect(documents.contains { $0.name == "docs/readings.md" })
     for document in documents {
         let missing = missingPaths(in: document.text, of: document.name, root: packageFolder)
@@ -201,24 +214,16 @@ private func missingTargets(in text: String, among targets: Set<String>) -> [Str
 }
 
 @Test func everyMakeTargetInADocumentIsOne() throws {
-    let makefile = packageFolder.appending(path: "Makefile")
-    let targets = targets(ofMakefile: try String(contentsOf: makefile, encoding: .utf8))
+    let targets = targets(ofMakefile: try text(of: "Makefile"))
     // The first is named by `.PHONY` through `$(CHECKS)`.
     #expect(targets.isSuperset(of: ["format", "check", "readings", "pictures-from-log"]))
-    for document in try documents(in: packageFolder) {
+    for document in try documents() {
         #expect(missingTargets(in: document.text, among: targets) == [], "\(document.name)")
     }
 }
 
 @Test func aPathThatIsNotThereIsFound() throws {
-    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-    defer { try? FileManager.default.removeItem(at: folder) }
-    for file in ["Sources/Loom/Weave.swift", "docs/warp.md"] {
-        let url = folder.appending(path: file)
-        try FileManager.default.createDirectory(
-            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data().write(to: url)
-    }
+    let folder = try tree(["Sources/Loom/Weave.swift": "", "docs/warp.md": ""])
     let right = """
         [warp](warp.md#threads), [the code](../Sources/Loom/), [out](https://example.com/a.md), [here](#here).
         `Sources/Loom/Weave.swift:12`, `Sources/*/Weave.swift`, `docs/<name>.md`, `.factory/.runs/07-loom/`.
@@ -227,13 +232,13 @@ private func missingTargets(in text: String, among targets: Set<String>) -> [Str
         `Sources/Loom/Gone.swift` [gone](gone.md)
         ```
         """
-    #expect(missingPaths(in: right, of: "docs/loom.md", root: folder) == [])
+    #expect(missingPaths(in: right, of: "docs/loom.md", root: folder.url) == [])
     let wrong = """
         [weft](weft.md) and [`warp`](docs/warp.md): `Sources/Loom/Weav.swift`.
         <img width="300" src="knot.png" alt="a knot">
         """
     #expect(
-        missingPaths(in: wrong, of: "docs/loom.md", root: folder)
+        missingPaths(in: wrong, of: "docs/loom.md", root: folder.url)
             == ["weft.md", "docs/warp.md", "knot.png", "Sources/Loom/Weav.swift"])
 }
 
@@ -302,7 +307,8 @@ private func goneFiles(
             == ["Warp.swift", "weft.md"])
 }
 
-/// The tables of a document, each with the cells of its head and of its rows.
+/// The tables of a document, each with the cells of its head and of its rows. A row that ends early has its further
+/// cells empty.
 private func tables(of text: String) -> [(head: [String], rows: [[String]])] {
     var tables: [(head: [String], rows: [[String]])] = []
     var isInTable = false
@@ -316,7 +322,8 @@ private func tables(of text: String) -> [(head: [String], rows: [[String]])] {
         if !isInTable {
             tables.append((cells, []))
         } else if !cells.allSatisfy({ $0.allSatisfy { "-:".contains($0) } }) {
-            tables[tables.count - 1].rows.append(cells)
+            let short = max(0, tables[tables.count - 1].head.count - cells.count)
+            tables[tables.count - 1].rows.append(cells + Array(repeating: "", count: short))
         }
         isInTable = true
     }
@@ -329,13 +336,7 @@ private func folders(at places: [String], in root: URL) throws -> [String] {
         let below = try FileManager.default.subpathsOfDirectory(
             atPath: root.appending(path: place).path
         )
-        .filter { name in !name.split(separator: "/").contains { $0.hasPrefix(".") } }
-        .filter { name in
-            var isFolder: ObjCBool = false
-            let path = root.appending(path: "\(place)/\(name)").path
-            return FileManager.default.fileExists(atPath: path, isDirectory: &isFolder)
-                && isFolder.boolValue
-        }
+        .filter { !isHidden($0) && isFolder(root.appending(path: "\(place)/\($0)")) }
         return ["\(place)/"] + below.sorted().map { "\(place)/\($0)/" }
     }
 }
@@ -343,7 +344,7 @@ private func folders(at places: [String], in root: URL) throws -> [String] {
 /// What a code map has no line for. A folder stands in backticks by its whole path, a target of make as `make` and its
 /// name, and a target of the package in the first cell of a row, so that `app` is not found in another name.
 private func missingFromTheMap(
-    _ map: String, folders: [String], make: [String], targets: [String]
+    _ map: String, folders: [String] = [], make: [String] = [], targets: [String] = []
 ) -> [String] {
     let named = Set(spans(of: blocks(of: map).prose))
     let first = Set(tables(of: map).flatMap { $0.rows.compactMap(\.first) })
@@ -354,38 +355,32 @@ private func missingFromTheMap(
 }
 
 private func theCodeMap() throws -> String {
-    try String(contentsOf: packageFolder.appending(path: "docs/code-map.md"), encoding: .utf8)
+    try text(of: "docs/code-map.md")
 }
 
 @Test func everyFolderIsInTheCodeMap() throws {
     let folders = try folders(at: ["Sources", "Tests"], in: packageFolder)
     #expect(folders.contains("Sources/LanternKit/Mac/"))
-    #expect(
-        try missingFromTheMap(theCodeMap(), folders: folders, make: [], targets: []) == [])
+    #expect(try missingFromTheMap(theCodeMap(), folders: folders) == [])
 }
 
 @Test func everyTargetOfThePackageIsInTheCodeMap() throws {
     let targets = try targetsOfThePackage().map { String($0.name) }
     #expect(targets.contains("app") && targets.contains("LanternKitTests"))
-    #expect(
-        try missingFromTheMap(theCodeMap(), folders: [], make: [], targets: targets) == [])
+    #expect(try missingFromTheMap(theCodeMap(), targets: targets) == [])
 }
 
 @Test func everyPhonyTargetOfTheMakefileIsInTheCodeMap() throws {
-    let makefile = packageFolder.appending(path: "Makefile")
-    let make = phonyTargets(ofMakefile: try String(contentsOf: makefile, encoding: .utf8))
+    let make = phonyTargets(ofMakefile: try text(of: "Makefile"))
     #expect(make.contains("check") && make.contains("tests"))
-    #expect(try missingFromTheMap(theCodeMap(), folders: [], make: make, targets: []) == [])
+    #expect(try missingFromTheMap(theCodeMap(), make: make) == [])
 }
 
 @Test func aThingThatTheCodeMapLeavesOutIsFound() throws {
-    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-    defer { try? FileManager.default.removeItem(at: root) }
-    for folder in ["Sources/Loom/Warp", "Sources/app", "Sources/.build"] {
-        try FileManager.default.createDirectory(
-            at: root.appending(path: folder), withIntermediateDirectories: true)
-    }
-    let folders = try folders(at: ["Sources"], in: root)
+    let root = try tree([
+        "Sources/Loom/Warp/a": "", "Sources/app/main.swift": "", "Sources/.build/a": "",
+    ])
+    let folders = try folders(at: ["Sources"], in: root.url)
     #expect(folders == ["Sources/", "Sources/Loom/", "Sources/Loom/Warp/", "Sources/app/"])
     let map = """
         `Sources/`, `Sources/Loom/Warp/`, `make weave`.
@@ -404,12 +399,9 @@ private func theCodeMap() throws -> String {
 private func missingProofs(in text: String, tests: Set<String>, root: URL) -> [String] {
     tables(of: text).flatMap { table -> [String] in
         guard let column = table.head.firstIndex(of: "shown by") else { return [] }
-        return table.rows.flatMap { column < $0.count ? spans(of: $0[column]) : [] }
+        return table.rows.flatMap { spans(of: $0[column]) }
     }
-    .filter {
-        !tests.contains($0)
-            && !FileManager.default.fileExists(atPath: root.appending(path: $0).path)
-    }
+    .filter { !tests.contains($0) && !isThere($0, in: root) }
 }
 
 @Test func everyTestThatADocumentNamesIsThere() throws {
@@ -418,7 +410,7 @@ private func missingProofs(in text: String, tests: Set<String>, root: URL) -> [S
             file.text.matches(of: /\bfunc ([A-Za-z0-9_]+)/).map { String($0.output.1) }
         })
     #expect(tests.contains("noFileNamesAPlaceThatIsGone"))
-    let documents = try documents(in: packageFolder)
+    let documents = try documents()
     let architecture = try #require(documents.first { $0.name == "docs/architecture.md" })
     #expect(tables(of: architecture.text).contains { $0.head.contains("shown by") })
     for document in documents {
@@ -462,7 +454,7 @@ private func tooWide(in text: String) -> [Int] {
 
 @Test func noLineOfADocumentIsTooWide() throws {
     // The steps of a release are commands to be copied whole, and older than the rule.
-    for document in try documents(in: packageFolder)
+    for document in try documents()
     where document.name.hasPrefix("docs/") && document.name != "docs/release.md" {
         #expect(tooWide(in: document.text) == [], "\(document.name)")
     }
@@ -519,9 +511,7 @@ private func limitFaults(
         else { continue }
         let fileColumn = table.head.firstIndex(of: "file")
         for row in table.rows {
-            func span(_ column: Int) -> String? {
-                column < row.count ? spans(of: row[column]).first : nil
-            }
+            func span(_ column: Int) -> String? { spans(of: row[column]).first }
             guard let name = span(nameColumn), let value = span(valueColumn).map(madeOne) else {
                 faults.append("a row without a name or a value: \(row.joined(separator: " | "))")
                 continue
@@ -563,15 +553,13 @@ private func limitFaults(
 }
 
 @Test func everyLimitHasOneRow() throws {
-    func text(_ path: String) -> String? {
-        try? String(contentsOf: packageFolder.appending(path: path), encoding: .utf8)
-    }
-    let limits = try #require(text("Sources/LanternKit/Rules/Limits.swift"))
-    let document = try #require(text("docs/limits.md"))
+    let limits = try text(of: "Sources/LanternKit/Rules/Limits.swift")
+    let document = try text(of: "docs/limits.md")
     // One whose value is on many lines, and a table of those that are kept elsewhere.
     #expect(constants(in: limits).contains { $0.name == "givingWay" && $0.value.hasSuffix("]") })
     #expect(tables(of: document).contains { $0.head.contains("file") && !$0.rows.isEmpty })
-    #expect(limitFaults(limits: limits, document: document, file: text) == [])
+    #expect(
+        limitFaults(limits: limits, document: document, file: { try? text(of: $0) }) == [])
 }
 
 /// The limits of an invented loom, and the table that says them.
@@ -643,7 +631,7 @@ private func decisionFaults(in document: String, text: (_ plan: String?) -> Stri
     tables(of: document).flatMap { table -> [String] in
         guard let column = table.head.firstIndex(of: "source") else { return [] }
         return table.rows.compactMap { row in
-            let source = column < row.count ? row[column] : ""
+            let source = row[column]
             guard
                 let found = source.wholeMatch(of: /plan ([0-9]{2}), (D[0-9]+)|brief, ([QA][0-9]+)/),
                 let number = found.output.2 ?? found.output.3,
@@ -656,18 +644,13 @@ private func decisionFaults(in document: String, text: (_ plan: String?) -> Stri
 }
 
 @Test func everyDecisionHasItsSource() throws {
-    let factory = packageFolder.appending(path: ".factory")
-    let plans = factory.appending(path: "iterations")
-    let names = try FileManager.default.contentsOfDirectory(atPath: plans.path)
-    let document = try String(
-        contentsOf: packageFolder.appending(path: "docs/decisions.md"), encoding: .utf8)
+    let plans = try names(of: ".factory/iterations")
+    let document = try text(of: "docs/decisions.md")
     #expect(tables(of: document).contains { $0.head.contains("source") && !$0.rows.isEmpty })
     let faults = decisionFaults(in: document) { plan in
-        guard let plan else {
-            return try? String(contentsOf: factory.appending(path: "brief.md"), encoding: .utf8)
-        }
-        return names.first { $0.hasPrefix("\(plan)-") }.flatMap {
-            try? String(contentsOf: plans.appending(path: $0), encoding: .utf8)
+        guard let plan else { return try? text(of: ".factory/brief.md") }
+        return plans.first { $0.hasPrefix("\(plan)-") }.flatMap {
+            try? text(of: ".factory/iterations/\($0)")
         }
     }
     #expect(faults == [])
@@ -738,15 +721,12 @@ private func names(of folder: String) throws -> [String] {
 
 /// The documents that the map of `docs/` does not link.
 private func notLinked(in map: String) -> [String] {
-    let links = Set(
-        blocks(of: map).prose.matches(of: /\]\(([^)\s#]+)(#[^)\s]*)?\)/)
-            .map { String($0.output.1) })
-    return documentsOfDocs.filter { $0 != "README.md" && !links.contains($0) }
+    let linked = Set(links(in: blocks(of: map).prose).map { String($0.prefix { $0 != "#" }) })
+    return documentsOfDocs.filter { $0 != "README.md" && !linked.contains($0) }
 }
 
 @Test func theMapOfTheDocumentsLinksEachOfThem() throws {
-    let map = packageFolder.appending(path: "docs/README.md")
-    #expect(try notLinked(in: String(contentsOf: map, encoding: .utf8)) == [])
+    #expect(try notLinked(in: text(of: "docs/README.md")) == [])
 }
 
 @Test func aDocumentThatTheMapDoesNotLinkIsFound() {
@@ -774,14 +754,11 @@ private func pictureFaults(listed: [String], files: [String], readme: String) ->
 }
 
 @Test func theReadmeShowsThePicturesThatTheMakefileLists() throws {
-    func text(_ path: String) throws -> String {
-        try String(contentsOf: packageFolder.appending(path: path), encoding: .utf8)
-    }
-    let listed = try readmePictures(ofMakefile: text("Makefile"))
+    let listed = try readmePictures(ofMakefile: text(of: "Makefile"))
     #expect(listed.contains("popover-normal.dark"))
     #expect(
         try pictureFaults(
-            listed: listed, files: names(of: "docs/pictures"), readme: text("README.md")) == [])
+            listed: listed, files: names(of: "docs/pictures"), readme: text(of: "README.md")) == [])
 }
 
 @Test func aPictureThatIsNotThereOrNotShownIsFound() {
