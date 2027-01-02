@@ -28,7 +28,7 @@ let package = Package(
         // The pretend Mac: the readers as a test fills them. The app never links it.
         .target(name: "LanternPretend", dependencies: ["LanternKit"]),
         // The programs hold their own start and no more; their bodies are in LanternTools.
-        // `make readings`: every value that the app will show, printed once. It is no part of the app.
+        // `make readings`: every value that the app shows, printed once. It is no part of the app.
         .executableTarget(name: "readings", dependencies: ["LanternKit", "LanternTools"]),
         // `make disk`: the places of this Mac that fill up, those that macOS does not guard, set against `du`.
         .executableTarget(name: "disk", dependencies: ["LanternKit", "LanternTools"]),

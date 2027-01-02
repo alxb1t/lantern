@@ -244,3 +244,42 @@ private func missingTargets(in text: String, among targets: Set<String>) -> [Str
         """
     #expect(missingTargets(in: wrong, among: targets) == ["weft", "dye", "knot"])
 }
+
+/// The files that the comments of a text name, a source or a document, and that are not among these names. A comment
+/// is a line that begins with this sign.
+private func goneFiles(
+    inCommentsOf text: String, sign: String, among names: Set<String>
+) -> [String] {
+    text.components(separatedBy: "\n")
+        .map { $0.trimmingCharacters(in: .whitespaces) }
+        .filter { $0.hasPrefix(sign) }
+        .flatMap { $0.matches(of: /[A-Za-z0-9_+-]+\.(swift|md)\b/).map { String($0.output.0) } }
+        .filter { !names.contains($0) }
+}
+
+@Test func noCommentNamesAFileThatIsGone() throws {
+    var files = try placesThatAreRead.flatMap { try texts(at: $0, in: packageFolder) }
+    var names = Set(try FileManager.default.contentsOfDirectory(atPath: packageFolder.path))
+    names.formUnion(files.map { URL(filePath: $0.name).lastPathComponent })
+    files.removeAll { file in
+        !["Sources/", "Tests/", "Makefile", "Package.swift"].contains { file.name.hasPrefix($0) }
+    }
+    #expect(files.contains { $0.name == "Makefile" })
+    for file in files {
+        let sign = file.name == "Makefile" ? "#" : "//"
+        #expect(
+            goneFiles(inCommentsOf: file.text, sign: sign, among: names) == [], "\(file.name)")
+    }
+}
+
+@Test func aCommentThatNamesAGoneFileIsFound() {
+    // Not in a string of many lines: its lines would be comments of this file.
+    let text = [
+        "/// As in `Weave.swift` and `design/SPEC.md`, section 4.",
+        "    // The rest is in Warp.swift, and in docs/weft.md.",
+        "let file = \"Knot.swift\"",
+    ].joined(separator: "\n")
+    #expect(
+        goneFiles(inCommentsOf: text, sign: "//", among: ["Weave.swift", "SPEC.md"])
+            == ["Warp.swift", "weft.md"])
+}

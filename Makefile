@@ -308,7 +308,7 @@ trial:
 	echo "The app has ended in order"
 	@[ ! -e "$(TRIAL_APP)" ] || { echo "The trial has left its bundle: $(TRIAL_APP)"; exit 1; }
 
-# Every value the app will show, read from this Mac and printed: what it is, how it was read, how long it took.
+# Every value the app shows, read from this Mac and printed: what it is, how it was read, how long it took.
 # Of the folders it shows the size of one, .build here: `make readings FOLDER=~/.npm` asks for another.
 readings:
 	swift run -c release readings $(if $(FOLDER),"$(FOLDER)")
