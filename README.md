@@ -17,11 +17,9 @@ burns brighter as the load grows, and carries a dot when something is at *warn*.
 
 How busy the Mac is now and over the last 24 hours. Choose a peak to see which processes used the processor then.
 
-<img src="docs/pictures/load-peak-selected.dark.png" width="760" alt="The Load view in the dark: the load now, a chart of 24 hours with a chosen peak, and the processes that ran then and now">
+<img src="docs/pictures/load-now.dark.png" width="760" alt="The Load view in the dark: the load now, a chart of 24 hours with two peaks, and the processes using the CPU now">
 
-The window follows the appearance of macOS, or stays light or dark as you choose:
-
-<img src="docs/pictures/load-now.light.png" width="760" alt="The Load view in the light appearance, with the chart of 24 hours and the processes using the CPU now">
+The window follows the appearance of macOS, or stays light or dark as you choose.
 
 ### Hogs
 

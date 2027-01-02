@@ -424,8 +424,8 @@ pictures:
 
 # The pictures that README.md shows, drawn as all the others and copied into the repo (plan 18, D16). They are red when
 # one of them is not drawn. `theReadmeShowsThePicturesThatTheMakefileLists` holds the list to the folder and the README.
-README_PICTURES := popover-normal.dark load-peak-selected.dark hogs-processes.dark hogs-services.dark \
-	disk-scanned.dark health-now.dark settings.dark load-now.light
+README_PICTURES := popover-normal.dark load-now.dark hogs-processes.dark hogs-services.dark \
+	disk-scanned.dark health-now.dark settings.dark
 
 readme-pictures: pictures
 	@mkdir -p "$(CURDIR)/docs/pictures"
