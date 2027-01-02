@@ -18,7 +18,8 @@ System Information lists. On the operator's MacBook (M1 Pro, 10 cores, 16 GB, ma
 pass** in a row means that neither has shown the value yet.
 
 The times are those of busy machines: GitHub's ran the tests at a load near 40 on its 3 cores, the MacBook another
-build. The files are in `Sources/LanternKit/`.
+build. The files are in the folders of `Sources/LanternKit/`,
+most of them in `Mac/`; `MacNoticeCenter.swift` is in `Sources/LanternOutside/`.
 
 ## Load and processes
 
