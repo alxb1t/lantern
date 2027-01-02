@@ -6,7 +6,7 @@ and opens no network connection. You light the lantern to see what goes on under
 
 <img src="docs/pictures/popover-normal.dark.png" width="320" alt="The popover under the menu bar icon: one line each for Load, Disk, Hogs and Health, with the failing service and the memory pressure marked watch">
 
-The pictures here are drawn from the app's own views, with made-up data.
+The pictures here are drawn from the app's own views, with sample data.
 
 ## Four views
 
@@ -56,9 +56,9 @@ The three switches in this picture are on. They are grey because the picture is 
 ## How it works
 
 One process reads the Mac on a schedule: the load and the processes each minute on mains and each five minutes on
-battery, more often while the Mac is busy or while you look. It keeps a record in one SQLite file, 30 days of detail
-and the daily health values for good, and the screens are drawn from what it has read. More in
-[how it works](docs/how-it-works.md); every document is listed in [docs/](docs/README.md).
+battery, more often while the Mac is busy, and on mains while you look. It keeps a record in one SQLite file, 30 days
+of detail and the daily health values for good, and the screens are drawn from what it has read. More in [how it
+works](docs/how-it-works.md); every document is listed in [docs/](docs/README.md).
 
 ## Why it is reliable
 
@@ -140,13 +140,14 @@ copy that you built is not a download, so macOS does not refuse it; the rest of 
 ## Update
 
 Quit Lantern (a right-click on the lantern, then `Quit Lantern`), replace the app in `Applications`, and open it. A
-second start while the old one runs only brings up the old one. The signature is ad hoc, so macOS may ask for the
-folders again.
+second start while the old one runs only brings up the old one. An app from a new disk image is a new download, so
+macOS refuses its first start in the same way: allow it [as at the install](#install-from-the-disk-image). The
+signature is ad hoc, so macOS may ask for the folders again.
 
 ## Remove
 
 1. Switch off `Start at login` in Lantern's settings. Only a Lantern that runs from an Applications folder can take
-   itself out of the login items; if it is already gone, use System Settings, `General`, `Login Items`.
+   itself out of the login items; if it is already gone, use System Settings, `General`, `Login Items & Extensions`.
 2. Quit Lantern and move it to the Trash.
 3. Delete what it leaves, if you want it gone:
 

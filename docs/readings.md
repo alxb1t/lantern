@@ -65,7 +65,7 @@ The chart of the last 24 hours, its peaks and what ran then are read from Lanter
 | processes by CPU time over a day and over 7 days | the rows of the record, made of the readings of `ps` | `Sources/LanternKit/Record/RecordHogs.swift` | a row | not timed | a stretch without a row has no bar |
 | every service: label, process id, how the last run ended, program, arguments | `SMCopyAllJobDictionaries` | `Sources/LanternKit/Mac/Services.swift`, `Sources/LanternKit/Mac/LaunchdJobs.swift` | as the services | 5 ms for the user's | `not available`, when no list ever came; else the last one stays |
 | one service: its file, state, program, count of runs, how the last one ended | `launchctl print` | `Sources/LanternKit/Mac/ServiceDetail.swift` | as the services, for each that is not Apple's | 71 ms | what an earlier print gave stays; else `Runs` and `Defined in` read `not available` |
-| the state: running, idle, failing, crash-looping | the two above, compared from reading to reading | `Sources/LanternKit/Rules/KnownServices.swift` | as the services | not timed | |
+| the state: running, idle, failing, crash-looping | the two above, compared from reading to reading | `Sources/LanternKit/Mac/Services.swift`, `Sources/LanternKit/Rules/KnownServices.swift` | as the services | not timed | |
 | whether a developer has signed a program | `SecStaticCodeCreateWithPath`, `SecCodeCopySigningInformation` | `Sources/LanternKit/Mac/SecuritySignatureReader.swift` | once for a program | not timed | the service counts as *Other software*, and the program is read again |
 | when a service starts | the file that defines it, as a property list | `Sources/LanternKit/Mac/ServiceDefinitionReader.swift` | when its row is opened | not timed | `Starts` reads `not available` |
 
@@ -104,8 +104,9 @@ Lantern counts the changes of state and the runs in its record from its first da
 - Some of Apple's are defined elsewhere, and stand with *Other software*.
 - *Mine* are defined in `~/Library/LaunchAgents`, and what they run lies in the home folder and names no team in its
   signature. All others are *Other software*.
-- For an interpreter, such as a shell, `python` or `node`, what it runs is its script, or the command handed to it when
-  that names the home folder. A script is not signed, and its file is not opened.
+- For an interpreter, such as a shell, `python` or `node`, what it runs is its script, or the command handed to it
+  when that names the home folder. Such a script, and one with a known ending that is run by itself, counts as not
+  signed, and its file is not opened.
 - A file that is not there counts as not signed, and is looked for again.
 - **No file in a folder that macOS guards is opened**, neither a program nor a definition, for macOS would ask: such a
   program counts as not signed.
@@ -113,7 +114,8 @@ Lantern counts the changes of state and the runs in its record from its first da
 **The counts and the states**
 
 - For each service that is not Apple's the record keeps all its runs, the runs that Lantern saw end, those of them
-  that failed, and the last run. They begin with macOS's own count at the first sight.
+  that failed, and the last run. All its runs begin with macOS's own count at the first sight; those seen and those
+  that failed begin at 0.
 - A run is seen when the reading before is at most 10 minutes of waking time old. What ran otherwise is in the count
   of runs alone. Of the runs between two readings all count as failed when the last one did: macOS gives only that one.
 - A lower count than before is that of a new login, and is added whole. A login that leaves the count as high is not
@@ -150,8 +152,9 @@ places that macOS does not guard, 37 GB in all, took 50 s, with 23 s of CPU.
   say so. A place of which no file could be read, while something was refused, is `not allowed`. One whose walk an
   error cuts off is `not read`.
 - A walk changes no access date.
-- A dependency folder is known by its name and a marker in it or beside it; its project is the nearest folder above
-  with `.git`, or else the first below the code folder.
+- A dependency folder is `node_modules`, by its name alone, or `.venv`, `venv`, `.build`, `target` or `.next` with a
+  marker in it or beside it; its project is the nearest folder above with `.git`, or else the first below the code
+  folder.
 - The code folders of the first start are those of `~/Developer`, `~/Code`, `~/Projects` and `~/src` that are there.
   Settings changes the list.
 - The memory of a walk grows with one very full folder, for `fts` keeps all its entries.
@@ -197,8 +200,9 @@ places that macOS does not guard, 37 GB in all, took 50 s, with 23 s of CPU.
   since the one before, at most one interval, without the time asleep. The first one after a start stands for nothing.
 - **Degrees.** Apple does not document the controller. The app takes its keys that begin with `Tp` and `Te` for the
   cores, and leaves out what is not between 0 and 150. The figure is the hottest of them.
-- **That `Te` sit on the cores is not certain on the operator's Mac.** There `Tp` was the hotter in each reading taken,
-  so the figure was the same with `Te` and without. A `Te` that is no core would make it too high.
+- **That `Te` sit on the cores is not certain on the operator's Mac.** There a `Te` was once the hottest of all, 56.4
+  against 53.5 of the `Tp`, and in three later readings a `Tp` was the hotter. A `Te` that is no core makes the figure
+  too high.
 - The first reading of the degrees is the slow one: it lists all the keys of the controller. The reader keeps the list,
   and asks again about a key for which the controller did not answer.
 - **Crashes.** macOS moves a report into `Retired`, a folder below, which is read too. A crash is `"bug_type":"309"`;
@@ -209,8 +213,8 @@ places that macOS does not guard, 37 GB in all, took 50 s, with 23 s of CPU.
 
 | value | read with | reader | how often | one reading took | when macOS gives none |
 |---|---|---|---|---|---|
-| whether the user lets Lantern notify | `UNUserNotificationCenter`, `getNotificationSettings` | `Sources/LanternOutside/MacNoticeCenter.swift` | when Settings is opened, and before a notification | not timed | refused: both switches are off, `Turned off in System Settings` |
-| whether Lantern is in the login items | `SMAppService.mainApp.status` | `Sources/LanternOutside/MacLoginItems.swift` | while Settings is shown | not timed | turned off there: the switch is off, and says so |
+| whether the user lets Lantern notify | `UNUserNotificationCenter`, `getNotificationSettings` | `Sources/LanternOutside/MacNoticeCenter.swift` | when Settings is opened, when the app becomes active with it open, and before a notification | not timed | refused: both switches are disabled, with the line `Turned off in System Settings` |
+| whether Lantern is in the login items | `SMAppService.mainApp.status` | `Sources/LanternOutside/MacLoginItems.swift` | at each start, and while Settings is shown | not timed | turned off there: the switch is off, and says so |
 
 - The same centre asks and sends: `requestAuthorization` at the first moment that a notification would be sent, then
   `add`, without a sound.

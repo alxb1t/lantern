@@ -43,7 +43,8 @@ answered, and what you started is stopped.
 
 ## 4. Pictures
 
-`make pictures`, then for each picture its frame with `make frame`. Look at both. A difference in size, tokens, text
+`make pictures`, then for each picture its frame with `make frame` (what the frames stand for:
+`design/SPEC.md`). Look at both. A difference in size, tokens, text
 or positions is a row of its own in `docs/mac-pass.md`, with the two file names.
 
 ## 5. End

@@ -79,13 +79,13 @@ These read the repo as text. When one is red, its message names the file and wha
 | `nothingOpensAConnection` | a way to a network connection | there is no exception |
 | `whatHasNoLooksImportsNoAppKitAndNoSwiftUI` | AppKit or SwiftUI in `LanternKit`, `Tokens/` or `Drawings/` | move what draws to `LanternLook` |
 | `theAppAndThePicturesLinkWhatIsTheirsAlone` | a target links what it may not | change `Package.swift` |
-| `theAppIsSignedWithTheHardenedRuntimeAndNoEntitlement` | the `codesign` line of the `Makefile` | sign as before |
-| `everyPathInADocumentIsThere`, `noFileNamesAPlaceThatIsGone`, `noCommentNamesAFileThatIsGone` | a path, a link or a file name that is not there | correct the text |
+| `theAppIsSignedWithTheHardenedRuntimeAndNoEntitlement` | how the `Makefile` signs | sign as before |
+| `everyPathInADocumentIsThere`, `noFileNamesAPlaceThatIsGone`, `noCommentNamesAFileThatIsGone` | a path, a link, a heading or a file name that is not there | correct the text |
 | `everyMakeTargetInADocumentIsOne` | a document names a `make` target that is none | correct the document |
 | `everyFolderIsInTheCodeMap`, `everyTargetOfThePackageIsInTheCodeMap`, `everyPhonyTargetOfTheMakefileIsInTheCodeMap` | something new has no line in the code map | add the line to [code-map.md](code-map.md) |
 | `everyLimitHasOneRow` | a limit without its row, or with another value | correct [limits.md](limits.md) |
 | `everyDecisionHasItsSource` | a decision whose plan has no such row | correct [decisions.md](decisions.md) |
-| `everyTestThatADocumentNamesIsThere` | a column *shown by* names no test and no file | correct the name |
+| `everyTestThatADocumentNamesIsThere` | a column *shown by* or *test* names no test and no file, or nothing | correct the name |
 | `noLineOfADocumentIsTooWide` | a line over 120 columns, or 80 in a block of code | wrap it |
 
 ## Pictures and frames
@@ -119,7 +119,7 @@ gh api "repos/{owner}/{repo}/actions/jobs/<job>/logs"
 
 ## What needs a real Mac
 
-GitHub's Mac has no battery, sensors, listed drive or services of a user. The skill `/mac-pass`
+GitHub's Mac has no battery, no sensors and no listed drive. The skill `/mac-pass`
 (`.claude/skills/mac-pass/SKILL.md`) runs the proofs that wait for one, and writes down each result.
 
 | command | reads | prints | writes |

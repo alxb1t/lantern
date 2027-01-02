@@ -92,8 +92,9 @@ Three system tools, read-only, each by its full path with fixed arguments.
 
 ## What acts outside the app
 
-All of it is in `Sources/LanternOutside/`, and none of it changes a file of the user's
-(`whatActsOutsideIsNamedInItsLibraryAlone`).
+All of it is in `Sources/LanternOutside/`, but for the watch for a click in another app, which is the popover's, and
+none of it changes a file of the user's. A test holds the names of Finder, the clipboard, the login items,
+notifications, the folder panel and the Dock to that folder (`whatActsOutsideIsNamedInItsLibraryAlone`).
 
 | what | what it does | shown by |
 |---|---|---|
@@ -112,7 +113,7 @@ All of it is in `Sources/LanternOutside/`, and none of it changes a file of the 
 
 | macOS may ask for | when | without it | shown by |
 |---|---|---|---|
-| notifications | at the first moment that one would be sent | both switches are off in Settings | `theUserIsAskedAtTheFirstMomentAndThenItIsSent`, `refusedNothingIsSentAndNobodyIsAskedAgain` |
+| notifications | at the first moment that one would be sent | both switches are disabled in Settings, with the line `Turned off in System Settings` | `theUserIsAskedAtTheFirstMomentAndThenItIsSent`, `refusedNothingIsSentAndNobodyIsAskedAgain` |
 | folders it guards, such as `Downloads` or a code folder in `Documents` | at a scan | the place reads `not allowed`; one may look empty | `aFolderThatCannotBeOpenedIsNotAllowed` |
 
 Full Disk Access is not asked for. A folder that is not on this Mac, in a cloud or on a share, is not read, and the

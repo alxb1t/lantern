@@ -1,10 +1,12 @@
 # Limits and words
 
-**Every limit that Lantern goes by, and the words the code uses.** A limit is changed in
-`Sources/LanternKit/Rules/Limits.swift` and nowhere else; those that only one reader or screen needs are
-[kept beside their code](#kept-elsewhere). A test holds each row of these tables to the code: the column *value* is the
-code's own text. Why a limit is what it is stands in [decisions.md](decisions.md), and how the engine uses the times in
-[how-it-works.md](how-it-works.md). How to add a limit is in [extending.md](extending.md#a-limit).
+**The limits that Lantern goes by, and the words the code uses.** A limit is changed in
+`Sources/LanternKit/Rules/Limits.swift`, or [beside its code](#kept-elsewhere) where only one reader, screen or file
+needs it. A test holds each row of these tables to the code: the column *value* is the code's own text. A number that
+is written in place where it is used has no row, such as the 40 characters of a short name, the 10 s that a second
+start waits for the running copy, or the smallest size of the window. What was decided and binds is in
+[decisions.md](decisions.md), and how the engine uses the times in [how-it-works.md](how-it-works.md). How to add a
+limit is in [extending.md](extending.md#a-limit).
 
 ## The load
 
@@ -30,7 +32,7 @@ code's own text. Why a limit is what it is stands in [decisions.md](decisions.md
 | `healthOnBattery` | `Duration.seconds(6 * 3_600)` | 6 hours | the health, on battery |
 | `healthAfterStart` | `Duration.seconds(10)` | 10 seconds | so long after the first tick the health is first read |
 | `triesOfADay` | `3` | 3 times | how often in a day the battery and the SSD are asked while their tool gives no answer |
-| `lateness` | `0.1` | a tenth of the wait | how much later than its time a reading may come, so that macOS wakes the processor once for many |
+| `lateness` | `0.1` | a tenth of the time between two readings of the load or the power | how much later than its time a reading may come, so that macOS wakes the processor once for many |
 
 ## Patience
 
@@ -50,7 +52,7 @@ code's own text. Why a limit is what it is stands in [decisions.md](decisions.md
 
 | name | value | in plain words | what it decides |
 |---|---|---|---|
-| `cost` | `0.01` | 1% of one core | the CPU the app may use, on average over a day; above it the schedule gives way |
+| `cost` | `0.01` | 1% of one core | the CPU the app may use, on average over a day, without its drawing and its scans; above it the schedule gives way |
 | `memoryBytes` | `60 * 1_024 * 1_024` | 60 MB | the memory with no window open, which `make cost-app` judges |
 | `memoryWithAWindowBytes` | `90 * 1_024 * 1_024` | 90 MB | the memory with the window open, which `make cost-app WINDOW=1` judges |
 | `costDay` | `Duration.seconds(86_400)` | 1 day of waking time | the time of the average |
@@ -95,7 +97,7 @@ code's own text. Why a limit is what it is stands in [decisions.md](decisions.md
 | name | value | in plain words | what it decides |
 |---|---|---|---|
 | `betweenDailyScans` | `Duration.seconds(86_400)` | 1 day | a scan starts by itself so long after the start of the last full one |
-| `mostLinkedFiles` | `250_000` | 250,000 files | the most files with several links that a scan keeps in mind as counted |
+| `mostLinkedFiles` | `250_000` | 250,000 files | the most files with several links that a scan keeps in mind as counted, for a place or a project |
 | `entriesToAClockReading` | `256` | 256 entries | how often a scan reads what it has used of the processor |
 | `watchFreeDisk` | `0.1` | 10% free | below it Disk is at *watch* |
 | `warnFreeDisk` | `0.05` | 5% free | below it Disk is at *warn* |
@@ -131,7 +133,7 @@ What one reader, screen or file alone goes by stands beside its code.
 | `shortest` | `3` | 3 projects | how many the short list of dependency folders has | `Sources/LanternKit/Screens/DiskContentProjects.swift` |
 | `largeBytes` | `1_000_000_000` | 1 GB | dependency folders of this size, in an old project, stand out | `Sources/LanternKit/Screens/DiskContentProjects.swift` |
 | `weeks` | `52` | a year | the time scale of a trend of the health | `Sources/LanternKit/Screens/HealthTrend.swift` |
-| `firstWeeksDays` | `8 * 7` | 8 weeks | while the record is younger, a trend has a point a day | `Sources/LanternKit/Screens/HealthTrend.swift` |
+| `firstWeeksDays` | `8 * 7` | 8 weeks | while the record is younger, the line of the battery has a point a day | `Sources/LanternKit/Screens/HealthTrend.swift` |
 | `mostProcesses` | `12` | 12 processes | the most that Hogs lists | `Sources/LanternKit/Screens/HogsDay.swift` |
 | `shortest` | `5` | 5 services | how many a group shows before `Show … more` | `Sources/LanternKit/Screens/HogsServices.swift` |
 | `leastCores` | `0.01` | 1% of one core | a process that uses less is left out of `Using the CPU now` | `Sources/LanternKit/Screens/LoadContent.swift` |
@@ -148,7 +150,7 @@ What one reader, screen or file alone goes by stands beside its code.
 | peak | `Peak`, a time with the load above the limit of the overload, which goes on over a short dip |
 | hog | `HogsDay.Hog`, the processes of one name with the CPU time they used over a day or a week |
 | moment | `Moment`, one time by three clocks. On the chart, ten minutes that were chosen |
-| busy | a load from 6 times the cores up to the limit of the overload |
+| busy | the level of a load from 6 times the cores up to the limit of the overload |
 | overloaded | a load above 13 times the cores |
 | watch | the middle of the three states: *ok*, *watch*, *warn* (`Status`) |
 | warn | the worst state: it puts the dot on the icon, and a value of the health at it is told |
@@ -163,6 +165,7 @@ Some words mean more than one thing:
 
 | word | meanings |
 |---|---|
+| busy | the level of the load; in the schedule, a load of 6 times the cores or more, the overload too |
 | stretch | `Stretch` of the engine; `Thrift`'s own `Stretch`, between two looks at the cost; any time span; a bar of a row chart in Hogs |
 | errand | `Errand`, one kind of work of the schedule; `Errands`, what a session has asked for and waits for |
 | `Mac` | the struct that holds the readers; the computer itself |

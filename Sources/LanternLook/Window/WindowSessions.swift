@@ -1,8 +1,9 @@
 import Foundation
 import LanternKit
 
-/// The sessions of the views of the window, the same ones for the life of the app: what is chosen in a view stays there
-/// (plan 12, D16). Each is made when it is first asked for.
+/// The sessions of the views of the window, the same ones for the life of the app (plan 12, D16). Each is made when it
+/// is first asked for. What was chosen in a view is dropped when it is left, but for the list and the period of Hogs and
+/// the order of Disk.
 ///
 /// What a session says goes into the model that is there at that moment. While the window is closed there is none, and
 /// nothing is kept.

@@ -17,9 +17,9 @@ one stands here. The figures are in [limits.md](limits.md), how the parts work i
 | it stays quiet: a mark on the icon, and a notification for a sustained overload and a health warning only | — | brief, Q10 |
 | the name is Lantern | you light the lantern to see what goes on under the hood | brief, Q14 |
 | one Swift app that samples the Mac itself: no engine process of its own, no daemon | read-only and Mac-only needs nothing more | brief, A1 |
-| not sandboxed, outside the App Store, built from source | the sandbox blocks reading other processes and folders | brief, A2 |
+| not sandboxed, and outside the App Store | the sandbox blocks reading other processes and folders | brief, A2 |
 | a state (*ok*, *watch*, *warn*) comes from fixed rules and limits, with no judgement | there is no judge in this version | brief, A7 |
-| what reaches outside the app is the login item, notifications, three buttons, the port of the one copy, a click elsewhere that closes the popover, the folder panel and what macOS keeps of its own | the promise names all of it | plan 11, D13 |
+| what reaches outside the app is the login item, notifications, three buttons, the port of the one copy, a click elsewhere that closes the popover, the folder panel, announcements for VoiceOver and what macOS keeps of its own | the promise names all of it (the announcements: plan 14, D1) | plan 11, D13 |
 | three tools, read-only, where code is refused: `ps`, `launchctl print`, `system_profiler` | code alone reads none of root's processes | brief, Q16 |
 | a tool starts by its full path with fixed arguments and no shell, and only one place starts a process | a test proves that nothing else in the package can | plan 00, D7 |
 
@@ -61,7 +61,7 @@ one stands here. The figures are in [limits.md](limits.md), how the parts work i
 | `Since`, `Runs` and `Failed` count from when Lantern first saw the service, and `Failed` names that day | macOS keeps no older figures | plan 04, D1 |
 | runs are summed: growth is added, and a lower count, after a login, is added whole | runs while Lantern is not running are missed | plan 04, D3 |
 | `Since` is when the record saw the service enter its state | macOS does not say | plan 04, D4 |
-| *Mine* is a service of your own that runs unsigned code from your home; a script is not signed | read through the code-signing interface | plan 04, D5 |
+| *Mine* is a service of your own that runs unsigned code from your home; a script that an interpreter runs, or one known by its ending, counts as not signed | read through the code-signing interface | plan 04, D5 |
 | `Starts` is worded from the definition file by fixed cases, and else reads `as its definition says` | — | plan 04, D7 |
 | `Last run` names the minute in which the record saw it, else `not seen yet` | — | plan 04, D8 |
 | the header counts every service that can be read, of the user and of the system | — | plan 04, D9 |
@@ -94,7 +94,7 @@ one stands here. The figures are in [limits.md](limits.md), how the parts work i
 | a size on disk is counted in thousands, memory in 1024s, each in one place of the code | as Finder and macOS show them | brief, Q21 |
 | a code folder that is not on this Mac is not read, and reads `not on this Mac`; nothing is fetched | no share is read over the network | plan 11, D12 |
 | a folder that the walk enters is looked at again before the walk goes in | it could have been swapped for a link | plan 11, D9 |
-| a scan keeps 250,000 files with several links in mind; past that one is counted again | a size is then too high, never too low | plan 12, D11 |
+| a scan keeps 250,000 files with several links in mind for a place or a project; past that one is counted again | a size is then too high, never too low | plan 12, D11 |
 | a place whose walk an error cut off reads `not read`, with no mark and no button | what was summed is no size | plan 12, D12 |
 
 ## The health
@@ -102,14 +102,14 @@ one stands here. The figures are in [limits.md](limits.md), how the parts work i
 | decision | why | source |
 |---|---|---|
 | five values: battery, SSD, heat, memory, crashes, each with a trend; crashes without a state | the operator's priorities | brief, Q9 |
-| a reading of the health makes one row a day, the day's last; heat and crashes keep what the day had | — | plan 01, D8 |
+| a reading of the health makes one row a day for each value, the day's last; heat, crashes and memory's hours above normal keep what the day had | — | plan 01, D8 |
 | a value that macOS does not give reads `not available`, and `make readings` still ends well | a hang or a crash is a failure | plan 00, D10 |
 | degrees come from the sensor interface that Apple does not document, else they are not available | no documented interface gives them without a password | brief, Q17 |
 | `Now … °C` is the hottest sensor on the chip | — | plan 06, D3 |
 | the chip's sensors are the controller's keys that begin with `Tp` and `Te` | these are the cores; the names stand in one place | plan 06, D5 |
 | the battery is *ok* while macOS calls it Normal, else *warn*; the dotted line at 80% stays in the trend | what it holds only falls, and a *watch* would never let go | plan 06, D1 |
 | the battery's health is the system's own figure, from `system_profiler` | no interface for code gives it | plan 00, D3 |
-| the SSD's self-test comes from `system_profiler` and its wear from the drive through IOKit; each may be missing | each has a source of its own | plan 00, D8 |
+| the wear of the SSD is read from the drive itself through IOKit, and is `not available` where that asks for a password | — | plan 00, D8 |
 | the battery and the SSD are asked until they answer, three times a day at the most | a slow tool must not leave a day empty | plan 12, D3 |
 | memory's state is the pressure that macOS reports; the swap is shown and has none | — | plan 01, D2 |
 | the Memory row leads with the pressure, and its trend is the hours a week above normal | the pressure carries the state | plan 06, D2 |
@@ -129,7 +129,7 @@ one stands here. The figures are in [limits.md](limits.md), how the parts work i
 | the hour is 60 minutes from the last overload notice, by the engine's clock | — | plan 07, D8 |
 | macOS is asked to allow notices at the first moment that one would be sent, and never again | refused, the switches say `Turned off in System Settings` | plan 07, D5 |
 | a notice has no sound and no buttons, and names the figures of the moment; the Memory one reads the swap | — | plan 07, D9 |
-| whether a notice is wanted is asked before anything is looked for | a switched-off notice costs nothing | plan 16, D9 |
+| `Notifier` says whether a notice is wanted, and the engine asks it also before it looks for one to tell | a switched-off notice costs nothing, and an overload that nobody wanted is not counted as told | plan 16, D9 |
 | notices go through an interface | a test sends to a pretend centre | plan 07, D4 |
 | the settings are a file in Lantern's own folder, not in the system's preferences | a session with a folder of its own never touches yours | plan 07, D3 |
 | `Add folder` opens the system's chooser; a folder removed leaves the list and the record, and nothing on disk | — | plan 07, D6 |
@@ -148,10 +148,10 @@ one stands here. The figures are in [limits.md](limits.md), how the parts work i
 | with no data no view has a state, and the icon has no dot | — | plan 12, D13 |
 | what keeps the app from its work is said: another Lantern, a newer record, no record, a row not recorded | — | plan 12, D14 |
 | the status item and popover are AppKit's; what is in the popover and window is SwiftUI | the menu and a ground of its own need it | plan 02, D4 |
-| the popover has its own ground to its edge, `hasFullSizeContent`, with 13 pt of room for the arrow at each side; the arrow stays the system's | the ground then fills also under the arrow | plan 02, D4 |
+| the popover has its own ground to its edge, `hasFullSizeContent`, with 13 pt of room for the arrow at each side; the arrow stays the system's | the ground then fills also under the arrow | plan 18, D18 |
 | the settings sheet has its own ground, in a window with a full-size content view | its outline and shadow are the system's | plan 07, D11 |
-| the app draws the sidebar itself | the system's list draws the chosen item in its own colour and sets items 32 pt apart | plan 02, D17 |
-| the window's three buttons are placed 18 pt from the top and left after each layout | macOS puts them back; they are 14 pt wide, 23 pt apart, where the frames have 12 and 20 | plan 02, D17 |
+| the app draws the sidebar itself | the system's list draws the chosen item in its own colour and sets items 32 pt apart | plan 18, D18 |
+| the window's three buttons are placed 18 pt from the top and left after each layout | macOS puts them back; they are 14 pt wide, 23 pt apart, where the frames have 12 and 20 | plan 18, D18 |
 | the app icon is the lantern alone | it is the name, and the small drawing shows the same | brief, Q15 |
 | the icons and the signs are shapes in code, from the coordinates of the design; the icon's looks are templates | — | plan 02, D8 |
 | the drawn screens are proven by pictures of a window that is never shown, compared by eye; no Screen Recording permission | Chrome and AppKit draw type differently | plan 02, D14 |
@@ -189,19 +189,22 @@ one stands here. The figures are in [limits.md](limits.md), how the parts work i
 | the file has a version; one of a newer Lantern is refused and left as it is | — | plan 01, D9 |
 | a file of an older version is carried over, not refused | — | plan 06, D4 |
 | the data folder is `~/Library/Application Support/io.github.alxb1t.lantern`, and the app moves no older one | another app used the old name | plan 13, D12 |
-| the time the Mac slept leaves no rows, and is told from sleep, wake and the clocks | — | plan 01, D11 |
+| the time the Mac slept leaves no rows, and is told from the clocks | — | plan 01, D11 |
 | the engine takes its time from an interface | a test moves the clock | plan 01, D10 |
 | a running copy holds a lock on a file `lock` in its data folder; a second start asks it through a port and ends | the lock, not the port, says that a copy runs | plan 11, D7 |
 | a folder named for the data that holds somebody else's files is refused | nothing is written there | plan 11, D11 |
 | the name of a crashed program is forgotten after 30 days, and what is deleted is overwritten | — | plan 11, D10 |
 | the record waits 2 seconds for a lock | only another Lantern can make it wait | plan 12, D4 |
+| the record keeps its version and all its steps, with a test that carries a file over from the first version and from the fourth | — | plan 15, D3 |
 
 ## The engine and its cost
 
 | decision | why | source |
 |---|---|---|
-| with a screen open on mains the load and the processes are read every 5 seconds | — | plan 01, D12 |
-| the limit is under 1% of a core and under 60 MB; above it the services yield, then the processes, and the load last | the brief's target | plan 01, D3 |
+| with a screen open on mains the load is read every 5 seconds | — | plan 01, D12 |
+| the record keeps one row a minute on mains while the processes are read oftener, and a row holds the CPU of a process summed over it | — | plan 01, D1 |
+| the health is read each hour, and each 6 hours on battery | — | plan 01, D8 |
+| the limit is under 1% of a core and under 60 MB; above it the services yield, then the processes | the brief's target | plan 01, D3 |
 | the engine runs inside the app's process | — | plan 02, D11 |
 | what the main thread used is not weighed, while `make cost` judges the whole process | drawing is no cost of the engine | plan 12, D6 |
 | the 10 seconds of a busy Mac have no limit in time | the readings are for that very time, and cost gives way by itself | plan 12, D7 |
@@ -226,7 +229,9 @@ one stands here. The figures are in [limits.md](limits.md), how the parts work i
 | a helper that both test targets need, and a pretend Mac may hold, lies in `LanternPretend` | — | plan 15, D8 |
 | `make trial` waits for a line that begins `Lantern, ` and is not that of no data | — | plan 13, D15 |
 | each pretend key and click of a window test pumps the loop for its full time | an early end let work run among the tests | plan 13, D16 |
-| every limit of the design and the plans has one name in one file | — | plan 01, D15 |
+| each limit of sections 2 and 8 of the design has one name in one file | — | plan 01, D15 |
+| `make pictures` is no part of `make check` | — | plan 02, D16 |
+| no test holds the words of Hogs and Health to a frame | the plans differ from the frames there | plan 13, D17 |
 | a value of the health has one file of words and rules; the switches over values stay exhaustive | the compiler names a new case | plan 16, D2 |
 | what acts outside is one value, `Outside`, beside `Mac`, built once for the app and once for a start apart | one place for each thing | plan 16, D5 |
 | the four sessions share one protocol, `follow()` and `leave()` | the window keeps them by view | plan 16, D7 |

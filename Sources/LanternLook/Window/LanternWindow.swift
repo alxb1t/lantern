@@ -7,7 +7,8 @@ import LanternKit
 /// asks for nothing, and the engine reads as without a screen.
 ///
 /// A window that is closed is let go, with its model and its views, and the next opening builds them anew (plan 12,
-/// D16). What stays is kept elsewhere: its place and its view by `WindowMemory`, what is chosen by the sessions.
+/// D16). What stays is kept elsewhere: its place and its view by `WindowMemory`, and by the sessions the list and the
+/// period of Hogs and the order of Disk.
 @MainActor
 package final class LanternWindow: NSObject, NSWindowDelegate {
     private let engine: AppEngine

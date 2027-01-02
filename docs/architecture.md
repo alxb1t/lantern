@@ -32,7 +32,7 @@ also links `LanternLook`. The tests link what they test and `LanternPretend`: `L
 | target | what belongs in it | what must not |
 |---|---|---|
 | `LanternKit` | what is read from the Mac, what is kept of it, the rules, the engine, what each screen says, and the interfaces for what acts outside | anything that imports AppKit or SwiftUI; what only a program runs |
-| `LanternLook` | tokens, drawings, parts of a view, views, the window, the menu bar icon and its popover | what a screen says, which is `LanternKit`'s; what acts outside |
+| `LanternLook` | tokens, drawings, parts of a view, views, the window, the menu bar icon and its popover | what a screen says, which is `LanternKit`'s; what acts outside, but for the popover's watch for a click in another app |
 | `LanternOutside` | the real forms of what acts outside: Finder, the clipboard, System Settings, the login item, notifications, the Dock, the folder panel, the appearance, announcements, app activities, the port of the one copy, and the app's delegate | what only draws |
 | `app` | the start: which folder, which copy, which parts | logic; a type of `LanternOutside` named `Mac…` |
 | `LanternTools` | the bodies of the command line programs | anything the app runs; no library links it |
@@ -49,7 +49,7 @@ AppKit, so that they compile and are tested without macOS.
 | a reader behind its interface, `Reader` | whoever needs a value | the real reader, or a pretend one | `Sources/LanternKit/Mac/Reading.swift` |
 | `Mac`, all readers in one value | the engine and the programs | `Mac.real`, or the pretend Mac of `Sources/LanternPretend/` | `Sources/LanternKit/Mac/Mac.swift` |
 | `EngineTime`, the clock | the engine | `SystemTime`, or `PretendTime` | `Sources/LanternKit/Engine/EngineTime.swift` |
-| `Engine` and what a screen asks it | the sessions of the screens | an actor that answers, and a stream of `Engine.Change` | `Sources/LanternKit/Engine/EngineAnswers.swift` |
+| `Engine` and what a screen asks it | the sessions of the screens | an actor that answers, and a stream of `Engine.Change` | `Sources/LanternKit/Engine/Engine.swift` |
 | `Outside`, all that acts outside in one value | the screens and the engine's notices | the real parts of `LanternOutside`, or pretend ones | `Sources/LanternKit/Outside/Outside.swift` |
 | `ToolRunner` | the readers that need a system tool | `SystemToolRunner`, the one place that starts a process | `Sources/LanternKit/Mac/SystemTool.swift` |
 | `Record` | the engine, which alone has it | one SQLite file in the data folder | `Sources/LanternKit/Record/Record.swift` |
@@ -76,7 +76,8 @@ The structural rules of `AGENTS.md`. "no test" means that nothing in `make check
 | the app writes in its data folder and nowhere else | `nothingButTheRecordWrites`, `theEngineWritesInItsOwnFolderAlone`, `theRealWalkOfAScanChangesNothingOutsideItsOwnFolder` |
 | the app opens no network connection | `nothingOpensAConnection` |
 | the app has no control that quits, stops, deletes or cleans | `nothingEndsAnotherProgram`, `nothingButTheRecordWrites`, `eachToolIsRunWithFixedArguments` |
-| what acts outside the app is named in `LanternOutside` alone; `pictures` also keeps itself out of the Dock | `whatActsOutsideIsNamedInItsLibraryAlone`, `theStartOfTheAppNamesNoTypeOfTheMac` |
+| `NSWorkspace`, `NSPasteboard`, `SMAppService`, `UNUserNotificationCenter`, `NSOpenPanel` and `setActivationPolicy` are named in `LanternOutside` alone; `pictures` also keeps itself out of the Dock. The watch for a click in another app lies in `Sources/LanternLook/MenuBar/IconPopover.swift` | `whatActsOutsideIsNamedInItsLibraryAlone`, `theStartOfTheAppNamesNoTypeOfTheMac` |
+| of what acts outside, three buttons, the login item and notifications alone are noticed, and none changes a file: each call of Finder, the clipboard and the login items is known by its file | `nothingButTheRunnerStartsAProcess` |
 | one place starts a process, and `make peak` its own loops | `nothingButTheRunnerStartsAProcess` |
 | the tools are three, each by its full path with fixed arguments and without a shell | `theThreeToolsAreAClosedSet`, `eachToolIsRunWithFixedArguments`, `aToolGetsItsArgumentsAsTheyAreWithoutAShell` |
 | the app links no code that only a program runs, and no library depends on `LanternTools` | `theAppAndThePicturesLinkWhatIsTheirsAlone`, `aProgramWithCodeOfTheToolsIsRedAndNamed`, `Makefile` |

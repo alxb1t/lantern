@@ -22,9 +22,9 @@ and started in [security.md](security.md).
    the services as they were. When the record is refused, the app runs on without data and says why.
 5. **The outside.** The user's own start gets the real `Outside`. A start apart, with a folder of its own or without a
    bundle, gets one that sends no notification and leaves the login items alone.
-6. **The app.** `LanternApp`, the delegate, makes the `LanternWindow`, and on
-   `applicationDidFinishLaunching` the icon, the popover and the menu. It brings the login item in line with the
-   setting, hands the engine a `Notifier` and starts `AppEngine.run`, which follows the engine to draw the icon.
+6. **The app.** `LanternApp`, the delegate, makes the `LanternWindow`. On `applicationDidFinishLaunching` it first
+   brings the login item in line with the setting, from an Applications folder alone, then makes the icon, the popover
+   and the menu, hands the engine a `Notifier` and starts `AppEngine.run`, which follows the engine to draw the icon.
 
 ## A tick
 
@@ -99,7 +99,9 @@ and a wait until the next errand is due.
 - **The window** does the same with `AppEngine.followWindow` for its frame. The session of the chosen view follows too,
   and asks what its view needs: `loadDay`, `hogs(over:)`, the services, `diskState` or `healthHistory`.
 - **Only what is seen is followed.** A window that is closed, minimised or covered follows nothing, and the engine reads
-  as without a screen. A closed window is let go with its views; what was chosen stays in the sessions.
+  as without a screen. A closed window is let go with its views. A view that is left or closed drops what was chosen in
+  it, such as the peak on Load's chart, the opened service of Hogs or the long list of Disk. The list and the period of
+  Hogs and the order of Disk stay.
 - **A content is shown when it is new.** A session compares it with the last one it showed.
 - **Settings** are a sheet over the window with its own session. A change is written at once; one that cannot be written
   is no change.
@@ -122,9 +124,12 @@ and a wait until the next errand is due.
 ```
 
 - `Moment` has two clocks for a stretch of time: `elapsed` goes on in a sleep and `awake` stands still. Their difference
-  is the sleep. No stretch is measured with the date, which somebody can set.
+  is the sleep. No reading and no wait of the schedule goes by the date,
+  which somebody can set; the daily scan, the daily clean and the 30 days do.
 - Two sleeps with less than a minute awake and no row between them are kept as one.
-- A time with neither a row nor a sleep has no record: Lantern did not run, or the Mac was off.
+- A time with neither a row nor a sleep has no record, and the screens say the same of it whatever the cause: Lantern
+  did not run, the Mac was off, somebody set the clock, a row could not be written, the readings gave nothing, or the
+  engine was held up without a sleep.
 
 ## A notice
 

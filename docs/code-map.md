@@ -25,7 +25,7 @@ The folders of the libraries are layers. A file that fits none of a library's fo
 | `Sources/LanternLook/Tokens/` | the colours, lengths, type and motion of the design; no SwiftUI and no AppKit |
 | `Sources/LanternLook/Views/` | the views: Load, Hogs with its services, Disk and Health, each built from the parts |
 | `Sources/LanternLook/Window/` | the window, its sidebar, its model, the settings sheet and the menu of the app. What a view puts into the window goes into `ViewContent.swift` |
-| `Sources/LanternOutside/` | all that acts outside the app: the real forms of the interfaces of `Outside`, the port of the one copy and the app's delegate. A new thing that acts outside goes here, and `RealOutside.swift` puts the parts into one `Outside` |
+| `Sources/LanternOutside/` | what acts outside the app, but for the popover's watch for a click in another app: the real forms of the interfaces of `Outside`, the port of the one copy and the app's delegate. A new thing that acts outside goes here, and `RealOutside.swift` puts the parts into one `Outside` |
 | `Sources/LanternPretend/` | the pretend Mac, as a test fills it, and the states that a picture shows |
 | `Sources/LanternTools/` | the bodies of the command line programs. What only a program runs goes here: the app never links it, and no library does |
 | `Sources/app/` | the start of the app, and its `Info.plist` |
@@ -102,7 +102,7 @@ one.
 | `Record…` | the record, and one file of its questions for each kind of row | `Record`, `RecordHealth` |
 | `Engine…` | the engine, and one file of what it does or answers for each subject | `Engine`, `EngineScan` |
 | `Pretend…` | the pretend form of an interface or of the Mac | `PretendTime`, `PretendReader` |
-| `Mac…` | the real form, in `LanternOutside`, of an interface that acts on macOS | `MacDock`, `MacLoginItems` |
+| `Mac…` | the real form, in `LanternOutside`, of an interface that acts on macOS; `MacScrollBars`, which only reads, lies in `LanternLook` | `MacDock`, `MacLoginItems` |
 | `…Look` | how a part looks: its colours and lengths | `RowLook`, `SettingsLook` |
 | `…Drawing` | the coordinates of one drawing of the design | `SignDrawing`, `TrendDrawing` |
 | `…Reader` | what reads one value or one thing from the Mac | `CrashReportReader`, `LaunchctlServiceReader` |
@@ -134,7 +134,8 @@ is drawn. A view on screen is a `Topic` in the code.
 | the walk through folders | `Sources/LanternKit/Mac/FolderWalk.swift` |
 | the known places of Disk | `Sources/LanternKit/Rules/KnownPlaces.swift` |
 | who installed a service | `Sources/LanternKit/Rules/ServiceOwner.swift` |
-| the state of a service, and a crash loop | `Sources/LanternKit/Rules/KnownServices.swift` |
+| the state of a service | `Sources/LanternKit/Mac/Services.swift` |
+| a crash loop | `Sources/LanternKit/Rules/KnownServices.swift` |
 | the state of each value of the health: *ok*, *watch*, *warn* | `Sources/LanternKit/Rules/Health.swift` |
 | the start of the app | `Sources/app/main.swift` |
 | the delegate: quit, a second start, a clicked notification | `Sources/LanternOutside/LanternApp.swift` |
