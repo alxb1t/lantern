@@ -52,7 +52,7 @@ first the critical part is proven to work, then the rest is built around it.
 
 | | iteration | what is made | proves |
 |---|---|---|---|
-| 00 | **Readings** | every value the app will show, read in code through the system's own interfaces, and printed by `make readings`; `docs/sources.md` says which values this Mac gives | that the app can be built at all |
+| 00 | **Readings** | every value the app will show, read in code through the system's own interfaces, and printed by `make readings`; `docs/readings.md` says where each is read | that the app can be built at all |
 | 01 | **Engine** | the sampler, the reading schedule on mains and on battery, the history in one SQLite file, the rules behind *ok*, *watch* and *warn*; its cost measured. No screen | the critical part works, and stays under the cost targets |
 | 02 | **Shell** | the lantern in the menu bar with the live load, the popover, the window's frame with its sidebar, the tokens and the shared parts, pictures beside the frames | the untested questions of the look, tests 5 to 8 of the design's section 14 |
 | 03 | **Load** | the 24-hour chart, the peaks, a moment chosen, the processes then and now | what was eating the CPU then |
@@ -103,7 +103,7 @@ it does not.
 | Q16 | where code is refused without a password, the app may run three of the system's own tools, read-only: `ps`, `launchctl print`, `system_profiler` | code alone reads 454 of 686 processes: none of root's, so no WindowServer and no system daemon |
 | Q17 | degrees come from the sensor interface that Apple does not document; without it, *not available* | no documented interface gives degrees without a password |
 | Q15 | the app icon is the design's second version, the lantern alone: `design/icons/app-icon-alone.svg` | it is the name, and the small drawing shows the same |
-| Q18 | iterations 00 to 07 are built by cloud sessions, with GitHub's Mac runner as the compiler; a probe on the MacBook comes first, and one Mac pass follows the last iteration | the MacBook is busy with another build. The probe proved what only the real Mac can: `docs/sources.md` |
+| Q18 | iterations 00 to 07 are built by cloud sessions, with GitHub's Mac runner as the compiler; a probe on the MacBook comes first, and one Mac pass follows the last iteration | the MacBook is busy with another build. The probe proved what only the real Mac can: `docs/readings.md` |
 | Q19 | start at login is the one thing the app sets on the Mac; two buttons, `Show in Finder` and `Copy path`, and `Open System Settings` act outside the app and change no file | plans 04, 05 and 07 |
 | Q20 | Crashes has no state: the count, the newest report and the trend are shown, and nothing more | this Mac has 44 crash reports in 30 days, 26 from Swift's test helper: by the design's limits the mark would never go |
 | Q21 | a size on disk is counted in thousands, as Finder counts it; memory in 1024s, as macOS shows memory | the app agrees with what macOS shows: 494 GB, not the 460 of `df -h` |
@@ -137,7 +137,10 @@ it does not.
 
 ## Facts
 
-Read on the operator's MacBook on 2026-12-26. How each is read: `docs/sources.md`.
+Read on the operator's MacBook on 2026-12-26. How each is read: `docs/readings.md`.
+
+The plans keep the paths they were written with: until iteration 18 the design lay in a folder of `docs/`, and the
+readings in a file `sources` there, which `docs/readings.md` replaces.
 
 | fact | source |
 |---|---|
@@ -161,7 +164,8 @@ Every iteration has its plan, and each plan has its own *Open*. What is open for
 - **SSD wear** was not tried in code. The design reads `Wear: not available.` Iteration 00.
 - **Folder access:** which folders make macOS ask. No session answers a prompt, so it is seen first in iteration 08.
 - **The cost over a day.** The schedule alone was measured on 2026-12-27: 0.29% of one core once a minute, 1.71%
-  with a screen open (`docs/sources.md`). The app's own figure over a day: iteration 08.
+  with a screen open, by a trial program. The app's own
+  figure over a day: iteration 08.
 - **GitHub's runner** may let a run wait: on 2026-12-27 two of seven jobs were cancelled after 15 minutes without
   a runner.
 - **The known places** stay the seven of the design. `uv`, `pip` and Homebrew keep their caches inside two of them.

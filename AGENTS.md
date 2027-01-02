@@ -11,8 +11,7 @@ the machine and shows its load, its resource hogs, its disk and its health. This
 | `.factory/brief.md` | the version being built: what is made and why, what it does not do, the order of the iterations, "done when". Read it before a plan |
 | `.factory/iterations/` | the plan of each iteration: what is made, the decisions, "done when" |
 | `design/` | the design; `README.md` there says how to read it and names every frame. `SPEC.md` is its source of truth; its section 14 lists what the design left open and what is untested |
-| `docs/sources.md` | where each value on screen is read from, and whether code has read it yet |
-| `docs/probes/` | four small programs that read the real Mac as the app will; `docs/sources.md` holds what they gave. Evidence to start from, outside the package: `make check` does not build them |
+| `docs/readings.md` | for each value on screen: where it is read, what one reading costs, and what is shown when macOS gives none |
 | `docs/look.md` | the answers to the design's four tests of the look, and what only a real screen shows |
 | `docs/mac-pass.md` | every proof that needs the operator's Mac and was not run where the code was written, each with its command and, once run, its result |
 | `docs/release.md` | the steps of a release, in order; the tag and the release are made on the operator's MacBook alone |

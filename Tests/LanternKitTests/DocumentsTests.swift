@@ -5,7 +5,9 @@ import Testing
 
 /// The places that were moved or removed: no file names one any more. Each is put together from parts, so that this file
 /// does not name it (plan 18).
-private let placesThatAreGone = ["docs/" + "design"]
+private let placesThatAreGone = [
+    "docs/" + "design", "docs/" + "sources.md", "docs/" + "probes", "probe" + ".yml",
+]
 
 /// What is read for such a name: the code, the documents and what builds them. The plans are a record and keep theirs.
 private let placesThatAreRead = [

@@ -50,7 +50,7 @@ sub-agents'. Write them out in each brief that commits, in place of `<attributio
    git log origin/main..HEAD -1 --grep '^<NN>: phases$' --format=%b | sed '/^\[skip ci\]$/,$d' > <run folder>/phases.md
    ```
    An empty file means the run had not come that far.
-5. Check the plan's facts and its decisions against `main` and against `docs/sources.md`. A fact that moved is noted in
+5. Check the plan's facts and its decisions against `main` and against `docs/readings.md`. A fact that moved is noted in
    the run folder, and you go by what `main` says. A decision marked *operator* that can no longer hold: stuck.
 
 **Done when** the branch is checked out and every needed iteration is found on `main`.

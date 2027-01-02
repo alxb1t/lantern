@@ -37,7 +37,7 @@ answered, and what you started is stopped.
 
 - The code is wrong, and the repair is small: write the test that shows it on a pretend Mac, see it fail, repair,
   `make check` green. Commit as `mac pass: <what now works>`, on a branch `mac-pass/<date>`.
-- The plan's fact was wrong for this Mac: correct `docs/sources.md`, and the code that rested on it, the same way.
+- The plan's fact was wrong for this Mac: correct `docs/readings.md`, and the code that rested on it, the same way.
 - It breaks a decision marked *operator*, or the repair is an iteration's worth: write the result, change nothing,
   and put the question in the report.
 
