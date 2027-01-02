@@ -60,8 +60,8 @@ public actor Engine {
         try self.init(mac: mac, folder: folder, time: time, patience: nil)
     }
 
-    /// For the tests and for `make cost` and `make peak`: with another limit for any reading, one for the size of the record, and another place for the days
-    /// of the health.
+    /// For the tests, and for `make cost` and `make peak`: with another limit for any reading, one for the size of the
+    /// record, and another place for the days of the health.
     package init(
         mac: Mac, folder: URL, time: any EngineTime, patience: Duration?, mostPages: Int? = nil,
         timeZone: TimeZone = .autoupdatingCurrent,
