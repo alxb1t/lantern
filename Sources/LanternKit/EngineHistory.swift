@@ -3,12 +3,12 @@ import Foundation
 /// The questions of a screen that the record answers. What was read last is in `Engine` itself.
 extension Engine {
     /// The rows of the last hour, day or week, the oldest first.
-    public func minutes(over span: Span) throws -> [Minute] {
+    package func minutes(over span: Span) throws -> [Minute] {
         try record.minutes(in: interval(of: span))
     }
 
     /// The rows that lie in this stretch, or partly in it, the oldest first.
-    public func minutes(in stretch: DateInterval) throws -> [Minute] {
+    package func minutes(in stretch: DateInterval) throws -> [Minute] {
         try record.minutes(in: stretch)
     }
 
@@ -24,13 +24,13 @@ extension Engine {
     }
 
     /// The peaks of the last hour, day or week, the oldest first.
-    public func peaks(over span: Span) throws -> [Peak] {
+    package func peaks(over span: Span) throws -> [Peak] {
         try peaks(in: interval(of: span))
     }
 
     /// The peaks that lie in this stretch, or partly in it, the oldest first. Each is whole, also when it began
     /// before. They are found in the rows, so the newest is as long as these say.
-    public func peaks(in stretch: DateInterval) throws -> [Peak] {
+    package func peaks(in stretch: DateInterval) throws -> [Peak] {
         let now = time.now.date
         return Peak.peaks(
             in: try record.overloadedMinutes(from: stretch.start, until: now), seenAt: now
@@ -39,7 +39,7 @@ extension Engine {
     }
 
     /// What used the CPU in this stretch, a moment's or a peak's: each process at its highest, the heaviest first.
-    public func processes(in stretch: DateInterval) throws -> [ProcessUse] {
+    package func processes(in stretch: DateInterval) throws -> [ProcessUse] {
         try record.highest(in: stretch)
     }
 

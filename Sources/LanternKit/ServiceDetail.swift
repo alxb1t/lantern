@@ -1,13 +1,13 @@
 /// What launchd says of one service when it is asked for that one alone. What it does not say is nothing.
 public struct ServiceDetail: Equatable, Sendable {
     /// The file that defines the service.
-    public let definition: String?
+    package let definition: String?
     /// In launchd's own words, such as `running` or `not running`.
-    public let state: String?
-    public let program: String?
+    package let state: String?
+    package let program: String?
     /// How often it was started since launchd knows it: since the login, or since the Mac started.
-    public let runs: Int?
-    public let lastExit: LastExit?
+    package let runs: Int?
+    package let lastExit: LastExit?
 
     public init(
         definition: String?, state: String?, program: String?, runs: Int?, lastExit: LastExit?

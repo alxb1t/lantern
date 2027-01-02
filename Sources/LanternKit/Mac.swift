@@ -4,36 +4,36 @@ import Foundation
 /// place of another.
 public struct Mac: Sendable {
     /// The id of the user who asks.
-    public var user: UInt32
+    package var user: UInt32
     /// That user's home folder, as a path that ends in no `/`.
-    public var home: String
-    public var load: any Reader<Load>
-    public var processes: any Reader<[RunningProcess]>
+    package var home: String
+    package var load: any Reader<Load>
+    package var processes: any Reader<[RunningProcess]>
     /// The services of the user's session.
-    public var userServices: any Reader<[Service]>
-    public var systemServices: any Reader<[Service]>
+    package var userServices: any Reader<[Service]>
+    package var systemServices: any Reader<[Service]>
     /// One service at a time, in detail.
-    public var serviceDetail: any ServiceDetailReader
+    package var serviceDetail: any ServiceDetailReader
     /// Who signed one program at a time.
     public var signature: any SignatureReader
     /// The file that defines one service at a time.
     public var definitions: any ServiceDefinitionReader
-    public var disk: any Reader<Disk>
+    package var disk: any Reader<Disk>
     /// The folders of a scan of the disk, and the size of one folder.
-    public var folders: any FolderScanner
+    package var folders: any FolderScanner
     /// Whether the Mac is on mains, and the charge: at once, and as often as one likes.
-    public var power: any Reader<Power>
+    package var power: any Reader<Power>
     /// The health of the battery: this starts a tool.
-    public var battery: any Reader<Battery>
+    package var battery: any Reader<Battery>
     /// The self-test and the wear of the SSD: this starts a tool.
-    public var drive: any Reader<Drive>
-    public var heat: any Reader<HeatState>
-    public var temperatures: any Reader<Temperatures>
-    public var memory: any Reader<Memory>
-    public var pressure: any Reader<MemoryPressure>
-    public var crashes: any Reader<Crashes>
+    package var drive: any Reader<Drive>
+    package var heat: any Reader<HeatState>
+    package var temperatures: any Reader<Temperatures>
+    package var memory: any Reader<Memory>
+    package var pressure: any Reader<MemoryPressure>
+    package var crashes: any Reader<Crashes>
     /// What this process itself costs the Mac.
-    public var cost: any Reader<Cost>
+    package var cost: any Reader<Cost>
 
     public init(
         user: UInt32, home: String, load: any Reader<Load>, processes: any Reader<[RunningProcess]>,

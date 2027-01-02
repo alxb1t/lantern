@@ -100,7 +100,7 @@ public struct Health: Equatable, Sendable {
     }
 
     /// Nothing for what is not available, and for the crashes.
-    public func status(of value: HealthValue) -> Status? {
+    package func status(of value: HealthValue) -> Status? {
         switch value {
         case .battery: battery?.value.status
         case .drive: drive?.value.status

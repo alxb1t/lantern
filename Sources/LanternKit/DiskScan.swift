@@ -3,11 +3,11 @@ import Foundation
 /// What a folder takes on disk with all that is below it, and when something in it was last used.
 public struct FolderUse: Codable, Equatable, Sendable {
     /// The space on the disk, as `du` counts it, and not the length of the files.
-    public let bytes: Int
+    package let bytes: Int
     /// The newest access or change of any file inside. Nothing when there is no file.
-    public let lastUsed: Date?
+    package let lastUsed: Date?
     /// How many of the folders and files below it could not be looked at: they are not in the size.
-    public let refused: Int
+    package let refused: Int
 
     public init(bytes: Int, lastUsed: Date?, refused: Int = 0) {
         self.bytes = bytes
@@ -40,7 +40,7 @@ public struct DependencyProject: Codable, Equatable, Sendable {
     /// How many dependency folders it has.
     public let folders: Int
     /// What they take on disk together.
-    public let bytes: Int
+    package let bytes: Int
     /// The newest change of the files that are its own. Nothing when it has none.
     public let lastTouched: Date?
 
@@ -78,7 +78,7 @@ extension FolderScanner {
 
 /// What a scan found in one of the known places.
 public struct PlaceReading: Codable, Equatable, Sendable {
-    public let answer: FolderAnswer
+    package let answer: FolderAnswer
     /// When it was read.
     public let date: Date
 

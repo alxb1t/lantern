@@ -3,11 +3,11 @@ import Foundation
 /// The health of the battery, as System Information shows it.
 public struct Battery: Codable, Equatable, Sendable {
     /// How often it was used up and charged again.
-    public let cycles: Int
+    package let cycles: Int
     /// What it holds when it is full, in percent of what it was made to hold.
-    public let capacityPercent: Int
+    package let capacityPercent: Int
     /// In macOS's own word, such as `Good`.
-    public let condition: String
+    package let condition: String
     /// The cycles that it is made for. Nothing when the Mac does not say.
     public let designCycles: Int?
 

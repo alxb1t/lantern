@@ -33,7 +33,7 @@ struct ShownDisk: Equatable, Sendable {
 /// The scan of the disk. None of it holds up the round.
 extension Engine {
     /// All that is known of the disk.
-    public var diskState: DiskState {
+    package var diskState: DiskState {
         DiskState(
             disk: Answer(health.disk?.value, isAsked: isHealthAsked),
             codeFolders: settings.now.codeFolders ?? [],

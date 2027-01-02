@@ -40,12 +40,12 @@ public enum LastExit: Equatable, Sendable {
 
 /// One background service, whether it runs or not.
 public struct Service: Equatable, Sendable {
-    public let label: String
-    public let domain: ServiceDomain
+    package let label: String
+    package let domain: ServiceDomain
     /// Nothing when it does not run.
-    public let processID: Int32?
+    package let processID: Int32?
     /// Exit code 0 also when no run has ended yet: only the service's detail tells the two apart.
-    public let lastExit: LastExit
+    package let lastExit: LastExit
     public let program: String?
     /// The program's arguments, the first of which is its own name.
     public let arguments: [String]

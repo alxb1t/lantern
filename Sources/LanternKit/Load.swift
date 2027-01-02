@@ -2,11 +2,11 @@ import Foundation
 
 /// How much is asked of the CPU: the processes that ran or waited to run, on average.
 public struct Load: Equatable, Sendable {
-    public let oneMinute: Double
-    public let fiveMinutes: Double
-    public let fifteenMinutes: Double
+    package let oneMinute: Double
+    package let fiveMinutes: Double
+    package let fifteenMinutes: Double
     /// The cores of the Mac: the limits of the level of the load are so many times this number.
-    public let cores: Int
+    package let cores: Int
 
     public init(oneMinute: Double, fiveMinutes: Double, fifteenMinutes: Double, cores: Int) {
         self.oneMinute = oneMinute
@@ -17,7 +17,7 @@ public struct Load: Equatable, Sendable {
 }
 
 /// How much the load asks of this Mac's cores.
-public enum LoadLevel: Int, Comparable, Sendable {
+package enum LoadLevel: Int, Comparable, Sendable {
     case calm
     case busy
     case overloaded
@@ -45,7 +45,7 @@ public enum LoadLevel: Int, Comparable, Sendable {
         }
     }
 
-    public static func < (one: LoadLevel, other: LoadLevel) -> Bool {
+    package static func < (one: LoadLevel, other: LoadLevel) -> Bool {
         one.rawValue < other.rawValue
     }
 }
@@ -59,7 +59,7 @@ extension Load {
     }
 
     /// The level of the load over the last minute.
-    public var level: LoadLevel { LoadLevel(oneMinute, cores: cores) }
+    package var level: LoadLevel { LoadLevel(oneMinute, cores: cores) }
 }
 
 /// The load as the system keeps it.

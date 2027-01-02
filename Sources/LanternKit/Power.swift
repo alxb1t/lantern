@@ -1,9 +1,9 @@
 /// What the Mac runs on now.
 public struct Power: Equatable, Sendable {
     /// True for a Mac without a battery too.
-    public let isOnMains: Bool
+    package let isOnMains: Bool
     /// How full the battery is, in percent. Nothing when the Mac has none.
-    public let charge: Int?
+    package let charge: Int?
 
     public init(isOnMains: Bool, charge: Int?) {
         self.isOnMains = isOnMains

@@ -1,17 +1,17 @@
 /// One process of the Mac, whoever's it is.
 public struct RunningProcess: Equatable, Sendable {
-    public let id: Int32
+    package let id: Int32
     public let parent: Int32
     /// The id of the user it runs as: 0 is root.
-    public let user: UInt32
+    package let user: UInt32
     public let residentBytes: Int
     /// The CPU time it has used since it started.
-    public let cpuTime: Duration
+    package let cpuTime: Duration
     /// Its program. A few give a bare name in place of a path.
-    public let path: String
+    package let path: String
 
     /// The last part of the path, cleaned as a name from outside is.
-    public var name: String {
+    package var name: String {
         let name = (path.split(separator: "/").last.map(String.init) ?? path).cleanedName
         return name.isEmpty ? "unnamed" : name
     }

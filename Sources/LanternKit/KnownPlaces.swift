@@ -3,7 +3,7 @@
 public enum KnownPlace: String, Codable, CodingKeyRepresentable, CaseIterable, Sendable {
     case toolCaches, appCaches, docker, ollamaModels, downloads, npmCache, goModules
 
-    public var name: String {
+    package var name: String {
         switch self {
         case .toolCaches: "Tool caches"
         case .appCaches: "App caches"
@@ -31,7 +31,7 @@ public enum KnownPlace: String, Codable, CodingKeyRepresentable, CaseIterable, S
         }
     }
 
-    public func path(in home: String) -> String { "\(home)/\(folder)" }
+    package func path(in home: String) -> String { "\(home)/\(folder)" }
 }
 
 extension KnownPlace {

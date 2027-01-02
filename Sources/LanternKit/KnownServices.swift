@@ -3,11 +3,11 @@ import Foundation
 /// A service with its state, by what was seen of it until now.
 public struct KnownService: Equatable, Identifiable, Sendable {
     public let id: ServiceID
-    public let state: ServiceState
+    package let state: ServiceState
     /// When it was first seen in that state, without a break since. macOS does not say when it entered it.
-    public let since: Date
+    package let since: Date
     /// Of Apple's, exit code 0 also when no run has ended yet.
-    public let lastExit: LastExit
+    package let lastExit: LastExit
     /// How often it was started, by macOS's own count, which begins at the login or at the start of the Mac. Nothing
     /// for Apple's, whose count is not read.
     public let runs: Int?

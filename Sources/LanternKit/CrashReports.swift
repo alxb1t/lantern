@@ -9,9 +9,9 @@ public struct CrashReport: Codable, Equatable, Sendable {
         case system
     }
 
-    public let process: String
-    public let date: Date
-    public let origin: Origin
+    package let process: String
+    package let date: Date
+    package let origin: Origin
 
     public init(process: String, date: Date, origin: Origin) {
         self.process = process
@@ -26,10 +26,10 @@ public struct Crashes: Equatable, Sendable {
     public static let days = 30
 
     /// The newest first.
-    public let reports: [CrashReport]
+    package let reports: [CrashReport]
     /// The paths of the folders and the reports that macOS did not let the app read: there may be more
     /// crashes than are listed. A folder that is empty, or not there, is not among them.
-    public let unreadable: [String]
+    package let unreadable: [String]
 
     public init(reports: [CrashReport], unreadable: [String]) {
         self.reports = reports

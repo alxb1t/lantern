@@ -3,11 +3,11 @@ import Foundation
 /// One moment, by three clocks.
 public struct Moment: Equatable, Sendable {
     /// The day and the time of day. Somebody can set this clock, so no stretch of time is measured with it.
-    public let date: Date
+    package let date: Date
     /// The time since a start of its own. It goes on while the Mac sleeps.
-    public let elapsed: Duration
+    package let elapsed: Duration
     /// The same, but it stands still while the Mac sleeps.
-    public let awake: Duration
+    package let awake: Duration
 
     public init(date: Date, elapsed: Duration, awake: Duration) {
         self.date = date

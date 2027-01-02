@@ -8,12 +8,12 @@
 /// - What is a whole number to the byte has no decimal either: `16 GB` of memory, `8 GB` of swap.
 ///
 /// The words are the same in every language that the Mac is set to: a point, and no mark between thousands.
-public enum BytesInWords {
-    public static func onDisk(_ bytes: Int) -> String {
+package enum BytesInWords {
+    package static func onDisk(_ bytes: Int) -> String {
         words(for: bytes, step: 1000)
     }
 
-    public static func inMemory(_ bytes: Int) -> String {
+    package static func inMemory(_ bytes: Int) -> String {
         words(for: bytes, step: 1024)
     }
 

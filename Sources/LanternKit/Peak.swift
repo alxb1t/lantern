@@ -3,12 +3,12 @@ import Foundation
 /// A time in which the load was above the limit of the overload.
 public struct Peak: Equatable, Sendable {
     /// From the first reading above the limit to the reading that saw the load below it again.
-    public let stretch: DateInterval
+    package let stretch: DateInterval
     /// The highest load that was read in it.
-    public let load: Double
-    public let cores: Int
+    package let load: Double
+    package let cores: Int
     /// The load is above the limit, or has not stayed below it for long enough. The end may still move.
-    public let goesOn: Bool
+    package let goesOn: Bool
 
     public init(stretch: DateInterval, load: Double, cores: Int, goesOn: Bool) {
         self.stretch = stretch

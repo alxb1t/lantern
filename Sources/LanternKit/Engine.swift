@@ -104,7 +104,7 @@ public actor Engine {
     // MARK: The work
 
     /// Reads and records until its task is cancelled.
-    public func run() async {
+    package func run() async {
         lookForCodeFolders()
         await goRound()
         // A run whose task is not cancelled has only run out of pretend time.
@@ -420,7 +420,7 @@ public actor Engine {
     }
 
     /// Says each change as it comes, from now on.
-    public func changes() -> AsyncStream<Change> {
+    package func changes() -> AsyncStream<Change> {
         let (changes, listener) = AsyncStream.makeStream(
             of: Change.self, bufferingPolicy: .bufferingNewest(64))
         let id = UUID()
@@ -457,7 +457,7 @@ public actor Engine {
 
     /// Each value of the health, and the free space of the disk, as it was last read. Those of earlier this day are
     /// there from the start.
-    public var health: Health { dailyHealth.latest }
+    package var health: Health { dailyHealth.latest }
 
     /// The health of the last days, today among them, the oldest first. A day of which nothing is known is left out.
     public func healthTrend(days: Int) throws -> [HealthDay] {
@@ -466,7 +466,7 @@ public actor Engine {
 
     /// What the engine costs, without what is drawn and without the scans, and what gives way for it. Nothing for its
     /// first ten minutes, and when macOS does not say.
-    public var cost: EngineCost? {
+    package var cost: EngineCost? {
         thrift.overADay.map { EngineCost(overADay: $0, givesWay: thrift.givesWay) }
     }
 

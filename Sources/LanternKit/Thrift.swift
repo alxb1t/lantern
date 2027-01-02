@@ -1,7 +1,7 @@
 /// How far the schedule gives way: how far apart two readings are at the least. Nothing leaves one as it is.
-public struct GivingWay: Equatable, Sendable {
-    public let services: Duration
-    public let processes: Duration?
+package struct GivingWay: Equatable, Sendable {
+    package let services: Duration
+    package let processes: Duration?
 
     init(services: Duration, processes: Duration? = nil) {
         self.services = services

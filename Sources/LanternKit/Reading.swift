@@ -1,9 +1,9 @@
 /// What a reader gives: the value, or nothing when the Mac does not give it, and how it was asked.
 public struct Reading<Value: Sendable>: Sendable {
     /// Nothing means that the Mac does not give the value: `not available` on screen.
-    public let value: Value?
+    package let value: Value?
     /// The interface or the tool the value was read with, also when it gave nothing.
-    public let how: String
+    package let how: String
 
     public init(_ value: Value?, how: String) {
         self.value = value

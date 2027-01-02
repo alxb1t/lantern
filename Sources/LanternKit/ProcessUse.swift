@@ -1,14 +1,14 @@
 /// What all processes of one name used over a stretch of time.
 public struct ProcessUse: Equatable, Sendable {
-    public let name: String
+    package let name: String
     /// The app they belong to: where they belong to more than one, that of the most CPU time. `macOS` for the
     /// system's own programs, and nothing when it is not known.
-    public let app: String?
+    package let app: String?
     public let cpuTime: Duration
     /// The stretch in which they used it.
     public let over: Duration
     /// The resident memory of all of them together, at its highest.
-    public let residentBytes: Int
+    package let residentBytes: Int
 
     /// The CPU they used on average, in cores: 1 is all of one core, 100% on screen.
     public var cores: Double { over > .zero ? cpuTime / over : 0 }

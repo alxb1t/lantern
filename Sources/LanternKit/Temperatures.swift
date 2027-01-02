@@ -3,7 +3,7 @@ public struct Sensor: Equatable, Sendable {
     /// Its name, as the hardware gives it. Apple does not say where each one sits.
     public let key: String
     /// In degrees Celsius.
-    public let degrees: Double
+    package let degrees: Double
 
     public init(key: String, degrees: Double) {
         self.key = key
@@ -15,10 +15,10 @@ public struct Sensor: Equatable, Sendable {
 /// among them those of the cores.
 public struct Temperatures: Equatable, Sendable {
     /// The sensors whose names begin alike.
-    public struct Family: Equatable, Sendable {
-        public let name: String
-        public let count: Int
-        public let hottest: Double
+    package struct Family: Equatable, Sendable {
+        package let name: String
+        package let count: Int
+        package let hottest: Double
 
         public init(name: String, count: Int, hottest: Double) {
             self.name = name
@@ -30,20 +30,20 @@ public struct Temperatures: Equatable, Sendable {
     /// The families that sit on the cores: the fast ones and the thrifty ones.
     public static let coreFamilies: Set = ["Tp", "Te"]
 
-    public let sensors: [Sensor]
+    package let sensors: [Sensor]
 
     public init(sensors: [Sensor]) {
         self.sensors = sensors
     }
 
     /// Nothing when no core has a sensor that answers.
-    public var hottestCore: Sensor? {
+    package var hottestCore: Sensor? {
         sensors.filter { Self.coreFamilies.contains(family(of: $0)) }
             .max { $0.degrees < $1.degrees }
     }
 
     /// By name.
-    public var families: [Family] {
+    package var families: [Family] {
         Dictionary(grouping: sensors, by: family).map { name, sensors in
             Family(name: name, count: sensors.count, hottest: sensors.map(\.degrees).max() ?? 0)
         }.sorted { $0.name < $1.name }

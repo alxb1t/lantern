@@ -2,7 +2,7 @@ import Foundation
 
 extension EngineCost {
     /// What the engine costs and what now gives way for it, in words, on one line.
-    public func line(at time: Date, timeZone: TimeZone = .current) -> String {
+    package func line(at time: Date, timeZone: TimeZone = .current) -> String {
         "\(time.clock(in: timeZone))  The engine costs \(overADay.ofOneCore): "
             + (givesWay?.words ?? "nothing gives way any more")
     }

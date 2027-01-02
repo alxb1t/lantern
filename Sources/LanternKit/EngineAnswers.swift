@@ -4,7 +4,7 @@ extension Engine {
     /// What has changed. Who shows it asks the engine for the new value. The values that some cases carry are for the
     /// line that the `engine` program prints. The app reads one of them too, the reason of `notRecorded`, which it says.
     /// The value of `givesWay` is read by no program: both ask for `cost`, and a test holds the value.
-    public enum Change: Equatable, Sendable {
+    package enum Change: Equatable, Sendable {
         case load
         /// Three readings of the load were missed. The next `load` ends it.
         case noData
@@ -58,16 +58,16 @@ public struct Now: Equatable, Sendable {
 
 /// One row of the record: a minute on mains, five on battery.
 public struct Minute: Equatable, Sendable {
-    public let start: Date
-    public let end: Date
+    package let start: Date
+    package let end: Date
     /// The highest load that was read in it.
-    public let load: Double
+    package let load: Double
     public let cores: Int
     /// When the load was above the limit of the overload: from the first reading that saw it so to the one that saw it below
     /// that again. A row of five minutes may have a few seconds of it.
-    public let overload: DateInterval?
+    package let overload: DateInterval?
 
-    public var level: LoadLevel { LoadLevel(load, cores: cores) }
+    package var level: LoadLevel { LoadLevel(load, cores: cores) }
 
     /// Without an `overload`, a load above the limit was so for the whole row.
     public init(
@@ -91,12 +91,12 @@ public enum Silence: Equatable, Sendable {
 }
 
 /// What the engine costs the Mac, with the tools it starts.
-public struct EngineCost: Equatable, Sendable {
+package struct EngineCost: Equatable, Sendable {
     /// The CPU, as a part of one core, on average over the last day. Before there is a day of it, the rest is taken to
     /// go on as it did without a screen.
-    public let overADay: Double
+    package let overADay: Double
     /// Nothing when all is read as often as it should be.
-    public let givesWay: GivingWay?
+    package let givesWay: GivingWay?
 }
 
 /// A stretch of time that ends now.
