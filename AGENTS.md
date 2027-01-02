@@ -11,36 +11,11 @@ the machine and shows its load, its resource hogs, its disk and its health. This
 | `.factory/brief.md` | the version being built: what is made and why, what it does not do, the order of the iterations, "done when". Read it before a plan |
 | `.factory/iterations/` | the plan of each iteration: what is made, the decisions, "done when" |
 | `design/` | the design; `README.md` there says how to read it and names every frame. `SPEC.md` is its source of truth; its section 14 lists what the design left open and what is untested |
-| `docs/readings.md` | for each value on screen: where it is read, what one reading costs, and what is shown when macOS gives none |
-| `docs/look.md` | the answers to the design's four tests of the look, and what only a real screen shows |
+| `docs/` | how the code is today, for whoever extends it: start at `docs/README.md`. The tag and the release are made on the operator's MacBook alone, by `docs/release.md` |
+| `docs/code-map.md` | every folder under `Sources/` and `Tests/`, every target and every `make` target, and where a new thing goes |
 | `docs/mac-pass.md` | every proof that needs the operator's Mac and was not run where the code was written, each with its command and, once run, its result |
-| `docs/release.md` | the steps of a release, in order; the tag and the release are made on the operator's MacBook alone |
+| `docs/look.md` | the answers to the design's four tests of the look, and what only a real screen shows |
 | `CHANGELOG.md`, `LICENSE` | what each version does, its number that of `Sources/app/Info.plist`; the MIT licence |
-| `Sources/LanternKit/` | all that has no looks: what is read from the Mac, what is kept of it, the rules, and what each screen says. It imports no AppKit and no SwiftUI. A file lies in the folder of its layer; at the top only what fits none: the app's name, how a start stands to the user, the lock of the one copy, what a running copy says to a second, and how the app ends |
-| `Sources/LanternKit/Mac/` | a reader for each value, and what a reader reads through: `Mac`, which holds them, the one runner of the three tools, the walk through folders and the thread of a scan. A new value to read goes here |
-| `Sources/LanternKit/Record/` | the record and its database, and the two files beside it: the settings and the window's place |
-| `Sources/LanternKit/Rules/` | the limits, the states, and what is worked out of readings with no clock and no file |
-| `Sources/LanternKit/Engine/` | the engine, which answers what a screen asks, its schedule, and what it keeps between two rounds |
-| `Sources/LanternKit/Screens/` | the sessions, the contents and the words of the four views, the popover, the icon and the settings: what a screen says, with none of how it looks |
-| `Sources/LanternKit/Outside/` | the interfaces for what acts outside the app, `Outside`, which holds them in one value, and what a notification says and when it is sent. The real forms are in `LanternOutside` |
-| `Sources/LanternLook/` | what is seen: the tokens, the drawings, the icon in the menu bar, the screens. Every file of it lies in one of these folders |
-| `Sources/LanternLook/Tokens/` | the colours, lengths, type and motion of the design. No SwiftUI and no AppKit, so that Linux tests them |
-| `Sources/LanternLook/Drawings/` | the coordinates of the drawings and the looks of a part. No SwiftUI and no AppKit here either |
-| `Sources/LanternLook/Parts/` | what a view is built from: `ListRow`, the controls of `Controls.swift`, the panel, `StateMark`, the charts, the lantern sign |
-| `Sources/LanternLook/Views/` | the views: Load, Hogs with its services, Disk and Health. A view is built from the parts that are there |
-| `Sources/LanternLook/Window/` | the window, its sidebar, its model, the settings sheet and the menu of the app. What a view puts into the window goes into `ViewContent.swift` |
-| `Sources/LanternLook/MenuBar/` | the icon in the menu bar and its popover |
-| `Sources/LanternOutside/` | all that acts outside the app is here, and a new thing that does goes here: Finder, the clipboard and System Settings (`MacFileActions`), the login item (`MacLoginItems`), notifications (`MacNoticeCenter`), the Dock (`MacDock`), the system's folder panel (`MacFolderChooser`), the appearance (`MacAppAppearance`), announcements (`MacAnnouncer`), what macOS is told the app does (`MacAppActivities`), the port of the one copy (`OneCopy`) and the app's delegate (`LanternApp`); `RealOutside.swift` puts the parts into one `Outside`. `pictures` does not link it |
-| `Sources/LanternTools/` | what only a command line program runs: the report of the readings, the check of the disk, what the engine and the app cost, the peak and its loops, the engine's lines, and the one `say`. The app never links it, and no library does: what only a program runs goes here |
-| `Sources/app/` | the app itself, small, with its `Info.plist`: `main.swift` puts it together, with the delegate and the real parts of `LanternOutside`. `make app` puts `Lantern.app` together in `.build/`, writes the commit into it, and is red when the program holds code of `LanternTools`; `make version` prints the version of the `Info.plist`, and `make dmg` makes `.build/Lantern-<version>.dmg` of the bundle; `make trial` starts one for a few seconds, under a name and with a folder of its own, and with `LANTERN_UNSEEN` set: its window is not seen, and its bundle is removed |
-| `Sources/pictures/` | `make pictures`: each screen drawn into `.build/pictures/`, under the name of its frame. No window appears |
-| `Sources/LanternPretend/` | the pretend Mac: the same readers, as a test fills them. The app never links it |
-| `Sources/readings/` | `make readings`: every value read from this Mac and printed, with its source and the time it took. No part of the app |
-| `Sources/disk/` | `make disk`: the known places that macOS does not guard, scanned at the lowest priority and set against `du -sk`, which the Makefile runs after the scan; red above 5%, and when a place was not allowed. It writes only into `.build/`. No part of the app |
-| `Sources/engine/` | `make engine`: the engine by itself, with a line for each minute that it records. The engine and its record are in `LanternKit`; the words of its lines are in `LanternTools` |
-| `Sources/peak/` | `make peak`: busy loops, copies of itself, make a real peak, and it is printed with its processes; about 10 minutes. The run and the work of a loop are in `LanternTools`. No part of the app, and never of `make check` |
-| `Sources/cost/` | `make cost`: what the engine costs in 20 minutes, red above the limit; `make cost-app`: the same for the finished app, a trial's bundle that runs without a window, read by its number; with `WINDOW=1` with its window open, red above 90 MB of memory; `MINUTES=2` for a trial. The measure and its report are in `LanternTools`. No part of the app |
-| `Tests/` | two test targets, flat: `LanternKitTests` for `LanternKit` and `LanternTools`, `LanternLookTests` for `LanternLook` and `LanternOutside` |
 | `.claude/skills/` | the harness: `/build <NN>` builds one iteration, `/build-all` builds them all in order, `/cloud-trial` tells what a cloud session can do, `/mac-pass` runs on the MacBook what the cloud could not |
 
 ## Rules
@@ -51,16 +26,17 @@ the machine and shows its load, its resource hogs, its disk and its health. This
 - **The Makefile holds on any Mac.** A path stands in quotes, for GitHub runs it in a folder with a space; `make` stops
   in a translated shell (`arch -arm64 make …`).
 - **Test first.** A test fails for the right reason before the code that makes it pass.
-- **The app only reads.** It writes inside its own data folder and nowhere else, opens no network connection, and
-  has no control that quits, stops, deletes or cleans. Besides its login item (plan 07, D1, by the operator) and
-  its notifications, three buttons are the only things in it that act outside it, and none changes a file. `Show in Finder` opens a Finder window on a file or folder, and `Copy path` puts its path
-  on the clipboard: both stand on the detail of a service and on a place in Disk. `Open System Settings` stands on a
-  place in Disk that macOS does not let it read, and opens Privacy & Security there. Four more things reach outside
-  it and change nothing there. A port under the app's name lets a second start ask the running app to open its window:
-  it carries no data. While the popover is open, macOS tells the app of a click in another app; it takes only that
-  there was one, not where or on what, so that the popover can close. `Add folder` opens the system's own panel.
-  An announcement gives macOS a few words of Lantern's for VoiceOver to say, with no data of the Mac in them. macOS
-  keeps for the app, in the app's preferences, the place of the icon in the menu bar and what that panel remembers.
+- **The app only reads.** It writes inside its own data folder and nowhere else, opens no network connection, and has
+  no control that quits, stops, deletes or cleans. Besides its login item (plan 07, D1, by the operator) and its
+  notifications, three buttons are the only things in it that act outside it, and none changes a file.
+  `Show in Finder` opens a Finder window on a file or folder, and `Copy path` puts its path on the clipboard: both
+  stand on the detail of a service and on a place in Disk. `Open System Settings` stands on a place in Disk that macOS
+  does not let it read, and opens Privacy & Security there. Four more things reach outside it and change nothing there.
+  A port under the app's name lets a second start ask the running app to open its window: it carries no data. While the
+  popover is open, macOS tells the app of a click in another app; it takes only that there was one, not where or on
+  what, so that the popover can close. `Add folder` opens the system's own panel. An announcement gives macOS a few
+  words of Lantern's for VoiceOver to say, with no data of the Mac in them. macOS keeps for the app, in the app's
+  preferences, the place of the icon in the menu bar and what that panel remembers.
 - **A reading comes from the system's own interfaces.** Where they refuse without a password, the app runs one of
   three system tools, read-only: `ps`, `launchctl print`, `system_profiler`. One runner starts them, by full path,
   with fixed arguments and without a shell. Nothing else in `Sources` starts a process, but for `make peak`, no part of

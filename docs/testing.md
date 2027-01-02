@@ -98,6 +98,7 @@ A screen is held against the frame of its name, by eye.
 | `make pictures` | each screen drawn from the pretend Mac into `.build/pictures/`, under the name of its frame; no window |
 | `make pictures-in-log` | the same as text in the output, which GitHub's run does on a branch |
 | `make pictures-from-log` | the pictures of such a log, back in `.build/pictures/`: `LOG=job.log` |
+| `make readme-pictures` | the pictures of the README, drawn anew into `docs/pictures/`; red when one is not drawn |
 
 A picture is of a window that is never shown: a system control is drawn as in a window that is not in front, so that a
 switch that is on is grey. Its tint is judged on a screen.
@@ -124,7 +125,7 @@ GitHub's Mac has no battery, sensors, listed drive or services of a user. The sk
 | command | reads | prints | writes |
 |---|---|---|---|
 | `make readings` | every value the app shows | each with how it was read and the time it took; `not available` for what is not given. `FOLDER=<path>` sizes another folder | nothing outside `.build/` |
-| `make disk` | the known places that macOS does not guard, and `du -sk` of each | each size, last use and cost, then the two sizes side by side; red above 5% | `.build/disk/` |
+| `make disk` | the known places that macOS does not guard, and `du -sk` of each | each size, last use and cost, then the two sizes side by side; red above 5%, and when a place was not allowed | `.build/disk/` |
 | `make engine` | the Mac, as the app does | a line for each row, sleep, reading of the health and service that begins to fail | `.build/engine/` |
 | `make cost` | what the engine costs in 20 minutes | CPU, memory, what gave way, readings, growth of the record and the verdict | a record of its own, gone at the end |
 | `make cost-app` | the same for the finished app; `WINDOW=1` with its window open | the same figures of the app; red above a limit | `.build/trial/` |

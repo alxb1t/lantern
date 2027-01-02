@@ -13,7 +13,7 @@ The folders of the libraries are layers. A file that fits none of a library's fo
 | `Sources/` | the code of the app and of the programs, a folder for each target |
 | `Sources/LanternKit/` | all that has no looks. At the top: the app's name, how a start stands to the user, the lock of the one copy, what a running copy says to a second, and how the app ends |
 | `Sources/LanternKit/Engine/` | the engine, which answers what a screen asks, its schedule, and what it keeps between two rounds |
-| `Sources/LanternKit/Mac/` | a reader for each value, and what a reader reads through: `Mac`, which holds them, the one runner of the three tools, the walk through folders and the thread of a scan |
+| `Sources/LanternKit/Mac/` | a reader for each value, and what a reader reads through: `Mac`, which holds them, the one runner of the three tools, the walk through folders and the thread of a scan. A new value to read goes here |
 | `Sources/LanternKit/Outside/` | the interfaces for what acts outside the app, `Outside`, which holds them in one value, and what a notification says and when it is sent |
 | `Sources/LanternKit/Record/` | the record and its database, the data folder, the settings and the window's place |
 | `Sources/LanternKit/Rules/` | the limits, the states, and what is worked out of readings with no clock and no file |
@@ -24,10 +24,10 @@ The folders of the libraries are layers. A file that fits none of a library's fo
 | `Sources/LanternLook/Parts/` | what a view is built from: `ListRow`, the controls of `Controls.swift`, the panel, `StateMark`, the charts, the lantern sign |
 | `Sources/LanternLook/Tokens/` | the colours, lengths, type and motion of the design; no SwiftUI and no AppKit |
 | `Sources/LanternLook/Views/` | the views: Load, Hogs with its services, Disk and Health, each built from the parts |
-| `Sources/LanternLook/Window/` | the window, its sidebar, its model, the settings sheet and the menu of the app |
-| `Sources/LanternOutside/` | all that acts outside the app: the real forms of the interfaces of `Outside`, the port of the one copy and the app's delegate |
+| `Sources/LanternLook/Window/` | the window, its sidebar, its model, the settings sheet and the menu of the app. What a view puts into the window goes into `ViewContent.swift` |
+| `Sources/LanternOutside/` | all that acts outside the app: the real forms of the interfaces of `Outside`, the port of the one copy and the app's delegate. A new thing that acts outside goes here, and `RealOutside.swift` puts the parts into one `Outside` |
 | `Sources/LanternPretend/` | the pretend Mac, as a test fills it, and the states that a picture shows |
-| `Sources/LanternTools/` | the bodies of the command line programs |
+| `Sources/LanternTools/` | the bodies of the command line programs. What only a program runs goes here: the app never links it, and no library does |
 | `Sources/app/` | the start of the app, and its `Info.plist` |
 | `Sources/cost/` | the start of `make cost` and `make cost-app` |
 | `Sources/disk/` | the start of `make disk` |
@@ -76,18 +76,19 @@ one.
 | `make build` | builds everything, the tests too, with warnings as errors |
 | `make tests` | all tests but the window tests, and then the window tests, which run where `CI` is set |
 | `make check-screen` | the window tests on the Mac you type on: windows open and take the keyboard |
-| `make app` | puts `Lantern.app` together in `.build/` and signs it for this Mac |
+| `make app` | puts `Lantern.app` together in `.build/`, writes the commit into it and signs it for this Mac; red when the program holds code of `LanternTools` |
 | `make version` | prints the version of the `Info.plist` |
-| `make dmg` | makes the disk image of a release from the bundle |
-| `make trial` | starts a trial's bundle for a few seconds, with a folder of its own and no window to see |
+| `make dmg` | makes `.build/Lantern-<version>.dmg`, the disk image of a release, from the bundle |
+| `make trial` | starts a trial's bundle for a few seconds, with a name and a folder of its own and no window to see, and removes the bundle |
 | `make readings` | prints every value of this Mac, with how it was read and how long that took |
-| `make disk` | scans the places that macOS does not guard and sets them against `du` |
+| `make disk` | scans the places that macOS does not guard and sets them against `du`; red above 5%, and when a place was not allowed |
 | `make engine` | runs the engine by itself, with a record in `.build/engine/`; Ctrl-C ends it |
-| `make cost` | what the engine costs in 20 minutes, red above the limit |
+| `make cost` | what the engine costs in 20 minutes, red above the limit; `MINUTES=2` for a trial |
 | `make cost-app` | the same for the finished app; `WINDOW=1` with its window open |
-| `make peak` | a real peak, printed with its processes |
+| `make peak` | a real peak, printed with its processes; never a part of `make check` |
 | `make frame` | draws a frame of the design as a picture: `NAME=load-now.dark` |
-| `make pictures` | draws each screen into `.build/pictures/` |
+| `make pictures` | draws each screen into `.build/pictures/`, under the name of its frame; no window |
+| `make readme-pictures` | draws the screens and copies those of the README into `docs/pictures/` |
 | `make pictures-in-log` | the pictures as text in the output, for a run on GitHub |
 | `make pictures-from-log` | turns such a log back into pictures: `LOG=job.log` |
 

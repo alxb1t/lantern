@@ -45,6 +45,12 @@ more line and one control in a row; this version fills neither.
 00 Readings ▶ 01 Engine ▶ 02 Shell ▶ 03 Load ▶ 04 Hogs ▶ 05 Disk ▶ 06 Health ▶ 07 Quiet
  (the trial)                                                                      │
                     08 Test together, with the operator ◀ 09 Appearance and Dock ◀┘
+                                                          │
+ ┌────────────────────────────────────────────────────────┘
+ ▼
+10 Load and lists ▶ 11 Security ▶ 12 Cost ▶ 13 Tests and release ▶ 14 Accessibility
+                                                                                  │
+       18 Docs and README ◀ 17 Where things live ◀ 16 One place ◀ 15 Less to carry ◀┘
 ```
 
 An arrow means "must be on `main` first". They are built one at a time. **The engine comes before any screen:**

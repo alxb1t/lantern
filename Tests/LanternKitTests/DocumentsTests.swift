@@ -122,8 +122,8 @@ private let startsOfAPath = [
     "Sources/", "Tests/", "docs/", "design/", ".factory/", ".claude/", ".github/",
 ]
 
-/// The paths that a document names and that are not there: those of its links, from its own folder, and those in
-/// backticks, from the root. A path with a place to fill in is held up to that place. The run folders are made by a
+/// The paths that a document names and that are not there: those of its links and of its pictures, from its own folder,
+/// and those in backticks, from the root. A path with a place to fill in is held up to that place. The run folders are made by a
 /// build, and git ignores them.
 private func missingPaths(in text: String, of document: String, root: URL) -> [String] {
     let prose = blocks(of: text).prose
@@ -131,8 +131,13 @@ private func missingPaths(in text: String, of document: String, root: URL) -> [S
     func isThere(_ path: String, in folder: URL) -> Bool {
         FileManager.default.fileExists(atPath: folder.appending(path: path).path)
     }
-    let links = prose.replacing(/`[^`]+`/, with: "").matches(of: /\]\(([^)\s]+)\)/)
-        .map { String($0.output.1) }
+    let text = prose.replacing(/`[^`]+`/, with: "")
+    // A picture with its width is written as HTML, and its path stands in `src`.
+    let targets =
+        text.matches(of: /\]\(([^)\s]+)\)/).map { String($0.output.1) }
+        + text.matches(of: /\bsrc="([^"]*)"/).map { String($0.output.1) }
+    let links =
+        targets
         .filter { !$0.hasPrefix("#") && !$0.hasPrefix("mailto:") && !$0.contains("://") }
         .filter { !isThere(String($0.prefix { $0 != "#" }), in: folder) }
     let named = spans(of: prose)
@@ -217,15 +222,19 @@ private func missingTargets(in text: String, among targets: Set<String>) -> [Str
     let right = """
         [warp](warp.md#threads), [the code](../Sources/Loom/), [out](https://example.com/a.md), [here](#here).
         `Sources/Loom/Weave.swift:12`, `Sources/*/Weave.swift`, `docs/<name>.md`, `.factory/.runs/07-loom/`.
+        <img src="warp.md" width="300"> <img src="https://example.com/a.png">
         ```
         `Sources/Loom/Gone.swift` [gone](gone.md)
         ```
         """
     #expect(missingPaths(in: right, of: "docs/loom.md", root: folder) == [])
-    let wrong = "[weft](weft.md) and [`warp`](docs/warp.md): `Sources/Loom/Weav.swift`."
+    let wrong = """
+        [weft](weft.md) and [`warp`](docs/warp.md): `Sources/Loom/Weav.swift`.
+        <img width="300" src="knot.png" alt="a knot">
+        """
     #expect(
         missingPaths(in: wrong, of: "docs/loom.md", root: folder)
-            == ["weft.md", "docs/warp.md", "Sources/Loom/Weav.swift"])
+            == ["weft.md", "docs/warp.md", "knot.png", "Sources/Loom/Weav.swift"])
 }
 
 @Test func aTargetThatIsNotOneIsFound() {
@@ -686,4 +695,111 @@ private func decisionFaults(in document: String, text: (_ plan: String?) -> Stri
             "no source \"plan 07, D9\": dyes", "no source \"plan 08, D1\": knots",
             "no source \"the loom\": mends",
         ])
+}
+
+/// The documents that `docs/` holds, beside the folder of the README's pictures (plan 18, D2).
+private let documentsOfDocs = [
+    "README.md", "architecture.md", "code-map.md", "decisions.md", "extending.md",
+    "how-it-works.md",
+    "limits.md", "readings.md", "release.md", "security.md", "testing.md",
+]
+
+/// The records of what was tried on a Mac. They go before the tag, on the MacBook: they may be there or not (D4).
+private let recordsOfDocs: Set<String> = ["mac-pass.md", "look.md"]
+
+/// What `docs/` lacks, and what it holds and should not.
+private func docsFaults(_ names: [String]) -> [String] {
+    let due = Set(documentsOfDocs + ["pictures"])
+    return due.subtracting(names).sorted().map { "\($0) is not there" }
+        + Set(names).subtracting(due.union(recordsOfDocs)).sorted()
+        .map { "\($0) should not be there" }
+}
+
+/// The names of a folder, but for what is hidden.
+private func names(of folder: String) throws -> [String] {
+    try FileManager.default.contentsOfDirectory(
+        atPath: packageFolder.appending(path: folder).path
+    )
+    .filter { !$0.hasPrefix(".") }.sorted()
+}
+
+@Test func docsHoldsTheDocumentsAndNothingElse() throws {
+    #expect(try docsFaults(names(of: "docs")) == [])
+}
+
+@Test func aDocumentThatIsMissingOrTooManyIsFound() {
+    let right = documentsOfDocs + ["pictures"]
+    #expect(docsFaults(right) == [])
+    #expect(docsFaults(right + ["mac-pass.md", "look.md"]) == [])
+    #expect(
+        docsFaults(right.filter { $0 != "limits.md" } + ["sources.md"])
+            == ["limits.md is not there", "sources.md should not be there"])
+}
+
+/// The documents that the map of `docs/` does not link.
+private func notLinked(in map: String) -> [String] {
+    let links = Set(
+        blocks(of: map).prose.matches(of: /\]\(([^)\s#]+)(#[^)\s]*)?\)/)
+            .map { String($0.output.1) })
+    return documentsOfDocs.filter { $0 != "README.md" && !links.contains($0) }
+}
+
+@Test func theMapOfTheDocumentsLinksEachOfThem() throws {
+    let map = packageFolder.appending(path: "docs/README.md")
+    #expect(try notLinked(in: String(contentsOf: map, encoding: .utf8)) == [])
+}
+
+@Test func aDocumentThatTheMapDoesNotLinkIsFound() {
+    let map = documentsOfDocs.filter { $0 != "limits.md" }
+        .map { "[\($0)](\($0)#here)" }.joined(separator: " ")
+    #expect(notLinked(in: map + " `limits.md`") == ["limits.md"])
+}
+
+/// The names that `README_PICTURES` of a Makefile lists, over as many lines as it goes on.
+private func readmePictures(ofMakefile text: String) -> [String] {
+    let lines = text.replacing("\\\n", with: " ").components(separatedBy: "\n")
+    let line = lines.first { $0.hasPrefix("README_PICTURES :=") } ?? ""
+    return line.split(whereSeparator: \.isWhitespace).dropFirst(2).map { String($0) }
+}
+
+/// Where the list of the Makefile, the files of the folder of the pictures and what the README shows do not agree.
+private func pictureFaults(listed: [String], files: [String], readme: String) -> [String] {
+    let due = Set(listed.map { "\($0).png" })
+    let shown = Set(
+        blocks(of: readme).prose.matches(of: /<img[^>]*\bsrc="docs\/pictures\/([^"]+)"/)
+            .map { String($0.output.1) })
+    return due.subtracting(files).sorted().map { "\($0) is not in docs/pictures" }
+        + Set(files).subtracting(due).sorted().map { "\($0) is not in README_PICTURES" }
+        + due.subtracting(shown).sorted().map { "\($0) is not shown by README.md" }
+}
+
+@Test func theReadmeShowsThePicturesThatTheMakefileLists() throws {
+    func text(_ path: String) throws -> String {
+        try String(contentsOf: packageFolder.appending(path: path), encoding: .utf8)
+    }
+    let listed = try readmePictures(ofMakefile: text("Makefile"))
+    #expect(listed.contains("popover-normal.dark"))
+    #expect(
+        try pictureFaults(
+            listed: listed, files: names(of: "docs/pictures"), readme: text("README.md")) == [])
+}
+
+@Test func aPictureThatIsNotThereOrNotShownIsFound() {
+    let listed = readmePictures(
+        ofMakefile: "README_PICTURES := loom.dark \\\n\twarp.light\nOTHER := knot")
+    #expect(listed == ["loom.dark", "warp.light"])
+    let readme = """
+        <img src="docs/pictures/loom.dark.png" width="300" alt="a loom">
+        <img width="300" src="docs/pictures/warp.light.png">
+        """
+    let files = ["loom.dark.png", "warp.light.png"]
+    #expect(pictureFaults(listed: listed, files: files, readme: readme) == [])
+    #expect(
+        pictureFaults(
+            listed: listed, files: ["loom.dark.png", "knot.png"],
+            readme: "<img src=\"docs/pictures/loom.dark.png\">")
+            == [
+                "warp.light.png is not in docs/pictures", "knot.png is not in README_PICTURES",
+                "warp.light.png is not shown by README.md",
+            ])
 }

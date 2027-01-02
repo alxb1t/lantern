@@ -3,7 +3,7 @@
 # come first, the slowest last.
 CHECKS := toolchain format build tests
 
-.PHONY: check check-screen app version dmg trial readings disk engine cost cost-app peak frame pictures pictures-in-log pictures-from-log $(CHECKS)
+.PHONY: check check-screen app version dmg trial readings disk engine cost cost-app peak frame pictures readme-pictures pictures-in-log pictures-from-log $(CHECKS)
 .NOTPARALLEL:
 
 # What make starts below a shell for Intel runs translated, and system_profiler then answers as an Intel Mac: the battery
@@ -421,6 +421,19 @@ pictures:
 	@mkdir -p "$(PICTURES)"
 	@rm -f "$(PICTURES)"/*.png
 	swift run $(STRICT) pictures "$(PICTURES)"
+
+# The pictures that README.md shows, drawn as all the others and copied into the repo (plan 18, D16). They are red when
+# one of them is not drawn. `theReadmeShowsThePicturesThatTheMakefileLists` holds the list to the folder and the README.
+README_PICTURES := popover-normal.dark load-peak-selected.dark hogs-processes.dark hogs-services.dark \
+	disk-scanned.dark health-now.dark settings.dark load-now.light
+
+readme-pictures: pictures
+	@mkdir -p "$(CURDIR)/docs/pictures"
+	@for name in $(README_PICTURES); do \
+		cp "$(PICTURES)/$$name.png" "$(CURDIR)/docs/pictures/$$name.png" || \
+			{ echo "error: there is no picture $$name"; exit 1; }; \
+		echo "docs/pictures/$$name.png"; \
+	done
 
 pictures-in-log: pictures
 	@for picture in "$(PICTURES)"/*.png; do \
