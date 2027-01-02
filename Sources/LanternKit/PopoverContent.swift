@@ -150,21 +150,6 @@ extension Now {
     }
 }
 
-extension Topic {
-    /// The name on screen.
-    public var name: String {
-        switch self {
-        case .load: "Load"
-        case .hogs: "Hogs"
-        case .disk: "Disk"
-        case .health: "Health"
-        }
-    }
-
-    /// The rows of the popover, which has another order than the window.
-    static let inPopover = [Topic.load, .disk, .hogs, .health]
-}
-
 // The values in words, as short as a row needs them.
 
 extension UnwellServices {
