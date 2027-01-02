@@ -4,7 +4,7 @@ The newest version stands first. Its number is that of `Sources/app/Info.plist`.
 
 ## 1.0.0 · not released yet
 
-The first version. A menu bar app for macOS 27 on Apple silicon that reads the Mac and shows it. It ends no program,
+The first version. A menu bar app for macOS 26 and later on Apple silicon, tried on macOS 27 alone, that reads the Mac and shows it. It ends no program,
 deletes no file and opens no network connection.
 
 - **The icon**: the load now, as a lantern in the menu bar that burns brighter as the load grows, with a dot when

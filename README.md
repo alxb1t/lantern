@@ -53,7 +53,8 @@ there](docs/security.md#reporting-a-fault).
 
 ## What it needs
 
-- A Mac with Apple silicon and macOS 27.
+- A Mac with Apple silicon and macOS 26 or later. It is tried on macOS 27 alone: on macOS 26 a reading or a layout
+  may differ, and a report of that is welcome.
 - To build it: Xcode 27. `make check` is held to the version in `.xcode-version`.
 
 ## Install from the disk image

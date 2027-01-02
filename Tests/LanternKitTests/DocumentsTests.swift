@@ -907,3 +907,25 @@ private func pictureFaults(listed: [String], files: [String], readme: String) ->
                 "warp.light.png is not shown by README.md",
             ])
 }
+
+/// The oldest macOS that the package builds for, as `Package.swift` names it.
+private func oldestMacOS(ofPackage text: String) -> String? {
+    text.firstMatch(of: /platforms: \[\.macOS\("([0-9.]+)"\)\]/).map { String($0.output.1) }
+}
+
+/// The oldest macOS that Finder opens the bundle on, as its `Info.plist` names it.
+private func oldestMacOS(ofBundle text: String) -> String? {
+    text.firstMatch(of: /<key>LSMinimumSystemVersion<\/key>\s*<string>([0-9.]+)<\/string>/)
+        .map { String($0.output.1) }
+}
+
+/// The app is built for macOS 26 and later, and is tried on macOS 27 alone. The code builds for macOS 15 too, but macOS
+/// then draws its own controls in their older look, on every Mac: 78 of the 102 pictures of `make pictures` differed,
+/// and for macOS 26 none does. The bundle opens where the package builds for, and the README says both.
+@Test func theBundleOpensWhereThePackageBuildsForAndTheReadmeSaysSo() throws {
+    #expect(oldestMacOS(ofPackage: try text(of: "Package.swift")) == "26.0")
+    #expect(oldestMacOS(ofBundle: try text(of: "Sources/app/Info.plist")) == "26.0")
+    let readme = try text(of: "README.md")
+    #expect(readme.contains("macOS 26 or later"))
+    #expect(readme.contains("tried on macOS 27"))
+}

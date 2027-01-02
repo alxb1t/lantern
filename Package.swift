@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "lantern",
-    platforms: [.macOS("27.0")],
+    platforms: [.macOS("26.0")],
     targets: [
         // All that has no looks: what is read from the Mac, what is kept of it, the rules, and what each screen says. A new
         // thing goes into the folder of its layer (`docs/code-map.md`). What only a program runs goes into

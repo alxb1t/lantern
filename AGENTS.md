@@ -59,7 +59,8 @@ the machine and shows its load, its resource hogs, its disk and its health. This
   names a file in `screenshots/`, this is how to see it: the repo holds the HTML only.
 - **The figures and names in the frames are sample data.** The app shows what it reads.
 - **The name on screen is `Lantern`.**
-- **One Swift package, with no code from others.** SQLite is the system's. The target is macOS 27.
+- **One Swift package, with no code from others.** SQLite is the system's. The target is macOS 26: it is
+  tried on macOS 27 alone. Built for an older one, macOS draws its controls in their older look, on every Mac.
 - This repo is public: write nothing about the operator beyond what it needs.
 
 ## In a cloud session
