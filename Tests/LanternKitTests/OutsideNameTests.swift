@@ -156,5 +156,5 @@ func aLongNameIsCutInTheLineOfHealth(name: String, shown: String) throws {
     #expect(asked.withLock(\.self) == [label])
     let names = items.compactMap { if case .service(let row) = $0 { row.name } else { nil } }
     #expect(names == ["com.acme.loom"])
-    #expect(mac.report(folder: "/nowhere").contains("  com.acme.loom\n"))
+    #expect(mac.report(folder: "/nowhere", user: Mac.pretendUser).contains("  com.acme.loom\n"))
 }

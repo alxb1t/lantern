@@ -8,4 +8,4 @@ let folder =
     CommandLine.arguments.dropFirst().first.map { NSString(string: $0).expandingTildeInPath }
     ?? FileManager.default.currentDirectoryPath + "/.build"
 
-print(Mac.real.report(folder: folder))
+print(Mac.real.report(folder: folder, user: getuid()))

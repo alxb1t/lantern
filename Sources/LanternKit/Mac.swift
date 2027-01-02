@@ -3,9 +3,7 @@ import Foundation
 /// A Mac to read: a reader for each kind of value. A test makes one that is pretended, or puts one reader in the
 /// place of another.
 public struct Mac: Sendable {
-    /// The id of the user who asks.
-    package var user: UInt32
-    /// That user's home folder, as a path that ends in no `/`.
+    /// The home folder of the user who asks, as a path that ends in no `/`.
     package var home: String
     package var load: any Reader<Load>
     package var processes: any Reader<[RunningProcess]>
@@ -36,7 +34,7 @@ public struct Mac: Sendable {
     package var cost: any Reader<Cost>
 
     public init(
-        user: UInt32, home: String, load: any Reader<Load>, processes: any Reader<[RunningProcess]>,
+        home: String, load: any Reader<Load>, processes: any Reader<[RunningProcess]>,
         userServices: any Reader<[Service]>, systemServices: any Reader<[Service]>,
         serviceDetail: any ServiceDetailReader, signature: any SignatureReader,
         definitions: any ServiceDefinitionReader, disk: any Reader<Disk>,
@@ -46,7 +44,6 @@ public struct Mac: Sendable {
         pressure: any Reader<MemoryPressure>, crashes: any Reader<Crashes>,
         cost: any Reader<Cost>
     ) {
-        self.user = user
         self.home = home
         self.load = load
         self.processes = processes
@@ -73,7 +70,7 @@ public struct Mac: Sendable {
         let tools = SystemToolRunner()
         let jobs = LaunchdJobs()
         return Mac(
-            user: getuid(), home: NSHomeDirectory(), load: SystemLoadReader(),
+            home: NSHomeDirectory(), load: SystemLoadReader(),
             processes: PsProcessReader(tools: tools),
             userServices: JobServiceReader(domain: .user(getuid()), source: jobs),
             systemServices: JobServiceReader(domain: .system, source: jobs),

@@ -5,9 +5,10 @@ extension Mac {
     /// Every value of this Mac, read now, as text: the long lists first, then one line for each value with
     /// how it was read and how long that took. So a terminal ends on the lines, not in a list.
     ///
-    /// Of all the folders it reads the size of one, by its path.
+    /// Of all the folders it reads the size of one, by its path. `user` is the id of the user who asks: the processes of
+    /// every other are counted.
     public func report(
-        folder: String, timedBy clock: some Clock<Duration> = ContinuousClock()
+        folder: String, user: UInt32, timedBy clock: some Clock<Duration> = ContinuousClock()
     ) -> String {
         // First, before the tools and the walk through the folder raise it.
         let load = Line("load", Timed(self.load, by: clock), words)
@@ -26,7 +27,7 @@ extension Mac {
         let lines = [
             load,
             Line(
-                "processes", processes, value: ranked.map(words),
+                "processes", processes, value: ranked.map { words($0, asked: user) },
                 details: ranked.map(heaviest) ?? []
             ),
             Line("user services", userServices, words),
@@ -74,7 +75,7 @@ extension Mac {
             + "on \(load.cores) cores"
     }
 
-    private func words(_ processes: [RunningProcess]) -> String {
+    private func words(_ processes: [RunningProcess], asked user: UInt32) -> String {
         let others = processes.count { $0.user != user }
         return "\(processes.count), \(others) of them of other users"
     }

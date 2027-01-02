@@ -223,7 +223,8 @@ struct LiveReadings {
 
     /// The whole of `make readings`. On GitHub it is printed too: the log of a run shows what that Mac gives.
     @Test func report() {
-        let report = Mac.real.report(folder: packageFolder.appending(path: ".build").path)
+        let report = Mac.real.report(
+            folder: packageFolder.appending(path: ".build").path, user: getuid())
         let lines = report.split(separator: "\n")
 
         for name in [
