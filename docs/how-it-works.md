@@ -2,7 +2,8 @@
 
 **One process: an engine that reads the Mac on a schedule and keeps a record, and screens that ask it while somebody
 looks.** The parts are in [architecture.md](architecture.md), each value and its reader in [readings.md](readings.md).
-This is one run, from the start to the end; why it is so stands in [decisions.md](decisions.md).
+This is one run, from the start to the end; why it is so stands in [decisions.md](decisions.md), what is read, written
+and started in [security.md](security.md).
 
 ## The start
 

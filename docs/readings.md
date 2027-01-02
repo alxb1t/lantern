@@ -2,7 +2,8 @@
 
 **For each value on screen: where it is read, what one reading costs, and what stands in its place when macOS does not
 give it.** Nothing here asks for a password. `make readings` prints the values of this Mac, each with how it was read
-and the time it took; one that macOS does not give reads `not available`.
+and the time it took; one that macOS does not give reads `not available`. How to add a reading is in
+[extending.md](extending.md#a-reading), and what is done with what is read in [security.md](security.md).
 
 The values come through the system's own interfaces. Where those refuse, or have none for a value, the app runs one of
 [three system tools](#the-runner). A reader lies behind an interface, and `Sources/LanternKit/Mac/Mac.swift` holds them

@@ -4,7 +4,7 @@
 `Sources/LanternKit/Rules/Limits.swift` and nowhere else; those that only one reader or screen needs are
 [kept beside their code](#kept-elsewhere). A test holds each row of these tables to the code: the column *value* is the
 code's own text. Why a limit is what it is stands in [decisions.md](decisions.md), and how the engine uses the times in
-[how-it-works.md](how-it-works.md).
+[how-it-works.md](how-it-works.md). How to add a limit is in [extending.md](extending.md#a-limit).
 
 ## The load
 

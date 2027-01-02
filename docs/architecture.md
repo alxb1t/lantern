@@ -4,7 +4,8 @@
 app.** The app is a few lines that put them together. Where each file lies is in [code-map.md](code-map.md), what
 happens at run time in [how-it-works.md](how-it-works.md), and what is read for each value in
 [readings.md](readings.md). The numbers are in [limits.md](limits.md), and why it is so in
-[decisions.md](decisions.md).
+[decisions.md](decisions.md). How to add something is in [extending.md](extending.md), how to test it in
+[testing.md](testing.md), and what the app promises in [security.md](security.md).
 
 ## Targets
 
@@ -74,17 +75,18 @@ The structural rules of `AGENTS.md`. "no test" means that nothing in `make check
 |---|---|
 | the app writes in its data folder and nowhere else | `nothingButTheRecordWrites`, `theEngineWritesInItsOwnFolderAlone`, `theRealWalkOfAScanChangesNothingOutsideItsOwnFolder` |
 | the app opens no network connection | `nothingOpensAConnection` |
-| the app has no control that quits, stops, deletes or cleans | no test |
+| the app has no control that quits, stops, deletes or cleans | `nothingEndsAnotherProgram`, `nothingButTheRecordWrites`, `eachToolIsRunWithFixedArguments` |
 | what acts outside the app is named in `LanternOutside` alone; `pictures` also keeps itself out of the Dock | `whatActsOutsideIsNamedInItsLibraryAlone`, `theStartOfTheAppNamesNoTypeOfTheMac` |
 | one place starts a process, and `make peak` its own loops | `nothingButTheRunnerStartsAProcess` |
 | the tools are three, each by its full path with fixed arguments and without a shell | `theThreeToolsAreAClosedSet`, `eachToolIsRunWithFixedArguments`, `aToolGetsItsArgumentsAsTheyAreWithoutAShell` |
 | the app links no code that only a program runs, and no library depends on `LanternTools` | `theAppAndThePicturesLinkWhatIsTheirsAlone`, `aProgramWithCodeOfTheToolsIsRedAndNamed`, `Makefile` |
-| `LanternKit` imports no AppKit and no SwiftUI | no test |
-| `Tokens/` and `Drawings/` import no SwiftUI and no AppKit | no test |
+| `LanternKit` imports no AppKit and no SwiftUI | `whatHasNoLooksImportsNoAppKitAndNoSwiftUI` |
+| `Tokens/` and `Drawings/` import no SwiftUI and no AppKit | `whatHasNoLooksImportsNoAppKitAndNoSwiftUI` |
 | every reading is behind an interface, and a test that reads the real Mac has `Live` in its name | no test |
 | the released app ignores the variables of the trials | `theReleasedAppIgnoresTheVariablesOfTheTrials` |
 | a trial's bundle needs a folder of its own | `aTrialWithoutAFolderOfItsOwnIsRefused` |
 | a folder named for it that holds somebody else's files is refused | `aFolderWithSomebodyElsesFilesIsRefused` |
+| the app is signed ad hoc, with the hardened runtime and no entitlement | `theAppIsSignedWithTheHardenedRuntimeAndNoEntitlement` |
 | one package, no code from others, macOS 27 | `Package.swift` |
 
 The tests that read the sources look for the usual names of a thing. They are nets against a slip, not proof against
