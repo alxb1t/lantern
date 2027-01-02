@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import LanternKit
+@testable import LanternTools
 
 private let end = Date(timeIntervalSince1970: 1_798_714_862)
 

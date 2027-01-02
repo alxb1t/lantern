@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-/// The sources of the package, by the end of the path of each, without the lines that are a comment.
+/// The sources of the package, each by its path from `Sources/`, without the lines that are a comment.
 private func sources() throws -> [String: String] {
     let folder = packageFolder.appending(path: "Sources")
     let paths = try FileManager.default.subpathsOfDirectory(atPath: folder.path)
@@ -50,8 +50,8 @@ private func reckonsFromTheCores(_ source: String) -> Bool {
 /// writers is.
 @Test func noFileButThatOfTheLoadComparesALevelWithOverloaded() throws {
     let files = try sources()
-    #expect(files["LanternKit/Load.swift"] != nil)
-    for (name, text) in files where name != "LanternKit/Load.swift" {
+    #expect(files["LanternKit/Mac/Load.swift"] != nil)
+    for (name, text) in files where name != "LanternKit/Mac/Load.swift" {
         #expect(!comparesWithOverloaded(text), "\(name)")
     }
 }
@@ -59,11 +59,11 @@ private func reckonsFromTheCores(_ source: String) -> Bool {
 /// Only the look of the menu bar icon has a case for each level.
 @Test func noFileButThoseOfTheLoadAndTheIconSwitchesOnOverloaded() throws {
     let files = try sources()
-    let allowed = ["LanternKit/Load.swift", "LanternKit/MenuBarIcon.swift"]
-    #expect(files["LanternKit/MenuBarIcon.swift"].map(switchesOnOverloaded) == true)
+    let allowed = ["LanternKit/Mac/Load.swift", "LanternKit/Screens/MenuBarIcon.swift"]
+    #expect(files["LanternKit/Screens/MenuBarIcon.swift"].map(switchesOnOverloaded) == true)
     for (name, text) in files where !allowed.contains(name) {
         // A case of another enum of the same name, which draws what the icon's look says.
-        if name == "LanternLook/IconDrawing.swift" { continue }
+        if name == "LanternLook/Drawings/IconDrawing.swift" { continue }
         #expect(!switchesOnOverloaded(text), "\(name)")
     }
 }
@@ -71,7 +71,7 @@ private func reckonsFromTheCores(_ source: String) -> Bool {
 /// The limit as a load of this Mac is worked out in `LanternKit` (plan 10, D8).
 @Test func nothingThatIsSeenReckonsALimitFromTheCores() throws {
     let files = try sources().filter { $0.key.hasPrefix("LanternLook/") }
-    #expect(files["LanternLook/DayChartDrawing.swift"] != nil)
+    #expect(files["LanternLook/Drawings/DayChartDrawing.swift"] != nil)
     for (name, text) in files {
         #expect(!reckonsFromTheCores(text), "\(name)")
     }

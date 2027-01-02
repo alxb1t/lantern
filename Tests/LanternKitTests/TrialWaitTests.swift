@@ -7,12 +7,7 @@ import Testing
 /// Whether the function `shows` of the Makefile, which `make trial` and `make cost-app` wait with, finds the load in a
 /// file with these lines.
 private func theTrialFindsTheLoad(in lines: [String]) throws -> Bool {
-    let makefile = try String(
-        contentsOf: packageFolder.appending(path: "Makefile"), encoding: .utf8)
-    let name = "SHOWS_LOAD = "
-    let written = try #require(makefile.split(separator: "\n").first { $0.hasPrefix(name) })
-    // As make hands it to the shell.
-    let function = written.dropFirst(name.count).replacingOccurrences(of: "$$", with: "$")
+    let function = try shellFunction(of: "SHOWS_LOAD")
 
     let folder = try TemporaryFolder()
     let said = folder.url.appending(path: "said.txt")

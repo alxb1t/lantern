@@ -4,6 +4,7 @@ import Synchronization
 import Testing
 
 @testable import LanternKit
+@testable import LanternTools
 
 /// A trial on a pretend Mac where the readings have a price in CPU time, and that notes when each was made.
 private struct PricedTrial {

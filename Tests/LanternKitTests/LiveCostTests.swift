@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import LanternKit
+@testable import LanternTools
 
 /// What a process costs on the Mac that the tests run on. How much that is, no test says: `make cost` does.
 struct LiveCost {

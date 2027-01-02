@@ -18,7 +18,8 @@ System Information lists. On the operator's MacBook (M1 Pro, 10 cores, 16 GB, ma
 pass** in a row means that neither has shown the value yet.
 
 The times are those of busy machines: GitHub's ran the tests at a load near 40 on its 3 cores, the MacBook another
-build. The files are in `Sources/LanternKit/`.
+build. The files are in the folders of `Sources/LanternKit/`,
+most of them in `Mac/`; `MacNoticeCenter.swift` is in `Sources/LanternOutside/`.
 
 ## Load and processes
 
@@ -51,7 +52,7 @@ build. The files are in `Sources/LanternKit/`.
 | every service of the user: label, process id, how the last run ended, program, arguments | read in code | `SMCopyAllJobDictionaries` | `JobServiceReader`, `Services.swift`; `LaunchdJobs.swift` | 524 to 526 in 9 to 14 ms | 571 jobs in 5 ms |
 | the same for the system | read in code | the same | the same | 424 in 7 to 15 ms | 434 rows, by `launchctl print system` |
 | one service: the file that defines it, its state, its program, its runs, how the last one ended | read by a tool | `launchctl print` | `LaunchctlServiceReader`, `ServiceDetail.swift` | yes, 10 to 29 ms | 71 ms, 6 of them CPU |
-| the state of a service: running, idle, failing, crash-looping | read in code, and by a tool | the two above, compared from one reading to the next | `KnownServices`, `KnownServices.swift`; the rule in `Status.swift` | | |
+| the state of a service: running, idle, failing, crash-looping | read in code, and by a tool | the two above, compared from one reading to the next | `KnownServices`, `KnownServices.swift`; the rule in `Services.swift` | | |
 | whether a program is signed by a developer | read in code | `SecStaticCodeCreateWithPath`, `SecCodeCopySigningInformation`: the team that the signature names | `SecuritySignatureReader`, `SecuritySignatureReader.swift`; the rule in `ServiceOwner.swift` | Mac pass | a team for a developer's app, none for Apple's, "not signed" for a script |
 | when a service starts | read in code | the file that defines it, as a property list | `PlistDefinitionReader`, `ServiceDefinitionReader.swift`; the words in `ServiceStarts.swift` | Mac pass | not looked at |
 | since when a service is in its state; its runs before the last login, and how many failed | not available | | | | macOS keeps neither. Lantern's own record has the changes of state and the counts from its first day on (plan 04, D1) |

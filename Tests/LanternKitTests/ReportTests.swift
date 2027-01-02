@@ -3,9 +3,13 @@ import LanternKit
 import LanternPretend
 import Testing
 
+@testable import LanternTools
+
 /// The report on a pretend Mac, on which each reading takes 34 ms.
 private func report(on mac: Mac) -> String {
-    mac.report(folder: "/opt/acme/cloth", timedBy: PretendClock(step: .milliseconds(34)))
+    mac.report(
+        folder: "/opt/acme/cloth", user: Mac.pretendUser,
+        timedBy: PretendClock(step: .milliseconds(34)))
 }
 
 private func process(_ id: Int32, _ path: String, user: UInt32 = 501, cpu: Duration)
@@ -157,7 +161,8 @@ private func value(_ name: String, on mac: Mac) throws -> (words: String, detail
 
 @Test func aReadingOfNoTimeSaysSo() {
     let report = Mac.pretend().report(
-        folder: "/opt/acme/cloth", timedBy: PretendClock(step: .microseconds(300)))
+        folder: "/opt/acme/cloth", user: Mac.pretendUser,
+        timedBy: PretendClock(step: .microseconds(300)))
 
     #expect(report.contains("pretended  under 1 ms"))
 }

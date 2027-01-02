@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import LanternKit
+@testable import LanternTools
 
 /// A clock that counts 24 million ticks a second, as that of a Mac with an Apple chip.
 private let ticks = Timebase(numer: 125, denom: 3)

@@ -10,7 +10,7 @@ import Testing
     // The app, its parts and a command line program are all among them.
     #expect(
         Set(names).isSuperset(of: [
-            "LanternKit/Processes.swift", "LanternLook/LanternApp.swift", "app/main.swift",
+            "LanternKit/Mac/Processes.swift", "LanternOutside/LanternApp.swift", "app/main.swift",
             "readings/main.swift",
         ]))
     for name in names {

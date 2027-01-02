@@ -1,0 +1,347 @@
+import AppKit
+import LanternKit
+
+/// The one window of the app: when it opens, where it stands, and what it asks of the engine.
+///
+/// While nobody can see it, for it is closed, minimised, on another space or wholly under other windows, it draws nothing and
+/// asks for nothing, and the engine reads as without a screen.
+///
+/// A window that is closed is let go, with its model and its views, and the next opening builds them anew (plan 12,
+/// D16). What stays is kept elsewhere: its place and its view by `WindowMemory`, what is chosen by the sessions.
+@MainActor
+package final class LanternWindow: NSObject, NSWindowDelegate {
+    private let engine: AppEngine
+    private let memory: WindowMemory
+    private let isUnseen: Bool
+    private let settings: SettingsSources
+    private let outside: Outside
+    /// That of the outside, and none for a window that nobody sees.
+    private let dock: (any Dock)?
+
+    /// From the opening to the close, and nothing while the window is closed. What the views say is kept in it.
+    private(set) var model: WindowModel?
+    /// The same one from when it has something to show until it is closed.
+    private(set) var window: MainWindow?
+    /// Follows the engine, while the window is seen.
+    private var following: Task<Void, Never>?
+    /// Follows what a view says, while that view is seen.
+    private var followingViews: [Topic: Task<Void, Never>] = [:]
+    /// Those of the views. What they say is in the model.
+    private(set) lazy var sessions = WindowSessions(
+        self.engine, outside: self.outside,
+        announce: { [weak self] in self?.announce($0) },
+        model: { [weak self] in self?.model })
+    /// What the settings sheet shows, while it is open.
+    private(set) var settingsContent: SettingsContent?
+    /// The same one for the life of the app.
+    private(set) lazy var settingsSession = SettingsSession(
+        self.engine, sources: self.settings, outside: self.outside,
+        announce: { [weak self] in self?.announce($0) },
+        show: { [weak self] in self?.showSettings($0) })
+    /// The sheet over the window, while it is there.
+    private(set) var settingsSheet: SettingsSheet?
+    private var settingsModel: SettingsModel?
+    /// The sheet comes down when the window is there.
+    private var isSettingsAwaited = false
+    /// From the call that opens it until it is closed. For that long the icon of the app is in the Dock (plan 09, D9):
+    /// a minimised window is open, and so is one on another space.
+    private(set) var isOpen = false {
+        didSet {
+            guard isOpen != oldValue else { return }
+            if isOpen { dock?.showIcon() } else { dock?.hideIcon() }
+        }
+    }
+    /// It comes to the front when there is something to show.
+    private var isAwaited = false
+    /// From when it goes to fill the screen until it is back. Its sizes are none of the user's then.
+    private var isFullScreen = false
+
+    /// For a trial it can be `isUnseen`: it opens, but nobody sees it, and it takes neither the pointer nor the keyboard.
+    /// Unseen, it never asks for an icon in the Dock.
+    package init(
+        engine: AppEngine, memory: WindowMemory, settings: SettingsSources, outside: Outside,
+        isUnseen: Bool = false
+    ) {
+        self.settings = settings
+        self.outside = outside
+        // What nobody sees has no icon either (plan 09, D12).
+        dock = isUnseen ? nil : outside.dock
+        self.engine = engine
+        self.memory = memory
+        self.isUnseen = isUnseen
+        super.init()
+        // Once, for every window there will be: also when the user sets another kind while the app runs.
+        outside.scrollBars.listen { [weak self] in
+            self?.model?.barRoom = self?.outside.scrollBars.room ?? 0
+        }
+    }
+
+    /// The one place through which the sessions say something to VoiceOver: only while the window is open, also when it
+    /// is minimised or on another space (plan 14, D3). So the end of a scan that comes after it was closed is not said.
+    private func announce(_ words: String) {
+        if isOpen { outside.announcer.announce(words) }
+    }
+
+    /// The room for a scroll bar that the window goes by.
+    var barRoom: Double? { model?.barRoom }
+    var isFollowing: Bool { following != nil }
+    /// Whether what this view says is followed.
+    func isFollowing(_ view: Topic) -> Bool { followingViews[view] != nil }
+    /// The known place under the pointer in the Disk view.
+    var pointed: KnownPlace? { model?.pointed }
+    /// Whether it takes the keys when the popover is put away: it is open and not minimised. One that is still awaited
+    /// counts, for it comes to the front.
+    package var takesKeys: Bool { isOpen && (isAwaited || window?.isMiniaturized == false) }
+
+    /// Opens it on this view, or else on the one that it showed last. When it is open already, it comes to the front.
+    /// Who asks for a view wants to see it, so a settings sheet, which would hide it, goes.
+    package func open(_ view: Topic? = nil) {
+        if let view {
+            closeSettings()
+            memory.remember { $0.view = view }
+            // What had the keyboard in the view that is left goes with it: the sidebar takes it.
+            if window != nil, let model, model.view != view { model.openingsAgain += 1 }
+            model?.view = view
+        }
+        guard !isOpen else {
+            if !isAwaited { bringToFront() }
+            return
+        }
+        isOpen = true
+        isAwaited = true
+        model = newModel()
+        follow()
+    }
+
+    /// What a click on a notification opens. For a peak that is Load, with the peak chosen.
+    package func open(clicked target: NoticeTarget) {
+        switch target {
+        case .health: open(.health)
+        case .peak(let stretch):
+            open(.load)
+            sessions.open(peak: stretch)
+        }
+    }
+
+    /// Lays the settings sheet over the window, which is opened first when it is closed. Asked for again while the sheet
+    /// is there, it stays.
+    package func openSettings() {
+        isSettingsAwaited = true
+        open()
+    }
+
+    /// Takes the sheet away, and the folder chooser over it. Without a sheet it does nothing.
+    package func closeSettings() {
+        isSettingsAwaited = false
+        guard let sheet = settingsSheet else { return }
+        settingsSheet = nil
+        settingsModel = nil
+        settingsContent = nil
+        settingsSession.close()
+        // The chooser of macOS is closed in its own way: ended from outside, it may never give its answer.
+        if let chooser = sheet.attachedSheet {
+            if let panel = chooser as? NSSavePanel {
+                panel.cancel(nil)
+            } else {
+                sheet.endSheet(chooser, returnCode: .cancel)
+            }
+        }
+        window?.endSheet(sheet)
+        sheet.orderOut(nil)
+    }
+
+    private func presentSettings() {
+        isSettingsAwaited = false
+        guard let window, settingsSheet == nil else { return }
+        // It says at once what there is, so that the sheet comes down with it.
+        settingsSession.open()
+        guard let content = settingsContent else { return }
+        let model = SettingsModel(
+            content, windowHeight: window.frame.height,
+            take: { [weak self] in self?.settingsSession.take($0) },
+            done: { [weak self] in self?.closeSettings() })
+        let sheet = SettingsSheet(
+            SettingsView(model), height: model.height,
+            done: { [weak self] in self?.closeSettings() })
+        if isUnseen {
+            sheet.alphaValue = 0
+            sheet.ignoresMouseEvents = true
+        }
+        settingsModel = model
+        settingsSheet = sheet
+        window.beginSheet(sheet, completionHandler: nil)
+    }
+
+    private func showSettings(_ content: SettingsContent) {
+        settingsContent = content
+        settingsModel?.content = content
+        fitSettings()
+    }
+
+    private func fitSettings() {
+        guard let window, let settingsModel else { return }
+        settingsModel.windowHeight = window.frame.height
+        settingsSheet?.fit(height: settingsModel.height)
+    }
+
+    /// The app is the active one again, seen or not.
+    package func appBecameActive() {
+        sessions.appBecameActive()
+        settingsSession.appBecameActive()
+    }
+
+    private func follow() {
+        guard following == nil else { return }
+        following = Task { [weak self, engine] in await engine.followWindow { self?.show($0) } }
+        followView()
+    }
+
+    private func rest() {
+        following?.cancel()
+        following = nil
+        followView()
+    }
+
+    /// A view reads the record only while the window is seen and it is the view that is chosen. Once it is left, it is
+    /// forgotten.
+    private func followView() {
+        let chosen = model?.view ?? memory.place.view
+        for view in Topic.allCases {
+            if view != chosen { forget(view) }
+            guard following != nil, view == chosen else {
+                followingViews.removeValue(forKey: view)?.cancel()
+                continue
+            }
+            guard followingViews[view] == nil else { continue }
+            followingViews[view] = sessions.following(view)
+        }
+    }
+
+    /// The view is left, or the window closes: what was chosen there and what it said are dropped, so that an old number
+    /// never stands beside a new read time.
+    private func forget(_ view: Topic) {
+        sessions[view].leave()
+        model?.forget(view)
+    }
+
+    private func show(_ content: WindowContent) {
+        // What was on its way as it was closed must not make a window that nobody asked for.
+        guard isOpen, let model else { return }
+        model.content = content
+        if window == nil { makeWindow(model) }
+        guard isAwaited else { return }
+        isAwaited = false
+        bringToFront()
+    }
+
+    /// The model of a window that is opened, with nothing to show yet.
+    private func newModel() -> WindowModel {
+        let steps = sessions.steps(
+            viewChanged: { [weak self, memory] view in
+                memory.remember { $0.view = view }
+                // Without a window the view that is followed stays: `makeWindow` follows the one chosen by then.
+                if self?.window != nil { self?.followView() }
+            },
+            openSettings: { [weak self] in self?.openSettings() })
+        let model = WindowModel(WindowContent(Overview()), view: memory.place.view, steps: steps)
+        model.barRoom = outside.scrollBars.room
+        return model
+    }
+
+    private func makeWindow(_ model: WindowModel) {
+        let window = MainWindow(WindowView(model))
+        window.center()
+        window.delegate = self
+        self.window = window
+        // Another view may have been asked for while there was no window.
+        followView()
+    }
+
+    private func bringToFront() {
+        guard let window, let model else { return }
+        // While it was closed a screen may have gone.
+        if !window.isVisible, !window.isMiniaturized,
+            let frame = memory.place.frame(
+                on: NSScreen.screens.map(\.visibleFrame), least: MainWindow.least)
+        {
+            window.setFrame(frame, display: false)
+        }
+        if isUnseen {
+            window.alphaValue = 0
+            window.ignoresMouseEvents = true
+            window.orderBack(nil)
+        } else {
+            // The popover may have hidden the app, to give the keyboard back.
+            NSApplication.shared.unhideWithoutActivation()
+            NSApplication.shared.activate()
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
+            // Also when macOS leaves another app the active one, as after a second start.
+            window.orderFrontRegardless()
+            // A sheet has the keyboard in place of its window, and one over a sheet in place of that: the folder
+            // chooser over the settings.
+            var front: NSWindow = window
+            while let sheet = front.attachedSheet { front = sheet }
+            if front !== window { front.makeKey() }
+        }
+        outside.say("The window shows \(model.view.name)")
+        if isSettingsAwaited { presentSettings() }
+    }
+
+    // What macOS tells of it.
+
+    package func windowDidMiniaturize(_ notification: Notification) { rest() }
+    package func windowDidDeminiaturize(_ notification: Notification) { follow() }
+
+    /// Whether any part of it can be seen has changed.
+    package func windowDidChangeOcclusionState(_ notification: Notification) {
+        // macOS tells of it a little late: of a close maybe only after the next opening. While the window is waited for, the
+        // following that brings it up goes on.
+        guard isOpen, !isAwaited, let window, !window.isMiniaturized else { return }
+        if window.occlusionState.contains(.visible) { follow() } else { rest() }
+    }
+
+    package func windowWillClose(_ notification: Notification) {
+        closeSettings()
+        isOpen = false
+        isAwaited = false
+        isFullScreen = false
+        for view in Topic.allCases { forget(view) }
+        rest()
+        memory.finish()
+        letGo()
+    }
+
+    /// The window, its model and its views are let go. macOS is still closing it: it is kept until this turn of the main
+    /// thread is over, and from now on nothing that it tells is heard. An opening that comes before that makes a new one.
+    private func letGo() {
+        defer { model = nil }
+        guard let closing = window else { return }
+        closing.delegate = nil
+        window = nil
+        Task { closing.contentView = nil }
+    }
+
+    /// A drag asks here before it gives the window a size, and gets none below the smallest (plan 10, D14).
+    package func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
+        MainWindow.held(frameSize, to: MainWindow.leastFrame(of: sender))
+    }
+
+    package func windowDidMove(_ notification: Notification) { rememberFrame() }
+    package func windowDidResize(_ notification: Notification) {
+        rememberFrame()
+        fitSettings()
+    }
+
+    package func windowWillEnterFullScreen(_ notification: Notification) { isFullScreen = true }
+    package func windowDidFailToEnterFullScreen(_ window: NSWindow) { isFullScreen = false }
+    package func windowDidExitFullScreen(_ notification: Notification) {
+        isFullScreen = false
+        rememberFrame()
+    }
+
+    private func rememberFrame() {
+        guard isOpen, !isFullScreen, let window, !window.isMiniaturized else { return }
+        memory.remember { $0.frame = window.frame }
+    }
+}

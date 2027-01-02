@@ -4,6 +4,7 @@ import Testing
 
 @testable import LanternKit
 @testable import LanternLook
+@testable import LanternOutside
 
 /// What an appearance of macOS is nearest to.
 let lightOrDark: [NSAppearance.Name] = [.aqua, .darkAqua]

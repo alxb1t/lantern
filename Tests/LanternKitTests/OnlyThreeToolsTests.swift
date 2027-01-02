@@ -2,12 +2,12 @@ import Foundation
 import LanternKit
 import Testing
 
-/// What a file of `Sources/` does on purpose, though the scan looks for it: by the end of its path, the
+/// What a file of `Sources/` does on purpose, though the scan looks for it: by its path from there, the
 /// whole of each name that is found there. A plan that lets the app act outside itself adds its file here, with the
 /// whole call, such as `NSWorkspace.shared.activateFileViewerSelecting`: any other in that file is still found.
 private let exceptions = [
     // The one file that may start a process.
-    "LanternKit/SystemToolRunner.swift": [
+    "LanternKit/Mac/SystemToolRunner.swift": [
         "posix_spawn", "posix_spawn_file_actions_t", "posix_spawn_file_actions_init",
         "posix_spawn_file_actions_destroy", "posix_spawn_file_actions_addopen",
         "posix_spawn_file_actions_adddup2", "posix_spawnattr_t", "posix_spawnattr_init",
@@ -18,17 +18,17 @@ private let exceptions = [
     // has their name (plan 03, D12). The app does not link it.
     "peak/Loops.swift": ["posix_spawn"],
     // The buttons of the detail of a service and of a place in Disk (plan 04, D2, and plan 05).
-    "LanternLook/MacFileActions.swift": [
+    "LanternOutside/MacFileActions.swift": [
         "NSWorkspace.shared.activateFileViewerSelecting", "NSPasteboard.general.clearContents",
         "NSPasteboard.general.setString", "NSWorkspace.shared.open",
     ],
     // Lantern's own entry in the login items (plan 07, D1).
-    "LanternLook/MacLoginItems.swift": [
+    "LanternOutside/MacLoginItems.swift": [
         "SMAppService.mainApp.status", "SMAppService.mainApp.register",
         "SMAppService.mainApp.unregister",
     ],
     // Whether *Increase contrast* is on, and when that changes (plan 09, D6). Both only read: nothing is opened.
-    "LanternLook/MacAppAppearance.swift": [
+    "LanternOutside/MacAppAppearance.swift": [
         "NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast",
         "NSWorkspace.shared.notificationCenter.addObserver",
         "NSWorkspace.shared.notificationCenter.removeObserver",
@@ -70,28 +70,106 @@ func eachToolIsRunWithFixedArguments(tool: SystemTool) {
         ([tool.program.rawValue] + tool.arguments).joined(separator: " ") == command(of: tool))
 }
 
-/// A net against a slip, and no proof against somebody who hides a call on purpose: it looks for the names of
-/// the usual ways in the text of `Sources/`. A name put together at run time passes it.
-@Test func nothingButTheRunnerStartsAProcess() throws {
-    let sources = packageFolder.appending(path: "Sources")
-    let files = try FileManager.default.subpathsOfDirectory(atPath: sources.path)
+/// What the net finds wrong in a folder of sources: a file with other ways to start a process than it is known to
+/// have, an exception that its file does not hold, and a known file that is gone. A file is named by its path from
+/// `sources`.
+private func faultsOfTheStarters(in sources: URL, known: [String: [String]]) throws -> [String] {
+    var faults: [String] = []
     var read: Set<String> = []
-    for name in files.sorted() {
+    for name in try FileManager.default.subpathsOfDirectory(atPath: sources.path).sorted() {
         // A folder, and a file that is no text, such as a picture, holds no code.
         guard
             let text = try? String(contentsOf: sources.appending(path: name), encoding: .utf8)
         else { continue }
         read.insert(name)
-        let allowed = exceptions[name] ?? []
+        let allowed = known[name] ?? []
         let found = waysToStartAProcess(in: text)
         let others = withoutExceptions(allowed, found)
-        #expect(others.isEmpty, "\(name) can start a process: \(others)")
-        for exception in allowed {
-            #expect(found.contains(exception), "\(name) has no \(exception) any more")
-        }
+        if !others.isEmpty { faults.append("\(name) can start a process: \(others)") }
+        faults += allowed.filter { !found.contains($0) }.map { "\(name) has no \($0) any more" }
     }
-    #expect(read.isSuperset(of: exceptions.keys))
-    #expect(read.contains("LanternKit/Processes.swift"))
+    return faults + Set(known.keys).subtracting(read).sorted().map { "\($0) is gone" }
+}
+
+/// A net against a slip, and no proof against somebody who hides a call on purpose: it looks for the names of
+/// the usual ways in the text of `Sources/`. A name put together at run time passes it.
+@Test func nothingButTheRunnerStartsAProcess() throws {
+    // A file that has no exception is named too: gone, it says that the walk has not read the sources.
+    var known = exceptions
+    known["LanternKit/Mac/Processes.swift"] = []
+    #expect(
+        try faultsOfTheStarters(in: packageFolder.appending(path: "Sources"), known: known) == [])
+}
+
+/// A file in a subfolder, and one of a library that is new, are read too.
+@Test(arguments: ["LanternKit/Looms/Old/Shuttle.swift", "LanternLoom/Shuttle.swift"])
+func aStartOfAProcessInAFileThatMovedIsFound(name: String) throws {
+    let folder = try tree([
+        "LanternKit/Loom.swift": "let a = 1", name: "posix_spawn(&id, path, nil, nil, words, nil)",
+    ])
+
+    #expect(
+        try faultsOfTheStarters(in: folder.url, known: [:])
+            == ["\(name) can start a process: [\"posix_spawn\"]"])
+}
+
+@Test func anExceptionThatIsNotHeldAndAKnownFileThatIsGoneAreFaults() throws {
+    let folder = try tree(["LanternKit/Loom.swift": "posix_spawn(&id)\nif fork() == 0 { }"])
+
+    #expect(
+        try faultsOfTheStarters(
+            in: folder.url,
+            known: [
+                "LanternKit/Loom.swift": ["posix_spawn", "popen"],
+                "LanternKit/Spool.swift": [],
+            ])
+            == [
+                "LanternKit/Loom.swift can start a process: [\"fork\"]",
+                "LanternKit/Loom.swift has no popen any more",
+                "LanternKit/Spool.swift is gone",
+            ])
+}
+
+/// The six ways to act on macOS that the app has, as its code would name them.
+private let waysToActOutside = [
+    #"\bNSWorkspace\b"#, #"\bNSPasteboard\b"#, #"\bSMAppService\b"#,
+    #"\bUNUserNotificationCenter\b"#, #"\bNSOpenPanel\b"#, #"\bsetActivationPolicy\b"#,
+]
+
+/// Where below `sources` one of them stands outside of `LanternOutside`: the file, by its path from there, and the
+/// name.
+private func namesOutOfPlace(below sources: URL) throws -> [String] {
+    try swiftFiles(below: sources).filter { !$0.hasPrefix("LanternOutside/") }.flatMap { name in
+        let text = try String(contentsOf: sources.appending(path: name), encoding: .utf8)
+        return matches(of: waysToActOutside, in: text).map { "\(name): \($0)" }
+    }
+}
+
+/// Plan 17: whoever checks that the app only reads looks in one library. The one name outside of it is in the program
+/// that draws the pictures, no part of the app, which keeps itself out of the Dock.
+@Test func whatActsOutsideIsNamedInItsLibraryAlone() throws {
+    #expect(
+        try namesOutOfPlace(below: packageFolder.appending(path: "Sources"))
+            == ["pictures/main.swift: setActivationPolicy"])
+}
+
+/// Plan 17: which forms of the Mac the app gets is said in `LanternOutside`, and not where it is started.
+@Test func theStartOfTheAppNamesNoTypeOfTheMac() throws {
+    let start = packageFolder.appending(path: "Sources/app/main.swift")
+    let text = try String(contentsOf: start, encoding: .utf8)
+
+    #expect(matches(of: [#"\bMac[A-Z]\w*"#], in: text) == [])
+}
+
+@Test func aNameOfTheOutsideAmongTheViewsIsFound() throws {
+    let folder = try tree([
+        "LanternOutside/Opener.swift": "NSWorkspace.shared.open(address)",
+        "LanternLook/Views/Loom.swift":
+            "// SMAppService is not named here.\nlet panel = NSOpenPanel()",
+    ])
+
+    #expect(
+        try namesOutOfPlace(below: folder.url) == ["LanternLook/Views/Loom.swift: NSOpenPanel"])
 }
 
 @Test(arguments: [

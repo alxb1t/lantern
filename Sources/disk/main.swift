@@ -1,5 +1,6 @@
 import Foundation
 import LanternKit
+import LanternTools
 
 // `make disk` runs this twice. With a file it scans, and writes there what is to be set against `du`. With `--against`,
 // that file and what `du -sk` has said since, it sets the two against each other, and ends with 1 above 5%.

@@ -1,9 +1,6 @@
 import Foundation
 import LanternKit
-
-func say(_ line: String, to output: FileHandle = .standardOutput) {
-    output.write(Data((line + "\n").utf8))
-}
+import LanternTools
 
 /// Makes a peak on this Mac, with a record in a folder of its own that is gone afterwards.
 func makeAPeak(loops: Int?) async throws -> PeakReport {

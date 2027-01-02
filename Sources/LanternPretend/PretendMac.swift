@@ -22,7 +22,7 @@ extension Mac {
         crashes: Crashes? = .pretend, cost: Cost? = .pretend
     ) -> Mac {
         Mac(
-            user: pretendUser, home: pretendHome, load: PretendReader(load),
+            home: pretendHome, load: PretendReader(load),
             processes: PretendReader(processes),
             userServices: PretendReader(userServices),
             systemServices: PretendReader(systemServices),

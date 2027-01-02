@@ -172,18 +172,20 @@ private func changes(in folder: URL) throws -> [String: [Date]] {
 private let writers = [
     // The lock of the one copy, in the data folder (plan 11, D7).
     "LanternKit/CopyLock.swift": ["O_CREAT"],
-    "LanternKit/DataFolder.swift": ["createDirectory", "createFile"],
-    "LanternKit/Database.swift": ["sqlite3_open_v2"],
-    "LanternKit/Settings.swift": [".write("],
-    "LanternKit/WindowMemory.swift": [".write("],
+    "LanternKit/Record/DataFolder.swift": ["createDirectory", "createFile"],
+    "LanternKit/Record/Database.swift": ["sqlite3_open_v2"],
+    "LanternKit/Record/Settings.swift": [".write("],
+    "LanternKit/Record/WindowMemory.swift": [".write("],
     // What a tool says of its errors goes nowhere.
-    "LanternKit/SystemToolRunner.swift": ["O_WRONLY"],
+    "LanternKit/Mac/SystemToolRunner.swift": ["O_WRONLY"],
     // What it says goes to the standard error.
     "app/main.swift": [".write("],
+    // What the programs say goes to their standard output or error.
+    "LanternTools/Say.swift": [".write("],
     // Their `remove` takes a folder off the list of the code folders (plan 07, D6), and no file from the disk.
-    "LanternKit/CodeFolders.swift": ["remove("],
-    "LanternKit/EngineFolders.swift": ["remove("],
-    "LanternKit/SettingsSession.swift": ["remove("],
+    "LanternKit/Rules/CodeFolders.swift": ["remove("],
+    "LanternKit/Engine/EngineFolders.swift": ["remove("],
+    "LanternKit/Screens/SettingsSession.swift": ["remove("],
 ]
 
 /// The parts of `Sources/` that are programs of their own and no part of the app. All else is read, also what is new.
@@ -192,7 +194,7 @@ private let programs = [
 ]
 
 /// A little under the number of files that the walk reads today: with fewer it has lost some.
-private let floorOfFiles = 230
+private let floorOfFiles = 250
 
 /// The files of the app below `sources`, each by its path from there.
 private func filesOfTheApp(below sources: URL) throws -> [String] {
@@ -223,20 +225,15 @@ private func faultsOfTheWriters(
     let sources = packageFolder.appending(path: "Sources")
     #expect(
         try faultsOfTheWriters(in: sources, atLeast: floorOfFiles, known: writers) == [])
+    // The floor alone would not miss a small library of the app.
+    let parts = try filesOfTheApp(below: sources).map { String($0.prefix { $0 != "/" }) }
+    #expect(
+        Set(parts).isSuperset(of: ["LanternKit", "LanternLook", "LanternOutside", "app"]))
     // The one database that is opened is the record, in the folder that the engine was given.
     let opened = try filesOfTheApp(below: sources).filter {
         try String(contentsOf: sources.appending(path: $0), encoding: .utf8).contains("Database(")
     }
-    #expect(opened == ["LanternKit/Record.swift"])
-}
-
-/// A tree of sources with these files, each with its text.
-private func tree(_ files: [String: String]) throws -> TemporaryFolder {
-    let folder = try TemporaryFolder()
-    for (name, text) in files {
-        try folder.write(Data(text.utf8), to: folder.url.appending(path: name))
-    }
-    return folder
+    #expect(opened == ["LanternKit/Record/Record.swift"])
 }
 
 /// Plan 12, row 20: a file in a subfolder, and a library that is new, are read too.

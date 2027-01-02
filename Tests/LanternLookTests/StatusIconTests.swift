@@ -3,6 +3,7 @@ import LanternKit
 import Testing
 
 @testable import LanternLook
+@testable import LanternOutside
 
 @MainActor
 @Test func theButtonShowsTheIconAndSaysIt() {

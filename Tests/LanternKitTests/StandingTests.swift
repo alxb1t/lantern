@@ -74,9 +74,9 @@ func aTrialWithoutAFolderOfItsOwnIsRefused(environment: [String: String]) throws
     #expect(!words.contains("\n"))
 }
 
-/// `main.swift` gives the notifications and the login items of macOS as the user's own, and those that touch nothing as
-/// those apart. Here pretend ones stand for those of macOS: a test makes none of them (plan 13, D21). A start that is
-/// refused gets nothing of the user's, should it go on.
+/// The user's own start gets the notifications and the login items of macOS, and one apart those that touch nothing.
+/// Here pretend ones stand for those of macOS: a test makes none of them (plan 13, D21). A start that is refused gets
+/// nothing of the user's, should it go on.
 @MainActor
 @Test(arguments: [
     ([:], released, true), (both, released, true), (both, released + ".trial", false),

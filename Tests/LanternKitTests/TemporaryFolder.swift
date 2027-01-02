@@ -68,3 +68,12 @@ final class TemporaryFolder: @unchecked Sendable {
         closed.append(url)
     }
 }
+
+/// A tree of sources with these files, each with its text.
+func tree(_ files: [String: String]) throws -> TemporaryFolder {
+    let folder = try TemporaryFolder()
+    for (name, text) in files {
+        try folder.write(Data(text.utf8), to: folder.url.appending(path: name))
+    }
+    return folder
+}

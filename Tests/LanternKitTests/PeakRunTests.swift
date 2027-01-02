@@ -4,6 +4,7 @@ import Synchronization
 import Testing
 
 @testable import LanternKit
+@testable import LanternTools
 
 // MARK: A loop
 

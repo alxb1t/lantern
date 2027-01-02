@@ -3,6 +3,7 @@ import LanternPretend
 import Testing
 
 @testable import LanternKit
+@testable import LanternTools
 
 private let home = Mac.pretendHome
 /// 2026-12-27.
