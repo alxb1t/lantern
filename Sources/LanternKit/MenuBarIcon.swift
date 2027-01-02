@@ -72,12 +72,3 @@ struct IconRule {
         }
     }
 }
-
-extension Engine {
-    /// Whether any view is at *warn*, by the one rule of the popover and the window (plan 12, row 18): without data no
-    /// view has a state. The last hour is not in it, so no row is asked of the record.
-    var hasWarning: Bool {
-        let overview = overview(withLastHour: false)
-        return Topic.allCases.contains { overview.status(of: $0) == .warn }
-    }
-}

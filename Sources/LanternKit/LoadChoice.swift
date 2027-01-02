@@ -164,13 +164,3 @@ public struct LoadAnswer: Equatable, Sendable {
         self.processes = processes
     }
 }
-
-extension Engine {
-    /// A record that cannot be read is told of when a row is written. Here it says nothing of the choice.
-    public func answer(to choice: LoadChoice) -> LoadAnswer {
-        LoadAnswer(
-            choice: choice, silence: (try? silence(in: choice.stretch)) ?? nil,
-            processes: (try? processes(in: choice.stretch)) ?? [],
-            load: (try? minutes(in: choice.stretch))?.map(\.load).max())
-    }
-}
