@@ -2,10 +2,6 @@ import Foundation
 import LanternKit
 import LanternTools
 
-func say(_ line: String, to output: FileHandle = .standardOutput) {
-    output.write(Data((line + "\n").utf8))
-}
-
 do {
     let folder = try DataFolder.url()
     let engine = try Engine(mac: .real, folder: folder)

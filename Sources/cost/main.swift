@@ -2,10 +2,6 @@ import Foundation
 import LanternKit
 import LanternTools
 
-func say(_ line: String, to output: FileHandle = .standardOutput) {
-    output.write(Data((line + "\n").utf8))
-}
-
 /// Measures the engine on this Mac, with a record in a folder of its own that is gone afterwards, however it ends.
 func measure(minutes: Double) async throws -> CostReport {
     let files = FileManager.default

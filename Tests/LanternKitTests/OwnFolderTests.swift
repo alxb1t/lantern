@@ -180,6 +180,8 @@ private let writers = [
     "LanternKit/SystemToolRunner.swift": ["O_WRONLY"],
     // What it says goes to the standard error.
     "app/main.swift": [".write("],
+    // What the programs say goes to their standard output or error.
+    "LanternTools/Say.swift": [".write("],
     // Their `remove` takes a folder off the list of the code folders (plan 07, D6), and no file from the disk.
     "LanternKit/CodeFolders.swift": ["remove("],
     "LanternKit/EngineFolders.swift": ["remove("],
@@ -192,7 +194,7 @@ private let programs = [
 ]
 
 /// A little under the number of files that the walk reads today: with fewer it has lost some.
-private let floorOfFiles = 230
+private let floorOfFiles = 250
 
 /// The files of the app below `sources`, each by its path from there.
 private func filesOfTheApp(below sources: URL) throws -> [String] {
