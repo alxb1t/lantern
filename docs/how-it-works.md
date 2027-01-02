@@ -124,8 +124,9 @@ and a wait until the next errand is due.
 ```
 
 - `Moment` has two clocks for a stretch of time: `elapsed` goes on in a sleep and `awake` stands still. Their difference
-  is the sleep. No reading and no wait of the schedule goes by the date,
-  which somebody can set; the daily scan, the daily clean and the 30 days do.
+  is the sleep. The waits of the schedule go by these two, not by the date, which somebody can set. What reaches over a
+  day or over a restart does go by the date, such as the once a calendar day of the battery and the SSD, the daily scan,
+  the daily clean, the 30 days, and the hour since an overload notice that an engine before this one sent.
 - Two sleeps with less than a minute awake and no row between them are kept as one.
 - A time with neither a row nor a sleep has no record, and the screens say the same of it whatever the cause: Lantern
   did not run, the Mac was off, somebody set the clock, a row could not be written, the readings gave nothing, or the

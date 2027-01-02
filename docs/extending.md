@@ -42,28 +42,58 @@ Before any of them: where things lie is in [code-map.md](code-map.md), what may 
 
 ## A value in a view
 
-A value of the Health view, which is also a line of the record, goes so:
+**The design comes first**, before any code: `design/SPEC.md` (sections 5.1 to 5.4 are the four views) and the frames
+say what a view has; see [a frame](#a-frame). Where a line of [decisions.md](decisions.md) is touched, that is changed
+first too.
 
-1. Tests: `Tests/LanternKitTests/HealthContentTests.swift` for the words, `Tests/LanternKitTests/HealthTests.swift` for
-   the reading and the record.
-2. The [reading](#a-reading), if it is not there.
-3. `Sources/LanternKit/Rules/Health<Name>.swift`: its state, name, words and warning, as in
+### A new row of Health
+
+A row of the Health view is also a line of the record. Section 5.4 of the design has five rows, and the five values are
+the operator's decision (brief, Q9): a sixth needs both changed.
+
+1. The design: section 5.4 and `design/html/health-now.dark.html` with its sisters.
+2. The [reading](#a-reading), if it is not there; its first test is `Tests/LanternKitTests/<Name>ReaderTests.swift`.
+3. Tests: `Tests/LanternKitTests/HealthContentTests.swift` for the words, `Tests/LanternKitTests/HealthTests.swift` for
+   what is read and recorded.
+4. `Sources/LanternKit/Rules/Health<Name>.swift`: its state, name, words and warning, as in
    `Sources/LanternKit/Rules/HealthHeat.swift`.
-4. `Sources/LanternKit/Rules/Health.swift`: its case of `HealthValue`, before `disk`, in the order of the view. The name
+5. `Sources/LanternKit/Rules/Health.swift`: its case of `HealthValue`, before `disk`, in the order of the view. The name
    of the case stands in the record and never changes.
-5. Build. The compiler asks for the case first in `Health.swift` (`isAskedOnceADay`, `status(of:)`), then in
+6. Build. The compiler asks for the case first in `Health.swift` (`isAskedOnceADay`, `status(of:)`), then in
    `Sources/LanternKit/Engine/DailyHealth.swift`, `Sources/LanternKit/Engine/HealthAskers.swift`,
    `Sources/LanternKit/Record/RecordHealth.swift`, `Sources/LanternKit/Screens/HealthWords.swift`,
    `Sources/LanternKit/Screens/HealthTrend.swift` and `Sources/LanternKit/Screens/PopoverContent.swift`, and last in
    `Sources/LanternTools/EngineLines.swift`.
-6. By hand, for the compiler does not ask: the property of `Health` and its parameter of `init`, which has a default;
+7. By hand, for the compiler does not ask: the property of `Health` and its parameter of `init`, which has a default;
    the `Asker` and the case of `HealthAnswer` in `HealthAskers.swift`; a warning, if it has one (see [a
    notice](#a-notice)).
-7. `Sources/LanternPretend/PretendHealthScenes.swift`: its figure in the scenes, and the [frames](#a-frame).
+8. `Sources/LanternPretend/PretendHealthScenes.swift`: its figure in the scenes, as the [frames](#a-frame) have it.
 
-A value of Load, Hogs or Disk has no such list. It goes from the engine's answer
+### A figure in a row of Health
+
+A figure that joins a row that is there is no case of `HealthValue`. The degrees in the row Heat are one:
+
+1. The design: the row's line in section 5.4 (`Now 80 °C.` or `Degrees: not available.`) and the frames.
+2. The [reading](#a-reading), a reader of its own: `Sources/LanternKit/Mac/Temperatures.swift`, and first its test,
+   `Tests/LanternKitTests/TemperatureReaderTests.swift`.
+3. Tests: `theRowOfTheHeat` in `Tests/LanternKitTests/HealthContentTests.swift` for the words, with and without the
+   figure; `Tests/LanternKitTests/HealthTests.swift` for what is read and recorded.
+4. `Sources/LanternKit/Rules/Health.swift`: a property of `Heat` and its parameter of `init`, without a default, so that
+   the compiler asks at each `Heat(…)`. It is optional: a row that the record has from before still reads.
+5. `Sources/LanternKit/Engine/HealthAskers.swift`: its `Asker`; the case of `HealthAnswer` carries it, and `ask(for:)`
+   asks for it at the same time as the state. The compiler then asks in
+   `Sources/LanternKit/Engine/DailyHealth.swift`.
+6. By hand: the words, in `HealthWords.init` of `Sources/LanternKit/Rules/HealthHeat.swift`, and the line of
+   `make engine` in `Sources/LanternTools/EngineLines.swift`.
+7. `Sources/LanternPretend/PretendHealthScenes.swift`: its figure in the scenes.
+
+### A value of Load, Hogs or Disk
+
+It has no such list. The design first, then the test of the content. It goes from the engine's answer
 (`Sources/LanternKit/Engine/EngineAnswers.swift`) to the content and its words in `Sources/LanternKit/Screens/`, to the
-view in `Sources/LanternLook/Views/`, to the scene in `Sources/LanternPretend/`; the test of the content first.
+view in `Sources/LanternLook/Views/`, to the scene in `Sources/LanternPretend/`.
+
+### For each of them
 
 - A view is built from the parts in `Sources/LanternLook/Parts/`, with the colours and lengths of
   `Sources/LanternLook/Tokens/`.
@@ -71,9 +101,12 @@ view in `Sources/LanternLook/Views/`, to the scene in `Sources/LanternPretend/`;
   (`Sources/LanternKit/Record/Record.swift`), with a test in `Tests/LanternKitTests/RecordVersionTests.swift`. A value
   of the health is kept as JSON and needs none.
 - Documents: [readings.md](readings.md). No test asks.
-- See it: `make pictures`, and `make frame NAME=health-now.dark` beside it.
+- See it: `make pictures`, and beside it the frame of that screen, such as `make frame NAME=health-now.dark`.
 
 ## A view
+
+The design comes first: section 5 of `design/SPEC.md` and the [frames](#a-frame). The four views are a decision too
+(brief, Q4, in [decisions.md](decisions.md)).
 
 1. Tests: `Tests/LanternKitTests/<Name>ContentTests.swift` for what it says,
    `Tests/LanternKitTests/<Name>SessionTests.swift` for when it says it.

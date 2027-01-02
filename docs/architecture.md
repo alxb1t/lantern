@@ -77,7 +77,7 @@ The structural rules of `AGENTS.md`. "no test" means that nothing in `make check
 | the app opens no network connection | `nothingOpensAConnection` |
 | the app has no control that quits, stops, deletes or cleans | `nothingEndsAnotherProgram`, `nothingButTheRecordWrites`, `eachToolIsRunWithFixedArguments` |
 | `NSWorkspace`, `NSPasteboard`, `SMAppService`, `UNUserNotificationCenter`, `NSOpenPanel` and `setActivationPolicy` are named in `LanternOutside` alone; `pictures` also keeps itself out of the Dock. The watch for a click in another app lies in `Sources/LanternLook/MenuBar/IconPopover.swift` | `whatActsOutsideIsNamedInItsLibraryAlone`, `theStartOfTheAppNamesNoTypeOfTheMac` |
-| of what acts outside, three buttons, the login item and notifications alone are noticed, and none changes a file: each call of Finder, the clipboard and the login items is known by its file | `nothingButTheRunnerStartsAProcess` |
+| what acts outside changes no file of the user's; each call of Finder, the clipboard and the login items is known by its file | `nothingButTheRunnerStartsAProcess`, `nothingButTheRecordWrites` |
 | one place starts a process, and `make peak` its own loops | `nothingButTheRunnerStartsAProcess` |
 | the tools are three, each by its full path with fixed arguments and without a shell | `theThreeToolsAreAClosedSet`, `eachToolIsRunWithFixedArguments`, `aToolGetsItsArgumentsAsTheyAreWithoutAShell` |
 | the app links no code that only a program runs, and no library depends on `LanternTools` | `theAppAndThePicturesLinkWhatIsTheirsAlone`, `aProgramWithCodeOfTheToolsIsRedAndNamed`, `Makefile` |

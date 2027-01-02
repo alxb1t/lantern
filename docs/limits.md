@@ -3,10 +3,10 @@
 **The limits that Lantern goes by, and the words the code uses.** A limit is changed in
 `Sources/LanternKit/Rules/Limits.swift`, or [beside its code](#kept-elsewhere) where only one reader, screen or file
 needs it. A test holds each row of these tables to the code: the column *value* is the code's own text. A number that
-is written in place where it is used has no row, such as the 40 characters of a short name, the 10 s that a second
-start waits for the running copy, or the smallest size of the window. What was decided and binds is in
-[decisions.md](decisions.md), and how the engine uses the times in [how-it-works.md](how-it-works.md). How to add a
-limit is in [extending.md](extending.md#a-limit).
+is written in place where it is used has no row, such as the 40 characters of a short name or the 10 s that a second
+start waits for the running copy. Nor has a token of the design in `Sources/LanternLook/Tokens/`, such as the smallest
+size of the window. What was decided and binds is in [decisions.md](decisions.md), and how the engine uses the times in
+[how-it-works.md](how-it-works.md). How to add a limit is in [extending.md](extending.md#a-limit).
 
 ## The load
 

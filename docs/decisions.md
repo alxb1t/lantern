@@ -1,9 +1,9 @@
 # Decisions
 
 **What was decided and still binds, one line each, with its reason and its source.** A source is a decision of a plan in
-`.factory/iterations/` or a line of `.factory/brief.md`. Where a later decision replaced an earlier one, only the later
-one stands here. The figures are in [limits.md](limits.md), how the parts work in [how-it-works.md](how-it-works.md).
-`—` in *why* says that the source gives no reason.
+`.factory/iterations/`, a line of `.factory/brief.md`, or a section of `design/SPEC.md` that asks for it. Where a later
+decision replaced an earlier one, only the later one stands here. The figures are in [limits.md](limits.md), how the
+parts work in [how-it-works.md](how-it-works.md). `—` in *why* says that the source gives no reason.
 
 ## The promise
 
@@ -148,10 +148,10 @@ one stands here. The figures are in [limits.md](limits.md), how the parts work i
 | with no data no view has a state, and the icon has no dot | — | plan 12, D13 |
 | what keeps the app from its work is said: another Lantern, a newer record, no record, a row not recorded | — | plan 12, D14 |
 | the status item and popover are AppKit's; what is in the popover and window is SwiftUI | the menu and a ground of its own need it | plan 02, D4 |
-| the popover has its own ground to its edge, `hasFullSizeContent`, with 13 pt of room for the arrow at each side; the arrow stays the system's | the ground then fills also under the arrow | plan 18, D18 |
+| the popover has its own ground to its edge, `hasFullSizeContent`, with 13 pt of room for the arrow at each side; the arrow stays the system's | the ground then fills also under the arrow | SPEC.md, section 4 |
 | the settings sheet has its own ground, in a window with a full-size content view | its outline and shadow are the system's | plan 07, D11 |
-| the app draws the sidebar itself | the system's list draws the chosen item in its own colour and sets items 32 pt apart | plan 18, D18 |
-| the window's three buttons are placed 18 pt from the top and left after each layout | macOS puts them back; they are 14 pt wide, 23 pt apart, where the frames have 12 and 20 | plan 18, D18 |
+| the app draws the sidebar itself | the system's list draws the chosen item in its own colour and sets items 32 pt apart | SPEC.md, section 10 |
+| the window's three buttons are placed 18 pt from the top and left after each layout | macOS puts them back; they are 14 pt wide, 23 pt apart, where the frames have 12 and 20 | SPEC.md, section 5 |
 | the app icon is the lantern alone | it is the name, and the small drawing shows the same | brief, Q15 |
 | the icons and the signs are shapes in code, from the coordinates of the design; the icon's looks are templates | — | plan 02, D8 |
 | the drawn screens are proven by pictures of a window that is never shown, compared by eye; no Screen Recording permission | Chrome and AppKit draw type differently | plan 02, D14 |
@@ -204,7 +204,7 @@ one stands here. The figures are in [limits.md](limits.md), how the parts work i
 | with a screen open on mains the load is read every 5 seconds | — | plan 01, D12 |
 | the record keeps one row a minute on mains while the processes are read oftener, and a row holds the CPU of a process summed over it | — | plan 01, D1 |
 | the health is read each hour, and each 6 hours on battery | — | plan 01, D8 |
-| the limit is under 1% of a core and under 60 MB; above it the services yield, then the processes | the brief's target | plan 01, D3 |
+| the limit is under 1% of a core and under 60 MB; when the CPU is above it the services yield, then the processes; nothing yields for the memory | the brief's target | plan 01, D3 |
 | the engine runs inside the app's process | — | plan 02, D11 |
 | what the main thread used is not weighed, while `make cost` judges the whole process | drawing is no cost of the engine | plan 12, D6 |
 | the 10 seconds of a busy Mac have no limit in time | the readings are for that very time, and cost gives way by itself | plan 12, D7 |

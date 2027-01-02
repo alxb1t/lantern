@@ -210,7 +210,7 @@ private func missingPaths(in text: String, of document: String, root: URL) -> [S
             let path = span.replacing(/:[0-9]+$/, with: "")
             let parts = path.split(separator: "/")
                 .prefix { !$0.contains("<") && !$0.contains("*") }
-            return !isThere(parts.joined(separator: "/"), in: root)
+            return !isWritten(parts.joined(separator: "/"), from: root)
         }
     return broken + named
 }
@@ -290,10 +290,14 @@ private func missingTargets(in text: String, among targets: Set<String>) -> [Str
     let wrong = """
         [weft](weft.md) and [`warp`](docs/warp.md): `Sources/Loom/Weav.swift`.
         <img width="300" src="knot.png" alt="a knot">
+        `Sources/loom/Weave.swift` and `docs/Warp.md`.
         """
     #expect(
         missingPaths(in: wrong, of: "docs/loom.md", root: folder.url)
-            == ["weft.md", "docs/warp.md", "knot.png", "Sources/Loom/Weav.swift"])
+            == [
+                "weft.md", "docs/warp.md", "knot.png", "Sources/Loom/Weav.swift",
+                "Sources/loom/Weave.swift", "docs/Warp.md",
+            ])
     let hidden = """
         ## Here
         [a](weft.md "The weft"), [b]( warp.md#knots ), [c](#there), [d](Warp.md), [e](../sources/Loom/).
@@ -484,7 +488,7 @@ private func missingProofs(in text: String, tests: Set<String>, root: URL) -> [S
                     return ["nothing \(table.head[column]): \(row[0])"]
                 }
                 return spans(of: row[column])
-                    .filter { !tests.contains($0) && !isThere($0, in: root) }
+                    .filter { !tests.contains($0) && !isWritten($0, from: root) }
             }
         }
     }
@@ -512,6 +516,7 @@ private func missingProofs(in text: String, tests: Set<String>, root: URL) -> [S
         | `notAsked` | `theLoomWeaves`, `theLoomSpins` |
         | no proof | no test, `Package.swift`, `Loom.swift` |
         | bare | |
+        | another case | `package.swift` |
 
         | test | red when |
         |---|---|
@@ -523,7 +528,10 @@ private func missingProofs(in text: String, tests: Set<String>, root: URL) -> [S
         """
     #expect(
         missingProofs(in: text, tests: ["theLoomWeaves"], root: packageFolder)
-            == ["theLoomSpins", "Loom.swift", "nothing shown by: bare", "theLoomKnots"])
+            == [
+                "theLoomSpins", "Loom.swift", "nothing shown by: bare", "package.swift",
+                "theLoomKnots",
+            ])
 }
 
 /// The lines of a document that are too wide, by their number: over 120 columns, and over 80 in a block of code, such
@@ -717,19 +725,29 @@ private func loomFaults(_ limits: String = loomLimits, _ rows: [String] = loomRo
             == ["ends names no file that is there"])
 }
 
-/// The decisions of a document whose source is not there: a cell of a column *source* is `plan 07, D1` or `brief, Q3`,
-/// and the file of that plan, or the brief, has a row that begins with that number. `text` gives the text of that file.
-private func decisionFaults(in document: String, text: (_ plan: String?) -> String?) -> [String] {
-    tables(of: document).flatMap { table -> [String] in
+/// The decisions of a document whose source is not there: a cell of a column *source* is `plan 07, D1`, `brief, Q3` or
+/// `SPEC.md, section 5.4`. The file of that plan, or the brief, has a row that begins with that number, and `design`,
+/// the text of the design, has a heading of that number. `text` gives the text of a plan, or of the brief.
+private func decisionFaults(
+    in document: String, design: String, text: (_ plan: String?) -> String?
+) -> [String] {
+    let sections = Set(
+        design.components(separatedBy: "\n")
+            .compactMap { $0.prefixMatch(of: /#{2,3} ([0-9]+(?:\.[0-9]+)?)[. ]/)?.output.1 })
+    return tables(of: document).flatMap { table -> [String] in
         guard let column = table.head.firstIndex(of: "source") else { return [] }
         return table.rows.compactMap { row in
             let source = row[column]
+            let fault = "no source \"\(source)\": \(row.first ?? "")"
+            if let named = source.wholeMatch(of: /SPEC\.md, section ([0-9]+(?:\.[0-9]+)?)/) {
+                return sections.contains(named.output.1) ? nil : fault
+            }
             guard
                 let found = source.wholeMatch(of: /plan ([0-9]{2}), (D[0-9]+)|brief, ([QA][0-9]+)/),
                 let number = found.output.2 ?? found.output.3,
                 let file = text(found.output.1.map { String($0) }),
                 file.contains("\n| \(number) |")
-            else { return "no source \"\(source)\": \(row.first ?? "")" }
+            else { return fault }
             return nil
         }
     }
@@ -739,7 +757,8 @@ private func decisionFaults(in document: String, text: (_ plan: String?) -> Stri
     let plans = try names(of: ".factory/iterations")
     let document = try text(of: "docs/decisions.md")
     #expect(tables(of: document).contains { $0.head.contains("source") && !$0.rows.isEmpty })
-    let faults = decisionFaults(in: document) { plan in
+    let design = try text(of: "design/SPEC.md")
+    let faults = decisionFaults(in: document, design: design) { plan in
         guard let plan else { return try? text(of: ".factory/brief.md") }
         return plans.first { $0.hasPrefix("\(plan)-") }.flatMap {
             try? text(of: ".factory/iterations/\($0)")
@@ -757,8 +776,13 @@ private func decisionFaults(in document: String, text: (_ plan: String?) -> Stri
         | dyes | plan 07, D9 |
         | knots | plan 08, D1 |
         | mends | the loom |
+        | warps | SPEC.md, section 4 |
+        | wefts | SPEC.md, section 5.4 |
+        | pleats | SPEC.md, section 42 |
+        | hems | SPEC.md, section 5.9 |
         """
-    let faults = decisionFaults(in: document) { plan in
+    let design = "## 4. The loom\n### 5.4 The shuttle\n42. not a heading\n"
+    let faults = decisionFaults(in: document, design: design) { plan in
         switch plan {
         case "07": "\n| D1 | weaves |\n"
         case nil: "\n| A2 | spins |\n"
@@ -768,7 +792,8 @@ private func decisionFaults(in document: String, text: (_ plan: String?) -> Stri
     #expect(
         faults == [
             "no source \"plan 07, D9\": dyes", "no source \"plan 08, D1\": knots",
-            "no source \"the loom\": mends",
+            "no source \"the loom\": mends", "no source \"SPEC.md, section 42\": pleats",
+            "no source \"SPEC.md, section 5.9\": hems",
         ])
 }
 
