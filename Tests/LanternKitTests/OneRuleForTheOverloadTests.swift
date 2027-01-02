@@ -63,7 +63,7 @@ private func reckonsFromTheCores(_ source: String) -> Bool {
     #expect(files["LanternKit/Screens/MenuBarIcon.swift"].map(switchesOnOverloaded) == true)
     for (name, text) in files where !allowed.contains(name) {
         // A case of another enum of the same name, which draws what the icon's look says.
-        if name == "LanternLook/IconDrawing.swift" { continue }
+        if name == "LanternLook/Drawings/IconDrawing.swift" { continue }
         #expect(!switchesOnOverloaded(text), "\(name)")
     }
 }
@@ -71,7 +71,7 @@ private func reckonsFromTheCores(_ source: String) -> Bool {
 /// The limit as a load of this Mac is worked out in `LanternKit` (plan 10, D8).
 @Test func nothingThatIsSeenReckonsALimitFromTheCores() throws {
     let files = try sources().filter { $0.key.hasPrefix("LanternLook/") }
-    #expect(files["LanternLook/DayChartDrawing.swift"] != nil)
+    #expect(files["LanternLook/Drawings/DayChartDrawing.swift"] != nil)
     for (name, text) in files {
         #expect(!reckonsFromTheCores(text), "\(name)")
     }
