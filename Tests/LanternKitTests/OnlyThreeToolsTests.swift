@@ -153,6 +153,14 @@ private func namesOutOfPlace(below sources: URL) throws -> [String] {
             == ["pictures/main.swift: setActivationPolicy"])
 }
 
+/// Plan 17: which forms of the Mac the app gets is said in `LanternOutside`, and not where it is started.
+@Test func theStartOfTheAppNamesNoTypeOfTheMac() throws {
+    let start = packageFolder.appending(path: "Sources/app/main.swift")
+    let text = try String(contentsOf: start, encoding: .utf8)
+
+    #expect(matches(of: [#"\bMac[A-Z]\w*"#], in: text) == [])
+}
+
 @Test func aNameOfTheOutsideAmongTheViewsIsFound() throws {
     let folder = try tree([
         "LanternOutside/Opener.swift": "NSWorkspace.shared.open(address)",
