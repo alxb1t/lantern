@@ -23,10 +23,11 @@ private func theCheck(of names: [String]) throws -> (passes: Bool, said: String)
     return (shell.terminationStatus == 0, said)
 }
 
-/// Lines of `nm` of the app as it is to be.
+/// Lines of `nm` of the app as it is to be. Swift writes a word of a name once, and then a letter for it: `0A3App` is
+/// `LanternApp`.
 private let namesOfTheApp = [
-    "0000000100004000 T _$s10LanternKit9AppEngineC3runyyYaF",
-    "0000000100004100 T _$s11LanternLook10LanternAppC5startyyF",
+    "0000000100004000 T _$s10LanternKit9AppEngineV6engineAA0D0CSgvg",
+    "0000000100004100 T _$s14LanternOutside0A3AppC29applicationDidFinishLaunchingyy10Foundation12NotificationVF",
     "                 U _posix_spawn",
 ]
 
@@ -38,11 +39,12 @@ private let namesOfTheApp = [
 }
 
 @Test(arguments: [
-    "0000000100005000 T _$s12LanternTools9DiskCheckV4scanyyF",
-    // What the tools add to a type of the library bears the name of both.
-    "0000000100005000 T _$s10LanternKit3MacV12LanternToolsE6reportSSyF",
-    "0000000100005000 t _$s4Loom8BusyLoopO3runyyFZ",
-    "0000000100005000 s _$s4Loom10PeakReportVMn",
+    "0000000100005000 T _$s12LanternTools9DiskCheckV7compare7scanned2duAC8ComparedVSS_SStF",
+    // What the tools add to a type of the library bears the name of both: `0A5Tools` is `LanternTools`.
+    "0000000100005000 T _$s10LanternKit3MacV0A5ToolsE6report6folder4user7timedByS2S_s6UInt32Vxts5ClockRzs8DurationVALRtzlF",
+    // The loop and the report of the peak, were they in the library again.
+    "0000000100005000 t _$s10LanternKit8BusyLoopO3run3for6parent13currentParent3nowys8DurationV_s5Int32VALyXEs15ContinuousClockV7InstantVyXEtFZ",
+    "0000000100005000 s _$s10LanternKit10PeakReportVMn",
 ])
 func aProgramWithCodeOfTheToolsIsRedAndNamed(line: String) throws {
     let check = try theCheck(of: namesOfTheApp + [line])
