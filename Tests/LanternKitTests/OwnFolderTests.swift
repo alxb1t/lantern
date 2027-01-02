@@ -172,20 +172,20 @@ private func changes(in folder: URL) throws -> [String: [Date]] {
 private let writers = [
     // The lock of the one copy, in the data folder (plan 11, D7).
     "LanternKit/CopyLock.swift": ["O_CREAT"],
-    "LanternKit/DataFolder.swift": ["createDirectory", "createFile"],
-    "LanternKit/Database.swift": ["sqlite3_open_v2"],
-    "LanternKit/Settings.swift": [".write("],
-    "LanternKit/WindowMemory.swift": [".write("],
+    "LanternKit/Record/DataFolder.swift": ["createDirectory", "createFile"],
+    "LanternKit/Record/Database.swift": ["sqlite3_open_v2"],
+    "LanternKit/Record/Settings.swift": [".write("],
+    "LanternKit/Record/WindowMemory.swift": [".write("],
     // What a tool says of its errors goes nowhere.
-    "LanternKit/SystemToolRunner.swift": ["O_WRONLY"],
+    "LanternKit/Mac/SystemToolRunner.swift": ["O_WRONLY"],
     // What it says goes to the standard error.
     "app/main.swift": [".write("],
     // What the programs say goes to their standard output or error.
     "LanternTools/Say.swift": [".write("],
     // Their `remove` takes a folder off the list of the code folders (plan 07, D6), and no file from the disk.
-    "LanternKit/CodeFolders.swift": ["remove("],
-    "LanternKit/EngineFolders.swift": ["remove("],
-    "LanternKit/SettingsSession.swift": ["remove("],
+    "LanternKit/Rules/CodeFolders.swift": ["remove("],
+    "LanternKit/Engine/EngineFolders.swift": ["remove("],
+    "LanternKit/Screens/SettingsSession.swift": ["remove("],
 ]
 
 /// The parts of `Sources/` that are programs of their own and no part of the app. All else is read, also what is new.
@@ -229,7 +229,7 @@ private func faultsOfTheWriters(
     let opened = try filesOfTheApp(below: sources).filter {
         try String(contentsOf: sources.appending(path: $0), encoding: .utf8).contains("Database(")
     }
-    #expect(opened == ["LanternKit/Record.swift"])
+    #expect(opened == ["LanternKit/Record/Record.swift"])
 }
 
 /// Plan 12, row 20: a file in a subfolder, and a library that is new, are read too.

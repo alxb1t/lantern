@@ -7,7 +7,7 @@ import Testing
 /// whole call, such as `NSWorkspace.shared.activateFileViewerSelecting`: any other in that file is still found.
 private let exceptions = [
     // The one file that may start a process.
-    "LanternKit/SystemToolRunner.swift": [
+    "LanternKit/Mac/SystemToolRunner.swift": [
         "posix_spawn", "posix_spawn_file_actions_t", "posix_spawn_file_actions_init",
         "posix_spawn_file_actions_destroy", "posix_spawn_file_actions_addopen",
         "posix_spawn_file_actions_adddup2", "posix_spawnattr_t", "posix_spawnattr_init",
@@ -96,7 +96,7 @@ private func faultsOfTheStarters(in sources: URL, known: [String: [String]]) thr
 @Test func nothingButTheRunnerStartsAProcess() throws {
     // A file that has no exception is named too: gone, it says that the walk has not read the sources.
     var known = exceptions
-    known["LanternKit/Processes.swift"] = []
+    known["LanternKit/Mac/Processes.swift"] = []
     #expect(
         try faultsOfTheStarters(in: packageFolder.appending(path: "Sources"), known: known) == [])
 }

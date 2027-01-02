@@ -50,8 +50,8 @@ private func reckonsFromTheCores(_ source: String) -> Bool {
 /// writers is.
 @Test func noFileButThatOfTheLoadComparesALevelWithOverloaded() throws {
     let files = try sources()
-    #expect(files["LanternKit/Load.swift"] != nil)
-    for (name, text) in files where name != "LanternKit/Load.swift" {
+    #expect(files["LanternKit/Mac/Load.swift"] != nil)
+    for (name, text) in files where name != "LanternKit/Mac/Load.swift" {
         #expect(!comparesWithOverloaded(text), "\(name)")
     }
 }
@@ -59,8 +59,8 @@ private func reckonsFromTheCores(_ source: String) -> Bool {
 /// Only the look of the menu bar icon has a case for each level.
 @Test func noFileButThoseOfTheLoadAndTheIconSwitchesOnOverloaded() throws {
     let files = try sources()
-    let allowed = ["LanternKit/Load.swift", "LanternKit/MenuBarIcon.swift"]
-    #expect(files["LanternKit/MenuBarIcon.swift"].map(switchesOnOverloaded) == true)
+    let allowed = ["LanternKit/Mac/Load.swift", "LanternKit/Screens/MenuBarIcon.swift"]
+    #expect(files["LanternKit/Screens/MenuBarIcon.swift"].map(switchesOnOverloaded) == true)
     for (name, text) in files where !allowed.contains(name) {
         // A case of another enum of the same name, which draws what the icon's look says.
         if name == "LanternLook/IconDrawing.swift" { continue }
