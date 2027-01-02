@@ -133,7 +133,9 @@ cd lantern
 make app
 ```
 
-`make app` puts `Lantern.app` together in `.build/` and signs it for this Mac. Drag it to `Applications` yourself.
+`make app` puts `Lantern.app` together in `.build/` and signs it for this Mac. Drag it to `Applications` yourself. A
+copy that you built is not a download, so macOS does not refuse it; the rest of the first start is as
+[above](#at-the-first-start).
 
 ## Update
 
