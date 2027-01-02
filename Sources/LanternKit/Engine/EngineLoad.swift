@@ -17,9 +17,7 @@ extension Engine {
             return LoadDay(at: moment, now: load, cores: cores)
         }
     }
-}
 
-extension Engine {
     /// A record that cannot be read is told of when a row is written. Here it says nothing of the choice.
     public func answer(to choice: LoadChoice) -> LoadAnswer {
         LoadAnswer(

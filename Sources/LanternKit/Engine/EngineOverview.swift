@@ -29,9 +29,7 @@ extension Engine {
         let isOlder = rows.first.map { began < $0.start } ?? true
         return isOlder || recorded >= Limits.shortestHistory / .seconds(1) ? rows : nil
     }
-}
 
-extension Engine {
     /// Whether any view is at *warn*, by the one rule of the popover and the window (plan 12, row 18): without data no
     /// view has a state. The last hour is not in it, so no row is asked of the record.
     var hasWarning: Bool {

@@ -6,12 +6,7 @@ import Testing
 /// What the function `holds_no_tools` of the Makefile says of a program with these lines of `nm`, given to it as `make
 /// app` gives them, and whether it lets the program pass.
 private func theCheck(of names: [String]) throws -> (passes: Bool, said: String) {
-    let makefile = try String(
-        contentsOf: packageFolder.appending(path: "Makefile"), encoding: .utf8)
-    let name = "HOLDS_NO_TOOLS = "
-    let written = try #require(makefile.split(separator: "\n").first { $0.hasPrefix(name) })
-    // As make hands it to the shell.
-    let function = written.dropFirst(name.count).replacingOccurrences(of: "$$", with: "$")
+    let function = try shellFunction(of: "HOLDS_NO_TOOLS")
 
     let folder = try TemporaryFolder()
     let file = folder.url.appending(path: "names.txt")
