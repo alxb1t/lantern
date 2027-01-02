@@ -1,11 +1,28 @@
-# Lantern
+<p align="center">
+  <img src="design/icons/app-icon-1024.png" width="160" alt="The app icon: a lit lantern in the snow at night, before a red house">
+</p>
 
-**A menu bar app for the Mac that shows its load, its resource hogs, its disk and its health.** It only reads: it ends
-no program, deletes no file and opens no network connection.
+<h1 align="center">Lantern</h1>
 
-<img src="docs/pictures/popover-normal.dark.png" width="346" alt="The popover under the menu bar icon: one line each for Load, Disk, Hogs and Health, with the failing service and the memory pressure marked watch">
+<p align="center">
+  <b>A menu bar app for the Mac that shows its load, its resource hogs, its disk and its health.</b><br>
+  It only reads: it ends no program, deletes no file and opens no network connection.
+</p>
 
-The pictures here are screenshots of the app, showing sample data.
+<p align="center">
+  <a href="#install-from-the-disk-image"><b>Install</b></a> ·
+  <a href="#four-views"><b>The four views</b></a> ·
+  <a href="#how-it-works"><b>How it works</b></a> ·
+  <a href="docs/README.md"><b>Docs</b></a>
+</p>
+
+<p align="center">macOS 26 or later · Apple silicon · MIT · no code from others</p>
+
+<p align="center">
+  <img src="docs/pictures/popover-normal.dark.png" width="346" alt="The popover under the menu bar icon: one line each for Load, Disk, Hogs and Health, with the failing service and the memory pressure marked watch">
+</p>
+
+<p align="center"><sub>The pictures here are screenshots of the app, showing sample data.</sub></p>
 
 ## Four views
 
