@@ -1,6 +1,5 @@
 import AppKit
 import LanternKit
-import LanternLook
 import LanternOutside
 
 @MainActor
@@ -43,28 +42,10 @@ if let name = Bundle.main.bundleIdentifier {
     }
 }
 
-// What acts on the Mac is the user's own start's alone.
-let notices: any NoticeCenter = standing.choose(
-    usersOwn: MacNoticeCenter(say: say), apart: SpokenNoticeCenter(say: say))
-let loginItems: any LoginItems = standing.choose(
-    usersOwn: MacLoginItems(), apart: UntouchedLoginItems())
-
 let engine = AppEngine { try Engine(mac: .real, folder: folder.get()) }
 
-let outside = Outside(
-    actions: MacFileActions(), notices: notices, loginItems: loginItems,
-    chooser: MacFolderChooser(),
-    // Also of a trial: the appearance is the app's own, and the choice that of its data folder.
-    appearance: MacAppAppearance(),
-    // The icon is there while the window is open. A trial, whose window nobody sees, never asks for it. Where macOS
-    // refuses it, that is said.
-    dock: MacDock(say: say),
-    // Also of a trial, in which nothing is pressed.
-    announcer: MacAnnouncer(),
-    scrollBars: MacScrollBars(),
-    // With no screen open the app asks macOS for the least that keeps its readings on time.
-    activities: MacAppActivities(),
-    say: say)
+// After the engine is opened: the parts of the outside touch the application of macOS.
+let outside: Outside = standing.choose(usersOwn: .usersOwn(say: say), apart: .apart(say: say))
 
 let lantern = LanternApp(
     engine: engine, folder: try? folder.get(), outside: outside,
