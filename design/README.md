@@ -88,8 +88,8 @@ One file each, in dark only, as `html/<name>.html` and `screenshots/<name>.png`:
 
 | File | Is |
 |---|---|
-| `app-icon.svg`, `app-icon-1024.png` | the app icon |
-| `app-icon-alone.svg`, `app-icon-alone-1024.png` | a second version of the app icon, the lantern alone. The owner chooses; until then, use the first |
+| `app-icon.svg`, `app-icon-1024.png` | the first version of the app icon, the lantern before a house: not the one the app has |
+| `app-icon-alone.svg`, `app-icon-alone-1024.png` | the app icon: its second version, the lantern alone, which the owner chose |
 | `menubar-calm.svg`, `-busy`, `-overloaded`, `-no-data` | the menu bar icon, as template images |
 | `menubar-*-marked.svg` | the same with the mark, shown while any view holds a *warn* |
 | `lantern-sign-lit`, `-dim`, `-out`, each `.dark.svg` and `.light.svg` | the lantern sign at 18 pt |

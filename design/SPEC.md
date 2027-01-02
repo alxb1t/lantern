@@ -775,7 +775,7 @@ The source of the look. Grid 1024 × 1024, flat fills, no gradients. Files: `ico
 
 A lit lantern stands in the snow at night. For Icon Composer, use the groups of the file as layers: sky and glow; barn; snow and tracks; lantern.
 
-**A second version, to choose from.** The lantern alone, in the snow at night, with its glow and its light on the snow: `icons/app-icon-alone.svg` and `icons/app-icon-alone-1024.png`. Its layers: sky and glow; snow and the light on it; lantern. The lantern is the one of the first version, 1.34 times its size, centred. `html/app-icon-versions.html` and `screenshots/app-icon-versions.png` show both versions at 256, 128, 64, 32 and 16 pt, on a dark and on a light ground. Until the owner chooses, the app icon is the first version, and nothing else in the design depends on the choice.
+**A second version, to choose from.** The lantern alone, in the snow at night, with its glow and its light on the snow: `icons/app-icon-alone.svg` and `icons/app-icon-alone-1024.png`. Its layers: sky and glow; snow and the light on it; lantern. The lantern is the one of the first version, 1.34 times its size, centred. `html/app-icon-versions.html` and `screenshots/app-icon-versions.png` show both versions at 256, 128, 64, 32 and 16 pt, on a dark and on a light ground. The owner chose this second version: it is the app icon, and nothing else in the design depends on the choice.
 
 **`icons/app-icon.svg`**
 
