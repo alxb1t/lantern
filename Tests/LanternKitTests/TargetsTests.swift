@@ -4,7 +4,7 @@ import Testing
 // Which target depends on which, read from the text of Package.swift: the manifest is the only place that says it.
 
 /// A target as the manifest writes it: its name, and the targets it depends on.
-private struct Target {
+struct Target {
     /// The word of its call: `target` for a library, `executableTarget` or `testTarget`.
     let kind: Substring
     let name: Substring
@@ -12,7 +12,7 @@ private struct Target {
 }
 
 /// The targets of a manifest, each read from its own call alone, without the comments.
-private func targets(of manifest: String) -> [Target] {
+func targets(of manifest: String) -> [Target] {
     let code = manifest.replacing(/\/\/[^\n]*/, with: "")
     return code.matches(of: /\.(target|executableTarget|testTarget)\(/).compactMap { call in
         // To the bracket that closes the call.
@@ -29,7 +29,7 @@ private func targets(of manifest: String) -> [Target] {
     }
 }
 
-private func targetsOfThePackage() throws -> [Target] {
+func targetsOfThePackage() throws -> [Target] {
     targets(
         of: try String(
             contentsOf: packageFolder.appending(path: "Package.swift"), encoding: .utf8))

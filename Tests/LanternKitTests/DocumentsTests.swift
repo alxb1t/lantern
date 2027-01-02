@@ -147,16 +147,25 @@ private func missingPaths(in text: String, of document: String, root: URL) -> [S
     return links + named
 }
 
+/// The targets that `.PHONY` names, `$(CHECKS)` put in.
+private func phonyTargets(ofMakefile text: String) -> [String] {
+    let lines = text.components(separatedBy: "\n")
+    let checksLine = lines.first { $0.hasPrefix("CHECKS :=") } ?? ""
+    let checks: [String] = checksLine.split(separator: " ").dropFirst(2).map { String($0) }
+    var targets: [String] = []
+    for line in lines where line.hasPrefix(".PHONY:") {
+        for word in line.split(separator: " ").dropFirst() {
+            targets += word == "$(CHECKS)" ? checks : [String(word)]
+        }
+    }
+    return targets
+}
+
 /// The targets that a Makefile has: those of its rules, and those that `.PHONY` names.
 private func targets(ofMakefile text: String) -> Set<String> {
-    let lines = text.components(separatedBy: "\n")
-    let checks =
-        lines.first { $0.hasPrefix("CHECKS :=") }?.split(separator: " ").dropFirst(2) ?? []
-    let phony = lines.filter { $0.hasPrefix(".PHONY:") }
-        .flatMap { $0.split(separator: " ").dropFirst() }
-        .flatMap { $0 == "$(CHECKS)" ? Array(checks) : [$0] }
-    let rules = lines.compactMap { $0.prefixMatch(of: /([a-z][a-z0-9-]*):( |$)/)?.output.1 }
-    return Set((phony + rules).map { String($0) })
+    let rules = text.components(separatedBy: "\n")
+        .compactMap { $0.prefixMatch(of: /([a-z][a-z0-9-]*):( |$)/)?.output.1 }
+    return Set(phonyTargets(ofMakefile: text) + rules.map { String($0) })
 }
 
 /// The targets that a document gives to `make` and that are none: of each command in backticks, and of each line of a
@@ -282,4 +291,177 @@ private func goneFiles(
     #expect(
         goneFiles(inCommentsOf: text, sign: "//", among: ["Weave.swift", "SPEC.md"])
             == ["Warp.swift", "weft.md"])
+}
+
+/// The tables of a document, each with the cells of its head and of its rows.
+private func tables(of text: String) -> [(head: [String], rows: [[String]])] {
+    var tables: [(head: [String], rows: [[String]])] = []
+    var isInTable = false
+    for line in blocks(of: text).prose.components(separatedBy: "\n") {
+        guard line.hasPrefix("|") else {
+            isInTable = false
+            continue
+        }
+        let cells = line.split(separator: "|", omittingEmptySubsequences: false)
+            .dropFirst().dropLast().map { $0.trimmingCharacters(in: .whitespaces) }
+        if !isInTable {
+            tables.append((cells, []))
+        } else if !cells.allSatisfy({ $0.allSatisfy { "-:".contains($0) } }) {
+            tables[tables.count - 1].rows.append(cells)
+        }
+        isInTable = true
+    }
+    return tables
+}
+
+/// Each folder at these places of a folder and below them, as `Sources/Loom/`. What is hidden is not among them.
+private func folders(at places: [String], in root: URL) throws -> [String] {
+    try places.flatMap { place in
+        let below = try FileManager.default.subpathsOfDirectory(
+            atPath: root.appending(path: place).path
+        )
+        .filter { name in !name.split(separator: "/").contains { $0.hasPrefix(".") } }
+        .filter { name in
+            var isFolder: ObjCBool = false
+            let path = root.appending(path: "\(place)/\(name)").path
+            return FileManager.default.fileExists(atPath: path, isDirectory: &isFolder)
+                && isFolder.boolValue
+        }
+        return ["\(place)/"] + below.sorted().map { "\(place)/\($0)/" }
+    }
+}
+
+/// What a code map has no line for. A folder stands in backticks by its whole path, a target of make as `make` and its
+/// name, and a target of the package in the first cell of a row, so that `app` is not found in another name.
+private func missingFromTheMap(
+    _ map: String, folders: [String], make: [String], targets: [String]
+) -> [String] {
+    let named = Set(spans(of: blocks(of: map).prose))
+    let first = Set(tables(of: map).flatMap { $0.rows.compactMap(\.first) })
+    var missing = folders.filter { !named.contains($0) }
+    missing += make.map { "make \($0)" }.filter { !named.contains($0) }
+    missing += targets.filter { !first.contains("`\($0)`") }
+    return missing
+}
+
+private func theCodeMap() throws -> String {
+    try String(contentsOf: packageFolder.appending(path: "docs/code-map.md"), encoding: .utf8)
+}
+
+@Test func everyFolderIsInTheCodeMap() throws {
+    let folders = try folders(at: ["Sources", "Tests"], in: packageFolder)
+    #expect(folders.contains("Sources/LanternKit/Mac/"))
+    #expect(
+        try missingFromTheMap(theCodeMap(), folders: folders, make: [], targets: []) == [])
+}
+
+@Test func everyTargetOfThePackageIsInTheCodeMap() throws {
+    let targets = try targetsOfThePackage().map { String($0.name) }
+    #expect(targets.contains("app") && targets.contains("LanternKitTests"))
+    #expect(
+        try missingFromTheMap(theCodeMap(), folders: [], make: [], targets: targets) == [])
+}
+
+@Test func everyPhonyTargetOfTheMakefileIsInTheCodeMap() throws {
+    let makefile = packageFolder.appending(path: "Makefile")
+    let make = phonyTargets(ofMakefile: try String(contentsOf: makefile, encoding: .utf8))
+    #expect(make.contains("check") && make.contains("tests"))
+    #expect(try missingFromTheMap(theCodeMap(), folders: [], make: make, targets: []) == [])
+}
+
+@Test func aThingThatTheCodeMapLeavesOutIsFound() throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    for folder in ["Sources/Loom/Warp", "Sources/app", "Sources/.build"] {
+        try FileManager.default.createDirectory(
+            at: root.appending(path: folder), withIntermediateDirectories: true)
+    }
+    let folders = try folders(at: ["Sources"], in: root)
+    #expect(folders == ["Sources/", "Sources/Loom/", "Sources/Loom/Warp/", "Sources/app/"])
+    let map = """
+        `Sources/`, `Sources/Loom/Warp/`, `make weave`.
+
+        | target | what it is |
+        |---|---|
+        | `Loom` | what `app` is made of |
+        """
+    #expect(
+        missingFromTheMap(
+            map, folders: folders, make: ["weave", "spin"], targets: ["Loom", "app"])
+            == ["Sources/Loom/", "Sources/app/", "make spin", "app"])
+}
+
+/// What a document names in a column *shown by* and is neither a path that is there nor a test.
+private func missingProofs(in text: String, tests: Set<String>, root: URL) -> [String] {
+    tables(of: text).flatMap { table -> [String] in
+        guard let column = table.head.firstIndex(of: "shown by") else { return [] }
+        return table.rows.flatMap { column < $0.count ? spans(of: $0[column]) : [] }
+    }
+    .filter {
+        !tests.contains($0)
+            && !FileManager.default.fileExists(atPath: root.appending(path: $0).path)
+    }
+}
+
+@Test func everyTestThatADocumentNamesIsThere() throws {
+    let tests = Set(
+        try texts(at: "Tests", in: packageFolder).flatMap { file in
+            file.text.matches(of: /\bfunc ([A-Za-z0-9_]+)/).map { String($0.output.1) }
+        })
+    #expect(tests.contains("noFileNamesAPlaceThatIsGone"))
+    let documents = try documents(in: packageFolder)
+    let architecture = try #require(documents.first { $0.name == "docs/architecture.md" })
+    #expect(tables(of: architecture.text).contains { $0.head.contains("shown by") })
+    for document in documents {
+        let missing = missingProofs(in: document.text, tests: tests, root: packageFolder)
+        #expect(missing == [], "\(document.name)")
+    }
+}
+
+@Test func aTestThatIsNotThereIsFound() {
+    let text = """
+        | rule | shown by |
+        |---|---|
+        | `notAsked` | `theLoomWeaves`, `theLoomSpins` |
+        | no proof | no test, `Package.swift`, `Loom.swift` |
+
+        | a | b |
+        |---|---|
+        | `gone` | `gone` |
+        """
+    #expect(
+        missingProofs(in: text, tests: ["theLoomWeaves"], root: packageFolder)
+            == ["theLoomSpins", "Loom.swift"])
+}
+
+/// The lines of a document that are too wide, by their number: over 120 columns, and over 80 in a block of code, such
+/// as a diagram (plan 18, D15). A row of a table may be longer.
+private func tooWide(in text: String) -> [Int] {
+    var isCode = false
+    return text.components(separatedBy: "\n").enumerated().compactMap { number, line in
+        if line.trimmingCharacters(in: .whitespaces).hasPrefix("```") {
+            isCode.toggle()
+            return nil
+        }
+        let isTooWide =
+            isCode
+            ? line.count > 80
+            : line.count > 120 && !line.trimmingCharacters(in: .whitespaces).hasPrefix("|")
+        return isTooWide ? number + 1 : nil
+    }
+}
+
+@Test func noLineOfADocumentIsTooWide() throws {
+    // The steps of a release are commands to be copied whole, and older than the rule.
+    for document in try documents(in: packageFolder)
+    where document.name.hasPrefix("docs/") && document.name != "docs/release.md" {
+        #expect(tooWide(in: document.text) == [], "\(document.name)")
+    }
+}
+
+@Test func aLineThatIsTooWideIsFound() {
+    let wide = String(repeating: "a", count: 121)
+    let diagram = String(repeating: "-", count: 81)
+    let text = [wide, "| \(wide) |", "```", diagram, "```", diagram].joined(separator: "\n")
+    #expect(tooWide(in: text) == [1, 4])
 }

@@ -201,7 +201,8 @@ places that macOS does not guard, 37 GB in all, took 50 s, with 23 s of CPU.
 - The first reading of the degrees is the slow one: it lists all the keys of the controller. The reader keeps the list,
   and asks again about a key for which the controller did not answer.
 - **Crashes.** macOS moves a report into `Retired`, a folder below, which is read too. A crash is `"bug_type":"309"`;
-  a report of a hang is left out. A folder or a report that may not be read is left out of the count, and nothing says so.
+  a report of a hang is left out. A folder or a report that may not be read is left out of the count, and nothing says
+  so.
 
 ## Notifications and settings
 
@@ -238,7 +239,7 @@ gives no value. These are the commands, and no others:
 
 ```
 /bin/ps -axww -o pid=,ppid=,uid=,rss=,time=,comm=
-/bin/launchctl print <domain>            the domain: system, gui/<uid> or user/<uid>
+/bin/launchctl print <domain>        the domain: system, gui/<uid> or user/<uid>
 /bin/launchctl print <domain>/<label>
 /usr/sbin/system_profiler SPPowerDataType -json
 /usr/sbin/system_profiler SPNVMeDataType -json
