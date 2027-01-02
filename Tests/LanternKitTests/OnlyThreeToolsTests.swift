@@ -130,6 +130,40 @@ func aStartOfAProcessInAFileThatMovedIsFound(name: String) throws {
             ])
 }
 
+/// The six ways to act on macOS that the app has, as its code would name them.
+private let waysToActOutside = [
+    #"\bNSWorkspace\b"#, #"\bNSPasteboard\b"#, #"\bSMAppService\b"#,
+    #"\bUNUserNotificationCenter\b"#, #"\bNSOpenPanel\b"#, #"\bsetActivationPolicy\b"#,
+]
+
+/// Where below `sources` one of them stands outside of `LanternOutside`: the file, by its path from there, and the
+/// name.
+private func namesOutOfPlace(below sources: URL) throws -> [String] {
+    try swiftFiles(below: sources).filter { !$0.hasPrefix("LanternOutside/") }.flatMap { name in
+        let text = try String(contentsOf: sources.appending(path: name), encoding: .utf8)
+        return matches(of: waysToActOutside, in: text).map { "\(name): \($0)" }
+    }
+}
+
+/// Plan 17: whoever checks that the app only reads looks in one library. The one name outside of it is in the program
+/// that draws the pictures, no part of the app, which keeps itself out of the Dock.
+@Test func whatActsOutsideIsNamedInItsLibraryAlone() throws {
+    #expect(
+        try namesOutOfPlace(below: packageFolder.appending(path: "Sources"))
+            == ["pictures/main.swift: setActivationPolicy"])
+}
+
+@Test func aNameOfTheOutsideAmongTheViewsIsFound() throws {
+    let folder = try tree([
+        "LanternOutside/Opener.swift": "NSWorkspace.shared.open(address)",
+        "LanternLook/Views/Loom.swift":
+            "// SMAppService is not named here.\nlet panel = NSOpenPanel()",
+    ])
+
+    #expect(
+        try namesOutOfPlace(below: folder.url) == ["LanternLook/Views/Loom.swift: NSOpenPanel"])
+}
+
 @Test(arguments: [
     "let tool = Process()",
     "try Foundation.Process.run(url, arguments: [])",

@@ -35,16 +35,16 @@ private func targetsOfThePackage() throws -> [Target] {
             contentsOf: packageFolder.appending(path: "Package.swift"), encoding: .utf8))
 }
 
-/// Plan 17: the app holds no code that only a command line program runs.
-@Test func theAppAndThePicturesDoNotLinkTheTools() throws {
+/// Plan 17: the app holds no code that only a command line program runs, and what acts outside it lies in a library of
+/// its own, which the program that draws the pictures does not link.
+@Test func theAppAndThePicturesLinkWhatIsTheirsAlone() throws {
     let targets = try targetsOfThePackage()
+    let app = try #require(targets.first { $0.name == "app" })
+    let pictures = try #require(targets.first { $0.name == "pictures" })
 
-    for name in ["app", "pictures"] {
-        let target = try #require(targets.first { $0.name == name })
-        #expect(target.dependencies.contains("LanternKit"), "\(name) is not read")
-        #expect(!target.dependencies.contains("LanternTools"), "\(name) links the tools")
-    }
-    // A library that depended on it would hand it on to whoever links the library.
+    #expect(app.dependencies == ["LanternKit", "LanternLook", "LanternOutside"])
+    #expect(pictures.dependencies == ["LanternKit", "LanternLook", "LanternPretend"])
+    // A library that depended on the tools would hand them on to whoever links the library.
     let libraries = targets.filter { $0.kind == "target" }
     #expect(libraries.contains { $0.name == "LanternTools" })
     #expect(libraries.filter { $0.dependencies.contains("LanternTools") }.map(\.name) == [])
